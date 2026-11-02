@@ -309,7 +309,7 @@ if (toast) { let t; new MutationObserver(() => { clearTimeout(t); if (toast.text
 // Sidebar collapse (desktop): a toggle next to 设置; the choice is remembered and applies on every page.
 const navBtn = $('navCollapse');
 if (navBtn) {
-const setNav = (on) => { document.body.classList.toggle('nav-collapsed', on); navBtn.setAttribute('aria-label', on ? '展开侧栏' : '收起侧栏'); navBtn.title = navBtn.getAttribute('aria-label'); };
+const setNav = (on) => { document.body.classList.toggle('nav-collapsed', on); navBtn.setAttribute('aria-label', on ? '展开侧栏' : '收起侧栏'); navBtn.title = navBtn.getAttribute('aria-label'); navBtn.setAttribute('aria-expanded', String(!on)); window.AppNavigation?.sync(); };
 let on = false; try { on = localStorage.getItem('flute.navCollapsed') === '1'; } catch {}
 setNav(on);
 navBtn.onclick = () => { on = !document.body.classList.contains('nav-collapsed'); setNav(on); try { localStorage.setItem('flute.navCollapsed', on ? '1' : '0'); } catch {} };
@@ -319,4 +319,4 @@ const ver = (document.querySelector('meta[name="app-version"]') || {}).content |
 if ($('navVersion') && /^\d+\.\d+/.test(ver)) $('navVersion').textContent = ver.match(/^\d+\.\d+/)[0];
 })();
 })();
-// Modified by AI on 2026-10-21 11:41:23
+// Modified by AI on 2026-11-02 17:09:22

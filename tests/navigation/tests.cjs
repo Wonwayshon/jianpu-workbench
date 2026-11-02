@@ -1,0 +1,52 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+function setup(){
+ const classes=new Set(),media={matches:true,addEventListener(type,fn){this.changed=fn}},body={dataset:{},classList:{contains:name=>classes.has(name)}};
+ const listeners={},document={body,activeElement:null,addEventListener(type,fn){listeners[type]=fn}},elements={},sub={hidden:true};
+ const compact=()=>!media.matches||classes.has('nav-collapsed');
+ function button(id,tool){
+  const b={id,dataset:tool?{tool}:{},attrs:{},tabIndex:-1,setAttribute(k,v){this.attrs[k]=v},
+   getClientRects(){return (tool?!sub.hidden:id==='navCollapse'?media.matches:id==='toolsTab'?compact():['instrumentTab','fingeringTab','tunerTab','erhuTab'].includes(id)?!compact():true)?[{}]:[]},
+   closest(){return this},focus(){if(this.getClientRects().length){document.activeElement=this;listeners.focusin?.({target:this})}},click(){this.onclick?.()}};
+  elements[id]=b;return b;
+ }
+ const main=['score','pdf','practice','tools','instrument','fingering','tuner','erhu','settings'].map(n=>button(n+'Tab'));
+ const children=['instrument','fingering','tuner','erhu'].map(n=>button('sub-'+n,n));button('navCollapse');
+ for(const name of ['instrument','score','practice','fingering','tuner','erhu','pdf','settings'])elements[name+'Panel']={hidden:true};
+ document.getElementById=id=>elements[id];document.querySelector=()=>sub;
+ document.querySelectorAll=selector=>selector.startsWith('nav')?main:children;
+ const window={matchMedia:()=>media,scrollTo(){}};const c=vm.createContext({window,document});
+ vm.runInContext(fs.readFileSync('web/navigation.js','utf8'),c);window.AppNavigation.init();window.showTab('score');
+ function key(b,name,extra={}){let prevented=false;b.onkeydown({key:name,currentTarget:b,preventDefault(){prevented=true},...extra});return prevented}
+ function blurHidden(){if(document.activeElement?.getClientRects&&!document.activeElement.getClientRects().length)document.activeElement=body}
+ function resize(wide){media.matches=wide;blurHidden();media.changed()}
+ function collapse(on){on?classes.add('nav-collapsed'):classes.delete('nav-collapsed');blurHidden();window.AppNavigation.sync()}
+ function current(name){
+  assert.equal(body.dataset.tab,name);
+  assert.deepEqual(Object.keys(elements).filter(n=>n.endsWith('Panel')&&!elements[n].hidden),[name+'Panel']);
+  const focusable=main.filter(b=>b.tabIndex===0);assert.equal(focusable.length,1);assert.ok(focusable[0].getClientRects().length);
+  const activeTools=children.filter(b=>b.tabIndex===0);assert.equal(activeTools.length,sub.hidden?0:1);
+ }
+ return {window,body,e:elements,main,children,sub,key,resize,collapse,current,document};
+}
+const s=setup();s.current('score');
+// Expanded keyboard navigation follows the visible DOM order, including 谱库, rather than hidden proxies.
+s.e.scoreTab.focus();s.key(s.e.scoreTab,'ArrowDown');s.current('pdf');assert.equal(s.document.activeElement,s.e.pdfTab);
+s.key(s.e.pdfTab,'End');s.current('settings');s.key(s.e.settingsTab,'Home');s.current('score');
+s.e.fingeringTab.click();s.e.fingeringTab.focus();s.current('fingering');assert.equal(s.sub.hidden,true);
+// Collapsing keeps the active tool reachable, shows all four alternatives and moves hidden focus to 工具.
+s.collapse(true);s.current('fingering');assert.equal(s.sub.hidden,false);assert.equal(s.document.activeElement,s.e.toolsTab);assert.equal(s.e.toolsTab.attrs['aria-controls'],'fingeringPanel');
+s.e.scoreTab.click();s.current('score');assert.equal(s.sub.hidden,true);s.e.toolsTab.click();s.current('fingering');
+s.e.practiceTab.focus();s.key(s.e.practiceTab,'ArrowRight');s.current('fingering');assert.equal(s.document.activeElement,s.e.toolsTab);
+s.e['sub-fingering'].focus();s.key(s.e['sub-fingering'],'ArrowRight');s.current('tuner');assert.equal(s.document.activeElement,s.e['sub-tuner']);
+s.key(s.e['sub-tuner'],'End');s.current('erhu');s.key(s.e['sub-erhu'],'ArrowRight');s.current('instrument');
+s.key(s.e['sub-instrument'],'ArrowLeft');s.current('erhu');
+// Re-expanding and crossing the desktop breakpoint must not strand focus on a hidden tab.
+s.collapse(false);s.current('erhu');assert.equal(s.sub.hidden,true);assert.equal(s.document.activeElement,s.e.erhuTab);
+s.resize(false);s.current('erhu');assert.equal(s.sub.hidden,false);assert.equal(s.document.activeElement,s.e.toolsTab);
+s.e['sub-fingering'].click();s.e['sub-fingering'].focus();s.resize(true);s.current('fingering');assert.equal(s.document.activeElement,s.e.fingeringTab);
+s.collapse(true);s.resize(false);s.resize(true);s.current('fingering');assert.equal(s.sub.hidden,false);
+s.e.settingsTab.click();s.current('settings');s.resize(false);s.current('settings');assert.equal(s.sub.hidden,true);
+assert.equal(s.key(s.e.settingsTab,'ArrowRight',{ctrlKey:true}),false);s.current('settings');
+s.window.showTab('invalid');s.current('settings');s.window.AppNavigation.init();s.current('settings');
+console.log('PASS: expanded/collapsed/phone/tablet tool access, visible keyboard order, remembered tool, selected panels, focus recovery and resize transitions.');
+// Modified by AI on 2026-11-02 17:12:11
