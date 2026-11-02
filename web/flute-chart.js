@@ -113,13 +113,13 @@ select.onchange=()=>{for(const [m,card] of trillCards)card.hidden=select.value!=
 
 document.getElementById('fluteLegendKeys').append(diagram('',true));
 
-// View switching: shinobue / flute, then basic / trill inside the flute view.
+// Instrument views, then basic / trill inside the flute view.
 function segments(pairs,onChange){
  const set=active=>{for(const [btn,view] of pairs){const on=btn===active;btn.setAttribute('aria-pressed',String(on));document.getElementById(view).hidden=!on}if(onChange)onChange()};
  for(const [btn] of pairs)btn.onclick=()=>set(btn);
 }
 const $=id=>document.getElementById(id);
-segments([[$('shinoChartTab'),'shinoChartView'],[$('fluteChartTab'),'fluteChartView'],[$('whistleChartTab'),'whistleChartView']],()=>window.scrollTo(0,0));
+segments([[$('diziChartTab'),'diziChartView'],[$('shinoChartTab'),'shinoChartView'],[$('fluteChartTab'),'fluteChartView'],[$('whistleChartTab'),'whistleChartView']],()=>window.scrollTo(0,0));
 segments([[$('fluteBasicTab'),'fluteBasic'],[$('fluteTrillTab'),'fluteTrills']]);
 })();
-// Modified by AI on 2026-10-08 10:06:28
+// Modified by AI on 2026-11-01 12:49:10

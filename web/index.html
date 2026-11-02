@@ -36,6 +36,7 @@
 <script src="score-controls.js?v=1.20.0" defer></script>
 <script src="library.js?v=1.20.0"></script><script src="vendor/qrcode-generator.js?v=1.20.0"></script><script src="share.js?v=1.20.0"></script>
 <script src="fingering-chart.js?v=1.20.0" defer></script>
+<script src="dizi-chart.js?v=1.20.0" defer></script>
 <script src="flute-fingerings.js?v=1.20.0" defer></script>
 <script src="flute-chart.js?v=1.20.0" defer></script>
 <script src="whistle-chart.js?v=1.20.0" defer></script>
@@ -56,6 +57,7 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 <link rel="stylesheet" href="modern.css?v=1.20.0">
 <link rel="stylesheet" href="appearance.css">
 <link rel="stylesheet" href="branding.css">
+<link rel="stylesheet" href="dizi-chart.css">
 </head>
 <body>
 <main>
@@ -139,7 +141,13 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 <div class="practice-layout"><div class="practice-settings"><h2>出题设置</h2><div class="fields practice-fields"><div class="field"><label for="pr_source">出题方式</label><select id="pr_source"><option value="tonal">调性旋律</option><option value="etude">练习曲型（音阶 / 琶音 / 三度）</option><option value="tunes">名曲片段</option><option value="random">随机音</option><option value="library">我的谱库（原调原节奏）</option></select></div><div class="field"><label for="pr_range">乐器 / 音域</label><select id="pr_range"></select></div><div class="field"><label for="pr_clef">谱号</label><select id="pr_clef"><option value="treble">高音谱号</option><option value="bass">低音谱号</option><option value="mixed">高低音谱号混合</option></select></div><div class="field"><label for="pr_keys">调号</label><select id="pr_keys"><option value="0">只有 C 大调</option><option value="2">最多 2 个升降号</option><option value="4">最多 4 个升降号</option><option value="7">全部调号</option></select></div><div class="field"><label for="pr_acc">临时记号</label><select id="pr_acc"><option value="none">不出现</option><option value="some">偶尔出现（含还原记号）</option></select></div><div class="field"><label for="pr_rhythm">节奏</label><select id="pr_rhythm"><option value="quarter">全是四分音符</option><option value="mixed">四分、八分、二分混合</option></select></div><div class="field"><label for="pr_length">每段长度</label><select id="pr_length"><option value="8">约 8 个音</option><option value="12">约 12 个音</option><option value="16">约 16 个音</option><option value="24">约 24 个音</option></select></div><div class="field"><label for="pr_rounds">每轮段数</label><select id="pr_rounds"><option value="1">1 段</option><option value="3">3 段</option><option value="5">5 段</option><option value="10">10 段</option><option value="20">20 段</option><option value="0">不限</option></select></div><div class="field"><label for="pr_answer">回答</label><select id="pr_answer"><option value="letter">音名 C D E…</option><option value="fixed">音名谱数字（C=1）</option><option value="movable">首调唱名（1=主音）</option></select></div></div><p id="pr_clefNote" class="subtle"></p><label class="check-row"><input type="checkbox" id="pr_sound">按键时发出所按的音</label></div><div class="card practice-main"><div class="practice-head"><strong id="practiceKey"></strong><span id="practiceProgress" class="subtle"></span></div><div id="practiceStaff" class="practice-staff"></div><p id="practiceFeedback" class="practice-feedback" role="status"></p><div id="practicePadBox"><p id="practiceKeyboardHint" class="subtle piano-hint"></p><div id="practicePad" class="practice-pad"></div><div id="practiceCompact" class="compact-pad"></div></div><div class="practice-actions"><button id="practicePlay">▶ 听这一段</button><select id="practiceTempo" aria-label="速度" data-chips="seg"><option value="60">♩=60</option><option value="80" selected>♩=80</option><option value="100">♩=100</option><option value="120">♩=120</option></select><button id="practiceNext">下一段 →</button></div></div></div>
 </section>
 <section id="fingeringPanel" role="tabpanel" aria-labelledby="fingeringTab" hidden>
-<div class="app-segments" aria-label="指法表"><button id="shinoChartTab" aria-pressed="true">篠笛</button><button id="fluteChartTab" aria-pressed="false">长笛 · B 尾</button><button id="whistleChartTab" aria-pressed="false">哨笛</button></div>
+<div class="app-segments finger-instruments" role="group" aria-label="指法表"><button id="diziChartTab" aria-pressed="false">竹笛</button><button id="shinoChartTab" aria-pressed="true">篠笛</button><button id="fluteChartTab" aria-pressed="false">长笛 · B 尾</button><button id="whistleChartTab" aria-pressed="false">哨笛</button></div>
+<div id="diziChartView" hidden>
+<h1>中国竹笛指法表</h1><p class="intro">六孔竹笛 · 筒音作 5、2、1。选择笛身调性与筒音，按音区查看指法；点击孔位放大查看。</p>
+<div class="card dizi-controls"><div class="fields"><div class="field"><label for="diziChartKey">笛身标注的调</label><select id="diziChartKey"></select></div><div class="field"><label for="diziMode">筒音作</label><select id="diziMode"><option value="5">5 · 常用</option><option value="2">2 · 常用</option><option value="1">1</option></select></div></div><p class="subtle" id="diziSummary" aria-live="polite"></p><div class="chart-legend"><span><i class="legend-hole open"></i>打开</span><span><i class="legend-hole closed"></i>按住</span><span><i class="legend-hole half"></i>半孔</span></div><p class="subtle">孔位从吹口侧到笛尾排列，只画 6 个按音孔，左、右手各 3 孔。图中从左到右的顺序不代表传统孔号；膜孔无需按住。</p></div>
+<div class="dizi-layout"><section class="card dizi-table"><div id="diziRegisters" class="app-segments" role="group" aria-label="竹笛音区"></div><div id="diziRows"></div></section><aside id="diziDetail" class="card dizi-detail" aria-live="polite" aria-label="竹笛指法详情"></aside></div>
+<details class="card dizi-guide"><summary>指法说明与参考</summary><p>数字上、下的点表示高、低八度。音名仅标出音级；同调竹笛有不同大小，实际八度以手中乐器为准。平吹和超吹要配合气息，高音指法不能只照搬低音孔位。</p><p>此表收录三套常用指法的自然音与替指。半孔并非固定开到正好一半，请按音准调整；不同制作者的叉指可能略有差别。</p><p>孔位核对参考：<a href="https://xdz.ilaozhu.com/37.html?lang=zh_CN" target="_blank" rel="noopener noreferrer">一起学笛子 · 筒音作 5</a>、<a href="https://xdz.ilaozhu.com/38.html?lang=zh_CN" target="_blank" rel="noopener noreferrer">筒音作 2</a>、<a href="https://xdz.ilaozhu.com/133.html?lang=zh_CN" target="_blank" rel="noopener noreferrer">筒音作 1</a>。所有孔图以矢量重新绘制，可离线查看。</p></details>
+</div>
 <div id="shinoChartView">
 <h1>篠笛指法表</h1><p class="intro">KANO 式 · 哆来咪调篠笛。根据你提供的指法表重绘，保留原谱号、替代指法与吹奏标记。点击一行孔位，可带入换算。</p>
 <div class="card chart-guide"><h2>先看图例</h2><div class="chart-legend"><span><i class="legend-hole open"></i>打开</span><span><i class="legend-hole closed"></i>按住</span><span><i class="legend-hole half"></i>约开一半，配合メリ</span><span><i class="legend-hole slight"></i>只开一点</span></div><p class="subtle">孔位从吹口侧到笛尾排列。前 3 孔为左手食指、中指、无名指，后 4 孔为右手食指、中指、无名指、小指。谱号是原表的日本篠笛记号；0 不是此表中的休止符，× 也不是中国简谱的升号。</p><p class="subtle">“替代”对应原图括号中的替指。同一谱号下的多行是可选指法；七× 与 0、7× 与 0̇ 是原图用括号并列的选择，须遵循各行吹法。大甲音区只带入孔位，需按实际吹出的音校准。</p></div>
@@ -480,4 +488,4 @@ showTab(TAB_NAMES.includes(location.hash.slice(1))?location.hash.slice(1):'instr
 </script>
 </body>
 </html>
-<!-- Modified by AI on 2026-10-27 14:03:07 -->
+<!-- Modified by AI on 2026-11-01 12:51:52 -->

@@ -1,0 +1,52 @@
+/* Six-hole Chinese bamboo flute chart; shared appearance tokens cover both colour schemes. */
+#fingeringPanel>.finger-instruments{grid-template-columns:repeat(4,minmax(0,1fr));max-width:600px}
+.finger-instruments button{white-space:nowrap;padding-inline:6px;min-width:0}
+#fingeringPanel>.finger-instruments button[aria-pressed=true],#diziRegisters button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-ink);box-shadow:inset 0 0 0 1px var(--accent)}
+#diziChartView .card{background:var(--paper);color:var(--ink)}
+.dizi-controls{margin:18px 0}
+.dizi-controls .fields{display:flex;flex-wrap:wrap;gap:16px}
+.dizi-controls .field{flex:0 1 210px;min-width:130px}
+.dizi-controls p{margin:12px 0 0}
+.dizi-controls .chart-legend{margin-top:14px}
+.dizi-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,.7fr);gap:20px;align-items:start}
+.dizi-table,.dizi-detail{min-width:0;padding:20px}
+#diziRegisters{grid-template-columns:repeat(3,minmax(0,1fr));max-width:none;margin:0 0 16px}
+.dizi-table-head,.dizi-row{display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;align-items:center}
+.dizi-table-head{font-size:12px;color:var(--muted);padding:6px 0 10px}
+.dizi-table-head span:last-child{text-align:center}
+.dizi-row{border-top:1px solid var(--line);padding:6px 0}
+.dizi-row-note{display:flex;flex-direction:column;align-items:center;gap:5px}
+.dizi-row-note small{font-size:13px;color:var(--muted)}
+.dizi-note{display:inline-flex;justify-content:center;padding:7px 2px;font:600 25px/1.1 "Times New Roman",serif}
+.dizi-digit{position:relative;display:inline-block}
+.dizi-dot{position:absolute;left:50%;transform:translateX(-50%);font:16px/1 serif}
+.dizi-dot.up{top:-12px}.dizi-dot.down{bottom:-12px}
+.dizi-fingering{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 12px;width:100%;padding:6px 8px;margin:2px 0;border:1px solid transparent;border-radius:12px;background:transparent;color:var(--ink)}
+.dizi-fingering.selected{background:var(--accent-soft);border-color:var(--accent)}
+#diziChartView .dizi-fingering:hover{background:var(--fill)}
+#diziChartView .dizi-fingering.selected:hover{background:var(--accent-soft)}
+.dizi-fingering:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dizi-holes{display:block;width:232px;max-width:100%;height:auto;flex:0 1 232px;color:var(--ink)}
+.dizi-technique{font-size:12px;font-weight:400;color:var(--muted)}
+.dizi-detail{position:sticky;top:24px}
+.dizi-detail-head{display:flex;align-items:center;gap:18px}
+.dizi-detail-head .dizi-note{font-size:42px}
+.dizi-detail-head strong{font-size:18px}
+.dizi-detail-close{display:none}
+.dizi-detail p{font-size:14px;margin:12px 0 0}
+.dizi-detail-pic{background:var(--bg);border-radius:14px;padding:14px 10px;margin-top:16px}
+.dizi-ends{display:flex;justify-content:space-between;color:var(--muted);font-size:12px}
+.dizi-detail-pic .dizi-holes{width:100%;margin:8px 0}
+.dizi-fingers{display:grid;grid-template-columns:repeat(6,1fr);text-align:center;font-size:11px;color:var(--muted)}
+.dizi-breath{padding:12px;border-radius:10px;background:var(--accent-soft);color:var(--ink)}
+.dizi-guide{margin-top:20px}
+.dizi-guide summary{cursor:pointer;font-weight:600}
+.dizi-guide p{font-size:14px;margin:12px 0 0}
+@media(max-width:900px){
+ .dizi-layout{grid-template-columns:minmax(0,1fr)}
+ .dizi-detail{position:fixed;left:16px;right:16px;top:auto;bottom:calc(88px + env(safe-area-inset-bottom));z-index:65;max-height:70vh;overflow:auto;box-shadow:0 8px 40px #0004;transform:translateY(140%);visibility:hidden}
+ .dizi-detail.open{transform:none;visibility:visible}
+ .dizi-detail-close{display:block;margin-left:auto;font-size:13px;padding:6px 12px}
+}
+@media(max-width:480px){.dizi-table,.dizi-detail{padding:16px}.dizi-table-head,.dizi-row{grid-template-columns:52px minmax(0,1fr);gap:6px}.dizi-table-head{font-size:10px}.dizi-fingering{padding:6px 2px}.dizi-controls .field{flex:1 1 130px}}
+/* Modified by AI on 2026-11-01 12:53:08 */
