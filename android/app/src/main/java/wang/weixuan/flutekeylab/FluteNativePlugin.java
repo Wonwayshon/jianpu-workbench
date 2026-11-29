@@ -35,6 +35,9 @@ public final class FluteNativePlugin extends Plugin {
                 case "setTheme": tools.setTheme(a.getBoolean(0)); break;
                 case "setImmersive": tools.setImmersive(a.getBoolean(0)); break;
                 case "openExternal": tools.openExternal(a.getString(0)); break;
+                case "showErhuOverlay":
+                    ErhuOverlayService.open(activity, a.getJSONArray(0), a.getBoolean(1), call);
+                    return;
                 default: call.reject("不支持的系统操作"); return;
             }
             JSObject result = new JSObject();
@@ -43,4 +46,4 @@ public final class FluteNativePlugin extends Plugin {
         } catch (Exception error) { call.reject("系统操作失败：" + error.getMessage()); }
     }
 }
-// Modified by AI on 2026-10-21 11:03:41
+// Modified by AI on 2026-11-29 23:26:21

@@ -1086,4 +1086,13 @@ body:has(#floatPlayer:not([hidden])) main{padding-bottom:110px}
 }
 /* The desktop-only collapse control must not create a second phone navigation row. */
 @media screen and (max-width:899px){body nav[aria-label="工具"] #navCollapse{display:none!important}}
-/* Modified by AI on 2026-11-02 19:46:31 */
+.erhu-overlay{margin:16px 0}
+.erhu-overlay fieldset{border:0;padding:0;margin:16px 0;min-width:0}
+.erhu-overlay legend{font-size:14px;font-weight:600;margin-bottom:8px}
+.erhu-overlay-keys{display:flex;flex-wrap:wrap;gap:8px}
+.erhu-overlay-keys label{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:6px 12px;margin:0;border:1px solid var(--line);border-radius:10px;font-size:14px;cursor:pointer}
+.erhu-overlay-keys label:has(input:checked){border-color:var(--accent);background:var(--accent-soft);color:var(--accent-ink)}
+.erhu-overlay-keys input{margin:0;width:16px;height:16px;accent-color:var(--accent)}
+.erhu-overlay .toolbar button{flex:0 0 auto}
+.erhu-overlay .toolbar .subtle{flex:1 1 200px}
+/* Modified by AI on 2026-11-29 23:26:21 */

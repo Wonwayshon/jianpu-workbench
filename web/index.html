@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VpQYQ1ih3jtGZ6Vv5AYJEFqlYwWE7rg5FQakdLTA2TM=' 'sha256-pgc5W2G6vVstQYTVA2s7tdBUszpSASrT9F6KP3Bn7DE=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https: blob:; worker-src 'self' blob:; media-src 'self' blob: data:; font-src 'self' data:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-7NwJKWErieoBhc4cFn8tSesMq3gQrNvHMpwUunxKDYw=' 'sha256-pgc5W2G6vVstQYTVA2s7tdBUszpSASrT9F6KP3Bn7DE=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https: blob:; worker-src 'self' blob:; media-src 'self' blob: data:; font-src 'self' data:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="app-version" content="development">
 <meta name="app-platform" content="browser">
 <meta name="app-arch" content="unknown">
@@ -187,6 +187,11 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 </section></aside></div></section>
 <section id="erhuPanel" role="tabpanel" aria-labelledby="erhuTab" hidden>
 <h1>二胡定弦</h1><p class="intro">标准 D–A 定弦。换调时空弦音不变，变的是简谱里的叫法。</p>
+<details id="erhuOverlay" class="card erhu-overlay" hidden>
+<summary>弦法悬浮窗</summary>
+<fieldset><legend>选择要显示的调</legend><div id="erhuOverlayKeys" class="erhu-overlay-keys"></div></fieldset>
+<div class="toolbar"><button id="erhuOverlayStart" class="primary" type="button">显示悬浮窗</button><span id="erhuOverlayStatus" class="subtle" role="status">首次开启需要在系统设置中允许「显示在其他应用上层」。</span></div>
+</details>
 <div class="erhu-tuning"><div class="erhu-current"><small>当前</small><strong id="erhuCurKey">1 = D</strong><b id="erhuCurStr">15弦</b><span id="erhuCurNote">空弦仍是 D4、A4，不用拧弦轴</span></div><button type="button" id="erhuInnerTone" class="erhu-tone"><small>内弦 · 点击发音</small><strong id="erhuInnerDeg">1</strong><span id="erhuInnerHz">D4 · 293.66 Hz</span></button><button type="button" id="erhuOuterTone" class="erhu-tone"><small>外弦 · 点击发音</small><strong id="erhuOuterDeg">5</strong><span id="erhuOuterHz">A4 · 440 Hz</span></button></div><p class="subtle" id="erhuToneHint">下方选一个调，上面显示该调的空弦音级；点方块发出标准音（跟随调音器的 A4 设置），再点一下停止。</p>
 <div class="erhu-board"><div class="card erhu-keys"><div class="erhu-keys-head"><h2>常用</h2><span class="subtle">点选切换上方读数</span></div><div id="erhuCommon" class="erhu-cards"></div><h2>其他调（含升降号）</h2><div id="erhuOther" class="erhu-cards erhu-other"></div>
 <p class="subtle">数字下方的点表示低八度；“15弦”等简称通常省略高低音点。这里统一以各调第 4 组主音为中音 1（如 G4），具体谱子的八度标法可能不同。</p>
@@ -477,6 +482,33 @@ for(const [id,idx] of [['erhuInnerTone',0],['erhuOuterTone',1]]){
 function syncErhuHz(){const a4=erhuA4(),f=m=>(a4*Math.pow(2,(m-69)/12)).toFixed(2).replace(/\.00$/,''),n=m=>['C','C♯','D','E♭','E','F','F♯','G','G♯','A','B♭','B'][m%12]+(Math.floor(m/12)-1);$('erhuInnerHz').textContent=`${n(erhuOpen[0])} · ${f(erhuOpen[0])} Hz`;$('erhuOuterHz').textContent=`${n(erhuOpen[1])} · ${f(erhuOpen[1])} Hz`}
 $('erhuTab').addEventListener('click',syncErhuHz);
 selectErhuKey((()=>{try{return localStorage.getItem('flute.erhuKey')||'D'}catch{return 'D'}})());
+if(window.Platform?.showErhuOverlay){
+ const options=[...ERHU_KEYS.map(key=>({id:key.name,label:'1='+key.name,inner:erhuNote(key,62,1).display,outer:erhuNote(key,69,5).display})),
+  {id:'erquan',label:'二泉调',inner:'1',outer:'5'}];
+ const storageKey='flute.erhuOverlayKeys',status=$('erhuOverlayStatus'),start=$('erhuOverlayStart');
+ let saved=null,busy=false;
+ try{saved=JSON.parse(localStorage.getItem(storageKey))}catch{}
+ const defaults=new Set(Array.isArray(saved)?saved:['D','F','G']);
+ const choices=options.map(({id,label})=>{
+  const chip=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.checked=defaults.has(id);
+  chip.append(input,document.createTextNode(label));$('erhuOverlayKeys').append(chip);return input;
+ });
+ function refreshOverlayChoices(){start.disabled=busy||!choices.some(input=>input.checked)}
+ $('erhuOverlayKeys').onchange=()=>{
+  try{localStorage.setItem(storageKey,JSON.stringify(options.filter((_,i)=>choices[i].checked).map(({id})=>id)))}catch{}
+  refreshOverlayChoices();
+ };
+ start.onclick=async()=>{
+  busy=true;refreshOverlayChoices();status.textContent='正在打开…';
+  const rows=options.filter((_,i)=>choices[i].checked).map(({label,inner,outer})=>[label,inner,outer]);
+  try{
+   const result=await Platform.showErhuOverlay(rows,document.documentElement.dataset.theme==='dark');
+   status.textContent=result==='permission'?'请在系统设置中选择「笛调之间」并允许悬浮窗，返回后再点「显示悬浮窗」。':'拖动小窗标题可移动，点「收起」可暂时让出谱面。';
+  }catch(error){status.textContent=error.message||'无法显示悬浮窗，请检查系统权限后重试。'}
+  finally{busy=false;refreshOverlayChoices()}
+ };
+ refreshOverlayChoices();$('erhuOverlay').hidden=false;
+}
 updateInstruments();updateScore();
 showTab(TAB_NAMES.includes(location.hash.slice(1))?location.hash.slice(1):'instrument');
 </script>
@@ -486,4 +518,4 @@ showTab(TAB_NAMES.includes(location.hash.slice(1))?location.hash.slice(1):'instr
 </script>
 </body>
 </html>
-<!-- Modified by AI on 2026-11-02 19:46:31 -->
+<!-- Modified by AI on 2026-11-29 23:32:20 -->

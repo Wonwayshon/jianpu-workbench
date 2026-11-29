@@ -14,12 +14,18 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
   if(action==='httpFetch')queueMicrotask(()=>ctx.window.__nativeFetchDone(args[0],200,'{}',''));
   if(action==='systemTheme')value='dark';
   if(action==='readClipboard')value='native clipboard';
+  if(action==='showErhuOverlay')value='permission';
   return {value};
  }};
  ctx=vm.createContext({window:{Capacitor:{getPlatform:()=> 'android',Plugins:{FluteNative:plugin}}},URL,Blob,TextEncoder,TextDecoder,Uint8Array,btoa,atob,setTimeout,clearTimeout,AbortController,fetch:async()=>({blob:async()=>new Blob(['download'])}),location:{origin:'https://appassets.androidplatform.net',href:'https://appassets.androidplatform.net/index.html'},document:{addEventListener(){}},localStorage:{getItem:k=>disk.get(k)||null,setItem:(k,v)=>disk.set(k,v)},console});
  for(const f of ['browser','android','desktop','bridge']){vm.runInContext(fs.readFileSync('platform/'+f+'.js','utf8'),ctx);Object.assign(ctx,ctx.window)}
  for(const f of ['secure-credentials','score-ocr','library']){vm.runInContext(fs.readFileSync('web/'+f+'.js','utf8'),ctx);Object.assign(ctx,ctx.window)}
  const {Platform:P,SecureCredentials:S,ScoreOCR:O}=ctx;await P.ready;assert.equal(P.kind,'android');assert.equal(S.has('ocr-old'),true);
+ assert.ok(!calls.some(c=>c.action==='showErhuOverlay'),'startup must never open an overlay');
+ assert.equal(ctx.window.FlutePlatformAdapters.browser.showErhuOverlay,undefined);
+ const tuning=[['1=D','1','5'],['1=G','5\u0323','2']];
+ assert.equal(await P.showErhuOverlay(tuning,true),'permission');
+ assert.equal(JSON.stringify(calls.find(c=>c.action==='showErhuOverlay').args),JSON.stringify([tuning,true]));
  assert.equal(await O.saveConfigAsync({active:'old',mode:'llm',profiles:[{id:'old',name:'old',baseUrl:'https://model.test',model:'test',apiKey:S.TOKEN}]}),true);
  assert.equal(await O.testConnection(O.loadConfig()),'OK');
  const request=calls.find(c=>c.action==='httpRequest');assert.equal(JSON.parse(request.args[3])['X-Flute-Credential'],'ocr-old');
@@ -34,4 +40,4 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  await S.removeAsync('webdav');assert.equal(S.has('webdav'),false);
  console.log('PASS: Capacitor async bridge, old credential metadata/binding, secret-free settings, ordered binary chunks, callback dispatch failure cleanup, clipboard and vault deletion.');
 })().catch(e=>{console.error(e);process.exitCode=1});
-// Modified by AI on 2026-10-21 11:03:41
+// Modified by AI on 2026-11-29 23:32:35
