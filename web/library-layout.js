@@ -68,6 +68,19 @@ return () => { if (!panel.open) panel.open = true; if (!dlg.open) dlg.showModal(
 const openRecovery = sheet('recoveryPanel', '回收站与历史版本');
 const openBackup = sheet('backupPanel', '备份 / 恢复');
 const openDav = sheet('davPanel', 'WebDAV 同步');
+const more = document.querySelector('.library-more');
+if (more) {
+const summary = more.querySelector('summary');
+more.addEventListener('click', (event) => {
+ if (event.target.closest('button')) { more.open = false; summary.focus({preventScroll:true}); }
+}, true);
+document.addEventListener('click', (event) => {
+ if (more.open && !more.contains(event.target)) more.open = false;
+});
+document.addEventListener('keydown', (event) => {
+ if (event.key === 'Escape' && more.open) { more.open = false; summary.focus(); }
+});
+}
 if ($('libRecovery') && openRecovery) $('libRecovery').onclick = openRecovery;
 if ($('libBackup') && openBackup) $('libBackup').onclick = openBackup;
 for (const [id, open] of [['settingsDav', openDav], ['settingsBackup', openBackup], ['settingsRecovery', openRecovery]]) if ($(id) && open) $(id).onclick = open;
@@ -84,4 +97,4 @@ $('davPanel').closest('dialog').addEventListener('close', davState);
 davState();
 }
 })();
-// Modified by AI on 2026-10-11 21:10:31
+// Modified by AI on 2026-11-30 15:02:50

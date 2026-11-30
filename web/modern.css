@@ -8,14 +8,18 @@ h2{font-size:16px;font-weight:600}
 a{color:var(--accent-text)}
 
 /* Buttons */
-button{border:0;border-radius:10px;background:var(--fill);color:var(--ink);padding:9px 16px;font-weight:600;min-height:40px;transition:background .12s,box-shadow .12s}
+:root{--control-height:40px;--control-compact:36px;--control-gap:6px;--control-padding:12px}
+button{border:0;border-radius:10px;background:var(--fill);color:var(--ink);padding:6px var(--control-padding);font-weight:600;min-height:var(--control-height);line-height:1.3;transition:background .12s,box-shadow .12s}
 button:hover{background:#E9EBEF}
+button:active:not(:disabled){filter:brightness(.91)}
 button.primary{background:var(--accent);color:var(--on-accent,#fff);border:0}
 button.primary:hover{background:var(--accent-hover)}
-button:disabled{opacity:.45}
+button:disabled{opacity:.45;cursor:default}
 button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .small-btn{min-height:34px;padding:6px 12px;font-size:13px}
 .file-btn{border:0;background:var(--fill);border-radius:10px}
+.toolbar,.dialog-actions{gap:var(--control-gap)}
+.toolbar>button{flex:0 1 auto;min-width:0}
 
 /* Fields */
 label{font-size:13px;font-weight:500;color:var(--muted)}
@@ -91,15 +95,15 @@ nav[aria-label="工具"] .nav-brand,nav[aria-label="工具"] .nav-group,nav[aria
 @media print{.tool-subtabs{display:none!important}}
 
 /* Settings: grouped lists */
-.settings-page{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:22px}
+.settings-page{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
 .settings-page h1{margin:0}
 .settings-group h2{margin:0 4px 8px;font-size:13px;font-weight:600;color:var(--faint)}
 .settings-card{background:#fff;border-radius:16px;box-shadow:0 0 0 1px var(--line-soft);overflow:hidden}
-.settings-row{display:flex;align-items:center;gap:14px;padding:14px 18px;border-bottom:1px solid #F3F4F6}
+.settings-row{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #F3F4F6}
 .settings-row:last-child{border-bottom:0}
 .settings-row>div{flex:1;min-width:0}
 .settings-row p{margin:2px 0 0;font-size:13px}
-.settings-link{width:100%;min-height:56px;display:flex;align-items:center;gap:12px;padding:10px 18px;background:#fff;border-radius:0;text-align:left;font-weight:500;border-bottom:1px solid #F3F4F6}
+.settings-link{width:100%;min-height:48px;display:flex;align-items:center;gap:8px;padding:7px 14px;background:#fff;border-radius:0;text-align:left;font-weight:500;border-bottom:1px solid #F3F4F6}
 .settings-link:last-child{border-bottom:0}
 .settings-link:hover{background:#FAFAFB}
 .settings-link span{flex:1;display:flex;flex-direction:column}
@@ -116,7 +120,7 @@ nav[aria-label="工具"] .nav-brand,nav[aria-label="工具"] .nav-group,nav[aria
 
 /* Shared helpers */
 .sr-only{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;margin-bottom:22px}
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px 18px;flex-wrap:wrap;margin-bottom:16px}
 .page-head h1{margin:0}.page-head .intro{margin:4px 0 0}
 .page-head .app-segments{margin:0}
 .card-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin-bottom:14px}
@@ -199,7 +203,7 @@ select.chip-source{display:none}
 .ws-context .ws-meta{overflow:hidden;text-overflow:ellipsis}
 #scoreArchiveSource{margin:0;font-size:12px;color:var(--warn);background:var(--warn-bg);border-radius:999px;padding:3px 10px}
 #scoreArchiveSource:empty{display:none}
-.ws-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ws-actions{display:flex;align-items:center;gap:var(--control-gap);flex-wrap:wrap}
 .ws-actions>button,.menu-wrap>button{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .ws-actions svg,.menu-wrap>button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #copyStatus{flex-basis:100%;font-size:13px;color:var(--ok)}#copyStatus:empty{display:none}
@@ -540,11 +544,12 @@ body[data-tab=score] #floatPlayer{display:none!important}
 .jp-score .jp-line.jp-numbered-line{padding-top:max(.9em,calc(max(.42em,8px)*1.2 + .2em))!important}
 .jp-score .jp-line.jp-numbered-line.jp-decorated{padding-top:max(1.4em,calc(max(.42em,8px)*1.2 + .6em))!important}
 .jp-score .jp-line.jp-numbered-line.jp-erhu-line{padding-top:calc(max(.42em,8px)*1.2 + .25em)!important}
-/* Viewer bar: one flex row — model on the left, options in the middle (wrapping inside), page / play / close on the right. */
-.viewer-bar{display:flex!important;flex-wrap:nowrap;align-items:center;gap:10px;overflow:visible}
+/* The reading controls share one row where the window allows it. */
+.viewer:not(.perform) .viewer-bar{display:flex}
+.viewer-bar{flex-wrap:wrap;align-items:center;gap:var(--control-gap);overflow:visible}
 .viewer-bar>.viewer-model,.viewer-bar>.viewer-tools{flex:none}
 .viewer-bar>.viewer-middle{flex:1 1 0;min-width:0}
-.viewer-bar>.viewer-tools{margin-left:auto}
+.viewer-bar>.viewer-tools{margin-left:auto;gap:var(--control-gap)}
 .viewer-sym{display:none}
 /* Edit mode: text on the left with the symbol keys under it, preview (following 简谱/五线谱 + 调) on the right. */
 .viewer.editing .edit-grid{grid-template-columns:minmax(0,44fr) minmax(0,56fr)}
@@ -557,8 +562,11 @@ body[data-tab=score] #floatPlayer{display:none!important}
 .viewer.editing .viewer-middle{flex:1 1 120px}
 @media(max-width:820px){.viewer.editing .viewer-sym{grid-template-columns:repeat(5,minmax(0,1fr))}.viewer.editing .edit-right,.viewer.editing .edit-left{padding-bottom:124px}}
 @media(max-width:680px){
- .viewer-bar{flex-wrap:wrap}
- .viewer-bar>.viewer-middle{order:3;flex-basis:100%}
+ .viewer-bar>.viewer-middle{flex:1 0 auto}
+ .viewer-bar>.viewer-tools{flex:1 0 100%;flex-wrap:wrap;justify-content:flex-end}
+ .viewer-bar .viewer-nav{margin-inline-end:auto}
+ .viewer-options{justify-content:flex-end}
+ .viewer.editing .viewer-bar>.viewer-tools{flex:1 1 auto}
 }
 /* Sidebar (design: full-width rows, long names); a little larger than the mock for tablet reading distance. */
 nav[aria-label="工具"] .nav-l{display:none}
@@ -602,9 +610,9 @@ select{padding-right:34px!important}
 .library-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
 .library-head h1{margin:0}
 .library-head .app-segments{margin:0 0 0 12px;display:inline-grid;grid-auto-flow:column;grid-template-columns:none}
-.library-head .app-segments button{min-height:36px;padding:0 16px}
+.library-head .app-segments button{min-height:var(--control-compact);padding:0 var(--control-padding)}
 .library-head .grow{flex:1}
-.library-actions{display:flex;gap:8px;flex-wrap:wrap}
+.library-actions{display:flex;gap:var(--control-gap);flex-wrap:wrap}
 .library-actions button{height:38px;min-height:38px;padding:0 12px;border-radius:10px;background:#fff;box-shadow:0 0 0 1px var(--line);font-weight:500}
 .library-actions button.primary{background:var(--accent);color:var(--on-accent,#fff);box-shadow:none;padding:0 16px;font-weight:600}
 #libDav{display:flex;align-items:center;gap:8px}
@@ -701,8 +709,6 @@ input[type=checkbox][role=switch]:focus-visible{outline:2px solid var(--accent);
  .library-actions{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}
  .library-actions::-webkit-scrollbar{display:none}
  .library-actions button{flex:none;white-space:nowrap}
- #libImport{position:fixed;right:16px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:20;height:48px;padding:0 20px;border-radius:24px;box-shadow:0 8px 20px color-mix(in srgb,var(--accent) 35%,transparent)}
- #libImport::before{content:"+ "}
  .archive-split-list>.archive-filters{padding:12px}
  .archive-filters .archive-filter-grid{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;flex-basis:100%;scrollbar-width:none;margin:0 -12px;padding:0 12px}
  .archive-filters .archive-filter-grid::-webkit-scrollbar{display:none}
@@ -734,7 +740,7 @@ input[type=checkbox][role=switch]:focus-visible{outline:2px solid var(--accent);
 .practice-main>.practice-actions{order:1;margin:8px 0 12px}
 .practice-main>#practicePadBox{order:2}
 .practice-actions .chips-seg{display:inline-grid;width:auto}
-.practice-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.practice-actions{display:flex;align-items:center;gap:var(--control-gap);flex-wrap:wrap}
 .practice-actions #practiceNext{margin-left:auto}
 .archive-entry,.archive-month-grid,.pdf-archive-list{border:0!important}
 .archive-month>summary::after{opacity:.5;transform:scale(.8)}
@@ -768,11 +774,14 @@ input[type=checkbox][role=switch]:focus-visible{outline:2px solid var(--accent);
 .ws-meta{font-size:12px;color:var(--faint);white-space:nowrap}
 .out-bar #viewHint{margin:0 0 0 auto;font-size:12px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
 @media(max-width:899px){.out-bar #viewHint{display:none}}
-/* 演奏视图 bar (design): 单页 / 双页 / 连续 segments and one 「显示」 pop-over for the options. */
-.viewer-bar .viewer-layout-controls .chips-seg{display:inline-grid;width:auto;height:40px;box-sizing:border-box}
-.viewer-bar .viewer-layout-controls .chips-seg .chip{min-height:32px;height:32px;padding:0 12px;font-size:14px}
-.viewer-disp>button{height:40px;min-height:40px;padding:0 12px;border-radius:10px;background:var(--fill);font-size:14px;font-weight:500;white-space:nowrap}
-.viewer-disp-menu{left:auto;right:0;min-width:280px;padding:12px;gap:10px}
+/* Keep secondary display settings together beside the score. */
+.viewer-bar .viewer-layout-controls{display:grid;gap:8px}
+.viewer-bar .viewer-layout-controls .chips-seg{width:100%;margin:0}
+.viewer-bar .viewer-layout-controls .chips-seg .chip{min-height:36px;padding:0 8px;font-size:13px}
+.viewer-disp>button{min-height:var(--control-compact);padding:0 var(--control-padding);background:var(--fill);font-size:13px;white-space:nowrap}
+.viewer-disp-menu{width:min(320px,calc(100vw - 20px));min-width:0;padding:12px;gap:10px;max-height:calc(100dvh - 76px);overflow:auto}
+.viewer-disp-menu .switch-row{min-height:36px}
+@media(max-width:680px){.viewer-disp-menu{left:auto;right:0}}
 .viewer-disp-menu>*{margin:0!important}
 .viewer-disp-menu .viewer-reflow,.viewer-disp-menu .viewer-measures{background:transparent!important;border:0!important;padding:0!important;height:auto!important}
 .viewer-disp-menu>button{justify-content:flex-start}
@@ -1086,13 +1095,87 @@ body:has(#floatPlayer:not([hidden])) main{padding-bottom:110px}
 }
 /* The desktop-only collapse control must not create a second phone navigation row. */
 @media screen and (max-width:899px){body nav[aria-label="工具"] #navCollapse{display:none!important}}
-.erhu-overlay{margin:16px 0}
-.erhu-overlay fieldset{border:0;padding:0;margin:16px 0;min-width:0}
-.erhu-overlay legend{font-size:14px;font-weight:600;margin-bottom:8px}
+.erhu-overlay{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:16px 0;padding:14px 16px}
+.erhu-overlay-info{flex:1 1 160px;min-width:0}
+.erhu-overlay-info h2,.erhu-overlay p{margin:0}
+.erhu-overlay-actions{display:flex;flex-wrap:wrap;gap:var(--control-gap)}
+.erhu-overlay-actions button{white-space:nowrap}
+.erhu-overlay>p{flex-basis:100%}
+.erhu-overlay>p:empty{position:absolute}
+.erhu-overlay-dialog{width:min(450px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}
 .erhu-overlay-keys{display:flex;flex-wrap:wrap;gap:8px}
-.erhu-overlay-keys label{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:6px 12px;margin:0;border:1px solid var(--line);border-radius:10px;font-size:14px;cursor:pointer}
+.erhu-overlay-keys label{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:6px 10px;margin:0;border:1px solid var(--line);border-radius:10px;font-size:14px;white-space:nowrap;cursor:pointer}
 .erhu-overlay-keys label:has(input:checked){border-color:var(--accent);background:var(--accent-soft);color:var(--accent-ink)}
+.erhu-overlay-keys label:has(:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
 .erhu-overlay-keys input{margin:0;width:16px;height:16px;accent-color:var(--accent)}
-.erhu-overlay .toolbar button{flex:0 0 auto}
-.erhu-overlay .toolbar .subtle{flex:1 1 200px}
-/* Modified by AI on 2026-11-30 09:33:35 */
+.erhu-overlay-dialog .dialog-actions{margin:0;align-items:center;flex-wrap:wrap}
+.erhu-overlay-dialog .dialog-actions span{margin-inline-end:auto;font-size:13px}
+@media(any-pointer:coarse){.erhu-overlay-actions button{min-height:44px}}
+
+.settings-row :is(button,select){min-height:var(--control-height)}
+
+.viewer-bar :is(.viewer-model,.viewer-tools,.viewer-options){gap:var(--control-gap)}
+.viewer-bar :is(.viewer-model .app-segments,.viewer-model select,.viewer-nav,.viewer-tools>button){height:var(--control-compact);min-height:var(--control-compact)}
+.viewer-bar .viewer-model .app-segments button{min-height:28px;height:28px}
+.viewer-bar .viewer-model select{padding:0 26px 0 10px;background-position:right 7px center}
+.viewer-bar .viewer-nav button{height:calc(var(--control-compact) - 2px);min-height:0}
+.viewer-bar #viewerPage{min-width:42px}
+.viewer-bar :is(#viewerPlay,#viewerClose){height:var(--control-compact);min-height:var(--control-compact);border-radius:10px}
+#viewerPerform{background:var(--fill);color:var(--ink);font-size:13px}
+#viewerPerform:hover{background:var(--fill-2)}
+.viewer-disp>button.on,.viewer-disp>button[aria-expanded=true]{background:var(--accent-soft);color:var(--accent-ink)}
+.perform-exit{top:max(8px,env(safe-area-inset-top));opacity:.8;background:var(--dark);color:#fff}
+.perform-exit:hover,.perform-exit:active,.perform-exit:focus-visible{opacity:1;background:var(--dark-2)}
+.viewer.perform .viewer-body{padding-top:calc(max(8px,env(safe-area-inset-top)) + 48px)}
+.perform-page{top:calc(max(8px,env(safe-area-inset-top)) + 10px);right:60px;bottom:auto}
+.viewer.perform .perform-page:empty{display:none}
+
+.library-more{margin:0;padding:0;background:none;box-shadow:none}
+.library-more>summary{min-height:38px;padding:0 var(--control-padding);border-radius:10px;cursor:pointer}
+.library-more .pop-menu{min-width:0;width:max-content}
+.library-more .pop-menu button{width:100%;box-shadow:none;text-align:start}
+.library-more[open]>summary,.library-more .pop-menu button:hover{background:var(--fill-2)}
+.library-actions :is(#libImport,#pdfScan){margin:0}
+#pdfPanel:has(#pdfImportTab[aria-pressed=true]) #libImport{display:none}
+.practice-options{margin:0;padding:0;box-shadow:none;background:none}
+.practice-options>summary{min-height:36px;width:fit-content;gap:12px;padding:0 var(--control-padding);background:var(--fill);border-radius:10px;font-size:13px}
+.practice-options[open]>summary{margin-bottom:8px}
+.practice-options .practice-fields{margin-bottom:8px}
+
+@media(max-width:599px){
+ .ws-actions>button,.ws-actions .menu-wrap>button{padding-inline:10px}
+ .library-actions{flex-wrap:wrap;overflow:visible}
+ .library-head .app-segments{flex-basis:auto}
+ .practice-settings .fields.practice-quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--control-gap);margin:0 0 6px;padding:0;overflow:visible}
+ .practice-quick .field{gap:0;padding-left:7px}
+ .practice-settings .practice-quick select{min-width:0;width:100%;height:100%;padding-right:22px;background-position:right 5px center;font-size:13px;text-overflow:ellipsis}
+ .practice-options .practice-fields{flex-wrap:wrap!important;margin-inline:0;padding-inline:0}
+ .practice-actions{gap:var(--control-gap)}
+ .theme-swatches{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;justify-items:center;padding:12px 14px}
+ .theme-swatch{width:min(38px,100%);height:auto;min-height:0;aspect-ratio:1}
+ .pdf-field{gap:8px}
+ .pdf-field select{min-width:0;max-width:60%}
+ .pdf-field .app-segments button{padding-inline:8px}
+}
+
+@media(any-pointer:coarse){
+ :root{--control-hit:44px}
+ #scorePanel :is(.ws-actions>button,.ws-actions .menu-wrap>button,.out-bar .out-pill,#playSettings,#fullView),
+ #pdfPanel :is(.library-actions>button,.library-more summary,.library-more button,.library-head .app-segments button,.archive-filters .toolbar button),
+ #practicePanel :is(.practice-actions button,.practice-quick select,.practice-options select,.practice-options summary),
+ #settingsPanel :is(.settings-row button,.settings-row select),
+ .viewer-bar :is(.viewer-tools>button,.viewer-model select,.viewer-disp>button,.viewer-nav button,.viewer-layout-controls .chip),
+ .perform-exit{
+  min-height:var(--control-hit);min-width:var(--control-hit);
+ }
+ #scorePanel :is(#openImport,.pane-switch button,.notation-seg button){min-width:var(--control-hit);min-height:var(--control-hit)}
+ #pdfPanel .archive-filter-grid select{min-height:var(--control-hit)}
+ .viewer-bar :is(.viewer-model .app-segments,.viewer-model select,.viewer-nav,.viewer-tools>button,#viewerPlay,#viewerClose){height:var(--control-hit);min-height:var(--control-hit)}
+ .viewer-bar :is(#viewerPlay,#viewerClose){width:var(--control-hit);min-width:var(--control-hit)}
+ .viewer-bar :is(.viewer-model .app-segments,.viewer-nav){padding-block:0}
+ .viewer-bar :is(.viewer-model .app-segments button,.viewer-nav button){height:var(--control-hit);min-width:var(--control-hit)}
+ .viewer-bar .viewer-nav{border-block:0}
+ .perform-exit{width:var(--control-hit);height:var(--control-hit)}
+ .sheet :is(.sheet-head,.dialog-actions,.image-pdf-edit-actions)>button{min-height:var(--control-hit);min-width:var(--control-hit)}
+}
+/* Modified by AI on 2026-11-30 15:10:14 */

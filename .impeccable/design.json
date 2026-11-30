@@ -1,0 +1,189 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-30T06:48:30.670Z",
+  "title": "笛调之间设计系统",
+  "extensions": {
+    "colorMeta": {
+      "accent": {
+        "role": "primary",
+        "tonalRamp": [
+          "#0e0d29",
+          "#1e1b57",
+          "#312b8e",
+          "#443cc5",
+          "#6860e9",
+          "#8e89ee",
+          "#bcb9f5",
+          "#eae9fc"
+        ]
+      },
+      "canvas": {
+        "role": "neutral",
+        "tonalRamp": [
+          "#2c2c2d",
+          "#5d5e5f",
+          "#99999a",
+          "#d4d4d6",
+          "#f7f8fa",
+          "#f9fafb",
+          "#fcfcfd",
+          "#fefefe"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "tonalRamp": [
+          "#2e2e2e",
+          "#616161",
+          "#9e9e9e",
+          "#dbdbdb",
+          "#ffffff",
+          "#ffffff",
+          "#ffffff",
+          "#ffffff"
+        ]
+      },
+      "control": {
+        "role": "neutral",
+        "tonalRamp": [
+          "#2c2c2c",
+          "#5c5c5d",
+          "#969799",
+          "#d0d1d4",
+          "#f4f5f7",
+          "#f7f7f9",
+          "#fafafc",
+          "#fdfefe"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "tonalRamp": [
+          "#030304",
+          "#060608",
+          "#090b0d",
+          "#0d0f12",
+          "#313236",
+          "#656769",
+          "#a4a5a6",
+          "#e2e2e3"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "tonalRamp": [
+          "#101114",
+          "#23252a",
+          "#383c44",
+          "#4e535f",
+          "#727782",
+          "#969aa2",
+          "#c1c3c8",
+          "#ebecee"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "tonalRamp": [
+          "#2a2a2b",
+          "#58595a",
+          "#8f9094",
+          "#c7c8cd",
+          "#eaecf0",
+          "#f0f1f4",
+          "#f6f7f9",
+          "#fcfcfd"
+        ]
+      }
+    },
+    "shadows": [
+      {
+        "name": "paper-preview",
+        "value": "0 4px 14px #11182726",
+        "purpose": "标出 PDF 白纸边缘。"
+      },
+      {
+        "name": "dialog",
+        "value": "0 24px 60px #0000004d",
+        "purpose": "聚焦当前弹窗。"
+      }
+    ],
+    "motion": [
+      {
+        "name": "button-state",
+        "value": "120ms",
+        "purpose": "按钮背景和状态变化。"
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "tablet-rail",
+        "value": "600px"
+      },
+      {
+        "name": "pdf-editor-columns",
+        "value": "721px"
+      },
+      {
+        "name": "desktop-rail",
+        "value": "900px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "主操作",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "每个操作区突出一个主动作，靠强调色表达优先级。",
+      "html": "<button class=\"ds-primary\">导出 PDF</button>",
+      "css": ".ds-primary{border:0;border-radius:10px;min-height:40px;padding:6px 12px;font:600 15px/1.3 system-ui,sans-serif;cursor:pointer;background:var(--accent,#4F46E5);color:var(--on-accent,#fff)}.ds-primary:hover{background:var(--accent-hover,#453dca)}.ds-primary:disabled{opacity:.45}.ds-primary:focus-visible{outline:2px solid var(--accent,#4F46E5);outline-offset:2px}"
+    },
+    {
+      "name": "辅助操作",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "辅助动作随标签收缩，并与同组控件等高。触屏布局单独核对实际点击范围。",
+      "html": "<button class=\"ds-secondary\">编辑图片</button>",
+      "css": ".ds-secondary{border:0;border-radius:10px;min-height:40px;padding:6px 12px;font:600 15px/1.3 system-ui,sans-serif;cursor:pointer;background:var(--fill,#F2F3F6);color:var(--ink,#0F1115)}.ds-secondary:hover{background:var(--fill-2,#ECEEF2)}.ds-secondary:disabled{opacity:.45}.ds-secondary:focus-visible{outline:2px solid var(--accent,#4F46E5);outline-offset:2px}"
+    },
+    {
+      "name": "紧凑输入",
+      "kind": "input",
+      "refersTo": "toolbar-control",
+      "description": "在工具栏内与按钮对齐。",
+      "html": "<input class=\"ds-input\" aria-label=\"水印文字\" placeholder=\"输入水印文字\">",
+      "css": ".ds-input{border:0;border-radius:10px;min-height:36px;padding:0 12px;background:var(--fill,#F2F3F6);color:var(--ink,#0F1115);font:16px system-ui,sans-serif}.ds-input:focus-visible{outline:2px solid var(--accent,#4F46E5);outline-offset:2px}"
+    },
+    {
+      "name": "分段选择",
+      "kind": "chip",
+      "description": "切换少量互斥状态，保持各分段高度和选中反馈一致。",
+      "html": "<div class=\"ds-segments\" role=\"group\" aria-label=\"水印方式\"><button aria-pressed=\"true\">单个</button><button aria-pressed=\"false\">平铺</button></div>",
+      "css": ".ds-segments{display:inline-flex;padding:2px;gap:2px;border-radius:10px;background:var(--fill-2,#ECEEF2)}.ds-segments button{min-height:32px;padding:0 8px;border:0;border-radius:8px;background:none;color:var(--muted,#5B616E);font:500 13px system-ui,sans-serif;cursor:pointer}.ds-segments button:hover,.ds-segments button[aria-pressed=true]{background:var(--accent-soft,#EDECFD);color:var(--accent-ink,#463DB7)}.ds-segments button:focus-visible{outline:2px solid var(--accent,#4F46E5);outline-offset:2px}"
+    },
+    {
+      "name": "侧栏入口",
+      "kind": "nav",
+      "description": "当前工具使用浅主题底色标记。",
+      "html": "<button class=\"ds-nav\" aria-current=\"page\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M5 3h10l4 4v14H5zM14 3v5h5M8 17l3-4 2 2 2-3 2 5z\"/></svg>图片转 PDF</button>",
+      "css": ".ds-nav{display:flex;align-items:center;gap:10px;border:0;border-radius:10px;min-height:42px;padding:0 10px;color:var(--ink,#0F1115);background:var(--accent-soft,#EDECFD);font:600 15px system-ui,sans-serif;cursor:pointer}.ds-nav:hover{background:var(--accent-soft-2,#D9D7FA)}.ds-nav svg{width:20px;height:20px;fill:none;stroke:var(--accent,#4F46E5);stroke-width:1.7}.ds-nav:focus-visible{outline:2px solid var(--accent,#4F46E5);outline-offset:2px}"
+    },
+    {
+      "name": "工作区面板",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "面板和背景用底色和边界区分。",
+      "html": "<section class=\"ds-panel\"><strong>页面</strong> <span>2 页</span></section>",
+      "css": ".ds-panel{padding:12px;border:1px solid var(--line,#E7E9EE);border-radius:16px;background:var(--paper,#fff);color:var(--ink,#0F1115);font:14px system-ui,sans-serif}.ds-panel span{color:var(--muted,#5B616E);margin-inline-start:6px}"
+    }
+  ],
+  "narrative": {
+    "overview": "谱面是工作区的中心。笛调之间用中性底色、清楚的分隔线和单一主题色区分纸张、工具和状态。Apple HIG 为操作层级、触控和窗口布局提供参考。这套规范适用于项目共用的 Web 界面。",
+    "dos": [
+      "复用 `web/modern.css` 的控件变量。同组间距默认 6 px，按钮水平内边距默认 12 px。",
+      "验收手机触控、平板横竖屏和桌面窗口缩放。检查热区是否重叠，键盘焦点是否可见，深浅模式下的选中状态是否清楚。",
+      "修改共享控件后走一遍转谱、谱库、练习、设置和图片转 PDF。宽屏检查画布是否填满剩余区域，演奏模式检查谱面遮挡。"
+    ]
+  }
+}

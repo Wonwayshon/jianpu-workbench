@@ -240,7 +240,8 @@ function showBeat(index,count,signature){
 }
 function setPlaying(on){
  $('playScore').textContent=on?'■ 停止':'▶ 试听';$('playScore').classList.toggle('playing',on);
- $('viewerPlay').textContent=on?'■':'▶';$('floatStop').textContent=on?'■':'▶';$('floatStop').classList.toggle('playing',on);if(on)floatAvailable=true;syncFloatPlayer();
+ $('viewerPlay').textContent=on?'■':'▶';$('viewerPlay').setAttribute('aria-label',on?'停止播放':'播放乐谱');
+ $('floatStop').textContent=on?'■':'▶';$('floatStop').classList.toggle('playing',on);if(on)floatAvailable=true;syncFloatPlayer();
  $('floatInfo').innerHTML=`<b>♩=${settings.tempo}</b> <small>${ScorePlayer.tempoName(settings.tempo)}</small>`;
  if(!on){for(const id of ['beatDots','floatBeats'])$(id).replaceChildren();clearStaffCursor()}
 }
@@ -807,7 +808,7 @@ async function showPage(i){
   if(isStaff(vView))await Staff.render(sheet,vLines(),{keyLabel:staffKey(vView),partNames:scoreParts(),...scoreDisplayOptions(vLines(),vView),width:body.clientWidth-24});
   else{sheet.className='jp-score viewer-sheet';sheet.style.fontSize='30px';Jianpu.render(sheet,vLines(),erhuOpts(vLines(),vView))}
   if(renderId!==viewerRenderId)return;
-  $('viewerPage').textContent='';$('viewerPrev').disabled=$('viewerNext').disabled=true;return;
+  $('viewerPage').textContent=$('performPage').textContent='';$('viewerPrev').disabled=$('viewerNext').disabled=true;return;
  }
  for(let k=0;k<step&&startIndex+k<pages.length;k++){if(renderId!==viewerRenderId)return;const page=document.createElement('div');page.className='viewer-page';page.setAttribute('aria-label',`第 ${startIndex+k+1} 页`);body.append(page);await drawPage(page,pages[startIndex+k],startIndex+k===pages.length-1);if(renderId!==viewerRenderId)return}
  const last=Math.min(vPages.length,vIndex+step);$('viewerPage').textContent=`${vIndex+1}${last>vIndex+1?'–'+last:''} / ${vPages.length}`;$('performPage').textContent=$('viewerPage').textContent;
@@ -855,7 +856,8 @@ let perform=false;
 function setPerform(on){
  perform=on;syncFloatPlayer();$('startHere').hidden=true;$('scoreViewer').classList.toggle('perform',on);$('performExit').hidden=!on;
  Platform.setImmersive(on).catch(()=>{})
- setTimeout(()=>rebuild(vIndex),on?320:320);
+ $(on?'performExit':'viewerPerform').focus({preventScroll:true});
+ setTimeout(()=>rebuild(vIndex),320);
 }
 $('viewerPerform').onclick=()=>setPerform(true);$('performExit').onclick=e=>{e.stopPropagation();setPerform(false)};
 $('viewerBody').addEventListener('click',e=>{
@@ -879,7 +881,21 @@ $('viewerTrans').onclick=()=>setViewerView('trans');$('viewerFlute').onclick=()=
 $('viewerLayout').onchange=()=>{vLayoutPref=$('viewerLayout').value;try{localStorage.setItem('flute.viewerLayout.v2',vLayoutPref)}catch{}applyLayout();rebuild(vIndex)};
 $('viewerPrev').onclick=()=>{followHold=ScorePlayer.isPlaying();showPage(vIndex-(vLayout==='two'?2:1))};$('viewerNext').onclick=()=>{followHold=ScorePlayer.isPlaying();showPage(vIndex+(vLayout==='two'?2:1))};
 $('viewerReflow').checked=vReflow;$('viewerReflow').onchange=()=>{vReflow=$('viewerReflow').checked;try{localStorage.setItem('flute.viewerReflow',vReflow?'1':'0')}catch{}rebuild(0)};
-document.addEventListener('keydown',e=>{if(!viewerOpen)return;if(e.key==='Escape')closeViewer();if(vEdit&&e.target.closest?.('input,textarea,select'))return;if(vEdit&&e.key!==' ')return;if(e.key==='ArrowRight'||e.key==='PageDown')$('viewerNext').click();if(e.key==='ArrowLeft'||e.key==='PageUp')$('viewerPrev').click();if(e.key===' '){e.preventDefault();toggle()}});
+document.addEventListener('keydown',e=>{
+ if(!viewerOpen||e.defaultPrevented||document.querySelector('dialog[open]'))return;
+ const display=$('viewerDispBtn');
+ if(e.key==='Escape'){
+  if(display?.getAttribute('aria-expanded')==='true'){display.click();display.focus();}
+  else if(perform)setPerform(false);
+  else closeViewer();
+  return;
+ }
+ if(e.target.closest?.('input,textarea,select,button,summary,[contenteditable=true]'))return;
+ if(vEdit&&e.key!==' ')return;
+ if(e.key==='ArrowRight'||e.key==='PageDown')$('viewerNext').click();
+ if(e.key==='ArrowLeft'||e.key==='PageUp')$('viewerPrev').click();
+ if(e.key===' '){e.preventDefault();toggle()}
+});
 let swipe=null;$('viewerBody').addEventListener('touchstart',e=>{swipe=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null},{passive:true});
 $('viewerBody').addEventListener('touchend',e=>{if(!swipe||vLayout==='width'||vEdit)return;const t=e.changedTouches[0],dx=t.clientX-swipe.x,dy=t.clientY-swipe.y;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)(dx<0?$('viewerNext'):$('viewerPrev')).click();swipe=null});
 // In edit mode only a width change re-lays out (the on-screen keyboard changes the height while typing).
@@ -889,4 +905,4 @@ window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open
 
 setView(view);syncTempoLabel();if(lastConverted)window.onScoreConverted();
 })();
-// Modified by AI on 2026-10-27 14:03:07
+// Modified by AI on 2026-11-30 15:02:50

@@ -38,7 +38,7 @@ function paintWatermark() {
  if (!visible || !paper.clientWidth || !paper.clientHeight) {
   markPosition = null; markHandle.hidden = true; return;
  }
- const density = Math.min(window.devicePixelRatio || 1, 2);
+ const density = Math.min(window.devicePixelRatio || 1, 2, 2048 / Math.max(paper.clientWidth, paper.clientHeight));
  const width = Math.round(paper.clientWidth * density), height = Math.round(paper.clientHeight * density);
  if (markCanvas.width !== width) markCanvas.width = width;
  if (markCanvas.height !== height) markCanvas.height = height;
@@ -161,7 +161,7 @@ function paintPaperSize() {
  const scroll = $('Scroll'), paper = $('Paper');
  if (!scroll.clientHeight || !scroll.clientWidth) return;
  const width = scroll.clientWidth - 36, height = scroll.clientHeight - 36;
- const baseline = Math.min(width, height * current.width / current.height, 780);
+ const baseline = Math.min(width, height * current.width / current.height);
  paper.style.width = `${Math.round(baseline * zoom)}px`;
  paper.style.aspectRatio = `${current.width} / ${current.height}`;
  $('ZoomValue').textContent = `${Math.round(zoom * 100)}%`;
@@ -559,4 +559,4 @@ new ResizeObserver(paintPaperSize).observe($('Scroll'));
 syncWatermarkControls();
 paint();
 })();
-// Modified by AI on 2026-11-30 10:43:55
+// Modified by AI on 2026-11-30 14:24:15

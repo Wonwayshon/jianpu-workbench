@@ -81,9 +81,10 @@ console.log('PASS: 3/4 → 4/4 changes audible grid and light counts; no duplica
 class El{
  constructor(){this.children=[];this.hidden=false;this.value='';this.attrs={};this.classList={toggle(){},remove(){},add(){}}}
  append(...x){this.children.push(...x)} replaceChildren(...x){this.children=x} add(x){this.append(x)} setAttribute(k,v){this.attrs[k]=v}
+ focus(){focused=this}
 }
 const elements=new Map(),$=id=>{if(!elements.has(id))elements.set(id,new El());return elements.get(id)};
-let stops=0,live=[],saved=0,played;
+let stops=0,live=[],saved=0,played,focused;
 const u=vm.createContext({console,$,document:{createElement:()=>new El()},Option:function(text,value){return {text,value}},settings:{},scoreParts:()=>p.parts,ScorePlayer:{TIMBRE_LIST:[['flute','长笛']],setPartMute:(id,m)=>live.push([id,m]),isPlaying:()=>true,playReady:src=>(played=src,true)},save:()=>saved++,restartIfPlaying:()=>stops++,syncTimingWarning(){},syncTempoLabel(){},partSel:'all',perform:false,floatAvailable:false,floatDismissed:false,window:{},Platform:{setImmersive:()=>Promise.resolve()},setTimeout(){},rebuild(){},vIndex:0,clearStaffCursor(){},clearViewerHighlight(){},showBeat(){}});
 const view=read('score-view.js');
 vm.runInContext(view.slice(view.indexOf('function applyPartMutes('),view.indexOf("for(const [id,label] of ScorePlayer.TIMBRE_LIST)$('timbreSelect')")),u);
@@ -96,9 +97,9 @@ vm.runInContext(view.slice(view.indexOf('function syncFloatPlayer()'),view.index
 vm.runInContext(view.slice(view.indexOf('function setPlaying('),view.indexOf('async function startPlayback(')),u);
 u.ScorePlayer.tempoName=()=>'';
 vm.runInContext(view.slice(view.indexOf('function setPerform('),view.indexOf("$('viewerPerform').onclick")),u);
-u.setPlaying(true);assert.equal($('floatPlayer').hidden,false);u.setPerform(true);assert.equal($('floatPlayer').hidden,true);
+u.setPlaying(true);assert.equal($('floatPlayer').hidden,false);u.setPerform(true);assert.equal($('floatPlayer').hidden,true);assert.equal(focused,$('performExit'));
 u.setPlaying(true);assert.equal($('floatPlayer').hidden,true);u.setPlaying(false);assert.equal($('floatPlayer').hidden,true);
-u.setPerform(false);assert.equal($('floatPlayer').hidden,false);u.floatDismissed=true;u.setPerform(true);u.setPerform(false);assert.equal($('floatPlayer').hidden,true);
+u.setPerform(false);assert.equal($('floatPlayer').hidden,false);assert.equal(focused,$('viewerPerform'));u.floatDismissed=true;u.setPerform(true);u.setPerform(false);assert.equal($('floatPlayer').hidden,true);
 $('scoreViewer').classList.contains=x=>x==='editing';u.floatDismissed=false;u.setPlaying(true);assert.equal($('floatPlayer').hidden,true,'editor toolbar replaces floating controls');$('scoreViewer').classList.contains=()=>false;u.setPlaying(true);assert.equal($('floatPlayer').hidden,false);
 const all=[{part:'笛'},{part:'琴'}];u.lastConverted={notes:[60],lines:all};u.transAllLines=[{part:'笛',trans:true},{part:'琴',trans:true}];u.viewerOpen=false;u.view='source';u.F=lines=>lines.filter(l=>l.part==='笛');
 vm.runInContext(view.slice(view.indexOf('async function startPlayback('),view.indexOf('const toggle=')),u);
@@ -133,4 +134,4 @@ assert.equal(hits.filter(h=>!h.node.buffer?.m).length,1,'no old percussion or cl
 const count=hits.length;raf();raf();assert.equal(hits.length,count,'visual frames never schedule sound');
 P.stop();assert.equal(timerActive,false);audioPump();assert.equal(hits.length,count,'stopped timer callback cannot revive audio');
 console.log('PASS: audio and metronome run with animation suspended; missed notes/clicks are not replayed in a burst; stop releases the audio timer.');
-// Modified by AI on 2026-10-27 14:05:59
+// Modified by AI on 2026-11-30 15:00:50

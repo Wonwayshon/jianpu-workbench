@@ -92,7 +92,7 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 </section>
 <section id="scorePanel" role="tabpanel" aria-labelledby="scoreTab" hidden>
 <header class="page-head ws-head no-print"><div class="ws-title"><h1>转谱</h1><p class="ws-context"><span id="scorePieceTitle" class="ws-piece">编辑文字，预览、试听与转调</span><span id="scoreArchiveSource" class="subtle" role="status"></span></p></div>
-<div class="ws-actions"><button type="button" id="openImport"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3M12 4v12m-5-5 5 5 5-5"/></svg>导入 / 识别</button>
+<div class="ws-actions"><button type="button" id="openImport" aria-label="导入或识别乐谱" title="导入或识别乐谱"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3M12 4v12m-5-5 5 5 5-5"/></svg>导入 / 识别</button>
 <div class="menu-wrap"><button type="button" id="exportBtn" aria-haspopup="true" aria-expanded="false">导出<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div id="exportMenu" class="pop-menu export-menu" hidden><button id="copyScore">复制数字谱</button><button id="downloadScore">下载文本</button><button id="printScore">另存为 PDF</button><details class="export-text"><summary>展开数字谱与音名文本</summary><p class="subtle" id="conversionCaption"></p><p id="letterOutput" class="monospace"></p></details></div></div>
 <button id="archiveScoreAs" hidden>另存为新存档</button><button id="archiveDetach" hidden>取消存档关联</button><button id="archiveScore" class="primary">存入谱库</button></div>
 <span id="copyStatus" class="status" role="status"></span></header>
@@ -142,7 +142,7 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 </section>
 <section id="practicePanel" role="tabpanel" aria-labelledby="practiceTab" hidden>
 <header class="page-head practice-top"><div><h1>识谱练习</h1><p class="intro" title="按乐器音域出五线谱片段：调性旋律、练习曲型音型、名曲片段或随机音。答错会说明原因（调号、临时记号、同小节延续、还原记号）。">从高亮的音开始，逐个弹出它的音名，八度也要对。</p></div><div class="practice-stats"><p id="practiceSession"></p><p id="practiceTotal" class="subtle"></p><p id="practiceWeak" class="subtle"></p><button id="practiceReset" class="small-btn">清空成绩</button></div></header>
-<div class="practice-layout"><div class="practice-settings"><h2>出题设置</h2><div class="fields practice-fields"><div class="field"><label for="pr_source">出题方式</label><select id="pr_source"><option value="tonal">调性旋律</option><option value="etude">练习曲型（音阶 / 琶音 / 三度）</option><option value="tunes">名曲片段</option><option value="random">随机音</option><option value="library">我的谱库（原调原节奏）</option></select></div><div class="field"><label for="pr_range">乐器 / 音域</label><select id="pr_range"></select></div><div class="field"><label for="pr_clef">谱号</label><select id="pr_clef"><option value="treble">高音谱号</option><option value="bass">低音谱号</option><option value="mixed">高低音谱号混合</option></select></div><div class="field"><label for="pr_keys">调号</label><select id="pr_keys"><option value="0">只有 C 大调</option><option value="2">最多 2 个升降号</option><option value="4">最多 4 个升降号</option><option value="7">全部调号</option></select></div><div class="field"><label for="pr_acc">临时记号</label><select id="pr_acc"><option value="none">不出现</option><option value="some">偶尔出现（含还原记号）</option></select></div><div class="field"><label for="pr_rhythm">节奏</label><select id="pr_rhythm"><option value="quarter">全是四分音符</option><option value="mixed">四分、八分、二分混合</option></select></div><div class="field"><label for="pr_length">每段长度</label><select id="pr_length"><option value="8">约 8 个音</option><option value="12">约 12 个音</option><option value="16">约 16 个音</option><option value="24">约 24 个音</option></select></div><div class="field"><label for="pr_rounds">每轮段数</label><select id="pr_rounds"><option value="1">1 段</option><option value="3">3 段</option><option value="5">5 段</option><option value="10">10 段</option><option value="20">20 段</option><option value="0">不限</option></select></div><div class="field"><label for="pr_answer">回答</label><select id="pr_answer"><option value="letter">音名 C D E…</option><option value="fixed">音名谱数字（C=1）</option><option value="movable">首调唱名（1=主音）</option></select></div></div><p id="pr_clefNote" class="subtle"></p><label class="check-row"><input type="checkbox" id="pr_sound">按键时发出所按的音</label></div><div class="card practice-main"><div class="practice-head"><strong id="practiceKey"></strong><span id="practiceProgress" class="subtle"></span></div><div id="practiceStaff" class="practice-staff"></div><p id="practiceFeedback" class="practice-feedback" role="status"></p><div id="practicePadBox"><p id="practiceKeyboardHint" class="subtle piano-hint"></p><div id="practicePad" class="practice-pad"></div><div id="practiceCompact" class="compact-pad"></div></div><div class="practice-actions"><button id="practicePlay">▶ 听这一段</button><select id="practiceTempo" aria-label="速度" data-chips="seg"><option value="60">♩=60</option><option value="80" selected>♩=80</option><option value="100">♩=100</option><option value="120">♩=120</option></select><button id="practiceNext">下一段 →</button></div></div></div>
+<div class="practice-layout"><div class="practice-settings"><h2>出题设置</h2><div class="fields practice-fields practice-quick"><div class="field"><label for="pr_source">出题方式</label><select id="pr_source"><option value="tonal">调性旋律</option><option value="etude">练习曲型（音阶 / 琶音 / 三度）</option><option value="tunes">名曲片段</option><option value="random">随机音</option><option value="library">我的谱库（原调原节奏）</option></select></div><div class="field"><label for="pr_range">乐器 / 音域</label><select id="pr_range"></select></div></div><details class="practice-options"><summary>出题选项</summary><div class="fields practice-fields"><div class="field"><label for="pr_clef">谱号</label><select id="pr_clef"><option value="treble">高音谱号</option><option value="bass">低音谱号</option><option value="mixed">高低音谱号混合</option></select></div><div class="field"><label for="pr_keys">调号</label><select id="pr_keys"><option value="0">只有 C 大调</option><option value="2">最多 2 个升降号</option><option value="4">最多 4 个升降号</option><option value="7">全部调号</option></select></div><div class="field"><label for="pr_acc">临时记号</label><select id="pr_acc"><option value="none">不出现</option><option value="some">偶尔出现（含还原记号）</option></select></div><div class="field"><label for="pr_rhythm">节奏</label><select id="pr_rhythm"><option value="quarter">全是四分音符</option><option value="mixed">四分、八分、二分混合</option></select></div><div class="field"><label for="pr_length">每段长度</label><select id="pr_length"><option value="8">约 8 个音</option><option value="12">约 12 个音</option><option value="16">约 16 个音</option><option value="24">约 24 个音</option></select></div><div class="field"><label for="pr_rounds">每轮段数</label><select id="pr_rounds"><option value="1">1 段</option><option value="3">3 段</option><option value="5">5 段</option><option value="10">10 段</option><option value="20">20 段</option><option value="0">不限</option></select></div><div class="field"><label for="pr_answer">回答</label><select id="pr_answer"><option value="letter">音名 C D E…</option><option value="fixed">音名谱数字（C=1）</option><option value="movable">首调唱名（1=主音）</option></select></div></div><p id="pr_clefNote" class="subtle"></p><label class="check-row"><input type="checkbox" id="pr_sound">按键时发出所按的音</label></details></div><div class="card practice-main"><div class="practice-head"><strong id="practiceKey"></strong><span id="practiceProgress" class="subtle"></span></div><div id="practiceStaff" class="practice-staff"></div><p id="practiceFeedback" class="practice-feedback" role="status"></p><div id="practicePadBox"><p id="practiceKeyboardHint" class="subtle piano-hint"></p><div id="practicePad" class="practice-pad"></div><div id="practiceCompact" class="compact-pad"></div></div><div class="practice-actions"><button id="practicePlay">▶ 听这一段</button><select id="practiceTempo" aria-label="速度" data-chips="seg"><option value="60">♩=60</option><option value="80" selected>♩=80</option><option value="100">♩=100</option><option value="120">♩=120</option></select><button id="practiceNext">下一段 →</button></div></div></div>
 </section>
 <section id="fingeringPanel" role="tabpanel" aria-labelledby="fingeringTab" hidden>
 <div class="app-segments finger-instruments" role="group" aria-label="指法表"><button id="diziChartTab" aria-pressed="false">竹笛</button><button id="shinoChartTab" aria-pressed="true">篠笛</button><button id="fluteChartTab" aria-pressed="false">长笛 · B 尾</button><button id="whistleChartTab" aria-pressed="false">哨笛</button></div>
@@ -190,11 +190,6 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 </section></aside></div></section>
 <section id="erhuPanel" role="tabpanel" aria-labelledby="erhuTab" hidden>
 <h1>二胡定弦</h1><p class="intro">标准 D–A 定弦。换调时空弦音不变，变的是简谱里的叫法。</p>
-<details id="erhuOverlay" class="card erhu-overlay" hidden>
-<summary>弦法悬浮窗</summary>
-<fieldset><legend>选择要显示的调</legend><div id="erhuOverlayKeys" class="erhu-overlay-keys"></div></fieldset>
-<div class="toolbar"><button id="erhuOverlayStart" class="primary" type="button">显示悬浮窗</button><span id="erhuOverlayStatus" class="subtle" role="status"></span></div>
-</details>
 <div class="erhu-tuning"><div class="erhu-current"><small>当前</small><strong id="erhuCurKey">1 = D</strong><b id="erhuCurStr">15弦</b><span id="erhuCurNote">空弦仍是 D4、A4，不用拧弦轴</span></div><button type="button" id="erhuInnerTone" class="erhu-tone"><small>内弦 · 点击发音</small><strong id="erhuInnerDeg">1</strong><span id="erhuInnerHz">D4 · 293.66 Hz</span></button><button type="button" id="erhuOuterTone" class="erhu-tone"><small>外弦 · 点击发音</small><strong id="erhuOuterDeg">5</strong><span id="erhuOuterHz">A4 · 440 Hz</span></button></div><p class="subtle" id="erhuToneHint">下方选一个调，上面显示该调的空弦音级；点方块发出标准音（跟随调音器的 A4 设置），再点一下停止。</p>
 <div class="erhu-board"><div class="card erhu-keys"><div class="erhu-keys-head"><h2>常用</h2><span class="subtle">点选切换上方读数</span></div><div id="erhuCommon" class="erhu-cards"></div><h2>其他调（含升降号）</h2><div id="erhuOther" class="erhu-cards erhu-other"></div>
 <p class="subtle">数字下方的点表示低八度；“15弦”等简称通常省略高低音点。这里统一以各调第 4 组主音为中音 1（如 G4），具体谱子的八度标法可能不同。</p>
@@ -202,6 +197,18 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 <details id="erhuAll"><summary>完整十二调对照表（含升降号）</summary><div class="table-wrap"><table><thead><tr><th scope="col">乐曲调号</th><th scope="col">内弦 D4</th><th scope="col">外弦 A4</th><th scope="col">弦法简称</th></tr></thead><tbody id="erhuTable"></tbody></table></div><p class="subtle">按各调的音级关系计算。F♯ 与 G♭ 调音高相同，但音级写法不同，因此分别列出。其他含升降号的行是空弦音级描述，不代表额外调弦方案。</p></details>
 
 <p class="smallprint">定弦音高参考：<a href="https://toneandtempo.cc/tuner/erhu" target="_blank" rel="noopener">二胡标准 D4–A4 定弦</a>。各调音级由上述空弦音与调号推算。</p>
+<section id="erhuOverlay" class="card erhu-overlay" aria-labelledby="erhuOverlayTitle" hidden>
+<div class="erhu-overlay-info"><h2 id="erhuOverlayTitle">弦法悬浮窗</h2><p id="erhuOverlaySummary" class="subtle" role="status"></p></div>
+<div class="erhu-overlay-actions"><button id="erhuOverlayEdit" type="button" aria-haspopup="dialog">选调</button><button id="erhuOverlayStart" class="primary" type="button">打开悬浮窗</button></div>
+<p id="erhuOverlayStatus" class="subtle" role="status"></p>
+</section>
+<dialog id="erhuOverlayDialog" class="sheet erhu-overlay-dialog" aria-labelledby="erhuOverlayDialogTitle">
+<form method="dialog">
+<div class="sheet-head"><h2 id="erhuOverlayDialogTitle">悬浮窗显示的调</h2></div>
+<div id="erhuOverlayKeys" class="erhu-overlay-keys" role="group" aria-label="调号"></div>
+<div class="dialog-actions"><span id="erhuOverlayCount" class="subtle" role="status"></span><button id="erhuOverlayCancel" type="button">取消</button><button id="erhuOverlayApply" class="primary" type="submit">保存选调</button></div>
+</form>
+</dialog>
 </section>
 <section id="imagePdfPanel" role="tabpanel" aria-labelledby="imagePdfTab" hidden>
 <header class="page-head image-pdf-head">
@@ -286,7 +293,7 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 </dialog>
 </section>
 <section id="pdfPanel" role="tabpanel" aria-labelledby="pdfTab" hidden>
-<header class="page-head library-head"><h1>谱库</h1><div class="app-segments" aria-label="谱库视图"><button id="pdfLibraryTab" aria-pressed="false">我的存档</button><button id="pdfImportTab" aria-pressed="true">导入识别</button></div><span class="grow"></span><div class="library-actions"><button id="libDav" type="button"><span class="dav-dot" aria-hidden="true"></span><span id="libDavLabel">WebDAV 未设置</span></button><button id="libBackup" type="button">备份 / 恢复</button><button id="pdfScan" type="button">扫码导入</button><button id="libImport" type="button" class="primary">导入文件</button></div></header>
+<header class="page-head library-head"><h1>谱库</h1><div class="app-segments" aria-label="谱库视图"><button id="pdfLibraryTab" aria-pressed="false">我的存档</button><button id="pdfImportTab" aria-pressed="true">导入识别</button></div><span class="grow"></span><div class="library-actions"><details class="menu-wrap library-more"><summary class="out-pill">管理</summary><div class="pop-menu"><button id="libDav" type="button"><span class="dav-dot" aria-hidden="true"></span><span id="libDavLabel">WebDAV 未设置</span></button><button id="libBackup" type="button">备份 / 恢复</button></div></details><button id="pdfScan" type="button">扫码导入</button><button id="libImport" type="button" class="primary">导入文件</button></div></header>
 <div class="pdf-stack"><div id="pdfImportView">
 <div class="card"><h2><span class="labelnum">01</span>导入乐谱文件</h2><label class="check import-parse"><input type="checkbox" id="pdfParse" checked>导入后识别成乐谱文本（不勾选：只把文件存进谱库，需要时再识别）</label><div class="pdf-fields"><div class="field"><div class="file-pick-wrap"><label class="file-pick" for="pdfFile"><span class="file-pick-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg></span><span class="file-pick-text"><strong id="pdfPickTitle">选择 PDF、图片或 Word</strong><small id="pdfPickHint">PDF / 图片 / Word · 最多 80 MB</small></span><input id="pdfFile" type="file" accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,.docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword"></label><button type="button" class="file-clear" id="pdfClear" aria-label="取消选择" hidden>✕</button></div></div><details class="pdf-password"><summary>文件有密码？</summary><div class="field"><label for="pdfPassword">PDF 密码（有密码才填）</label><input id="pdfPassword" type="password" autocomplete="off" placeholder="无密码可留空"></div><button id="pdfReload" disabled>重新打开</button></details></div><p class="status pdf-status" id="pdfStatus" role="status">预览与文字层提取离线可用；图片识别使用「转谱 → 导入 / 识别」里选定的乐谱类型和识别方式。</p>
 <div id="pdfControls" hidden><div class="line"></div><div class="pdf-controls"><button id="pdfPrev">上一页</button><label for="pdfPage">页码</label><input id="pdfPage" aria-label="预览页码" type="number" min="1" step="1" value="1"><button id="pdfGo">跳转预览</button><button id="pdfNext">下一页</button><span id="pdfTotal" class="subtle"></span></div><div class="pdf-preview"><canvas id="pdfCanvas" aria-label="当前 PDF 页预览"></canvas></div><p id="pdfTextHint" class="subtle"></p>
@@ -324,7 +331,7 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 <dialog id="archiveDialog" class="sheet archive-sheet"><form method="dialog"><div class="sheet-head"><h2>编辑存档</h2><button value="close" class="small-btn">取消</button></div><label for="archiveName">名称</label><input id="archiveName" type="text" maxlength="120"><label for="archiveNote">备注（可选）</label><textarea id="archiveNote" class="llm-extra" maxlength="1000" placeholder="例如：出处、调号说明、练习要点"></textarea><p id="archiveEditInfo" class="subtle"></p><div class="toolbar"><button id="archiveSave" class="primary">保存</button></div></form></dialog><dialog id="apiDialog" class="sheet api-sheet"><form method="dialog"><div class="sheet-head"><h2>视觉模型配置</h2><button value="close" class="small-btn">关闭</button></div><p class="api-intro">选择服务商，填写 API Key 后保存即可用于图片识谱。</p><div class="api-layout"><div class="api-side"><h3>我的模型</h3><div id="apiList" class="api-list" role="listbox" aria-label="已保存的配置"></div><button type="button" id="apiNew">＋ 新建配置</button></div><div class="api-form"><h3 id="apiFormTitle">新建配置</h3><label for="apiName">配置名称</label><input id="apiName" type="text" autocomplete="off" placeholder="例如：我的图片识谱模型"><div class="fields api-provider-fields"><div class="field"><label for="llmPreset">服务商预设</label><select id="llmPreset"><option value="deepseek">DeepSeek（官方）</option><option value="custom">其他 · 自行填写</option></select></div><div class="field" id="llmModelField"><label for="llmModel">模型名称</label><input id="llmModel" type="text" autocomplete="off" spellcheck="false" placeholder="必须支持图片输入"></div></div><div id="llmBaseField"><label for="llmBaseUrl">接口地址（Base URL）</label><input id="llmBaseUrl" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…/v1（会自动补上 /chat/completions）"></div><p id="llmPresetNote" class="subtle" hidden>DeepSeek Flash · 支持图片识谱。只需填写 API Key。</p><label for="llmApiKey">API Key</label><input id="llmApiKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…"><div class="toolbar"><button type="button" id="llmSave" class="primary">保存并使用</button><button type="button" id="llmTest">测试连接</button><button type="button" id="apiDelete">删除</button></div><p id="llmStatus" class="status-line" role="status"></p><p class="api-key-note subtle">Key 仅用于此服务商；保存后不会显示完整值。</p></div></div></form></dialog><dialog id="shareDialog" class="sheet share-sheet"><form method="dialog"><div class="sheet-head"><h2 id="shareTitle">分享</h2><button value="close" class="small-btn">关闭</button></div><div id="shareQr" class="share-qr"></div><p id="shareInfo" class="subtle"></p><div class="toolbar"><button id="shareSave" type="button">保存二维码图片</button><button id="shareCopy" type="button">复制分享码</button></div><p id="shareStatus" class="status-line"></p></form></dialog><dialog id="scanDialog" class="sheet share-sheet"><form method="dialog"><div class="sheet-head"><h2>扫码导入</h2><button value="close" class="small-btn">关闭</button></div><div class="scan-view"><video id="scanVideo" playsinline muted></video><span class="scan-frame" aria-hidden="true"></span></div><p id="scanStatus" class="status-line"></p><div class="toolbar"><label class="file-btn" for="scanPhoto">从图片识别</label><input id="scanPhoto" type="file" accept="image/*" hidden><button id="scanPaste" type="button">粘贴分享码</button></div></form></dialog>
 <div id="floatPlayer" class="float-player" hidden><span class="float-grip" aria-hidden="true">⋮⋮</span><button id="floatStop" aria-label="播放 / 停止">■</button><span id="floatInfo"></span><span id="floatBeats" class="beat-dots"></span><button id="floatSettings" aria-label="播放设置">⚙</button><button id="floatClose" class="float-close" aria-label="关闭悬浮播放条">✕</button></div>
 <div id="startHere" class="note-menu" role="menu" hidden><button type="button" id="startHerePlay" role="menuitem">▶ 从这里开始播放</button><button type="button" id="startHereEdit" role="menuitem">编辑</button><button type="button" id="startHereErhu" role="menuitem" hidden>编辑指法</button></div>
-<div id="scoreViewer" class="viewer" hidden><div class="viewer-bar"><div class="app-segments viewer-tabs"><button id="viewerFlute" aria-pressed="true">音名谱</button><button id="viewerSource" aria-pressed="false">简谱</button><button id="viewerStaff" aria-pressed="false">五线谱</button><button id="viewerTrans" aria-pressed="false">转调</button></div><div class="viewer-middle"><div class="viewer-options"><div class="viewer-group viewer-layout-controls"><select id="viewerLayout" aria-label="排版" data-chips="seg"><option value="auto" data-chip-label="自动" title="横屏双页、竖屏单页">自动（横屏双页）</option><option value="page" data-chip-label="单页">整页</option><option value="two" data-chip-label="双页">双页</option><option value="width" data-chip-label="连续">适应宽度</option></select><label class="switch-row viewer-reflow"><input type="checkbox" id="viewerReflow">连续排版</label></div><div class="viewer-group viewer-annotation-controls"><div class="measure-controls viewer-measures"><label class="switch-row"><input type="checkbox" id="viewerMeasureNumbers">小节号</label><label for="viewerMeasureEvery">每</label><input id="viewerMeasureEvery" type="number" min="1" max="100" value="4" aria-label="全屏小节号间隔"><span>小节</span></div><label class="switch-row viewer-reflow" id="viewerErhuWrap" hidden><input type="checkbox" id="viewerErhu">二胡指法</label><button id="viewerErhuParts" type="button" hidden>选择二胡声部</button><button id="viewerParts" type="button" hidden>显示乐器</button></div></div><span id="viewerEditStatus" class="edit-status" role="status"></span><span id="viewerPlaybackWarning" class="subtle" role="status" hidden></span></div><div class="viewer-tools"><div class="viewer-nav"><button id="viewerPrev" aria-label="上一页">‹</button><span id="viewerPage"></span><button id="viewerNext" aria-label="下一页">›</button></div><button id="viewerDevCopy" type="button" hidden>复制优化提示词</button><button id="viewerPerform" title="隐藏工具栏，点左右半屏翻页">演奏模式</button><button id="viewerPlay" class="play-btn">▶</button><button id="viewerClose" aria-label="关闭全屏">✕</button></div></div><div id="viewerBody" class="viewer-body"></div><button id="performExit" class="perform-exit" aria-label="退出演奏模式" hidden>✕</button><span id="performPage" class="perform-page" aria-hidden="true"></span></div>
+<div id="scoreViewer" class="viewer" hidden><div class="viewer-bar"><div class="app-segments viewer-tabs"><button id="viewerFlute" aria-pressed="true">音名谱</button><button id="viewerSource" aria-pressed="false">简谱</button><button id="viewerStaff" aria-pressed="false">五线谱</button><button id="viewerTrans" aria-pressed="false">转调</button></div><div class="viewer-middle"><div class="viewer-options"><div class="viewer-group viewer-layout-controls"><select id="viewerLayout" aria-label="排版" data-chips="seg"><option value="auto" data-chip-label="自动" title="横屏双页、竖屏单页">自动（横屏双页）</option><option value="page" data-chip-label="单页">整页</option><option value="two" data-chip-label="双页">双页</option><option value="width" data-chip-label="连续">适应宽度</option></select><label class="switch-row viewer-reflow"><input type="checkbox" id="viewerReflow">连续排版</label></div><div class="viewer-group viewer-annotation-controls"><div class="measure-controls viewer-measures"><label class="switch-row"><input type="checkbox" id="viewerMeasureNumbers">小节号</label><label for="viewerMeasureEvery">每</label><input id="viewerMeasureEvery" type="number" min="1" max="100" value="4" aria-label="全屏小节号间隔"><span>小节</span></div><label class="switch-row viewer-reflow" id="viewerErhuWrap" hidden><input type="checkbox" id="viewerErhu">二胡指法</label><button id="viewerErhuParts" type="button" hidden>选择二胡声部</button><button id="viewerParts" type="button" hidden>显示乐器</button></div></div><span id="viewerEditStatus" class="edit-status" role="status"></span><span id="viewerPlaybackWarning" class="subtle" role="status" hidden></span></div><div class="viewer-tools"><div class="viewer-nav"><button id="viewerPrev" aria-label="上一页">‹</button><span id="viewerPage"></span><button id="viewerNext" aria-label="下一页">›</button></div><button id="viewerDevCopy" type="button" hidden>复制优化提示词</button><button id="viewerPerform" aria-label="进入演奏模式" title="隐藏工具栏，点左右半屏翻页">演奏</button><button id="viewerPlay" class="play-btn" aria-label="播放乐谱" title="播放或停止">▶</button><button id="viewerClose" aria-label="关闭全屏">✕</button></div></div><div id="viewerBody" class="viewer-body"></div><button id="performExit" class="perform-exit" aria-label="退出演奏模式" hidden>✕</button><span id="performPage" class="perform-page" aria-hidden="true"></span></div>
 
 <script>
 'use strict';
@@ -571,31 +578,52 @@ if(window.Platform?.showErhuOverlay){
  const desktop=Platform.kind==='desktop';
  const options=[...ERHU_KEYS.map(key=>({id:key.name,label:'1='+key.name,inner:erhuNote(key,62,1).display,outer:erhuNote(key,69,5).display})),
   {id:'erquan',label:'二泉调',inner:'1',outer:'5'}];
- const storageKey='flute.erhuOverlayKeys',status=$('erhuOverlayStatus'),start=$('erhuOverlayStart');
- status.textContent=desktop?'小窗会置顶，可拖到谱子旁边。':'首次开启需要在系统设置中允许「显示在其他应用上层」。';
- let saved=null,busy=false;
+ const storageKey='flute.erhuOverlayKeys',status=$('erhuOverlayStatus'),start=$('erhuOverlayStart'),summary=$('erhuOverlaySummary');
+ const edit=$('erhuOverlayEdit'),dialog=$('erhuOverlayDialog'),apply=$('erhuOverlayApply');
+ let saved=null;
  try{saved=JSON.parse(localStorage.getItem(storageKey))}catch{}
- const defaults=new Set(Array.isArray(saved)?saved:['D','F','G']);
- const choices=options.map(({id,label})=>{
-  const chip=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.checked=defaults.has(id);
-  chip.append(input,document.createTextNode(label));$('erhuOverlayKeys').append(chip);return input;
+ let selected=new Set(options.filter(({id})=>Array.isArray(saved)&&saved.includes(id)).map(({id})=>id));
+ if(!selected.size)selected=new Set(['D','F','G']);
+ const displayLabel=id=>id==='erquan'?'二泉调':id+' 调';
+ const choices=options.map(({id})=>{
+  const chip=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.value=id;
+  chip.append(input,document.createTextNode(displayLabel(id)));$('erhuOverlayKeys').append(chip);return input;
  });
- function refreshOverlayChoices(){start.disabled=busy||!choices.some(input=>input.checked)}
- $('erhuOverlayKeys').onchange=()=>{
-  try{localStorage.setItem(storageKey,JSON.stringify(options.filter((_,i)=>choices[i].checked).map(({id})=>id)))}catch{}
-  refreshOverlayChoices();
+ function updateOverlaySummary(){
+  const labels=options.filter(({id})=>selected.has(id)).map(({id})=>displayLabel(id));
+  summary.textContent=labels.slice(0,4).join('、')+(labels.length>4?'等 '+labels.length+' 调':'');
+ }
+ function syncApply(){
+  const count=choices.filter(input=>input.checked).length;
+  apply.disabled=count===0;
+  $('erhuOverlayCount').textContent=count?'已选 '+count+' 调':'请至少选一个调';
+ }
+ $('erhuOverlayKeys').onchange=syncApply;
+ edit.onclick=()=>{
+  for(const input of choices)input.checked=selected.has(input.value);
+  syncApply();dialog.showModal();
+ };
+ $('erhuOverlayCancel').onclick=()=>dialog.close();
+ dialog.querySelector('form').onsubmit=event=>{
+  event.preventDefault();
+  const picked=choices.filter(input=>input.checked).map(input=>input.value);
+  if(!picked.length)return;
+  selected=new Set(picked);
+  try{localStorage.setItem(storageKey,JSON.stringify(picked))}catch{}
+  status.textContent='';updateOverlaySummary();dialog.close();
  };
  start.onclick=async()=>{
-  busy=true;refreshOverlayChoices();status.textContent='正在打开…';
-  const rows=options.filter((_,i)=>choices[i].checked).map(({label,inner,outer})=>[label,inner,outer]);
+  if(start.disabled)return;
+  start.disabled=edit.disabled=true;status.textContent='正在打开…';
+  const rows=options.filter(({id})=>selected.has(id)).map(({label,inner,outer})=>[label,inner,outer]);
   try{
    const result=await Platform.showErhuOverlay(rows,document.documentElement.dataset.theme==='dark');
-   if(result==='permission')status.textContent='请在系统设置中选择「笛调之间」并允许悬浮窗，返回后再点「显示悬浮窗」。';
+   if(result==='permission')status.textContent='请在系统设置中选择「笛调之间」并允许悬浮窗，返回后再点「打开悬浮窗」。';
    else status.textContent=desktop?'拖动标题栏移动小窗。更改勾选后，再点一次可刷新。':'拖动小窗标题可移动，点「收起」可暂时让出谱面。';
   }catch(error){status.textContent=(typeof error==='string'?error:error?.message)||'无法显示悬浮窗，请重试。'}
-  finally{busy=false;refreshOverlayChoices()}
+  finally{start.disabled=edit.disabled=false}
  };
- refreshOverlayChoices();$('erhuOverlay').hidden=false;
+ updateOverlaySummary();$('erhuOverlay').hidden=false;
 }
 updateInstruments();updateScore();
 showTab(TAB_NAMES.includes(location.hash.slice(1))?location.hash.slice(1):'instrument');
@@ -606,4 +634,4 @@ showTab(TAB_NAMES.includes(location.hash.slice(1))?location.hash.slice(1):'instr
 </script>
 </body>
 </html>
-<!-- Modified by AI on 2026-11-30 10:43:55 -->
+<!-- Modified by AI on 2026-11-30 15:10:14 -->
