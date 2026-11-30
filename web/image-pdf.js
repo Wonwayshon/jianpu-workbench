@@ -77,6 +77,45 @@ const makeCanvas = (width, height) => {
  return canvas;
 };
 
+// Use page points in both the live preview and the exported page.
+function drawWatermark(ctx, page, mark) {
+ if (!mark?.text) return null;
+ ctx.save();
+ ctx.font = `600 ${mark.size}px system-ui, sans-serif`;
+ ctx.fillStyle = '#000';
+ ctx.globalAlpha = mark.opacity / 100;
+ ctx.textAlign = 'center';
+ ctx.textBaseline = 'middle';
+ const angle = mark.angle * Math.PI / 180;
+ const width = Math.min(ctx.measureText(mark.text).width, Math.min(page.width, page.height) * 0.88);
+ const height = mark.size * 1.2;
+ const cos = Math.abs(Math.cos(angle)), sin = Math.abs(Math.sin(angle));
+ const boxWidth = cos * width + sin * height, boxHeight = sin * width + cos * height;
+ const draw = (x, y) => {
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(angle);
+  ctx.fillText(mark.text, 0, 0, width);
+  ctx.restore();
+ };
+ let position = null;
+ if (mark.mode === 'tile') {
+  const dx = boxWidth + mark.gap, dy = boxHeight + mark.gap;
+  const columns = Math.max(1, Math.floor((page.width + mark.gap) / dx));
+  const rows = Math.max(1, Math.floor((page.height + mark.gap) / dy));
+  for (let row = 0; row < rows; row++) {
+   const y = page.height / 2 + (row - (rows - 1) / 2) * dy;
+   for (let col = 0; col < columns; col++) draw(page.width / 2 + (col - (columns - 1) / 2) * dx, y);
+  }
+ } else {
+  const x = clamp(mark.x * page.width, boxWidth / 2, page.width - boxWidth / 2);
+  const y = clamp(mark.y * page.height, boxHeight / 2, page.height - boxHeight / 2);
+  draw(x, y);
+  position = {x, y, width, height};
+ }
+ ctx.restore();
+ return position;
+}
+
 async function readPhoto(file) {
  if (!file.size || file.size > 30 * 1024 * 1024) throw new Error('单张图片须小于 30 MB');
  const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
@@ -133,7 +172,13 @@ async function renderPage(page, dpi) {
   } finally { bitmap.close?.(); }
  }
  const width = canvas.width, height = canvas.height;
- try { return {blob: await jpeg(canvas, 0.94), width, height}; }
+ try {
+  if (page.watermark?.text) {
+   ctx.setTransform(width / page.width, 0, 0, height / page.height, 0, 0);
+   drawWatermark(ctx, page, page.watermark);
+  }
+  return {blob: await jpeg(canvas, 0.94), width, height};
+ }
  finally { canvas.width = canvas.height = 0; }
 }
 
@@ -173,7 +218,7 @@ async function writePdf(pages, rasterize) {
  return new Blob(chunks, {type: 'application/pdf'});
 }
 
-window.ImagePdf = {pageSize, fullCrop, clamp, fit, keepOnPage, resize, applyCrop, cropDrag, colorTable,
+window.ImagePdf = {pageSize, fullCrop, clamp, fit, keepOnPage, resize, applyCrop, cropDrag, colorTable, drawWatermark,
  readPhoto, writePdf, renderPage};
 })();
-// Modified by AI on 2026-11-30 09:33:35
+// Modified by AI on 2026-11-30 10:38:04

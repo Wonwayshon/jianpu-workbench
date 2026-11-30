@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 
 const window = {};
 vm.runInNewContext(fs.readFileSync('web/image-pdf.js', 'utf8'), {window, Blob, TextEncoder});
-const {pageSize, fullCrop, fit, keepOnPage, resize, cropDrag, applyCrop, colorTable, readPhoto, writePdf} = window.ImagePdf;
+const {pageSize, fullCrop, fit, keepOnPage, resize, cropDrag, applyCrop, colorTable, readPhoto, writePdf, drawWatermark} = window.ImagePdf;
 const approx = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} should be ${expected}`);
 
 (async () => {
@@ -33,6 +33,32 @@ const approx = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-
  assert.equal(colorTable(150, 100)[200], 255);
  await assert.rejects(readPhoto(new Blob(['<svg/>'], {type: 'image/png'})), /JPG、PNG 或 WebP/);
 
+ const stamps = [];
+ const ctx = {
+  save() {}, restore() {}, measureText: () => ({width: 100}),
+  translate(x, y) { this.position = [x, y]; },
+  rotate(angle) { this.angle = angle; },
+  fillText(text, x, y, width) { stamps.push({text, width, center: this.position, angle: this.angle, opacity: this.globalAlpha}); }
+ };
+ const mark = {text: '练习谱', size: 30, angle: 0, gap: 40, opacity: 25, mode: 'single', x: 0.85, y: 0.8};
+ const spot = drawWatermark(ctx, portrait, mark);
+ assert.equal(stamps.length, 1);
+ approx(spot.x, portrait.width * 0.85);
+ approx(spot.y, portrait.height * 0.8);
+ assert.equal(stamps[0].opacity, 0.25);
+ approx(drawWatermark(ctx, landscape, {...mark, x: 1, y: 0, angle: -90}).y, 50);
+ approx(stamps.at(-1).angle, -Math.PI / 2);
+ stamps.length = 0;
+ drawWatermark(ctx, portrait, {...mark, mode: 'tile', angle: -30});
+ const count = stamps.length;
+ assert.ok(count > 1 && stamps.every(({center: [x, y]}) => x > 0 && x < portrait.width && y > 0 && y < portrait.height));
+ stamps.length = 0;
+ drawWatermark(ctx, portrait, {...mark, mode: 'tile', angle: -30, gap: 180});
+ assert.ok(stamps.length > 1 && stamps.length < count);
+ const beforeEmpty = stamps.length;
+ assert.equal(drawWatermark(ctx, portrait, {...mark, text: ''}), null);
+ assert.equal(stamps.length, beforeEmpty);
+
  const first = new Blob([new Uint8Array([255, 216, 226, 130, 0, 255, 217])], {type: 'image/jpeg'});
  const second = new Blob([new Uint8Array([255, 216, 204, 241, 255, 217])], {type: 'image/jpeg'});
  const pdf = await writePdf([landscape, portrait], (_, index) => ({blob: index === 0 ? first : second, width: 16, height: 16}));
@@ -48,6 +74,6 @@ const approx = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-
   const offset = Number(xref[2 + id].slice(0, 10));
   assert.equal(data.slice(offset, offset + 7), `${id} 0 obj`);
  }
- console.log('PASS: image-PDF crop, resize, page bounds, contrast, file signature validation, page order, PDF binary streams and byte offsets.');
+ console.log('PASS: image-PDF crop, resize, page bounds, contrast, file signatures, watermark placement and tiling, PDF streams and offsets.');
 })().catch(error => { console.error(error); process.exitCode = 1; });
-// Modified by AI on 2026-11-30 09:33:35
+// Modified by AI on 2026-11-30 10:38:04

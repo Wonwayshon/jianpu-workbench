@@ -35,12 +35,33 @@
 .image-pdf-workspace { min-width: 0; }
 .image-pdf-toolbar, .image-pdf-selection { padding: 8px 12px; border-bottom: 1px solid var(--line); }
 .image-pdf-toolbar strong { font-size: 14px; margin-inline-end: 3px; }
-.image-pdf-toolbar button, .image-pdf-selection button, .image-pdf-toolbar select, .image-pdf-selection select,
-.image-pdf-sidebar button:not(.image-pdf-page) { min-height: 36px; padding: 5px 9px; width: auto; font-size: 13px; }
+.image-pdf-toolbar :is(button,select), .image-pdf-selection :is(button,select),
+.image-pdf-sidebar button:not(.image-pdf-page), .image-pdf-watermark-text > :is(button,input[type=text]) {
+ min-height: 36px; padding: 5px 9px; width: auto; font-size: 13px; line-height: 1.25;
+}
+.image-pdf-toolbar select, .image-pdf-selection select { padding-inline-end: 25px; background-position: right 7px center; }
 .image-pdf-zoom { margin-inline-start: auto; }
 .image-pdf-zoom input { width: 68px; }
 .image-pdf-zoom output { min-width: 38px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .image-pdf-selection { background: var(--fill); }
+.image-pdf-toolbar button[aria-expanded=true] { color: var(--accent-ink); background: var(--accent-soft); }
+.image-pdf-watermark-panel { min-width: 0; margin: 0; padding: 9px 12px; border: 0; border-bottom: 1px solid var(--line); }
+.image-pdf-watermark-text { display: flex; align-items: center; gap: 8px; }
+.image-pdf-watermark-text input[type=text] { flex: 1; min-width: 0; font-size: 16px; }
+.image-pdf-mark-modes { display: flex; align-items: center; margin: 0; padding: 2px; border-radius: 10px; flex: none; }
+.image-pdf-mark-modes button { min-height: 32px; padding: 4px 8px; border-radius: 8px; white-space: nowrap; }
+.image-pdf-mark-modes button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent-ink); box-shadow: none; }
+.image-pdf-watermark-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 0 12px; padding-top: 4px; }
+.image-pdf-watermark-controls label { display: flex; align-items: center; gap: 6px; min-height: 34px; margin: 0; white-space: nowrap; }
+.image-pdf-watermark-controls input { flex: 1; min-width: 0; }
+.image-pdf-watermark-controls output { min-width: 34px; text-align: end; font-variant-numeric: tabular-nums; }
+.image-pdf-watermark-panel p { margin: 2px 0 0; }
+.image-pdf-watermark-canvas { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
+.image-pdf-watermark-handle {
+ position: absolute; z-index: 2; transform: translate(-50%, -50%) rotate(var(--mark-angle)); min-width: 28px; min-height: 28px;
+ outline: 1px dashed var(--accent); outline-offset: 3px; border-radius: 2px; cursor: move; touch-action: none;
+}
+.image-pdf-watermark-handle:focus-visible { outline: 2px solid var(--accent); }
 .image-pdf-selection strong { flex: 1 1 100px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .image-pdf-scale { display: inline-flex; align-items: center; gap: 5px; margin: 0; font-size: 13px; }
 .image-pdf-scale input { width: 64px; }
@@ -48,7 +69,7 @@
 .image-pdf-scroll { min-width: 0; overflow: auto; height: clamp(220px, 61dvh, 660px); background: var(--fill-2); }
 .image-pdf-stage { display: grid; place-items: start center; min-width: 100%; width: max-content; padding: 18px; }
 .image-pdf-paper { position: relative; flex: none; background: #fff; color: #586172; box-shadow: 0 4px 14px #11182726; }
-#imagePdfPaperEmpty { position: absolute; inset: 0; margin: auto; width: fit-content; height: fit-content; color: #434a5c; background: #eff1f6; }
+#imagePdfPaperEmpty { position: absolute; z-index: 1; inset: 0; margin: auto; width: fit-content; height: fit-content; color: #434a5c; background: #eff1f6; }
 .image-pdf-photo { position: absolute; }
 .image-pdf-photo-clip { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .image-pdf-photo img { position: absolute; max-width: none; max-height: none; object-fit: fill; }
@@ -85,6 +106,11 @@
 .image-pdf-edit-actions { justify-content: flex-end; }
 .image-pdf-edit-actions button:first-child { margin-inline-end: auto; }
 @media (max-width: 720px) {
+ .image-pdf-head .image-pdf-actions { width: 100%; gap: 6px; }
+ .image-pdf-head .image-pdf-actions :is(button,input[type=text]) {
+  min-height: 36px; padding: 5px 9px; font-size: 13px; line-height: 1.25; white-space: nowrap;
+ }
+ .image-pdf-head .image-pdf-actions input[type=text] { flex: 1 1 68px; min-width: 68px; font-size: 16px; }
  .image-pdf-work { grid-template-columns: minmax(0, 1fr); }
  .image-pdf-sidebar { display: grid; grid-template-columns: 1fr auto; border-inline-end: 0; border-bottom: 1px solid var(--line); }
  .image-pdf-order { padding: 5px 8px; }
@@ -102,7 +128,14 @@
  .tool-subtabs { gap: 4px 8px; padding-inline: 12px; }
  .tool-subtabs button { font-size: 12px; white-space: nowrap; }
  .image-pdf-toolbar, .image-pdf-selection { padding: 6px 8px; gap: 5px; }
+ .image-pdf-watermark-panel { padding: 7px 8px; }
+ .image-pdf-watermark-text { gap: 5px; }
+ .image-pdf-watermark-controls { grid-template-columns: repeat(auto-fit, minmax(min(100%, 126px), 1fr)); column-gap: 8px; }
  .image-pdf-head:has(~ #imagePdfWork:not([hidden])) .intro { display: none; }
  .image-pdf-crop-controls { grid-template-columns: 1fr; }
 }
-/* Modified by AI on 2026-11-30 09:33:35 */
+@media (max-width: 350px) {
+ .image-pdf-head .image-pdf-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+ .image-pdf-head .image-pdf-actions input[type=text] { width: 100%; }
+}
+/* Modified by AI on 2026-11-30 10:46:26 */
