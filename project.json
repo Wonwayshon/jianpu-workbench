@@ -1,8 +1,8 @@
 {
   "name": "flute-key-lab",
   "displayName": "笛调之间",
-  "version": "1.23.9",
-  "androidVersionCode": 97,
+  "version": "1.23.10",
+  "androidVersionCode": 98,
   "identifier": "wang.weixuan.flutekeylab",
   "minAndroidSdk": 26,
   "targetAndroidSdk": 36

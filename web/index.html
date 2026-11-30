@@ -13,6 +13,8 @@
 <script src="theme.js?v=1.20.0"></script>
 <script src="chip-select.js?v=1.20.0"></script>
 <script src="navigation.js?v=1.20.0"></script>
+<script src="image-pdf.js?v=1.20.0" defer></script>
+<script src="image-pdf-editor.js?v=1.20.0" defer></script>
 <script src="platform/browser.js"></script>
 <script src="platform/android.js"></script>
 <script src="platform/desktop.js"></script>
@@ -58,11 +60,12 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 <link rel="stylesheet" href="modern.css?v=1.20.0">
 <link rel="stylesheet" href="appearance.css">
 <link rel="stylesheet" href="branding.css">
+<link rel="stylesheet" href="image-pdf.css">
 <link rel="stylesheet" href="dizi-chart.css">
 </head>
 <body>
 <main>
-<nav role="tablist" aria-label="工具"><div class="nav-brand" aria-hidden="true"><span class="app-logo"></span><span>笛调之间</span><small id="navVersion"></small></div><button role="tab" id="scoreTab" aria-controls="scorePanel" aria-selected="false" tabindex="-1"><span class="app-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4v12m0-10 6-2v10"/><ellipse cx="11" cy="17" rx="3" ry="2"/><ellipse cx="17" cy="15" rx="3" ry="2"/><path d="M3 5h5M3 9h5M3 13h3"/></svg></span><span>转谱</span></button><button role="tab" id="pdfTab" aria-controls="pdfPanel" aria-selected="false" tabindex="-1"><span class="app-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM8 12h8M8 16h5"/></svg></span><span>谱库</span></button><button role="tab" id="practiceTab" aria-controls="practicePanel" aria-selected="false" tabindex="-1"><span class="app-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 10h18M3 14h18M3 18h18"/><ellipse cx="9" cy="16" rx="2.4" ry="1.8"/><path d="M11.4 16V6"/><path d="m15 9 2 2 4-5"/></svg></span><span class="nav-s">练习</span><span class="nav-l">识谱练习</span></button><button role="tab" id="toolsTab" class="nav-tools" aria-selected="false" tabindex="-1" aria-label="乐器工具"><span class="app-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg></span><span>工具</span></button><div class="nav-group" aria-hidden="true">乐器工具</div><button role="tab" id="instrumentTab" aria-controls="instrumentPanel" aria-selected="true"><span class="app-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14m-4-4 4 4-4 4M19 17H5m4-4-4 4 4 4"/></svg></span><span class="nav-s">换算</span><span class="nav-l">调性换算</span></button><button role="tab" id="fingeringTab" aria-controls="fingeringPanel" aria-selected="false" tabindex="-1"><span class="app-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM7 8h10M7 12h10M7 16h10"/></svg></span><span class="nav-s">指法</span><span class="nav-l">指法表</span></button><button role="tab" id="tunerTab" aria-controls="tunerPanel" aria-selected="false" tabindex="-1"><span class="app-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a8 8 0 1 1 16 0M12 17l4-6M12 5v2M5.5 8.5l1.4 1.4M18.5 8.5l-1.4 1.4"/></svg></span><span class="nav-s">调音</span><span class="nav-l">调音器</span></button><button role="tab" id="erhuTab" aria-controls="erhuPanel" aria-selected="false" tabindex="-1"><span class="app-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v14m5-14v14M7 7h9M7 11h9M8 17h8v4H8zM4 14l16-5"/></svg></span><span class="nav-s">二胡</span><span class="nav-l">二胡定弦</span></button><div class="nav-spacer" aria-hidden="true"></div><div class="nav-foot"><button role="tab" id="settingsTab" aria-controls="settingsPanel" aria-selected="false" tabindex="-1"><span class="app-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></svg></span><span>设置</span></button><button type="button" id="navCollapse" class="nav-collapse" aria-expanded="true" aria-label="收起侧栏" title="收起侧栏"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 10l-2 2 2 2"/></svg></button></div></nav><div class="tool-subtabs" role="tablist" aria-label="乐器工具" hidden><button type="button" role="tab" data-tool="instrument">调性换算</button><button type="button" role="tab" data-tool="fingering">指法表</button><button type="button" role="tab" data-tool="tuner">调音器</button><button type="button" role="tab" data-tool="erhu">二胡定弦</button></div>
+<nav role="tablist" aria-label="工具"><div class="nav-brand" aria-hidden="true"><span class="app-logo"></span><span>笛调之间</span><small id="navVersion"></small></div><button role="tab" id="scoreTab" aria-controls="scorePanel" aria-selected="false" tabindex="-1"><span class="app-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4v12m0-10 6-2v10"/><ellipse cx="11" cy="17" rx="3" ry="2"/><ellipse cx="17" cy="15" rx="3" ry="2"/><path d="M3 5h5M3 9h5M3 13h3"/></svg></span><span>转谱</span></button><button role="tab" id="pdfTab" aria-controls="pdfPanel" aria-selected="false" tabindex="-1"><span class="app-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM8 12h8M8 16h5"/></svg></span><span>谱库</span></button><button role="tab" id="practiceTab" aria-controls="practicePanel" aria-selected="false" tabindex="-1"><span class="app-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 10h18M3 14h18M3 18h18"/><ellipse cx="9" cy="16" rx="2.4" ry="1.8"/><path d="M11.4 16V6"/><path d="m15 9 2 2 4-5"/></svg></span><span class="nav-s">练习</span><span class="nav-l">识谱练习</span></button><button role="tab" id="toolsTab" class="nav-tools" aria-selected="false" tabindex="-1" aria-label="乐器工具"><span class="app-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg></span><span>工具</span></button><div class="nav-group" aria-hidden="true">乐器工具</div><button role="tab" id="instrumentTab" aria-controls="instrumentPanel" aria-selected="true"><span class="app-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14m-4-4 4 4-4 4M19 17H5m4-4-4 4 4 4"/></svg></span><span class="nav-s">换算</span><span class="nav-l">调性换算</span></button><button role="tab" id="fingeringTab" aria-controls="fingeringPanel" aria-selected="false" tabindex="-1"><span class="app-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM7 8h10M7 12h10M7 16h10"/></svg></span><span class="nav-s">指法</span><span class="nav-l">指法表</span></button><button role="tab" id="tunerTab" aria-controls="tunerPanel" aria-selected="false" tabindex="-1"><span class="app-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a8 8 0 1 1 16 0M12 17l4-6M12 5v2M5.5 8.5l1.4 1.4M18.5 8.5l-1.4 1.4"/></svg></span><span class="nav-s">调音</span><span class="nav-l">调音器</span></button><button role="tab" id="erhuTab" aria-controls="erhuPanel" aria-selected="false" tabindex="-1"><span class="app-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v14m5-14v14M7 7h9M7 11h9M8 17h8v4H8zM4 14l16-5"/></svg></span><span class="nav-s">二胡</span><span class="nav-l">二胡定弦</span></button><button role="tab" id="imagePdfTab" aria-controls="imagePdfPanel" aria-selected="false" tabindex="-1"><span class="app-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5zM14 3v5h5M8 17l3-4 2 2 2-3 2 5z"/></svg></span><span class="nav-s">图转PDF</span><span class="nav-l">图片转 PDF</span></button><div class="nav-spacer" aria-hidden="true"></div><div class="nav-foot"><button role="tab" id="settingsTab" aria-controls="settingsPanel" aria-selected="false" tabindex="-1"><span class="app-nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></svg></span><span>设置</span></button><button type="button" id="navCollapse" class="nav-collapse" aria-expanded="true" aria-label="收起侧栏" title="收起侧栏"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 10l-2 2 2 2"/></svg></button></div></nav><div class="tool-subtabs" role="tablist" aria-label="乐器工具" hidden><button type="button" role="tab" data-tool="instrument">调性换算</button><button type="button" role="tab" data-tool="fingering">指法表</button><button type="button" role="tab" data-tool="tuner">调音器</button><button type="button" role="tab" data-tool="erhu">二胡定弦</button><button type="button" role="tab" data-tool="imagePdf" aria-controls="imagePdfPanel">图片转 PDF</button></div>
 <section id="instrumentPanel" role="tabpanel" aria-labelledby="instrumentTab" data-mode="pick">
 <div class="page-head"><div><h1>调性换算</h1><p class="intro">竹笛曲换篠笛吹，或者看手上的篠笛能吹什么调。</p></div>
 <div class="app-segments conv-mode" role="group" aria-label="换算方向"><button type="button" id="convPick" aria-pressed="true">竹笛曲 → 选篠笛</button><button type="button" id="convOwn" aria-pressed="false">我的篠笛 → 吹什么调</button></div></div>
@@ -190,7 +193,7 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 <details id="erhuOverlay" class="card erhu-overlay" hidden>
 <summary>弦法悬浮窗</summary>
 <fieldset><legend>选择要显示的调</legend><div id="erhuOverlayKeys" class="erhu-overlay-keys"></div></fieldset>
-<div class="toolbar"><button id="erhuOverlayStart" class="primary" type="button">显示悬浮窗</button><span id="erhuOverlayStatus" class="subtle" role="status">首次开启需要在系统设置中允许「显示在其他应用上层」。</span></div>
+<div class="toolbar"><button id="erhuOverlayStart" class="primary" type="button">显示悬浮窗</button><span id="erhuOverlayStatus" class="subtle" role="status"></span></div>
 </details>
 <div class="erhu-tuning"><div class="erhu-current"><small>当前</small><strong id="erhuCurKey">1 = D</strong><b id="erhuCurStr">15弦</b><span id="erhuCurNote">空弦仍是 D4、A4，不用拧弦轴</span></div><button type="button" id="erhuInnerTone" class="erhu-tone"><small>内弦 · 点击发音</small><strong id="erhuInnerDeg">1</strong><span id="erhuInnerHz">D4 · 293.66 Hz</span></button><button type="button" id="erhuOuterTone" class="erhu-tone"><small>外弦 · 点击发音</small><strong id="erhuOuterDeg">5</strong><span id="erhuOuterHz">A4 · 440 Hz</span></button></div><p class="subtle" id="erhuToneHint">下方选一个调，上面显示该调的空弦音级；点方块发出标准音（跟随调音器的 A4 设置），再点一下停止。</p>
 <div class="erhu-board"><div class="card erhu-keys"><div class="erhu-keys-head"><h2>常用</h2><span class="subtle">点选切换上方读数</span></div><div id="erhuCommon" class="erhu-cards"></div><h2>其他调（含升降号）</h2><div id="erhuOther" class="erhu-cards erhu-other"></div>
@@ -199,6 +202,70 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 <details id="erhuAll"><summary>完整十二调对照表（含升降号）</summary><div class="table-wrap"><table><thead><tr><th scope="col">乐曲调号</th><th scope="col">内弦 D4</th><th scope="col">外弦 A4</th><th scope="col">弦法简称</th></tr></thead><tbody id="erhuTable"></tbody></table></div><p class="subtle">按各调的音级关系计算。F♯ 与 G♭ 调音高相同，但音级写法不同，因此分别列出。其他含升降号的行是空弦音级描述，不代表额外调弦方案。</p></details>
 
 <p class="smallprint">定弦音高参考：<a href="https://toneandtempo.cc/tuner/erhu" target="_blank" rel="noopener">二胡标准 D4–A4 定弦</a>。各调音级由上述空弦音与调号推算。</p>
+</section>
+<section id="imagePdfPanel" role="tabpanel" aria-labelledby="imagePdfTab" hidden>
+<header class="page-head image-pdf-head">
+  <div><h1>图片转 PDF</h1><p class="intro">把乐谱照片整理成方便翻阅和批注的 PDF。</p></div>
+  <div class="image-pdf-actions">
+    <button id="imagePdfFast" type="button">一图一页</button>
+    <button id="imagePdfNew" type="button">新建空白 PDF</button>
+    <input id="imagePdfFilename" type="text" aria-label="PDF 文件名" maxlength="100" placeholder="PDF 文件名" hidden>
+    <button id="imagePdfSave" type="button" class="primary" disabled>导出 PDF</button>
+  </div>
+</header>
+<input id="imagePdfQuickFile" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+<input id="imagePdfPageFile" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+<div id="imagePdfEmpty" class="image-pdf-empty">
+  <div class="image-pdf-empty-art" aria-hidden="true"><svg viewBox="0 0 72 76"><path d="M19 5h29l10 11v43H19zM47 5v13h11M12 15H5v55h38v-5"/><path d="M26 30h25M26 35h25M26 40h25M26 45h25M26 50h25M33 42v-9M45 47V36"/><ellipse cx="30" cy="43" rx="3" ry="2"/><ellipse cx="42" cy="48" rx="3" ry="2"/></svg></div>
+  <div><h2>选择乐谱图片</h2><p class="subtle">一图一页适合批量整理。新建空白 PDF 后，可在一页上拼放多张图片。</p><p class="subtle">也可以把 JPG、PNG 或 WebP 拖到这里。</p></div>
+</div>
+<div id="imagePdfWork" class="image-pdf-work" hidden>
+  <aside class="image-pdf-sidebar" aria-label="PDF 页面">
+    <div class="image-pdf-sidebar-head"><h2>页面</h2><span id="imagePdfPageCount" class="subtle"></span><button id="imagePdfAddPage" type="button">加页</button></div>
+    <div id="imagePdfPageList" class="image-pdf-page-list"></div>
+    <div class="image-pdf-order"><button id="imagePdfEarlier" type="button">前移</button><button id="imagePdfLater" type="button">后移</button></div>
+  </aside>
+  <div class="image-pdf-workspace">
+    <div class="image-pdf-toolbar">
+      <strong id="imagePdfPageTitle"></strong>
+      <select id="imagePdfOrientation" aria-label="页面方向"><option value="portrait">A4 纵向</option><option value="landscape">A4 横向</option></select>
+      <button id="imagePdfAddPhoto" type="button">加图片</button>
+      <button id="imagePdfDeletePage" type="button">删页</button>
+      <div class="image-pdf-zoom"><button id="imagePdfFit" type="button">适应页面</button><input id="imagePdfZoom" type="range" min="50" max="250" value="100" aria-label="画布缩放"><output id="imagePdfZoomValue" for="imagePdfZoom">100%</output></div>
+    </div>
+    <div id="imagePdfSelection" class="image-pdf-selection" hidden>
+      <strong id="imagePdfPhotoName"></strong>
+      <label class="image-pdf-scale">图片大小<input id="imagePdfPhotoScale" type="range" min="1" max="100" value="80"></label>
+      <button id="imagePdfEdit" type="button">编辑图片</button>
+      <select id="imagePdfMoveTo" aria-label="移动图片到页面"></select>
+      <button id="imagePdfRemovePhoto" type="button">移除图片</button>
+    </div>
+    <div id="imagePdfScroll" class="image-pdf-scroll" aria-label="页面排版画布">
+      <div class="image-pdf-stage"><div id="imagePdfPaper" class="image-pdf-paper"><button id="imagePdfPaperEmpty" type="button">添加图片到本页</button></div></div>
+    </div>
+    <p class="image-pdf-help subtle">拖动图片排版，拉右下角缩放。长按松手编辑，或长按后拖到页缩略图。拖动缩略图可重排页面。</p>
+  </div>
+</div>
+<p id="imagePdfStatus" class="subtle image-pdf-status" role="status"></p>
+<div id="imagePdfDragLabel" class="image-pdf-drag-label" aria-hidden="true" hidden></div>
+<dialog id="imagePdfEditDialog" class="sheet image-pdf-dialog" aria-labelledby="imagePdfEditTitle">
+  <div class="sheet-body">
+    <div class="sheet-head"><h2 id="imagePdfEditTitle">编辑图片</h2><span id="imagePdfEditName" class="subtle"></span></div>
+    <div class="image-pdf-crop-controls">
+      <label>亮度 <input id="imagePdfBrightness" type="range" min="50" max="150" value="100"><output id="imagePdfBrightnessValue">100%</output></label>
+      <label>对比度 <input id="imagePdfContrast" type="range" min="50" max="200" value="100"><output id="imagePdfContrastValue">100%</output></label>
+    </div>
+    <div class="image-pdf-crop-area"><div id="imagePdfCropStage" class="image-pdf-crop-stage">
+      <img id="imagePdfCropImage" alt="待裁切图片" draggable="false">
+      <div id="imagePdfCropRect" class="image-pdf-crop-rect" tabindex="0" aria-label="移动裁切框">
+        <button type="button" data-crop-handle="start" aria-label="裁切左上角"></button>
+        <button type="button" data-crop-handle="end" aria-label="裁切右下角"></button>
+      </div>
+    </div></div>
+    <p class="subtle image-pdf-crop-hint">拖动裁切框的两个角，保留框内内容。<span id="imagePdfCropValues"></span></p>
+    <div class="image-pdf-edit-actions"><button id="imagePdfResetEdit" type="button">恢复原图</button><button id="imagePdfCancelEdit" type="button">取消</button><button id="imagePdfApplyEdit" class="primary" type="button">应用</button></div>
+  </div>
+</dialog>
 </section>
 <section id="pdfPanel" role="tabpanel" aria-labelledby="pdfTab" hidden>
 <header class="page-head library-head"><h1>谱库</h1><div class="app-segments" aria-label="谱库视图"><button id="pdfLibraryTab" aria-pressed="false">我的存档</button><button id="pdfImportTab" aria-pressed="true">导入识别</button></div><span class="grow"></span><div class="library-actions"><button id="libDav" type="button"><span class="dav-dot" aria-hidden="true"></span><span id="libDavLabel">WebDAV 未设置</span></button><button id="libBackup" type="button">备份 / 恢复</button><button id="pdfScan" type="button">扫码导入</button><button id="libImport" type="button" class="primary">导入文件</button></div></header>
@@ -483,9 +550,11 @@ function syncErhuHz(){const a4=erhuA4(),f=m=>(a4*Math.pow(2,(m-69)/12)).toFixed(
 $('erhuTab').addEventListener('click',syncErhuHz);
 selectErhuKey((()=>{try{return localStorage.getItem('flute.erhuKey')||'D'}catch{return 'D'}})());
 if(window.Platform?.showErhuOverlay){
+ const desktop=Platform.kind==='desktop';
  const options=[...ERHU_KEYS.map(key=>({id:key.name,label:'1='+key.name,inner:erhuNote(key,62,1).display,outer:erhuNote(key,69,5).display})),
   {id:'erquan',label:'二泉调',inner:'1',outer:'5'}];
  const storageKey='flute.erhuOverlayKeys',status=$('erhuOverlayStatus'),start=$('erhuOverlayStart');
+ status.textContent=desktop?'小窗会置顶，可拖到谱子旁边。':'首次开启需要在系统设置中允许「显示在其他应用上层」。';
  let saved=null,busy=false;
  try{saved=JSON.parse(localStorage.getItem(storageKey))}catch{}
  const defaults=new Set(Array.isArray(saved)?saved:['D','F','G']);
@@ -503,8 +572,9 @@ if(window.Platform?.showErhuOverlay){
   const rows=options.filter((_,i)=>choices[i].checked).map(({label,inner,outer})=>[label,inner,outer]);
   try{
    const result=await Platform.showErhuOverlay(rows,document.documentElement.dataset.theme==='dark');
-   status.textContent=result==='permission'?'请在系统设置中选择「笛调之间」并允许悬浮窗，返回后再点「显示悬浮窗」。':'拖动小窗标题可移动，点「收起」可暂时让出谱面。';
-  }catch(error){status.textContent=error.message||'无法显示悬浮窗，请检查系统权限后重试。'}
+   if(result==='permission')status.textContent='请在系统设置中选择「笛调之间」并允许悬浮窗，返回后再点「显示悬浮窗」。';
+   else status.textContent=desktop?'拖动标题栏移动小窗。更改勾选后，再点一次可刷新。':'拖动小窗标题可移动，点「收起」可暂时让出谱面。';
+  }catch(error){status.textContent=(typeof error==='string'?error:error?.message)||'无法显示悬浮窗，请重试。'}
   finally{busy=false;refreshOverlayChoices()}
  };
  refreshOverlayChoices();$('erhuOverlay').hidden=false;
@@ -518,4 +588,4 @@ showTab(TAB_NAMES.includes(location.hash.slice(1))?location.hash.slice(1):'instr
 </script>
 </body>
 </html>
-<!-- Modified by AI on 2026-11-29 23:32:20 -->
+<!-- Modified by AI on 2026-11-30 09:52:04 -->

@@ -44,6 +44,7 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import org.json.JSONObject;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -70,6 +71,7 @@ public final class MainActivity extends BridgeActivity {
     private ValueCallback<Uri[]> pendingImage;
     private String pendingText;
     private String pendingFileKind = "image";
+    private boolean pendingMultipleImages;
 
     String systemTheme() {
         return (getApplicationContext().getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES ? "dark" : "light";
@@ -187,6 +189,8 @@ public final class MainActivity extends BridgeActivity {
                 String accept = String.join(",", parameters.getAcceptTypes()).toLowerCase(Locale.ROOT);
                 pendingFileKind = accept.contains("pdf") && accept.contains("image") ? "score" : accept.contains("pdf") ? "pdf"
                         : accept.contains("json") || accept.contains("zip") ? "json" : "image";
+                pendingMultipleImages = pendingFileKind.equals("image") && parameters.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE;
+                if (pendingMultipleImages) intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                 if (pendingFileKind.equals("pdf")) {
                     intent.setType("application/pdf");
                 } else if (pendingFileKind.equals("score")) {
@@ -580,36 +584,46 @@ public final class MainActivity extends BridgeActivity {
         }
     }
 
+    private boolean validPickedFile(Uri uri) {
+        if (uri == null || !"content".equals(uri.getScheme())) return false;
+        try {
+            String mime = getContentResolver().getType(uri);
+            boolean image = "image/png".equals(mime) || "image/jpeg".equals(mime) || "image/webp".equals(mime);
+            if (pendingFileKind.equals("image")) return image;
+            String name = "";
+            try (Cursor cursor = getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+                if (cursor != null && cursor.moveToFirst() && cursor.getString(0) != null) {
+                    name = cursor.getString(0).toLowerCase(Locale.ROOT);
+                }
+            }
+            boolean pdf = "application/pdf".equals(mime) || name.endsWith(".pdf");
+            if (pendingFileKind.equals("pdf")) return pdf;
+            if (pendingFileKind.equals("score")) {
+                boolean word = name.endsWith(".docx") || name.endsWith(".doc") || (mime != null && (mime.contains("wordprocessingml") || mime.equals("application/msword")));
+                return pdf || image || word;
+            }
+            return "application/json".equals(mime) || name.endsWith(".json") || name.endsWith(".zip")
+                    || (mime != null && mime.contains("zip"));
+        } catch (RuntimeException ignored) { return false; }
+    }
+
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (request == PICK_IMAGE && pendingImage != null) {
-            Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
-            boolean valid = false;
-            if (uri != null && "content".equals(uri.getScheme())) {
-                try {
-                    String mime = getContentResolver().getType(uri);
-                    String name = "";
-                    try (Cursor cursor = getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
-                        if (cursor != null && cursor.moveToFirst()) name = cursor.getString(0).toLowerCase(Locale.ROOT);
-                    }
-                    boolean image = "image/png".equals(mime) || "image/jpeg".equals(mime) || "image/webp".equals(mime);
-                    boolean pdf = "application/pdf".equals(mime) || name.endsWith(".pdf");
-                    if (pendingFileKind.equals("pdf")) {
-                        valid = pdf;
-                    } else if (pendingFileKind.equals("score")) {
-                        boolean word = name.endsWith(".docx") || name.endsWith(".doc") || (mime != null && (mime.contains("wordprocessingml") || mime.equals("application/msword")));
-                        valid = pdf || image || word;
-                    } else if (pendingFileKind.equals("json")) {
-                        valid = "application/json".equals(mime) || name.endsWith(".json") || name.endsWith(".zip")
-                                || (mime != null && mime.contains("zip"));
-                    } else {
-                        valid = "image/png".equals(mime) || "image/jpeg".equals(mime) || "image/webp".equals(mime);
-                    }
-                } catch (RuntimeException ignored) { valid = false; }
+            LinkedHashSet<Uri> picked = new LinkedHashSet<>();
+            if (result == RESULT_OK && data != null) {
+                ClipData clip = data.getClipData();
+                if (pendingMultipleImages && clip != null) {
+                    for (int i = 0; i < Math.min(clip.getItemCount(), 160); i++) picked.add(clip.getItemAt(i).getUri());
+                    if (clip.getItemCount() > 160) toast("最多选取前 160 张图片。");
+                } else if (data.getData() != null) {
+                    picked.add(data.getData());
+                }
             }
-            pendingImage.onReceiveValue(valid ? new Uri[]{uri} : null);
+            boolean skipped = picked.removeIf(uri -> !validPickedFile(uri));
+            pendingImage.onReceiveValue(picked.isEmpty() ? null : picked.toArray(new Uri[0]));
             pendingImage = null;
-            if (uri != null && !valid) toast("所选文件类型不正确，请按当前功能选择图片、PDF 或备份文件。");
+            if (skipped) toast("已跳过不支持的文件，请按当前功能选择图片、PDF 或备份文件。");
         }
         if (request == SAVE_TRANSFER) {
             final File source = pendingTransfer;
@@ -672,4 +686,4 @@ public final class MainActivity extends BridgeActivity {
         webView = null;
     }
 }
-// Modified by AI on 2026-10-21 11:05:14
+// Modified by AI on 2026-11-30 09:33:35

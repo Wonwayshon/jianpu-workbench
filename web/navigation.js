@@ -1,7 +1,7 @@
 'use strict';
 (() => {
-const names=['instrument','score','practice','fingering','tuner','erhu','pdf','settings'];
-const tools=['instrument','fingering','tuner','erhu'];
+const names=['instrument','score','practice','fingering','tuner','erhu','imagePdf','pdf','settings'];
+const tools=['instrument','fingering','tuner','erhu','imagePdf'];
 const desktop=window.matchMedia('(min-width:900px)');
 const $=id=>document.getElementById(id);
 const mainTabs=()=>Array.from(document.querySelectorAll('nav[aria-label="工具"] [role="tab"]'));
@@ -59,4 +59,4 @@ function init(){
 }
 window.AppNavigation={names,init,sync};window.showTab=showTab;
 })();
-// Modified by AI on 2026-11-02 19:46:31
+// Modified by AI on 2026-11-30 09:33:35

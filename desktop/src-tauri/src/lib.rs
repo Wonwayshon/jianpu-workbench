@@ -1,11 +1,12 @@
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{Deserialize, Serialize};
-use std::{collections::BTreeMap, sync::Mutex, time::Duration};
+use std::{collections::{BTreeMap, BTreeSet}, sync::Mutex, time::Duration};
 use tauri::{Manager, WebviewWindow};
 use url::Url;
 
 const TOKEN: &str = "__FLUTE_STORED_CREDENTIAL__";
 const SERVICE: &str = "wang.weixuan.flutekeylab.credentials.v1";
+const ERHU_OVERLAY: &str = "erhu-overlay";
 struct State { credentials: Mutex<()>, slots: tokio::sync::Semaphore, client: reqwest::Client }
 #[derive(Clone, Serialize, Deserialize)]
 struct Credential { id: String, kind: String, url: String, user: String, secret: String }
@@ -115,18 +116,87 @@ fn set_immersive(window:WebviewWindow,on:bool)->Result<(),String>{window.set_ful
 #[tauri::command]
 fn open_external(url:String)->Result<(),String>{endpoint(&url)?;webbrowser::open(&url).map_err(|_|"无法打开系统浏览器".into())}
 
+fn valid_tuning_rows(rows: &[[String; 3]]) -> bool {
+    let mut labels = BTreeSet::new();
+    let valid_degree = |degree: &str| {
+        let mut chars = degree.chars().peekable();
+        for _ in 0..2 {
+            if matches!(chars.peek(), Some('♯' | '♭')) { chars.next(); }
+        }
+        matches!(chars.next(), Some('1'..='7'))
+            && matches!(chars.next(), None | Some('\u{0323}' | '\u{0307}'))
+            && chars.next().is_none()
+    };
+    !rows.is_empty() && rows.len() <= 14 && rows.iter().all(|[label, inner, outer]| {
+        let mut key = label.strip_prefix("1=").unwrap_or_default().chars();
+        let valid_key = label == "二泉调" || (matches!(key.next(), Some('A'..='G'))
+            && matches!(key.next(), None | Some('♯' | '♭')) && key.next().is_none());
+        valid_key && labels.insert(label) && valid_degree(inner) && valid_degree(outer)
+    })
+}
+
+#[tauri::command]
+async fn show_erhu_overlay(main: WebviewWindow, rows: Vec<[String; 3]>, dark: bool) -> Result<&'static str, String> {
+    let failed = |_| "无法显示弦法悬浮窗".to_string();
+    if !valid_tuning_rows(&rows) { return Err("弦法数据不正确".into()); }
+    let app = main.app_handle();
+    let page = "erhu-overlay.html";
+    let url = main.url().map_err(failed)?.join(page).map_err(|_| "悬浮窗地址无效")?;
+    let height = (52.0 + 34.0 * rows.len() as f64).min(426.0);
+    let data = serde_json::to_string(&(rows, dark)).map_err(|_| "无法读取弦法数据")?;
+    let assign = format!("window.erhuTuning = {data};");
+    let theme = Some(if dark { tauri::Theme::Dark } else { tauri::Theme::Light });
+    if let Some(overlay) = app.get_webview_window(ERHU_OVERLAY) {
+        overlay.eval(format!("{assign} window.dispatchEvent(new Event('erhu-tuning'));")).map_err(failed)?;
+        overlay.set_theme(theme).map_err(failed)?;
+        overlay.set_size(tauri::LogicalSize::new(242.0, height)).map_err(failed)?;
+        overlay.show().map_err(failed)?;
+    } else {
+        tauri::WebviewWindowBuilder::new(app, ERHU_OVERLAY, tauri::WebviewUrl::App(page.into()))
+            .title("二胡弦法")
+            .inner_size(242.0, height)
+            .always_on_top(true)
+            .visible_on_all_workspaces(true)
+            .skip_taskbar(true)
+            .focused(false)
+            .minimizable(false)
+            .resizable(false)
+            .theme(theme)
+            .initialization_script(format!("window.erhuTuning ??= {data};"))
+            .on_navigation(move |target| *target == url)
+            .build().map_err(failed)?;
+    }
+    Ok("shown")
+}
+
 pub fn run(){
+    let commands: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![credential_list,credential_store,credential_remove,http_request,save_file,copy_text,read_clipboard,print_score,set_theme,set_immersive,open_external,show_erhu_overlay];
     tauri::Builder::default().manage(State {credentials:Mutex::new(()),slots:tokio::sync::Semaphore::new(4),client:reqwest::Client::builder().user_agent(concat!("JianpuWorkbench/",env!("CARGO_PKG_VERSION"))).redirect(reqwest::redirect::Policy::none()).timeout(Duration::from_secs(250)).connect_timeout(Duration::from_secs(20)).build().expect("HTTPS client")})
     .setup(|app|{tauri::WebviewWindowBuilder::new(app,"main",tauri::WebviewUrl::App("index.html".into())).title("笛调之间").inner_size(1280.0,840.0).min_inner_size(760.0,540.0)
         .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
         .on_navigation(|url|url.scheme()=="tauri"||url.host_str()==Some("tauri.localhost")||(cfg!(debug_assertions)&&[Some("localhost"),Some("127.0.0.1")].contains(&url.host_str())&&url.port()==Some(1420)))
         .build()?;Ok(())})
-    .invoke_handler(tauri::generate_handler![credential_list,credential_store,credential_remove,http_request,save_file,copy_text,read_clipboard,print_score,set_theme,set_immersive,open_external])
+    .on_window_event(|window, event| {
+        if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+            if let Some(overlay) = window.app_handle().get_webview_window(ERHU_OVERLAY) {
+                let _ = overlay.close();
+            }
+        }
+    })
+    .invoke_handler(move |invoke| invoke.message.webview_ref().label() == "main" && commands(invoke))
     .run(tauri::generate_context!()).expect("desktop application");
 }
 
 #[cfg(test)]
 mod tests {use super::*;
+ #[test]
+ fn tuning_rows_validate_notes_and_reject_duplicate_keys() {
+     let row = ["1=F♯".into(), "♯5\u{0323}".into(), "♭3\u{0307}".into()];
+     assert!(valid_tuning_rows(&[row.clone(), ["二泉调".into(), "1".into(), "5".into()]]));
+     assert!(!valid_tuning_rows(&[row.clone(), row]));
+     assert!(!valid_tuning_rows(&[["1=C".into(), "8".into(), "5".into()]]));
+     assert!(!valid_tuning_rows(&[]));
+ }
  #[test]fn endpoint_policy(){assert!(endpoint("http://service.test/a").is_err());assert!(endpoint("https://user:pass@service.test/a").is_err());assert!(endpoint("https://service.test/a#b").is_err());}
  #[test]fn credential_boundaries(){let root=endpoint("https://service.test/dav/").unwrap();for t in ["https://other.test/dav/file","https://service.test/dav2/file","https://service.test:444/dav/file","https://service.test/dav/../outside","https://service.test/dav/a%2fb"]{assert!(!allowed(&root,&endpoint(t).unwrap(),"basic"));}assert!(allowed(&root,&endpoint("https://service.test/dav/file").unwrap(),"basic"));let api=endpoint("https://service.test/chat").unwrap();assert!(allowed(&api,&api,"bearer"));assert!(!allowed(&api,&endpoint("https://service.test/chat/other").unwrap(),"bearer"));}
 }
