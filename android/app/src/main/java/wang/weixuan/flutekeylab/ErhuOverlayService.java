@@ -51,12 +51,16 @@ public final class ErhuOverlayService extends Service {
     private static final String CLOSE = "close";
     private static final int NOTIFICATION = 207;
     private static final int TYPE = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
+    // Read and written on the Android main thread, so a preview can update the window without starting a service.
+    private static ErhuOverlayService activeOverlay;
     private Context windowContext;
     private WindowManager windows;
     private WindowManager.LayoutParams position;
     private LinearLayout card;
+    private LinearLayout table;
     private ScrollView scroll;
     private boolean collapsed;
+    private boolean dark;
 
     private static void resolve(PluginCall call, String value) {
         JSObject result = new JSObject();
@@ -64,7 +68,7 @@ public final class ErhuOverlayService extends Service {
         call.resolve(result);
     }
 
-    static void open(MainActivity activity, JSONArray rows, boolean dark, PluginCall call) throws JSONException {
+    static void openOrUpdate(MainActivity activity, JSONArray rows, boolean dark, boolean onlyIfOpen, PluginCall call) throws JSONException {
         if (rows.length() < 1 || rows.length() > 14) throw new JSONException("请选择要显示的调");
         Set<String> labels = new HashSet<>();
         for (int i = 0; i < rows.length(); i++) {
@@ -83,6 +87,15 @@ public final class ErhuOverlayService extends Service {
                     call.reject("请在二胡定弦页重新开启悬浮窗");
                     return;
                 }
+                if (onlyIfOpen) {
+                    if (activeOverlay == null || !Settings.canDrawOverlays(activity)) {
+                        resolve(call, "closed");
+                    } else {
+                        activeOverlay.updateRows(rows, dark);
+                        resolve(call, "updated");
+                    }
+                    return;
+                }
                 if (!Settings.canDrawOverlays(activity)) {
                     activity.startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                             Uri.parse("package:" + activity.getPackageName())));
@@ -97,8 +110,8 @@ public final class ErhuOverlayService extends Service {
                 };
                 activity.startForegroundService(new Intent(activity, ErhuOverlayService.class)
                         .putExtra("rows", payload).putExtra("dark", dark).putExtra("callback", callback));
-            } catch (RuntimeException error) {
-                call.reject("无法开启悬浮窗，请检查系统设置后重试");
+            } catch (RuntimeException | JSONException error) {
+                call.reject(onlyIfOpen ? "无法更新悬浮窗" : "无法开启悬浮窗，请检查系统设置后重试");
             }
         });
     }
@@ -107,7 +120,7 @@ public final class ErhuOverlayService extends Service {
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent == null || CLOSE.equals(intent.getAction())) {
-            stopSelf();
+            closeOverlay();
             return START_NOT_STICKY;
         }
         @SuppressWarnings("deprecation") ResultReceiver callback = intent.getParcelableExtra("callback");
@@ -116,12 +129,13 @@ public final class ErhuOverlayService extends Service {
             Notification notification = notification();
             if (Build.VERSION.SDK_INT >= 34) startForeground(NOTIFICATION, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
             else startForeground(NOTIFICATION, notification);
-            show(new JSONArray(intent.getStringExtra("rows")), intent.getBooleanExtra("dark", false));
+            show(new JSONArray(intent.getStringExtra("rows")), intent.getBooleanExtra("dark", false), false);
+            activeOverlay = this;
             if (callback != null) callback.send(1, Bundle.EMPTY);
         } catch (RuntimeException | JSONException error) {
             Log.w("ErhuOverlay", "Could not attach the tuning overlay", error);
             if (callback != null) callback.send(0, Bundle.EMPTY);
-            stopSelf();
+            closeOverlay();
         }
         return START_NOT_STICKY;
     }
@@ -158,18 +172,29 @@ public final class ErhuOverlayService extends Service {
         return button;
     }
 
-    private void show(JSONArray rows, boolean dark) throws JSONException {
+    private void updateRows(JSONArray rows, boolean dark) throws JSONException {
+        if (this.dark == dark) {
+            renderRows(rows);
+        } else {
+            try { show(rows, dark, collapsed); }
+            catch (RuntimeException | JSONException error) {
+                closeOverlay();
+                throw error;
+            }
+        }
+    }
+
+    private void show(JSONArray rows, boolean dark, boolean keepCollapsed) throws JSONException {
         if (windowContext == null) {
             Display display = getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY);
             windowContext = Build.VERSION.SDK_INT >= 30 ? createDisplayContext(display).createWindowContext(TYPE, null) : this;
             windows = windowContext.getSystemService(WindowManager.class);
         }
         int ink = dark ? 0xFFE8EAF0 : 0xFF181B25;
-        int muted = dark ? 0xFFB4B9C8 : 0xFF535B6A;
         int line = dark ? 0xFF3C4150 : 0xFFD8DBE5;
-        int stripe = dark ? 0xFF292B37 : 0xFFF1F2F8;
         removeCard();
-        collapsed = false;
+        collapsed = keepCollapsed;
+        this.dark = dark;
         card = new LinearLayout(windowContext);
         card.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable background = new GradientDrawable();
@@ -181,28 +206,18 @@ public final class ErhuOverlayService extends Service {
         card.setPadding(dp(1), dp(1), dp(1), dp(1));
 
         LinearLayout header = new LinearLayout(windowContext);
-        TextView title = text("二胡弦法", 14, ink, true);
+        TextView title = text(collapsed ? "弦法" : "二胡弦法", 14, ink, true);
         title.setMinHeight(dp(48));
         title.setPadding(dp(12), 0, 0, 0);
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView fold = control("收起", ink), close = control("关闭", ink);
+        TextView fold = control(collapsed ? "展开" : "收起", ink), close = control("关闭", ink);
         header.addView(fold);
         header.addView(close);
         card.addView(header);
 
-        LinearLayout table = new LinearLayout(windowContext);
+        table = new LinearLayout(windowContext);
         table.setOrientation(LinearLayout.VERTICAL);
-        table.addView(row("调号", "内弦", "外弦", muted, false));
-        for (int i = 0; i < rows.length(); i++) {
-            JSONArray values = rows.getJSONArray(i);
-            String key = values.getString(0);
-            boolean erquan = key.equals("二泉调");
-            LinearLayout entry = row(key, values.getString(1), values.getString(2), ink, true);
-            if (erquan) entry.setContentDescription("二泉调，内弦 G3，外弦 D4");
-            if (i % 2 == 0) entry.setBackgroundColor(stripe);
-            table.addView(entry);
-            if (erquan) table.addView(row("空弦", "G3", "D4", muted, false));
-        }
+        renderRows(rows);
         scroll = new ScrollView(windowContext) {
             @Override protected void onMeasure(int width, int height) {
                 int limit = Math.min(dp(208), screen().y / 2);
@@ -211,6 +226,7 @@ public final class ErhuOverlayService extends Service {
             }
         };
         scroll.addView(table);
+        scroll.setVisibility(collapsed ? View.GONE : View.VISIBLE);
         card.addView(scroll);
 
         if (position == null) {
@@ -221,7 +237,7 @@ public final class ErhuOverlayService extends Service {
             position.x = screen().x - position.width - dp(12);
             position.y = dp(56);
         }
-        position.width = Math.min(dp(194), screen().x);
+        position.width = Math.min(dp(collapsed ? 148 : 194), screen().x);
         clamp(estimatedHeight());
         windows.addView(card, position);
         card.addOnLayoutChangeListener((v, l, t, r, b, oldL, oldT, oldR, oldB) -> {
@@ -252,7 +268,25 @@ public final class ErhuOverlayService extends Service {
             position.width = Math.min(dp(collapsed ? 148 : 194), screen().x);
             reposition(estimatedHeight());
         });
-        close.setOnClickListener(v -> stopSelf());
+        close.setOnClickListener(v -> closeOverlay());
+    }
+
+    private void renderRows(JSONArray rows) throws JSONException {
+        int ink = dark ? 0xFFE8EAF0 : 0xFF181B25;
+        int muted = dark ? 0xFFB4B9C8 : 0xFF535B6A;
+        int stripe = dark ? 0xFF292B37 : 0xFFF1F2F8;
+        table.removeAllViews();
+        table.addView(row("调号", "内弦", "外弦", muted, false));
+        for (int i = 0; i < rows.length(); i++) {
+            JSONArray values = rows.getJSONArray(i);
+            String key = values.getString(0);
+            boolean erquan = key.equals("二泉调");
+            LinearLayout entry = row(key, values.getString(1), values.getString(2), ink, true);
+            if (erquan) entry.setContentDescription("二泉调，内弦 G3，外弦 D4");
+            if (i % 2 == 0) entry.setBackgroundColor(stripe);
+            table.addView(entry);
+            if (erquan) table.addView(row("空弦", "G3", "D4", muted, false));
+        }
     }
 
     private LinearLayout row(String key, String inner, String outer, int color, boolean notes) {
@@ -295,7 +329,7 @@ public final class ErhuOverlayService extends Service {
     private void reposition(int height) {
         clamp(height);
         try { windows.updateViewLayout(card, position); }
-        catch (IllegalArgumentException | SecurityException error) { stopSelf(); }
+        catch (IllegalArgumentException | SecurityException error) { closeOverlay(); }
     }
 
     @Override public void onConfigurationChanged(Configuration configuration) {
@@ -315,10 +349,16 @@ public final class ErhuOverlayService extends Service {
         if (old.getParent() != null) windows.removeViewImmediate(old);
     }
 
+    private void closeOverlay() {
+        if (activeOverlay == this) activeOverlay = null;
+        stopSelf();
+    }
+
     @Override public void onDestroy() {
+        if (activeOverlay == this) activeOverlay = null;
         removeCard();
         stopForeground(STOP_FOREGROUND_REMOVE);
         super.onDestroy();
     }
 }
-// Modified by AI on 2026-11-29 23:30:18
+// Modified by AI on 2026-12-01 09:42:11

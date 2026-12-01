@@ -1,8 +1,9 @@
 'use strict';
 
 function renderTuning() {
-  const [rows, dark] = window.erhuTuning || [[], false];
+  const [rows, dark, compact] = window.erhuTuning || [[], false, false];
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.documentElement.toggleAttribute('data-compact', compact);
   const rendered = rows.map((values) => {
     const row = document.createElement('tr');
     values.forEach((value, index) => {
@@ -16,6 +17,21 @@ function renderTuning() {
   document.querySelector('tbody').replaceChildren(...rendered);
 }
 
+function overlayAction(action) {
+  window.__TAURI_INTERNALS__.invoke('erhu_overlay_action', { action }).catch(console.error);
+}
+
+const closeButton = document.querySelector('#closeOverlay');
+closeButton.addEventListener('click', () => overlayAction('close'));
+document.querySelector('thead').addEventListener('mousedown', (event) => {
+  if (document.documentElement.hasAttribute('data-compact') && event.button === 0 && event.target !== closeButton) {
+    overlayAction('drag');
+  }
+});
+document.addEventListener('keydown', (event) => {
+  if (document.documentElement.hasAttribute('data-compact') && event.key === 'Escape') overlayAction('close');
+});
+
 window.addEventListener('erhu-tuning', renderTuning);
 renderTuning();
-// Modified by AI on 2026-11-30 09:52:04
+// Modified by AI on 2026-12-01 09:35:50

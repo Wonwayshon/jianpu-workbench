@@ -180,7 +180,6 @@ select.chip-source{display:none}
 .conv-grid .equation{display:none}
 #resultExplanation,#reverseText{color:#D7DAE1}
 .reverse-big{font-size:72px!important;letter-spacing:-2px}
-#toScore{width:100%;min-height:48px;margin-top:10px}
 .result-foot{font-size:12px;margin:12px 0 0}
 @media screen and (min-width:900px){.conv-grid{grid-template-columns:minmax(0,1.45fr) minmax(320px,1fr)}}
 @media(max-width:899px){
@@ -190,7 +189,6 @@ select.chip-source{display:none}
  .reverse-big{font-size:30px!important;margin:0}
  .key-pill{margin-left:8px;font-size:14px;padding:3px 10px}
  .conv-pick-only,.conv-own-only{min-width:0}
- #toScore{width:auto;margin:0;min-height:44px;padding:0 14px;grid-column:2;grid-row:1}
 }
 
 /* 转谱 workbench */
@@ -254,7 +252,6 @@ select.chip-source{display:none}
 #viewHint{font-size:12px;margin:0 0 10px}
 .output-card .score{border:0;box-shadow:inset 0 0 0 1px var(--line-soft);border-radius:8px}
 .play-bar{position:sticky;bottom:16px;z-index:5;display:flex;align-items:center;gap:8px;margin-top:16px;padding:10px;background:#fff;border-radius:16px;box-shadow:0 8px 28px #0F11151f,0 0 0 1px var(--line)}
-.play-bar .grow{flex:1}
 #playScore{background:var(--accent);color:var(--on-accent,#fff);min-height:44px;padding:0 18px;border-radius:999px}
 #playScore:hover{background:var(--accent-hover)}
 #fullView{background:var(--ink);color:#fff}
@@ -262,8 +259,7 @@ select.chip-source{display:none}
 @media(max-width:899px){
  .pane-switch{display:grid;margin:0 0 12px}
  #scorePanel[data-pane=score] .score-controls,#scorePanel[data-pane=text] .output-card{display:none}
- .play-bar{bottom:calc(84px + env(safe-area-inset-bottom));flex-wrap:nowrap;overflow-x:auto}
- #editView{display:none}
+ .play-bar{bottom:calc(84px + env(safe-area-inset-bottom))}
  .sym-bar{display:flex;overflow-x:auto;margin:0 -20px;padding:0 20px;scrollbar-width:none}
  .sym-bar button{flex:0 0 52px}
  .ws-actions{width:100%}.ws-actions>#archiveScore{margin-left:auto}
@@ -299,9 +295,6 @@ select.chip-source{display:none}
  .ws-actions{flex-wrap:nowrap;width:100%}
  .ws-actions>button,.ws-actions .menu-wrap>button{padding:0 12px;min-height:40px}
  .ws-actions>#archiveScore{margin-left:auto}
- .play-bar{scrollbar-width:none;gap:6px;padding:8px}
- .play-bar::-webkit-scrollbar{display:none}
- .play-bar button{padding:0 12px;flex:none}
  #playScore{padding:0 16px}
 }
 
@@ -476,7 +469,6 @@ select.chip-source{display:none}
  #scorePanel[data-pane] .score-controls,#scorePanel[data-pane] .output-card{display:flex}
  #scorePanel .output-card{order:-1;flex-direction:column}
  #scorePanel .score-controls #scoreInput{min-height:180px}
- #editView{display:inline-flex}
  .key-menu,.disp-menu{bottom:24px}
  .finger-detail{left:84px}
 }
@@ -639,17 +631,20 @@ select{padding-right:34px!important}
 .lib-sheet details{border:0;padding:0;background:transparent;box-shadow:none}
 .lib-sheet details>summary{display:none}
 @media(max-width:599px){.library-head .app-segments{margin:0;order:3;flex-basis:100%}.library-actions{flex-basis:100%}.library-actions button{flex:1}}
-/* Play bar (design): round play button, beat lane, tempo pill, divider, dark 演奏视图. Text stays for screen readers. */
-.play-bar{min-height:76px;box-sizing:border-box;padding:0 20px;gap:14px;border-radius:16px;box-shadow:0 0 0 1px var(--line);white-space:nowrap}
+/* Group the view buttons so they wrap together when the preview is narrow. */
+.play-bar{box-sizing:border-box;padding:7px 12px;gap:7px 10px;border-radius:16px;box-shadow:0 0 0 1px var(--line);white-space:nowrap}
+.play-transport,.play-actions{display:flex;align-items:center;gap:10px}
+.play-transport{flex:1 1 285px;min-width:0}
+.play-actions{margin-inline-start:auto;flex:none;gap:8px}
 .play-bar #playScore,.float-player #floatStop{flex:none;width:48px;height:48px;min-width:48px;min-height:48px;padding:0;border-radius:50%;font-size:0;color:transparent;background:var(--accent);box-shadow:0 4px 12px color-mix(in srgb,var(--accent) 30%,transparent);display:grid;place-items:center}
 .play-bar #playScore::before,.float-player #floatStop::before{content:"";width:18px;height:18px;background:var(--on-accent,#fff);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 5v14l11-7z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 5v14l11-7z'/%3E%3C/svg%3E") center/contain no-repeat}
 .play-bar #playScore.playing::before,.float-player #floatStop.playing::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='6' y='6' width='12' height='12' rx='2'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='6' y='6' width='12' height='12' rx='2'/%3E%3C/svg%3E")}
-.play-bar #beatDots{flex:1 1 auto;min-width:60px}
 .play-bar #playSettings,.float-player #floatSettings{height:40px;min-height:40px;padding:0 14px;border-radius:10px;background:var(--fill);color:var(--ink);font-weight:600;flex:none}
-.play-bar #editView{height:40px;min-height:40px;padding:0 14px;border-radius:10px;background:var(--fill);flex:none}
-.play-bar #fullView{height:40px;min-height:40px;padding:0 14px;border-radius:10px;flex:none;position:relative;margin-left:15px}
-.play-bar #fullView::before{content:"";position:absolute;left:-15px;top:6px;bottom:6px;width:1px;background:var(--line)}
-.play-bar .grow{flex:0 0 0}
+.play-bar #playSettings{flex:0 1 auto;max-width:50%;padding-inline:10px}
+.play-bar #playSettings::after{flex:none}
+#playTempoLabel{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.play-bar :is(#editView,#fullView){height:40px;min-height:40px;padding:0 12px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;margin:0}
+.play-bar #editView{background:var(--fill)}
 /* Floating player away from 转谱: a full-width bar along the bottom instead of a draggable capsule. */
 .float-player{position:fixed!important;left:0!important;right:0!important;top:auto!important;bottom:calc(73px + env(safe-area-inset-bottom))!important;width:auto!important;max-width:none!important;max-height:none!important;flex-direction:row!important;gap:14px!important;padding:8px 16px!important;border-radius:0!important;background:#fff!important;color:var(--ink)!important;box-shadow:0 -1px 0 var(--line)!important;cursor:default!important;touch-action:auto!important;overflow:visible!important}
 .float-player .float-grip{display:none!important}
@@ -663,9 +658,6 @@ select{padding-right:34px!important}
 body:has(#floatPlayer:not([hidden])) main{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 @media screen and (min-width:600px) and (max-width:899px){.float-player{left:84px!important;bottom:0!important;padding:10px 24px calc(10px + env(safe-area-inset-bottom))!important}}
 @media screen and (min-width:900px){.float-player{left:var(--rail-width)!important;bottom:0!important;min-height:76px;padding:0 36px!important}body:has(#floatPlayer:not([hidden])) main{padding-bottom:110px}}
-@media(max-width:599px){.play-bar{padding:0 12px;gap:8px;min-height:64px}.play-bar #fullView{margin-left:0}.play-bar #fullView::before{display:none}}
-#scorePanel .output-card>.play-bar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
-#scorePanel .output-card>.play-bar::-webkit-scrollbar{display:none}
 /* Switch (design): 44×26 track, white knob; used for each part's sound in the 声部 panel. */
 .part-switch{display:inline-flex;margin:0;cursor:pointer}
 .part-switch input,input[type=checkbox][role=switch]{-webkit-appearance:none;appearance:none;width:44px;height:26px;margin:0;border-radius:13px;background:#D9DCE2;position:relative;cursor:pointer;transition:background .15s;flex:none}
@@ -796,9 +788,10 @@ input[type=checkbox][role=switch]:focus-visible{outline:2px solid var(--accent);
 .flute-box .fingering .edge:first-child{grid-column:1;grid-row:1;margin:12px 8px 0 4px;text-align:left}
 .flute-box .fingering .edge:last-child{grid-column:9;grid-row:1;margin:12px 4px 0 8px;text-align:right}
 .flute-box .flute-legend{display:none}
-.conv-cta{display:flex;gap:8px}
+.conv-cta{display:flex;gap:8px;margin-top:10px}
+.result .conv-cta>button{align-self:stretch;margin:0;min-height:48px;border-radius:12px}
 .conv-cta #toScore{flex:1}
-.conv-table-btn{flex:none;min-height:48px;padding:0 16px;border-radius:12px;background:#1C1F26;color:#fff}
+.conv-table-btn{flex:none;padding:0 16px;background:#1C1F26;color:#fff}
 /* 调音器 (design): large gauge with the note inside the arc, compact dark start button, columns fill the height. */
 .tuner-card{display:grid;justify-items:center;align-content:start;row-gap:10px}
 .tuner-card>.tuner-gauge{grid-area:1/1;width:min(100%,600px);height:auto;max-width:none}
@@ -903,6 +896,7 @@ input[type=checkbox][role=switch]:focus-visible{outline:2px solid var(--accent);
 .export-menu>[hidden]{display:none!important}
 @media(max-width:899px){
  .conv-grid .result>.conv-cta{grid-column:2;grid-row:1;margin:0}
+ .result .conv-cta>#toScore{min-height:44px;padding:0 14px}
  .conv-grid .result .conv-table-btn{display:none}
  .conv-grid .result .big-row{flex-wrap:nowrap}
 }
@@ -930,10 +924,11 @@ input[type=checkbox][role=switch]:focus-visible{outline:2px solid var(--accent);
 }
 /* 转谱 phone play bar (design): dark floating bar above the tab bar — play, tempo · timbre, full-screen icon. */
 @media(max-width:599px){
- #scorePanel .output-card>.play-bar{background:var(--dark);box-shadow:0 8px 24px #0F11152e;border-radius:18px;margin:12px 0 0;min-height:68px;padding:10px 10px 10px 10px;gap:10px}
+ #scorePanel .output-card>.play-bar{background:var(--dark);box-shadow:0 8px 24px #0F11152e;border-radius:18px;margin:12px 0 0;padding:6px 8px;gap:8px;flex-wrap:nowrap}
+ #scorePanel .play-transport{flex-basis:0;gap:8px}
  #scorePanel .play-bar #playScore{border-radius:14px;width:48px;height:48px}
  #scorePanel .play-bar #beatDots{display:none}
- #scorePanel .play-bar #playSettings{flex:1;justify-content:flex-start;background:transparent;color:#fff;font-size:15px;padding:0 4px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+ #scorePanel .play-bar #playSettings{flex:1;max-width:none;justify-content:flex-start;background:transparent;color:#fff;font-size:15px;padding:0 4px;min-width:0}
  #scorePanel .play-bar #editView{display:none}
  #scorePanel .play-bar #fullView{margin:0;width:44px;min-width:44px;padding:0;font-size:0;background:#1C1F26;display:grid;place-items:center}
  #scorePanel .play-bar #fullView::before{content:"";position:static;width:18px;height:18px;background:#fff;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'/%3E%3C/svg%3E") center/contain no-repeat}
@@ -988,16 +983,18 @@ main header.page-head{position:static;background:transparent;border:0;z-index:au
 /* Play icon centred: flex with the (zero-size) label text beside the icon. */
 .play-bar #playScore,.float-player #floatStop{display:flex!important;align-items:center;justify-content:center;line-height:0}
 .play-bar #playScore::before,.float-player #floatStop::before{flex:none;margin-left:2px}
+.play-bar #playScore:not(.playing)::before{width:24px;height:24px}
 .play-bar #playScore.playing::before,.float-player #floatStop.playing::before{margin-left:0}
 /* Play bar position (design): time and beat dots over a thin progress line. */
-.play-bar .play-pos{flex:1 1 auto;min-width:120px;display:flex;flex-direction:column;gap:7px}
-.play-pos-top{display:flex;align-items:center;gap:10px}
+.play-bar .play-pos{flex:1;min-width:80px;display:flex;flex-direction:column;gap:5px}
+.play-pos-top{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px}
 #playTime{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink)}
 .play-prog{display:block;height:4px;border-radius:2px;background:var(--fill-2);overflow:hidden}
 .play-prog i{display:block;height:100%;width:0;background:var(--accent);border-radius:2px;transition:width .3s linear}
-.play-bar #beatDots{flex:none;min-width:0}
+.play-bar #beatDots{max-width:100%;gap:3px}
+.play-bar #beatDots i{height:auto;aspect-ratio:1}
 @media(max-width:599px){
- #scorePanel .play-bar .play-pos{flex:none;min-width:0;gap:4px}
+ #scorePanel .play-bar .play-pos{flex:none;gap:4px}
  #scorePanel .play-bar #playTime{color:#fff;font-size:12px}
  #scorePanel .play-bar .play-prog{background:#2A2E37;width:74px}
 }
@@ -1160,7 +1157,7 @@ body:has(#floatPlayer:not([hidden])) main{padding-bottom:110px}
 
 @media(any-pointer:coarse){
  :root{--control-hit:44px}
- #scorePanel :is(.ws-actions>button,.ws-actions .menu-wrap>button,.out-bar .out-pill,#playSettings,#fullView),
+ #scorePanel :is(.ws-actions>button,.ws-actions .menu-wrap>button,.out-bar .out-pill,#playSettings,#editView,#fullView),
  #pdfPanel :is(.library-actions>button,.library-more summary,.library-more button,.library-head .app-segments button,.archive-filters .toolbar button),
  #practicePanel :is(.practice-actions button,.practice-quick select,.practice-options select,.practice-options summary),
  #settingsPanel :is(.settings-row button,.settings-row select),
@@ -1178,4 +1175,4 @@ body:has(#floatPlayer:not([hidden])) main{padding-bottom:110px}
  .perform-exit{width:var(--control-hit);height:var(--control-hit)}
  .sheet :is(.sheet-head,.dialog-actions,.image-pdf-edit-actions)>button{min-height:var(--control-hit);min-width:var(--control-hit)}
 }
-/* Modified by AI on 2026-11-30 15:10:14 */
+/* Modified by AI on 2026-12-01 09:42:11 */

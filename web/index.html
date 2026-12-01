@@ -119,7 +119,11 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 <p class="subtle" id="viewHint">按原谱写法排版，便于对照原图核对。</p>
 <div id="rangeNote" class="warning" hidden></div>
 <div id="scoreError" class="error" role="alert" hidden></div><div id="scoreOutput" class="score" aria-live="polite"></div><div id="scorePreview" class="score" aria-label="简谱" hidden></div><div id="staffOutput" class="score staff-box" aria-label="五线谱" hidden></div><div id="transBox" hidden><div id="transControls" class="trans-controls" hidden><label for="transShow">显示</label><select id="transShow"><option value="jianpu">简谱</option><option value="staff">五线谱</option></select></div><div id="transOutput" class="score" aria-label="转调后的简谱"></div><div id="transStaff" class="score staff-box" aria-label="转调后的五线谱" hidden></div></div>
-<button id="playbackWarning" type="button" class="error no-print" aria-live="polite" aria-expanded="true" title="点击折叠提示" hidden></button><div class="play-bar no-print"><button id="playScore" class="play-btn">▶ 试听</button><div class="play-pos"><div class="play-pos-top"><span id="playTime">0:00 / 0:00</span><span id="beatDots" class="beat-dots" aria-hidden="true"></span></div><span class="play-prog" aria-hidden="true"><i id="playProg"></i></span></div><button id="playSettings" aria-haspopup="dialog" aria-label="播放设置"><span id="playTempoLabel">♩=80</span></button><span class="grow"></span><button id="editView" title="左边谱面、右边文本逐行对照修改">对照编辑</button><button id="fullView">演奏视图</button></div>
+<button id="playbackWarning" type="button" class="error no-print" aria-live="polite" aria-expanded="true" title="点击折叠提示" hidden></button>
+<div class="play-bar no-print">
+ <div class="play-transport"><button id="playScore" class="play-btn">▶ 试听</button><div class="play-pos"><div class="play-pos-top"><span id="playTime">0:00 / 0:00</span><span id="beatDots" class="beat-dots" aria-hidden="true"></span></div><span class="play-prog" aria-hidden="true"><i id="playProg"></i></span></div><button id="playSettings" aria-haspopup="dialog" aria-label="播放设置"><span id="playTempoLabel">♩=80</span></button></div>
+ <div class="play-actions"><button id="editView" title="左边谱面、右边文本逐行对照修改">对照编辑</button><button id="fullView">演奏视图</button></div>
+</div>
 </div>
 </div>
 <dialog id="importDialog" class="sheet import-sheet" aria-labelledby="importHead"><div class="sheet-body">
@@ -584,6 +588,17 @@ if(window.Platform?.showErhuOverlay){
  try{saved=JSON.parse(localStorage.getItem(storageKey))}catch{}
  let selected=new Set(options.filter(({id})=>Array.isArray(saved)&&saved.includes(id)).map(({id})=>id));
  if(!selected.size)selected=new Set(['D','F','G']);
+ let overlayWork=Promise.resolve();
+ function syncOverlay(keys,onlyIfOpen){
+  const rows=options.filter(({id})=>keys.has(id)).map(({label,inner,outer})=>[label,inner,outer]);
+  const dark=document.documentElement.dataset.theme==='dark';
+  const next=overlayWork.then(()=>Platform.showErhuOverlay(rows,dark,onlyIfOpen));
+  overlayWork=next.catch(()=>{});
+  return next;
+ }
+ function previewOverlay(keys){
+  if(keys.size)syncOverlay(keys,true).catch(()=>{status.textContent='无法更新悬浮窗，请重新打开小窗。'});
+ }
  const displayLabel=id=>id==='erquan'?'二泉调':id+' 调';
  const choices=options.map(({id})=>{
   const chip=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.value=id;
@@ -594,32 +609,33 @@ if(window.Platform?.showErhuOverlay){
   summary.textContent=labels.slice(0,4).join('、')+(labels.length>4?'等 '+labels.length+' 调':'');
  }
  function syncApply(){
-  const count=choices.filter(input=>input.checked).length;
-  apply.disabled=count===0;
-  $('erhuOverlayCount').textContent=count?'已选 '+count+' 调':'请至少选一个调';
+  const picked=new Set(choices.filter(input=>input.checked).map(input=>input.value));
+  apply.disabled=picked.size===0;
+  $('erhuOverlayCount').textContent=picked.size?'已选 '+picked.size+' 调':'请至少选一个调';
+  return picked;
  }
- $('erhuOverlayKeys').onchange=syncApply;
+ $('erhuOverlayKeys').onchange=()=>previewOverlay(syncApply());
  edit.onclick=()=>{
   for(const input of choices)input.checked=selected.has(input.value);
   syncApply();dialog.showModal();
  };
  $('erhuOverlayCancel').onclick=()=>dialog.close();
+ dialog.addEventListener('close',()=>previewOverlay(selected));
  dialog.querySelector('form').onsubmit=event=>{
   event.preventDefault();
-  const picked=choices.filter(input=>input.checked).map(input=>input.value);
-  if(!picked.length)return;
-  selected=new Set(picked);
-  try{localStorage.setItem(storageKey,JSON.stringify(picked))}catch{}
+  const picked=syncApply();
+  if(!picked.size)return;
+  selected=picked;
+  try{localStorage.setItem(storageKey,JSON.stringify([...picked]))}catch{}
   status.textContent='';updateOverlaySummary();dialog.close();
  };
  start.onclick=async()=>{
   if(start.disabled)return;
   start.disabled=edit.disabled=true;status.textContent='正在打开…';
-  const rows=options.filter(({id})=>selected.has(id)).map(({label,inner,outer})=>[label,inner,outer]);
   try{
-   const result=await Platform.showErhuOverlay(rows,document.documentElement.dataset.theme==='dark');
+   const result=await syncOverlay(selected,false);
    if(result==='permission')status.textContent='请在系统设置中选择「笛调之间」并允许悬浮窗，返回后再点「打开悬浮窗」。';
-   else status.textContent=desktop?'拖动标题栏移动小窗。更改勾选后，再点一次可刷新。':'拖动小窗标题可移动，点「收起」可暂时让出谱面。';
+   else status.textContent=desktop?'拖动小窗顶部可移动。':'拖动小窗标题可移动，点「收起」可暂时让出谱面。';
   }catch(error){status.textContent=(typeof error==='string'?error:error?.message)||'无法显示悬浮窗，请重试。'}
   finally{start.disabled=edit.disabled=false}
  };
@@ -634,4 +650,4 @@ showTab(TAB_NAMES.includes(location.hash.slice(1))?location.hash.slice(1):'instr
 </script>
 </body>
 </html>
-<!-- Modified by AI on 2026-11-30 15:10:14 -->
+<!-- Modified by AI on 2026-12-01 09:42:11 -->

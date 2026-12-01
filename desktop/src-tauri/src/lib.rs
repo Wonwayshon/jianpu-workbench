@@ -136,25 +136,35 @@ fn valid_tuning_rows(rows: &[[String; 3]]) -> bool {
 }
 
 #[tauri::command]
-async fn show_erhu_overlay(main: WebviewWindow, rows: Vec<[String; 3]>, dark: bool) -> Result<&'static str, String> {
+async fn show_erhu_overlay(main: WebviewWindow, rows: Vec<[String; 3]>, dark: bool, only_if_open: Option<bool>) -> Result<&'static str, String> {
     let failed = |_| "无法显示弦法悬浮窗".to_string();
     if !valid_tuning_rows(&rows) { return Err("弦法数据不正确".into()); }
     let app = main.app_handle();
+    let only_if_open = only_if_open.unwrap_or(false);
     let page = "erhu-overlay.html";
     let url = main.url().map_err(failed)?.join(page).map_err(|_| "悬浮窗地址无效")?;
-    let height = (52.0 + 34.0 * rows.len() as f64).min(426.0);
-    let data = serde_json::to_string(&(rows, dark)).map_err(|_| "无法读取弦法数据")?;
+    let compact = cfg!(target_os = "macos");
+    let (width, height) = if compact {
+        // 25px header, 25px per row, and 3px bottom padding in erhu-overlay.html.
+        (176.0, 28.0 + 25.0 * rows.len().min(9) as f64)
+    } else {
+        (242.0, (52.0 + 34.0 * rows.len() as f64).min(426.0))
+    };
+    let data = serde_json::to_string(&(rows, dark, compact)).map_err(|_| "无法读取弦法数据")?;
     let assign = format!("window.erhuTuning = {data};");
     let theme = Some(if dark { tauri::Theme::Dark } else { tauri::Theme::Light });
     if let Some(overlay) = app.get_webview_window(ERHU_OVERLAY) {
         overlay.eval(format!("{assign} window.dispatchEvent(new Event('erhu-tuning'));")).map_err(failed)?;
         overlay.set_theme(theme).map_err(failed)?;
-        overlay.set_size(tauri::LogicalSize::new(242.0, height)).map_err(failed)?;
+        overlay.set_size(tauri::LogicalSize::new(width, height)).map_err(failed)?;
+        if only_if_open { return Ok("updated"); }
         overlay.show().map_err(failed)?;
     } else {
+        if only_if_open { return Ok("closed"); }
         tauri::WebviewWindowBuilder::new(app, ERHU_OVERLAY, tauri::WebviewUrl::App(page.into()))
             .title("二胡弦法")
-            .inner_size(242.0, height)
+            .inner_size(width, height)
+            .decorations(!compact)
             .always_on_top(true)
             .visible_on_all_workspaces(true)
             .skip_taskbar(true)
@@ -169,8 +179,18 @@ async fn show_erhu_overlay(main: WebviewWindow, rows: Vec<[String; 3]>, dark: bo
     Ok("shown")
 }
 
+#[tauri::command]
+fn erhu_overlay_action(window: WebviewWindow, action: &str) -> Result<(), String> {
+    let result = match action {
+        "drag" => window.start_dragging(),
+        "close" => window.close(),
+        _ => return Err("不支持的悬浮窗操作".into()),
+    };
+    result.map_err(|_| "无法操作弦法悬浮窗".into())
+}
+
 pub fn run(){
-    let commands: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![credential_list,credential_store,credential_remove,http_request,save_file,copy_text,read_clipboard,print_score,set_theme,set_immersive,open_external,show_erhu_overlay];
+    let commands: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![credential_list,credential_store,credential_remove,http_request,save_file,copy_text,read_clipboard,print_score,set_theme,set_immersive,open_external,show_erhu_overlay,erhu_overlay_action];
     tauri::Builder::default().manage(State {credentials:Mutex::new(()),slots:tokio::sync::Semaphore::new(4),client:reqwest::Client::builder().user_agent(concat!("JianpuWorkbench/",env!("CARGO_PKG_VERSION"))).redirect(reqwest::redirect::Policy::none()).timeout(Duration::from_secs(250)).connect_timeout(Duration::from_secs(20)).build().expect("HTTPS client")})
     .setup(|app|{tauri::WebviewWindowBuilder::new(app,"main",tauri::WebviewUrl::App("index.html".into())).title("笛调之间").inner_size(1280.0,840.0).min_inner_size(760.0,540.0)
         .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
@@ -183,7 +203,14 @@ pub fn run(){
             }
         }
     })
-    .invoke_handler(move |invoke| invoke.message.webview_ref().label() == "main" && commands(invoke))
+    .invoke_handler(move |invoke| {
+        let overlay_action = invoke.message.command() == "erhu_overlay_action";
+        match invoke.message.webview_ref().label() {
+            "main" if !overlay_action => commands(invoke),
+            ERHU_OVERLAY if overlay_action && cfg!(target_os = "macos") => commands(invoke),
+            _ => false,
+        }
+    })
     .run(tauri::generate_context!()).expect("desktop application");
 }
 

@@ -16,14 +16,25 @@ thead th:last-child{border-radius:0 7px 7px 0}
 tbody th{font-weight:600}
 tbody td{font-size:17px}
 tbody tr+tr>*{border-top:1px solid var(--line)}
+#closeOverlay{display:none}
+:root[data-compact]{overflow-y:auto}
+[data-compact] body{padding:0 6px 3px;font-size:13px}
+[data-compact] th,[data-compact] td{height:25px}
+[data-compact] thead{cursor:grab;user-select:none}
+[data-compact] thead th{z-index:1}
+[data-compact] thead th:first-child{width:38%;padding-left:16px;border-radius:0 0 0 6px}
+[data-compact] thead th:last-child{border-radius:0 0 6px 0}
+[data-compact] #closeOverlay{position:absolute;inset:2px auto 2px 0;width:21px;padding:0;display:grid;place-items:center;border:0;border-radius:5px;background:transparent;color:var(--muted);font:17px/1 system-ui;cursor:pointer}
+[data-compact] #closeOverlay:hover{background:var(--line);color:var(--ink)}
+[data-compact] #closeOverlay:focus-visible{outline:2px solid var(--muted);outline-offset:-2px}
 </style>
 <script defer src="erhu-overlay.js"></script>
 </head>
 <body>
 <table aria-label="二胡弦法">
-<thead><tr><th scope="col">调号</th><th scope="col">内弦</th><th scope="col">外弦</th></tr></thead>
+<thead><tr><th scope="col"><button type="button" id="closeOverlay" aria-label="关闭悬浮窗" title="关闭悬浮窗">×</button>调号</th><th scope="col">内弦</th><th scope="col">外弦</th></tr></thead>
 <tbody></tbody>
 </table>
 </body>
 </html>
-<!-- Modified by AI on 2026-11-30 09:52:04 -->
+<!-- Modified by AI on 2026-12-01 09:35:50 -->
