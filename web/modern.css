@@ -170,6 +170,7 @@ select.chip-source{display:none}
 .conv-options button span{white-space:nowrap}
 .conv-options button[aria-pressed=true] :is(span,small){color:inherit}
 .conv-same-key{margin-top:14px}
+#targetDiziFingerings{margin-top:12px}
 #diziTargetNote{color:#D7DAE1}
 .conv-grid{align-items:start}
 .conv-inputs{display:flex;flex-direction:column;gap:16px;min-width:0;container-type:inline-size}
@@ -1216,4 +1217,4 @@ body:has(#floatPlayer:not([hidden])) main{padding-bottom:110px}
  .perform-exit{width:var(--control-hit);height:var(--control-hit)}
  .sheet :is(.sheet-head,.dialog-actions,.image-pdf-edit-actions)>button{min-height:var(--control-hit);min-width:var(--control-hit)}
 }
-/* Modified by AI on 2026-12-01 15:49:39 */
+/* Modified by AI on 2026-12-01 17:42:52 */

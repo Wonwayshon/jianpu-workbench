@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const window = {};
 vm.runInNewContext(fs.readFileSync('web/image-pdf.js', 'utf8'), {window, Blob, TextEncoder});
 const {pageSize, fullCrop, fit, keepOnPage, resize, cropDrag, applyCrop, colorTable, readPhoto, writePdf, drawWatermark,
- layoutText, drawPageText} = window.ImagePdf;
+ layoutText, drawPageText, snapRect, textFont} = window.ImagePdf;
 const approx = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} should be ${expected}`);
 
 (async () => {
@@ -25,6 +25,15 @@ const approx = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-
  const moved = keepOnPage({...bigger, x: -200, y: landscape.height * 2}, landscape);
  approx(moved.x, 0);
  approx(moved.y + moved.h, landscape.height);
+ const snapPage = {width: 300, height: 600};
+ const box = {x: 127, y: 176, w: 40, h: 40};
+ const snapped = snapRect(box, snapPage, [], 6, 6);
+ assert.deepEqual([snapped.x, snapped.y, snapped.guideX, snapped.guideY], [130, 180, 150, 200]);
+ const aligned = snapRect({...box, x: 54, y: 24}, snapPage, [{x: 90, y: 20, w: 40, h: 60}], 6, 6);
+ assert.deepEqual([aligned.x, aligned.y, aligned.guideX, aligned.guideY], [50, 20, 90, 20]);
+ const outside = snapRect({...box, x: 1, y: 31}, snapPage, [], 6, 6);
+ assert.deepEqual([outside.x, outside.y, outside.guideX, outside.guideY], [0, 31, 0, null]);
+ assert.equal(snapRect(box, snapPage, [], 2, 2).guideX, null);
  const corner = cropDrag(fullCrop(), 'start', 7, 7);
  approx(corner.w, .025);
  approx(corner.h, .025);
@@ -64,11 +73,13 @@ const approx = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-
  const captions = [];
  const textCtx = {save() {}, restore() {}, font: '', measureText(text) {return {width: [...text].length * parseFloat(this.font.split(' ')[1])}},
   fillText(text,x,y) {captions.push({text,x,y,align:this.textAlign,font:this.font,color:this.fillStyle});}};
- const title = {kind: 'text', x: 30, y: 50, text: '月下煮茶\n演奏谱', size: 36, align: 'center', bold: true, color: '#224466'};
+ const title = {kind: 'text', x: 30, y: 50, text: '月下煮茶\n演奏谱', size: 36, align: 'center', bold: true, color: '#224466', font: 'Songti SC'};
  Object.assign(title, layoutText(textCtx, title, a5));
  drawPageText(textCtx, title);
  assert.deepEqual(captions.map(line=>line.text), ['月下煮茶','演奏谱']);
  assert.ok(captions.every(line=>line.x===title.x+title.w/2&&line.color===title.color&&line.align==='center'));
+ assert.equal(captions[0].font, '700 36px "Songti SC", system-ui, sans-serif');
+ assert.equal(textFont({...title, font: 'serif'}, 8, 'cqw'), '700 8cqw serif, system-ui, sans-serif');
  approx(captions[1].y-captions[0].y,36*1.3);
  const long = {...title, text: '长句排版'.repeat(35), size: 88};
  Object.assign(long,layoutText(textCtx,long,a5));
@@ -93,4 +104,4 @@ const approx = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-
  }
  console.log('PASS: mixed paper sizes, cover text, image crop and contrast, watermark, PDF streams and offsets.');
 })().catch(error => { console.error(error); process.exitCode = 1; });
-// Modified by AI on 2026-12-01 15:42:18
+// Modified by AI on 2026-12-01 17:42:52

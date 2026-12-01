@@ -22,7 +22,17 @@
 .ocarina-holes text{fill:currentColor;text-anchor:middle;font-size:7.5px}
 .ocarina-holes .ocarina-hand{font-size:10px;font-weight:650}
 .ocarina-guide p{margin:8px 0 0;font-size:13px}
-.ocarina-row{grid-template-columns:60px minmax(0,1fr);padding:7px 0}
+.ocarina-groups{display:grid;gap:12px;margin:16px 0;container-type:inline-size}
+.ocarina-rows{display:grid;column-gap:16px}
+.ocarina-row{grid-template-columns:44px minmax(0,1fr);min-height:57px;padding:6px 0}
+.ocarina-row .ocarina-holes{max-width:270px}
+@container (min-width:490px){.ocarina-rows{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (min-width:740px){.ocarina-rows{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:1024px){
+ .ocarina-guide{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);align-items:center;gap:20px}
+ .ocarina-guide-notes{max-width:31em}
+ .ocarina-guide-notes .chart-legend{margin-top:0}
+}
 #fingeringPanel>.finger-instruments button[aria-pressed=true],#diziRegisters button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-ink);box-shadow:inset 0 0 0 1px var(--accent)}
 #diziChartView .card{background:var(--paper);color:var(--ink)}
 .dizi-controls{margin:18px 0}
@@ -71,4 +81,4 @@
  .dizi-detail-close{display:block;margin-left:auto;font-size:13px;padding:6px 12px}
 }
 @media(max-width:480px){.dizi-table,.dizi-detail{padding:16px}.dizi-table-head,.dizi-row{grid-template-columns:52px minmax(0,1fr);gap:6px}.dizi-table-head{font-size:10px}.dizi-fingering{padding:6px 2px}.dizi-controls .field{flex:1 1 130px}}
-/* Modified by AI on 2026-12-01 15:46:19 */
+/* Modified by AI on 2026-12-01 17:46:24 */

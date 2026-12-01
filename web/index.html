@@ -206,10 +206,12 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
  <h1>陶笛指法表</h1><p class="intro">12 孔中音 C 调横式陶笛 · A4–F6</p>
  <div class="card ocarina-guide">
   <div id="ocarinaLegend"></div>
-  <div class="chart-legend ocarina-symbols"><span><i class="legend-hole closed"></i>按住</span><span><i class="legend-hole"></i>打开</span></div>
-  <p class="subtle">图中小孔是两只中指旁的副孔。两拇指孔画在下排。高音和半音的替代指法可能随型号变化。</p>
+  <div class="ocarina-guide-notes">
+   <div class="chart-legend ocarina-symbols"><span><i class="legend-hole closed"></i>按住</span><span><i class="legend-hole"></i>打开</span></div>
+   <p class="subtle">图中小孔是两只中指旁的副孔。两拇指孔画在下排。高音和半音的替代指法可能随型号变化。</p>
+  </div>
  </div>
- <div id="ocarinaGroups" class="fingering-groups flute-groups"></div>
+ <div id="ocarinaGroups" class="ocarina-groups"></div>
  <p class="subtle smallprint">参照 <a href="https://www.imperialcityocarina.com/images/cache/ac-12-hole-fingering-chart.pdf" target="_blank" rel="noopener">Imperial City Ocarina · 12 孔中音 C 调</a>，音名标的是实际发出的音高。</p>
 </div>
 </section>
@@ -295,16 +297,21 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
       <select id="imagePdfSize" aria-label="纸张尺寸与方向"></select>
       <button id="imagePdfAddPhoto" type="button">加图片</button>
       <button id="imagePdfAddText" type="button">加文字</button>
+      <div id="imagePdfDirectActions" class="image-pdf-direct-actions"></div>
       <button id="imagePdfFit" type="button" aria-label="适应页面" title="适应页面">适应</button>
+      <button id="imagePdfLayersToggle" type="button" aria-expanded="false" aria-controls="imagePdfLayers">元素</button>
       <div class="menu-wrap image-pdf-more">
         <button id="imagePdfMore" type="button" aria-label="更多页面操作" title="更多页面操作" aria-expanded="false" aria-controls="imagePdfMoreMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button>
         <div id="imagePdfMoreMenu" class="pop-menu" hidden>
           <button id="imagePdfWatermark" type="button" aria-expanded="false" aria-controls="imagePdfWatermarkPanel">水印</button>
           <button id="imagePdfDeletePage" type="button">删除本页</button>
+          <label class="image-pdf-snap-option"><input id="imagePdfSnap" type="checkbox" checked>对齐贴靠</label>
         </div>
       </div>
       <div class="image-pdf-zoom"><input id="imagePdfZoom" type="range" min="50" max="250" value="100" aria-label="画布缩放"><output id="imagePdfZoomValue" for="imagePdfZoom">100%</output></div>
     </div>
+    <div class="image-pdf-editor">
+    <div class="image-pdf-canvas-area">
     <div id="imagePdfSelection" class="image-pdf-selection" hidden>
       <strong id="imagePdfPhotoName"></strong>
       <label class="image-pdf-scale">图片大小<input id="imagePdfPhotoScale" type="range" min="1" max="100" value="80"></label>
@@ -315,6 +322,10 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
     <div id="imagePdfTextSelection" class="image-pdf-selection image-pdf-text-selection" aria-label="文字设置" hidden>
       <textarea id="imagePdfTextValue" aria-label="文字内容" placeholder="输入标题或说明" rows="2" maxlength="240"></textarea>
       <div class="image-pdf-text-style">
+        <select id="imagePdfTextFont" aria-label="文字字体">
+          <option value="">系统默认</option><option value="serif">系统衬线</option><option value="monospace">系统等宽</option>
+        </select>
+        <input id="imagePdfFontName" type="text" aria-label="本机字体名称" placeholder="输入已安装的字体名" maxlength="100" hidden>
         <label>字号 <input id="imagePdfTextSize" type="number" min="1" max="144" step="0.1" inputmode="decimal" aria-label="字号（pt）"></label>
         <select id="imagePdfTextAlign" aria-label="对齐方式"><option value="left">左对齐</option><option value="center">居中</option><option value="right">右对齐</option></select>
         <input id="imagePdfTextColor" type="color" aria-label="文字颜色" title="文字颜色">
@@ -343,6 +354,21 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
       <div class="image-pdf-stage"><div id="imagePdfPaper" class="image-pdf-paper"><button id="imagePdfPaperEmpty" type="button">添加图片到本页</button></div></div>
     </div>
     <p class="image-pdf-help subtle">拖动图片或文字摆放，拉右下角缩放。长按图片可编辑，拖到缩略图可移至其他页。</p>
+    </div>
+    <aside id="imagePdfLayers" class="image-pdf-layers" aria-labelledby="imagePdfLayersTitle" hidden>
+      <div class="image-pdf-layers-head">
+        <h2 id="imagePdfLayersTitle">本页元素</h2><span id="imagePdfLayerCount" class="subtle"></span>
+        <button id="imagePdfLayersClose" type="button" aria-label="收起元素面板" title="收起元素面板"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+      </div>
+      <div id="imagePdfLayerList" class="image-pdf-layer-list" role="group" aria-label="元素顺序，从前到后"></div>
+      <div class="image-pdf-layer-order" role="group" aria-label="调整选中元素的层级">
+        <button type="button" data-layer-move="forward" title="上移一层">上移</button>
+        <button type="button" data-layer-move="backward" title="下移一层">下移</button>
+        <button type="button" data-layer-move="front">置顶</button>
+        <button type="button" data-layer-move="back">置底</button>
+      </div>
+    </aside>
+    </div>
   </div>
 </div>
 <p id="imagePdfStatus" class="subtle image-pdf-status" role="status"></p>
@@ -795,4 +821,4 @@ showTab(TAB_NAMES.includes(location.hash.slice(1))?location.hash.slice(1):'instr
 </script>
 </body>
 </html>
-<!-- Modified by AI on 2026-12-01 15:46:19 -->
+<!-- Modified by AI on 2026-12-01 17:46:24 -->

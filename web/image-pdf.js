@@ -30,6 +30,32 @@ function keepOnPage(rect, page) {
  return {x: clamp(rect.x, 0, page.width - w), y: clamp(rect.y, 0, page.height - h), w, h};
 }
 
+function snapAxis(origin, size, limit, others, position, length, tolerance) {
+ let best = {value: origin, guide: null}, distance = Infinity;
+ function consider(guide, ownOffset) {
+  const next = guide - size * ownOffset;
+  const gap = Math.abs(next - origin);
+  if (next < -1e-7 || next > limit - size + 1e-7 || gap > tolerance || gap >= distance) return;
+  best = {value: clamp(next, 0, limit - size), guide}; distance = gap;
+ }
+ for (const fraction of [.5, 1 / 3, 2 / 3]) consider(limit * fraction, .5);
+ consider(0, 0);
+ consider(limit, 1);
+ for (const other of others) {
+  for (const anchor of [0, .5, 1]) {
+   const guide = other[position] + other[length] * anchor;
+   for (const own of [0, .5, 1]) consider(guide, own);
+  }
+ }
+ return best;
+}
+
+function snapRect(rect, page, others, toleranceX, toleranceY) {
+ const x = snapAxis(rect.x, rect.w, page.width, others, 'x', 'w', toleranceX);
+ const y = snapAxis(rect.y, rect.h, page.height, others, 'y', 'h', toleranceY);
+ return {...rect, x: x.value, y: y.value, guideX: x.guide, guideY: y.guide};
+}
+
 function resize(rect, width, page, minWidth = 20) {
  const aspect = rect.w / rect.h;
  const max = Math.max(0.1, Math.min(page.width - rect.x, (page.height - rect.y) * aspect));
@@ -38,7 +64,10 @@ function resize(rect, width, page, minWidth = 20) {
 }
 
 function textFont(item, size = item.size, unit = 'px') {
- return `${item.bold ? 700 : 400} ${size}${unit} system-ui, sans-serif`;
+ const family = item.font && !/^(serif|sans-serif|monospace)$/.test(item.font)
+  ? `"${item.font.replace(/["\\]/g, '\\$&')}", `
+  : item.font ? item.font + ', ' : '';
+ return `${item.bold ? 700 : 400} ${size}${unit} ${family}system-ui, sans-serif`;
 }
 
 function wrapTextLine(ctx, line, limit) {
@@ -205,38 +234,39 @@ async function renderPage(page, dpi) {
  const ctx = canvas.getContext('2d', {alpha: false});
  ctx.fillStyle = '#fff';
  ctx.fillRect(0, 0, canvas.width, canvas.height);
- for (const item of page.items.filter(item => item.photo)) {
-  const bitmap = await decode(item.photo.file);
-  try {
-   const src = [item.crop.x * bitmap.width, item.crop.y * bitmap.height, item.crop.w * bitmap.width, item.crop.h * bitmap.height];
-   const dest = [item.x * scale, item.y * scale, item.w * scale, item.h * scale];
-   ctx.imageSmoothingQuality = 'high';
-   if (item.brightness === 100 && item.contrast === 100) {
-    ctx.fillRect(...dest);
-    ctx.drawImage(bitmap, ...src, ...dest);
-    continue;
-   }
-   const layer = makeCanvas(Math.max(1, Math.round(dest[2])), Math.max(1, Math.round(dest[3])));
-   const pixels = layer.getContext('2d', {alpha: false, willReadFrequently: true});
-   pixels.fillStyle = '#fff';
-   pixels.fillRect(0, 0, layer.width, layer.height);
-   pixels.imageSmoothingQuality = 'high';
-   pixels.drawImage(bitmap, ...src, 0, 0, layer.width, layer.height);
-   const data = pixels.getImageData(0, 0, layer.width, layer.height), table = colorTable(item.brightness, item.contrast);
-   for (let i = 0; i < data.data.length; i += 4) {
-    data.data[i] = table[data.data[i]];
-    data.data[i + 1] = table[data.data[i + 1]];
-    data.data[i + 2] = table[data.data[i + 2]];
-   }
-   pixels.putImageData(data, 0, 0);
-   ctx.drawImage(layer, ...dest);
-   layer.width = layer.height = 0;
-  } finally { bitmap.close?.(); }
- }
  const width = canvas.width, height = canvas.height;
+ const sx = width / page.width, sy = height / page.height;
+ ctx.setTransform(sx, 0, 0, sy, 0, 0);
  try {
-  ctx.setTransform(width / page.width, 0, 0, height / page.height, 0, 0);
-  for (const item of page.items) if (item.kind === 'text') drawPageText(ctx, item);
+  for (const item of page.items) {
+   if (item.kind === 'text') { drawPageText(ctx, item); continue; }
+   const bitmap = await decode(item.photo.file);
+   try {
+    const src = [item.crop.x * bitmap.width, item.crop.y * bitmap.height, item.crop.w * bitmap.width, item.crop.h * bitmap.height];
+    const dest = [item.x, item.y, item.w, item.h];
+    ctx.imageSmoothingQuality = 'high';
+    if (item.brightness === 100 && item.contrast === 100) {
+     ctx.fillRect(...dest);
+     ctx.drawImage(bitmap, ...src, ...dest);
+     continue;
+    }
+    const layer = makeCanvas(Math.max(1, Math.round(item.w * sx)), Math.max(1, Math.round(item.h * sy)));
+    const pixels = layer.getContext('2d', {alpha: false, willReadFrequently: true});
+    pixels.fillStyle = '#fff';
+    pixels.fillRect(0, 0, layer.width, layer.height);
+    pixels.imageSmoothingQuality = 'high';
+    pixels.drawImage(bitmap, ...src, 0, 0, layer.width, layer.height);
+    const data = pixels.getImageData(0, 0, layer.width, layer.height), table = colorTable(item.brightness, item.contrast);
+    for (let i = 0; i < data.data.length; i += 4) {
+     data.data[i] = table[data.data[i]];
+     data.data[i + 1] = table[data.data[i + 1]];
+     data.data[i + 2] = table[data.data[i + 2]];
+    }
+    pixels.putImageData(data, 0, 0);
+    ctx.drawImage(layer, ...dest);
+    layer.width = layer.height = 0;
+   } finally { bitmap.close?.(); }
+  }
   drawWatermark(ctx, page, page.watermark);
   return {blob: await jpeg(canvas, 0.94), width, height};
  }
@@ -279,7 +309,7 @@ async function writePdf(pages, rasterize) {
  return new Blob(chunks, {type: 'application/pdf'});
 }
 
-window.ImagePdf = {PAPER_SIZES, TEXT_LINE_HEIGHT, TEXT_MAX_SIZE, pageSize, fullCrop, clamp, fit, keepOnPage, resize,
+window.ImagePdf = {PAPER_SIZES, TEXT_LINE_HEIGHT, TEXT_MAX_SIZE, pageSize, fullCrop, clamp, fit, keepOnPage, snapRect, resize,
  applyCrop, cropDrag, colorTable, drawWatermark, textFont, layoutText, drawPageText, readPhoto, writePdf, renderPage};
 })();
-// Modified by AI on 2026-12-01 15:41:43
+// Modified by AI on 2026-12-01 17:42:52

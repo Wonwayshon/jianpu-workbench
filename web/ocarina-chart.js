@@ -65,15 +65,16 @@ for (const [title, range, start, end] of [['低音区','A4–B4',69,71],['中音
  const card = node('section','card fingering-group');
  const heading = node('h2',null,title);
  heading.append(node('span','subtle',range));
- card.append(heading);
+ const rows = node('div','ocarina-rows');
+ card.append(heading,rows);
  for (let midi=start; midi<=end; midi++) {
   const row = node('div','flute-row ocarina-row');
   const label = node('div','flute-note');
   label.append(scoreLabel(midi),node('small',null,names[midi%12]+(Math.floor(midi/12)-1)));
   row.append(label,picture(patterns[midi-69]));
-  card.append(row);
+  rows.append(row);
  }
  host.append(card);
 }
 })();
-// Modified by AI on 2026-12-01 15:41:43
+// Modified by AI on 2026-12-01 17:42:52
