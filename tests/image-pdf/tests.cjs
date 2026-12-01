@@ -4,12 +4,15 @@ const assert = require('node:assert/strict');
 
 const window = {};
 vm.runInNewContext(fs.readFileSync('web/image-pdf.js', 'utf8'), {window, Blob, TextEncoder});
-const {pageSize, fullCrop, fit, keepOnPage, resize, cropDrag, applyCrop, colorTable, readPhoto, writePdf, drawWatermark} = window.ImagePdf;
+const {pageSize, fullCrop, fit, keepOnPage, resize, cropDrag, applyCrop, colorTable, readPhoto, writePdf, drawWatermark,
+ layoutText, drawPageText} = window.ImagePdf;
 const approx = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} should be ${expected}`);
 
 (async () => {
  const portrait = pageSize(false), landscape = pageSize(true);
  approx(portrait.width, landscape.height);
+ const a5 = pageSize(false, 'A5'), letter = pageSize(true, 'Letter');
+ assert.deepEqual([a5.width,a5.height,letter.width,letter.height], [419.53,595.28,792,612]);
  const item = {...fit(.5, portrait.width, portrait.height), crop: fullCrop()};
  const height = item.h;
  applyCrop(item, {x: .25, y: .2, w: .5, h: .6}, portrait);
@@ -58,14 +61,28 @@ const approx = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-
  const beforeEmpty = stamps.length;
  assert.equal(drawWatermark(ctx, portrait, {...mark, text: ''}), null);
  assert.equal(stamps.length, beforeEmpty);
+ const captions = [];
+ const textCtx = {save() {}, restore() {}, font: '', measureText(text) {return {width: [...text].length * parseFloat(this.font.split(' ')[1])}},
+  fillText(text,x,y) {captions.push({text,x,y,align:this.textAlign,font:this.font,color:this.fillStyle});}};
+ const title = {kind: 'text', x: 30, y: 50, text: '月下煮茶\n演奏谱', size: 36, align: 'center', bold: true, color: '#224466'};
+ Object.assign(title, layoutText(textCtx, title, a5));
+ drawPageText(textCtx, title);
+ assert.deepEqual(captions.map(line=>line.text), ['月下煮茶','演奏谱']);
+ assert.ok(captions.every(line=>line.x===title.x+title.w/2&&line.color===title.color&&line.align==='center'));
+ approx(captions[1].y-captions[0].y,36*1.3);
+ const long = {...title, text: '长句排版'.repeat(35), size: 88};
+ Object.assign(long,layoutText(textCtx,long,a5));
+ assert.equal(long.lines.join(''),long.text);
+ assert.ok(long.lines.length>1&&long.y+long.h<=a5.height&&long.w<=a5.width);
 
  const first = new Blob([new Uint8Array([255, 216, 226, 130, 0, 255, 217])], {type: 'image/jpeg'});
  const second = new Blob([new Uint8Array([255, 216, 204, 241, 255, 217])], {type: 'image/jpeg'});
- const pdf = await writePdf([landscape, portrait], (_, index) => ({blob: index === 0 ? first : second, width: 16, height: 16}));
+ const pdf = await writePdf([landscape, letter], (_, index) => ({blob: index === 0 ? first : second, width: 16, height: 16}));
  assert.equal(pdf.type, 'application/pdf');
  const bytes = Buffer.from(await pdf.arrayBuffer()), data = bytes.toString('latin1');
  assert.match(data, /\/Count 2 \/Kids \[3 0 R 6 0 R\]/);
  assert.match(data, /3 0 obj\n[^\n]+\/MediaBox \[0 0 841\.89 595\.28\]/);
+ assert.match(data, /6 0 obj\n[^\n]+\/MediaBox \[0 0 792 612\]/);
  assert.ok(bytes.indexOf(Buffer.from(await first.arrayBuffer())) < bytes.indexOf(Buffer.from(await second.arrayBuffer())));
  const pointer = Number(data.match(/startxref\n(\d+)/)[1]);
  assert.equal(data.slice(pointer, pointer + 4), 'xref');
@@ -74,6 +91,6 @@ const approx = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-
   const offset = Number(xref[2 + id].slice(0, 10));
   assert.equal(data.slice(offset, offset + 7), `${id} 0 obj`);
  }
- console.log('PASS: image-PDF crop, resize, page bounds, contrast, file signatures, watermark placement and tiling, PDF streams and offsets.');
+ console.log('PASS: mixed paper sizes, cover text, image crop and contrast, watermark, PDF streams and offsets.');
 })().catch(error => { console.error(error); process.exitCode = 1; });
-// Modified by AI on 2026-11-30 10:38:04
+// Modified by AI on 2026-12-01 15:42:18

@@ -4,7 +4,11 @@
 const $=id=>document.getElementById(id);
 const NAMES=['C','C♯','D','E♭','E','F','F♯','G','G♯','A','B♭','B'];
 const DEG=['1','♯1','2','♭3','3','4','♯4','5','♯5','6','♭7','7'];
-let ctx=null,stream=null,analyser=null,buf=null,raf=0,history=[],lastSeen=0;
+let listening=null;
+let erhuTargets=[62,69],erhuString='auto';
+const erhuStrings=[...document.querySelectorAll('[data-erhu-string]')];
+const noteName=midi=>NAMES[midi%12]+(Math.floor(midi/12)-1);
+const referenceA4=()=>Number($('tunerA4').value)||440;
 const store=(k,v)=>{try{v===undefined?null:localStorage.setItem(k,v);return localStorage.getItem(k)}catch{return null}};
 
 // YIN (de Cheveigné & Kawahara): cumulative mean normalized difference, first dip under the threshold.
@@ -42,7 +46,7 @@ function drawSteady(now){
 }
 function noteSteady(midi,cents,now){if(midi!==steadyMidi){steady=[];steadyMidi=midi}steady.push({t:now,c:cents});drawSteady(now)}
 function show(freq){
- const a4=Number($('tunerA4').value)||440,midiFloat=69+12*Math.log2(freq/a4),midi=Math.round(midiFloat),cents=Math.round((midiFloat-midi)*100);
+ const midiFloat=69+12*Math.log2(freq/referenceA4()),midi=Math.round(midiFloat),cents=Math.round((midiFloat-midi)*100);
  const tonic=Number($('tunerKey').value)||0,oct=Math.floor(midi/12)-1;
  $('tunerNote').textContent=NAMES[midi%12];$('tunerOct').textContent=oct;$('tunerFreq').textContent=`${freq.toFixed(1)} Hz`;
  $('tunerCents').textContent=`${cents>0?'+':''}${cents} 音分`;
@@ -51,36 +55,117 @@ function show(freq){
  const angle=Math.max(-50,Math.min(50,cents))*0.9;$('tunerNeedle').setAttribute('transform',`rotate(${angle} 150 150)`);
  noteSteady(midi,(midiFloat-midi)*100,performance.now());const ok=Math.abs(cents)<=5;$('tunerPanelCard').classList.toggle('in-tune',ok);$('tunerHint').textContent=ok?'音准 ✓':cents<0?'偏低，往上调 / 吹得更集中':'偏高，往下调 / 气息放缓';
 }
-function loop(){
- analyser.getFloatTimeDomainData(buf);const r=yin(buf,ctx.sampleRate),now=performance.now();
- if(r&&r.clarity>0.8&&r.freq>120&&r.freq<4200){history.push(r.freq);if(history.length>5)history.shift();const sorted=[...history].sort((a,b)=>a-b);show(sorted[sorted.length>>1]);lastSeen=now;$('tunerPanelCard').classList.remove('idle')}
- else if(now-lastSeen>900){history=[];if(steady.length)drawSteady(now);$('tunerPanelCard').classList.add('idle');$('tunerHint').textContent='请对着麦克风吹一个长音'}
- raf=requestAnimationFrame(loop);
+function showErhu(freq, hint='请拉一根空弦'){
+ const midi=69+12*Math.log2(freq/referenceA4());
+ const cents=erhuTargets.map(target=>Math.round((midi-target)*100));
+ const auto=erhuString==='auto';
+ const index=auto?Number(Math.abs(cents[1])<Math.abs(cents[0])):Number(erhuString==='outer');
+ const deviation=cents[index];
+ const valid=Number.isFinite(deviation)&&(!auto||Math.abs(deviation)<=350);
+ const target=noteName(erhuTargets[index]);
+ const label=(index?'外弦':'内弦')+' '+target;
+ $('erhuDetectedString').textContent=valid||!auto?label:'等待空弦';
+ $('erhuDetectedFreq').textContent=freq?`${freq.toFixed(1)} Hz`:'';
+ for(const [i,button] of erhuStrings.slice(1).entries())button.classList.toggle('detected',valid&&auto&&i===index);
+ const needle=$('erhuNeedle');
+ needle.hidden=!valid;
+ $('erhuTuner').classList.toggle('in-tune',valid&&Math.abs(deviation)<=5);
+ if(!valid){
+  $('erhuTunerHint').textContent=freq?'请单独拉一根空弦，或手选内弦、外弦':hint;
+  return;
+ }
+ needle.style.left=`${50+Math.max(-50,Math.min(50,deviation))}%`;
+ const text=Math.abs(deviation)<=5?'已准':deviation<0?'偏低':'偏高';
+ $('erhuTunerHint').textContent=`${text} · ${deviation>0?'+':''}${deviation} 音分`;
 }
-async function start(){
- if(stream)return;
- $('tunerStatus').textContent='正在打开麦克风…';
+
+function setErhuTargets(targets){
+ if(erhuTargets.every((note,i)=>note===targets[i]))return;
+ erhuTargets=targets.slice();
+ if(listening?.mode==='erhu')listening.history=[];
+ showErhu(null);
+}
+
+function loop(session){
+ const {ctx,analyser,buffer,erhu}=session;
+ analyser.getFloatTimeDomainData(buffer);
+ const pitch=yin(buffer,ctx.sampleRate),now=performance.now();
+ if(pitch&&pitch.clarity>0.8&&pitch.freq>120&&pitch.freq<4200){
+  session.history.push(pitch.freq);if(session.history.length>5)session.history.shift();
+  const sorted=[...session.history].sort((a,b)=>a-b),freq=sorted[sorted.length>>1];
+  if(erhu)showErhu(freq);
+  else {show(freq);$('tunerPanelCard').classList.remove('idle')}
+  session.lastSeen=now;
+ }else if(now-session.lastSeen>900){
+  session.history=[];
+  if(erhu)showErhu(null);
+  else{
+   if(steady.length)drawSteady(now);
+   $('tunerPanelCard').classList.add('idle');$('tunerHint').textContent='请对着麦克风吹一个长音';
+  }
+ }
+ session.raf=requestAnimationFrame(()=>loop(session));
+}
+
+function setErhuListening(on){
+ $('erhuTunerReadout').hidden=!on;
+ $('erhuTunerToggle').setAttribute('aria-expanded',String(on));
+ $('erhuInnerTone').disabled=$('erhuOuterTone').disabled=on;
+}
+
+async function start(mode='tuner'){
+ if(listening||$(mode+'Panel').hidden||document.hidden)return;
+ const erhu=mode==='erhu',toggle=$(erhu?'erhuTunerToggle':'tunerToggle'),status=$(erhu?'erhuTunerStatus':'tunerStatus');
+ const session={mode,erhu,toggle,status,history:[],lastSeen:0,raf:0};
+ listening=session;toggle.textContent='取消';status.textContent='正在打开麦克风…';
+ if(erhu){window.stopErhuReference();setErhuListening(true);showErhu(null,'正在打开麦克风…')}
  try{
-  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
-  ctx=new (window.AudioContext||window.webkitAudioContext)();await ctx.resume();
-  analyser=ctx.createAnalyser();analyser.fftSize=4096;buf=new Float32Array(analyser.fftSize);
-  ctx.createMediaStreamSource(stream).connect(analyser);steady=[];steadyMidi=null;drawSteady(performance.now());
-  $('tunerToggle').textContent='■ 停止';$('tunerStatus').textContent='正在聆听（声音只在本机处理，不录音、不上传）';loop();
- }catch(error){stop();$('tunerStatus').textContent=error.name==='NotAllowedError'?'没有麦克风权限。请允许录音，或到系统设置里为本应用开启麦克风。':`无法打开麦克风：${error.message}`}
+  const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  if(listening!==session){stream.getTracks().forEach(track=>track.stop());return}
+  session.stream=stream;
+  const ctx=session.ctx=new (window.AudioContext||window.webkitAudioContext)();
+  await ctx.resume();
+  if(listening!==session)return;
+  const analyser=session.analyser=ctx.createAnalyser();
+  analyser.fftSize=4096;session.buffer=new Float32Array(analyser.fftSize);
+  ctx.createMediaStreamSource(stream).connect(analyser);
+  if(!erhu){steady=[];steadyMidi=null;drawSteady(performance.now())}
+  toggle.textContent='停止调音';
+  status.textContent=erhu?'麦克风已开启，声音仅在本机分析。':'正在聆听（声音只在本机处理，不录音、不上传）';
+  loop(session);
+ }catch(error){
+  if(listening!==session)return;
+  stop();status.textContent=error.name==='NotAllowedError'?'没有麦克风权限。请在系统设置里允许本应用使用麦克风。':`无法打开麦克风：${error.message}`;
+ }
 }
 function stop(){
- cancelAnimationFrame(raf);raf=0;stream?.getTracks().forEach(t=>t.stop());stream=null;if(ctx){ctx.close();ctx=null}history=[];
- $('tunerToggle').textContent='开始调音';$('tunerPanelCard').classList.add('idle');if(!$('tunerStatus').textContent.startsWith('没有')&&!$('tunerStatus').textContent.startsWith('无法'))$('tunerStatus').textContent='';
+ const session=listening;if(!session)return;
+ listening=null;cancelAnimationFrame(session.raf);
+ session.stream?.getTracks().forEach(track=>track.stop());
+ session.ctx?.close().catch(()=>{});
+ session.toggle.textContent='开始调音';session.status.textContent='';
+ if(session.erhu){setErhuListening(false);showErhu(null)}
+ else $('tunerPanelCard').classList.add('idle');
 }
 for(let hz=430;hz<=446;hz++)$('tunerA4').add(new Option(`A4 = ${hz} Hz`,hz));
 for(const [id,d] of [['tunerA4Down',-1],['tunerA4Up',1]]){const b=$(id);if(b)b.onclick=()=>{const sel=$('tunerA4'),i=Math.max(0,Math.min(sel.options.length-1,sel.selectedIndex+d));if(i!==sel.selectedIndex){sel.selectedIndex=i;sel.dispatchEvent(new Event('change',{bubbles:true}))}}}
 for(let i=0;i<12;i++)$('tunerKey').add(new Option(`1 = ${NAMES[i]}`,i));
 $('tunerA4').value=store('flute.tunerA4')||'440';$('tunerKey').value=store('flute.tunerKey')||'0';
-$('tunerA4').onchange=()=>store('flute.tunerA4',$('tunerA4').value);$('tunerKey').onchange=()=>store('flute.tunerKey',$('tunerKey').value);
-$('tunerToggle').onclick=()=>stream?stop():start();
-// Release the microphone whenever the tuner tab is left or the app goes to the background.
-new MutationObserver(()=>{if($('tunerPanel').hidden)stop()}).observe($('tunerPanel'),{attributes:true,attributeFilter:['hidden']});
+$('tunerA4').onchange=()=>{store('flute.tunerA4',$('tunerA4').value);window.syncErhuHz()};
+$('tunerKey').onchange=()=>store('flute.tunerKey',$('tunerKey').value);
+for(const [mode,id] of [['tuner','tunerToggle'],['erhu','erhuTunerToggle']]){
+ $(id).onclick=()=>listening?.mode===mode?stop():start(mode);
+ const panel=$(mode+'Panel');
+ new MutationObserver(()=>{if(panel.hidden&&listening?.mode===mode)stop()}).observe(panel,{attributes:true,attributeFilter:['hidden']});
+}
+for(const button of erhuStrings)button.onclick=()=>{
+ erhuString=button.dataset.erhuString;
+ erhuStrings.forEach(key=>key.setAttribute('aria-pressed',String(key===button)));
+ if(listening?.mode==='erhu')listening.history=[];
+ showErhu(null);
+};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
-window.Tuner={yin,start,stop};
+window.Tuner={yin,start,stop,setErhuTargets};
+window.syncErhuHz();
 })();
-// Modified by AI on 2026-10-11 02:29:06
+// Modified by AI on 2026-12-01 15:41:43

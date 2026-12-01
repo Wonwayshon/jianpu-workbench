@@ -2,7 +2,8 @@
 (() => {
 const $ = id => document.getElementById(`imagePdf${id}`);
 const paperEmpty = $('PaperEmpty');
-const {pageSize, fullCrop, clamp, fit, keepOnPage, resize, applyCrop, cropDrag, readPhoto, writePdf, renderPage, drawWatermark} = ImagePdf;
+const {PAPER_SIZES, TEXT_LINE_HEIGHT, TEXT_MAX_SIZE, pageSize, fullCrop, clamp, fit, keepOnPage, resize, applyCrop,
+ cropDrag, readPhoto, writePdf, renderPage, drawWatermark, textFont, layoutText} = ImagePdf;
 const MAX_PAGES = 120, MAX_PHOTOS = 160;
 let pages = [], current = null, selected = null, busy = false, editing = null;
 let draftCrop, zoom = 1, drag = null, nextId = 0;
@@ -13,11 +14,18 @@ const button = (text, action) => {
 };
 const element = (tag, className) => Object.assign(document.createElement(tag), {className});
 const status = message => { $('Status').textContent = message; };
-const photoCount = () => pages.reduce((sum, page) => sum + page.items.length, 0);
+const photoCount = () => pages.reduce((sum, page) => sum + page.items.filter(item => item.photo).length, 0);
+const textMetrics = document.createElement('canvas').getContext('2d');
 const percent = (value, total) => `${value / total * 100}%`;
 const watermarkDefaults = () => ({text: '', mode: 'single', size: 36, angle: 0, opacity: 20, gap: 52, x: .5, y: .5});
 const markSliders = {Size: ' pt', Angle: '°', Opacity: '%', Gap: ' pt'};
 const markModes = $('MarkModes').querySelectorAll('button');
+for (const {name, mm} of PAPER_SIZES) {
+ const group = document.createElement('optgroup');
+ group.label = `${name} · ${mm.join(' × ')} mm`;
+ group.append(new Option(`${name} 纵向`, `${name}:portrait`), new Option(`${name} 横向`, `${name}:landscape`));
+ $('Size').append(group);
+}
 const markCanvas = element('canvas', 'image-pdf-watermark-canvas');
 const markHandle = element('div', 'image-pdf-watermark-handle');
 markCanvas.hidden = markHandle.hidden = true;
@@ -28,7 +36,8 @@ markHandle.setAttribute('aria-label', '移动水印，可用方向键');
 let watermark = watermarkDefaults(), markPosition = null;
 
 function refreshSave() {
- $('Save').disabled = busy || !pages.length || (!watermark.text && !photoCount());
+ $('Save').disabled = busy || !pages.length || (!watermark.text && !pages.some(page =>
+  page.items.some(item => item.photo || item.text.trim())));
 }
 
 function paintWatermark() {
@@ -76,53 +85,73 @@ function setWatermarkOpen(open) {
  if (current) paintWatermark();
 }
 
+function setMoreOpen(open) {
+ $('MoreMenu').hidden = !open;
+ $('More').setAttribute('aria-expanded', String(open));
+}
+
 function moveWatermark(page, x, y) {
  watermark.x = clamp(x / page.width, 0, 1);
  watermark.y = clamp(y / page.height, 0, 1);
  paintWatermark();
 }
 
-function makePage(landscape = false) {
- return {id: ++nextId, ...pageSize(landscape), items: []};
+function makePage({format = 'A4', landscape = false} = {}) {
+ return {id: ++nextId, format, landscape, ...pageSize(landscape, format), items: []};
 }
 
-function stylePhoto(node, item, page) {
- const image = node.querySelector('img');
+function styleItem(node, item, page) {
  Object.assign(node.style, {left: percent(item.x, page.width), top: percent(item.y, page.height),
   width: percent(item.w, page.width), height: percent(item.h, page.height)});
+ if (item.kind === 'text') {
+  const content = node.firstElementChild;
+  content.textContent = item.lines.join('\n');
+  Object.assign(content.style, {font: textFont(item, item.size / page.width * 100, 'cqw'),
+   lineHeight: TEXT_LINE_HEIGHT, color: item.color, textAlign: item.align});
+  node.classList.toggle('empty', !item.text.trim());
+  if (node.tabIndex === 0) node.setAttribute('aria-label', item.text.trim() || '空白文字框');
+  return;
+ }
+ const image = node.querySelector('img');
  Object.assign(image.style, {left: percent(-item.crop.x, item.crop.w), top: percent(-item.crop.y, item.crop.h),
   width: percent(1, item.crop.w), height: percent(1, item.crop.h),
   filter: `brightness(${item.brightness}%) contrast(${item.contrast}%)`});
 }
 
-function makePhotoNode(item, page, interactive) {
- const node = element('div', 'image-pdf-photo');
- const clip = element('div', 'image-pdf-photo-clip');
- const image = new Image(); image.src = item.photo.url; image.alt = ''; image.draggable = false;
- if (!interactive) image.loading = 'lazy';
- clip.append(image); node.append(clip);
+function makeItemNode(item, page, interactive) {
+ const text = item.kind === 'text';
+ const node = element('div', `image-pdf-item image-pdf-${text ? 'text' : 'photo'}`);
+ if (text) {
+  if (!interactive && !item.text.trim()) node.hidden = true;
+  node.append(element('span', 'image-pdf-text-content'));
+ } else {
+  const clip = element('div', 'image-pdf-photo-clip');
+  const image = new Image(); image.src = item.photo.url; image.alt = ''; image.draggable = false;
+  if (!interactive) image.loading = 'lazy';
+  clip.append(image); node.append(clip);
+ }
  if (interactive) {
-  node.dataset.photo = item.id; node.tabIndex = 0; node.setAttribute('role', 'button');
-  node.setAttribute('aria-label', item.photo.file.name);
+  node.dataset.item = item.id; node.tabIndex = 0; node.setAttribute('role', 'button');
+  if (!text) node.setAttribute('aria-label', item.photo.file.name);
   const handle = element('span', 'image-pdf-resize'); handle.dataset.resize = ''; handle.setAttribute('aria-hidden', 'true');
   node.append(handle);
-  node.onpointerdown = event => startPhotoDrag(event, node, item);
+  node.onpointerdown = event => startItemDrag(event, node, item);
   node.oncontextmenu = event => {
    event.preventDefault();
-   if (!drag && !busy) openEdit(item);
+   if (!drag && !busy) editItem(item);
   };
   node.onkeydown = event => {
    if (busy || event.target !== node) return;
-   if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openEdit(item); return; }
+   if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); editItem(item); return; }
    const delta = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[event.key];
    if (!delta) return;
    event.preventDefault(); choose(item);
    const step = event.shiftKey ? 12 : 3;
    Object.assign(item, keepOnPage({...item, x: item.x + delta[0] * step, y: item.y + delta[1] * step}, current));
-   stylePhoto(node, item, current); paintPages();
+   styleItem(node, item, current); paintPages();
   };
  }
- stylePhoto(node, item, page);
+ styleItem(node, item, page);
  return node;
 }
 
@@ -133,11 +162,14 @@ function paintPages() {
   const tile = button('', () => { if (!busy) switchTo(page); });
   tile.className = 'image-pdf-page'; tile.dataset.page = page.id;
   tile.setAttribute('aria-current', page === current ? 'page' : 'false');
-  tile.setAttribute('aria-label', `第 ${index + 1} 页，${page.items.length} 张图片`);
+  const photos = page.items.filter(item => item.photo).length;
+  const texts = page.items.filter(item => item.kind === 'text' && item.text.trim()).length;
+  tile.setAttribute('aria-label', `第 ${index + 1} 页，${photos} 张图片${texts ? `，${texts} 处文字` : ''}`);
   const miniature = element('span', 'image-pdf-miniature');
   miniature.style.aspectRatio = `${page.width} / ${page.height}`;
-  miniature.append(...page.items.map(item => makePhotoNode(item, page, false)));
-  const caption = element('span', 'image-pdf-page-caption'); caption.textContent = `${index + 1} · ${page.items.length} 图`;
+  miniature.append(...page.items.map(item => makeItemNode(item, page, false)));
+  const caption = element('span', 'image-pdf-page-caption');
+  caption.textContent = `${index + 1} · ${photos} 图${texts ? ` ${texts} 文` : ''}`;
   const grip = element('span', 'image-pdf-page-grip'); grip.setAttribute('aria-hidden', 'true'); grip.title = '拖动调整页序';
   tile.append(miniature, caption, grip);
   tile.onpointerdown = event => startPageDrag(event, tile, page);
@@ -170,14 +202,24 @@ function paintPaperSize() {
 
 function choose(item, showControls = true) {
  selected = item;
- $('Paper').querySelectorAll('[data-photo]').forEach(node => {
-  const active = Number(node.dataset.photo) === item?.id;
+ $('Paper').querySelectorAll('[data-item]').forEach(node => {
+  const active = Number(node.dataset.item) === item?.id;
   node.classList.toggle('selected', active); node.setAttribute('aria-pressed', String(active));
  });
  if (!showControls) return;
  if (item && !$('WatermarkPanel').hidden) setWatermarkOpen(false);
- $('Selection').hidden = !item;
+ const text = item?.kind === 'text';
+ $('Selection').hidden = !item || text;
+ $('TextSelection').hidden = !text;
  if (!item) return;
+ if (text) {
+  $('TextValue').value = item.text;
+  $('TextSize').value = Math.round(item.size * 10) / 10;
+  $('TextAlign').value = item.align;
+  $('TextColor').value = item.color;
+  $('TextBold').setAttribute('aria-pressed', String(item.bold));
+  return;
+ }
  $('PhotoName').textContent = item.photo.file.name;
  $('PhotoScale').value = Math.round(item.w / current.width * 100);
  $('MoveTo').replaceChildren(new Option('移到页面…', ''), ...pages.flatMap((page, i) =>
@@ -187,10 +229,10 @@ function choose(item, showControls = true) {
 
 function paintPaper() {
  const paper = $('Paper');
- paper.replaceChildren(...current.items.map(item => makePhotoNode(item, current, true)));
+ paper.replaceChildren(...current.items.map(item => makeItemNode(item, current, true)));
  paper.append(markCanvas, paperEmpty, markHandle);
  $('PageTitle').textContent = `第 ${pages.indexOf(current) + 1} 页`;
- $('Orientation').value = current.width > current.height ? 'landscape' : 'portrait';
+ $('Size').value = `${current.format}:${current.landscape ? 'landscape' : 'portrait'}`;
  paintPaperSize(); choose(selected);
 }
 
@@ -204,6 +246,7 @@ function paint() {
 
 function switchTo(page, item = null) {
  if (page === current && item === null) return;
+ setMoreOpen(false);
  current = page; selected = item;
  paint();
  $('Scroll').scrollTo(0, 0);
@@ -229,7 +272,8 @@ function placePhotos(page, photos, quick) {
 
 function setBusy(value) {
  busy = value;
- for (const id of ['Fast', 'New', 'AddPhoto', 'DeletePage', 'Orientation', 'Watermark', 'WatermarkPanel']) $(id).disabled = value;
+ for (const id of ['Fast', 'New', 'AddPhoto', 'AddText', 'DeletePage', 'Size', 'More', 'Watermark', 'WatermarkPanel']) $(id).disabled = value;
+ for (const control of $('TextSelection').querySelectorAll('textarea, input, select, button')) control.disabled = value;
  refreshSave();
  if (current) paintWatermark();
  $('Earlier').disabled = value || pages[0] === current;
@@ -255,7 +299,7 @@ async function addFiles(files, mode) {
    if (!pages.length) $('Filename').value = loaded[0].file.name.replace(/\.[^.]+$/, '').slice(0, 100);
    if (mode === 'quick') {
     const added = loaded.map(photo => {
-     const page = makePage(); page.items = placePhotos(page, [photo], true); return page;
+     const page = makePage(target || undefined); page.items = placePhotos(page, [photo], true); return page;
     });
     const first = target ? pages.indexOf(target) + 1 : pages.length;
     pages.splice(first, 0, ...added); current = added[0]; selected = null;
@@ -283,7 +327,7 @@ function reorder(from, to) {
 function transfer(item, target) {
  if (!target || target === current) return;
  current.items.splice(current.items.indexOf(item), 1);
- Object.assign(item, keepOnPage({...item, x: (target.width - item.w) / 2, y: (target.height - item.h) / 2}, target));
+ setItemRect(item, keepOnPage({...item, x: (target.width - item.w) / 2, y: (target.height - item.h) / 2}, target));
  target.items.push(item); switchTo(target, item);
  status(`已移到第 ${pages.indexOf(target) + 1} 页`);
 }
@@ -370,37 +414,57 @@ function startPageDrag(event, tile, page) {
  });
 }
 
-function startPhotoDrag(event, node, item) {
+function setItemRect(item, {x, y, w, h}, original = item) {
+ if (item.kind === 'text') item.size = original.size * w / original.w;
+ Object.assign(item, {x, y, w, h});
+}
+
+function resizeItem(item, original, width, page) {
+ if (item.kind === 'text') {
+  const point = original.w / original.size;
+  width = clamp(width, point, TEXT_MAX_SIZE * point);
+  return resize(original, width, page, point);
+ }
+ return resize(original, width, page);
+}
+
+function startItemDrag(event, node, item) {
  if (event.button !== 0 || busy || drag) return;
  event.preventDefault();
  const resizing = event.target.hasAttribute('data-resize');
- const page = current, before = {x: item.x, y: item.y, w: item.w, h: item.h};
+ const text = item.kind === 'text';
+ const page = current, before = {x: item.x, y: item.y, w: item.w, h: item.h, size: item.size};
  const bounds = $('Paper').getBoundingClientRect();
  choose(item, false); node.focus({preventScroll: true});
  function finish() { clearTarget(); paintPages(); choose(selected); }
  track(event, node, {
-  hold: state => { if (state.long && !resizing) dragLabel('拖到页面，或松手编辑', event); },
+  hold: state => { if (state.long && !resizing && !text) dragLabel('拖到页面，或松手编辑', event); },
   move: (next, state, dx, dy) => {
    const target = resizing ? null : targetAt(next);
-   if (!resizing && (state.long || target)) {
-    Object.assign(item, before); stylePhoto(node, item, page);
-    highlight(target && target !== page ? target : null); dragLabel('移动图片', next); return;
+   if (!resizing && ((!text && state.long) || target)) {
+    setItemRect(item, before, before); styleItem(node, item, page);
+    highlight(target && target !== page ? target : null); dragLabel(text ? '移动文字' : '移动图片', next); return;
    }
    clearTarget();
    const x = dx * page.width / bounds.width, y = dy * page.height / bounds.height;
    const ratio = before.h / before.w;
-   const rect = resizing ? resize(before, before.w + (x + y * ratio) / (1 + ratio * ratio), page)
+   const rect = resizing ? resizeItem(item, before, before.w + (x + y * ratio) / (1 + ratio * ratio), page)
     : keepOnPage({...before, x: before.x + x, y: before.y + y}, page);
-   Object.assign(item, rect); stylePhoto(node, item, page);
+   setItemRect(item, rect, before); styleItem(node, item, page);
   },
   end: (next, state) => {
    const target = !resizing && state.moved && targetAt(next);
    if (target && target !== page) { clearTarget(); transfer(item, target); return; }
    finish();
-   if (!state.moved && state.long && !resizing) openEdit(item);
+   if (!state.moved && state.long && !resizing) editItem(item);
   },
-  cancel: () => { Object.assign(item, before); stylePhoto(node, item, page); finish(); }
+  cancel: () => { setItemRect(item, before, before); styleItem(node, item, page); finish(); }
  });
+}
+
+function editItem(item) {
+ if (item.kind !== 'text') { openEdit(item); return; }
+ choose(item); $('TextValue').focus();
 }
 
 function updateCrop() {
@@ -455,18 +519,40 @@ $('Empty').ondrop = event => {
 };
 $('New').onclick = async () => {
  if (pages.length && !await AppDialogs.confirm({title: '新建 PDF', message: '当前排版会清空。需要保留的话，请先导出 PDF。', accept: '新建'})) return;
- for (const page of pages) for (const item of page.items) URL.revokeObjectURL(item.photo.url);
+ for (const page of pages) for (const {photo} of page.items) if (photo) URL.revokeObjectURL(photo.url);
  current = makePage(); pages = [current]; selected = null; zoom = 1;
  watermark = watermarkDefaults(); syncWatermarkControls(); setWatermarkOpen(false);
  $('Filename').value = '乐谱图片'; $('Zoom').value = 100; status(''); paint();
 };
 $('AddPage').onclick = () => {
  if (busy || pages.length >= MAX_PAGES) return;
- const page = makePage(current.width > current.height);
+ const page = makePage(current);
  pages.splice(pages.indexOf(current) + 1, 0, page); switchTo(page);
 };
 $('AddPhoto').onclick = () => $('PageFile').click();
-$('Watermark').onclick = () => setWatermarkOpen($('WatermarkPanel').hidden);
+$('AddText').onclick = () => {
+ if (busy) return;
+ const item = {id: ++nextId, kind: 'text', text: '', size: 36, bold: true, align: 'center', color: '#181b25',
+  x: 0, y: current.height * .24};
+ Object.assign(item, layoutText(textMetrics, item, current));
+ item.x = (current.width - item.w) / 2;
+ current.items.push(item); selected = item; paint();
+ $('TextValue').focus();
+};
+$('More').onclick = () => setMoreOpen($('MoreMenu').hidden);
+$('More').parentElement.onkeydown = event => {
+ if (event.key !== 'Escape' || $('MoreMenu').hidden) return;
+ event.preventDefault(); setMoreOpen(false); $('More').focus();
+};
+document.addEventListener('click', event => {
+ if (!$('MoreMenu').hidden && !$('More').parentElement.contains(event.target)) setMoreOpen(false);
+});
+$('Watermark').onclick = () => {
+ setMoreOpen(false);
+ const open = $('WatermarkPanel').hidden;
+ setWatermarkOpen(open);
+ $(open ? 'MarkText' : 'More').focus({preventScroll: true});
+};
 $('MarkText').oninput = () => {
  watermark.text = $('MarkText').value.trim();
  $('MarkClear').disabled = !watermark.text;
@@ -491,39 +577,82 @@ paperEmpty.onclick = () => { if (!busy) $('PageFile').click(); };
 $('Earlier').onclick = () => reorder(pages.indexOf(current), pages.indexOf(current) - 1);
 $('Later').onclick = () => reorder(pages.indexOf(current), pages.indexOf(current) + 1);
 $('DeletePage').onclick = async () => {
- if (current.items.length && !await AppDialogs.confirm({title: '删除页面', message: '该页上的图片会从排版中移除。', accept: '删除'})) return;
- for (const item of current.items) URL.revokeObjectURL(item.photo.url);
+ setMoreOpen(false); $('More').focus({preventScroll: true});
+ if (current.items.length && !await AppDialogs.confirm({title: '删除页面', message: '该页上的图片和文字会从排版中移除。', accept: '删除'})) return;
+ for (const {photo} of current.items) if (photo) URL.revokeObjectURL(photo.url);
  const index = pages.indexOf(current);
- pages.splice(index, 1); if (!pages.length) pages.push(makePage());
+ pages.splice(index, 1); if (!pages.length) pages.push(makePage(current));
  current = pages[Math.min(index, pages.length - 1)]; selected = null; paint();
 };
-$('Orientation').onchange = () => {
- const previous = {...current}; Object.assign(current, pageSize($('Orientation').value === 'landscape'));
+$('Size').onchange = () => {
+ const previous = {...current};
+ const [format, direction] = $('Size').value.split(':');
+ const landscape = direction === 'landscape';
+ Object.assign(current, {format, landscape}, pageSize(landscape, format));
  for (const item of current.items) {
   const scale = Math.min(current.width / previous.width, current.height / previous.height);
   const w = item.w * scale, h = item.h * scale;
   const x = (item.x + item.w / 2) / previous.width * current.width - w / 2;
   const y = (item.y + item.h / 2) / previous.height * current.height - h / 2;
-  Object.assign(item, keepOnPage({x, y, w, h}, current));
+  setItemRect(item, keepOnPage({x, y, w, h}, current));
+  if (item.kind === 'text' && item.size > TEXT_MAX_SIZE) {
+   setItemRect(item, resizeItem(item, item, item.w, current));
+  }
  }
  paint();
 };
 $('Zoom').oninput = () => { zoom = Number($('Zoom').value) / 100; paintPaperSize(); };
 $('Fit').onclick = () => { $('Zoom').value = 100; $('Zoom').dispatchEvent(new Event('input')); $('Scroll').scrollTo(0, 0); };
-$('Paper').onclick = event => { if (!busy && !event.target.closest('[data-photo]')) choose(null); };
+$('Paper').onclick = event => { if (!busy && !event.target.closest('[data-item]')) choose(null); };
 $('Scroll').ondragover = event => { if (!busy && event.dataTransfer.types.includes('Files')) event.preventDefault(); };
 $('Scroll').ondrop = event => { event.preventDefault(); if (!busy) addFiles([...event.dataTransfer.files], 'page'); };
 $('PhotoScale').oninput = () => {
  if (busy || !selected) return;
  Object.assign(selected, resize(selected, Number($('PhotoScale').value) / 100 * current.width, current));
- stylePhoto($('Paper').querySelector('.image-pdf-photo.selected'), selected, current);
+ styleItem($('Paper').querySelector('.image-pdf-photo.selected'), selected, current);
 };
 $('PhotoScale').onchange = () => { paintPages(); choose(selected); };
 $('MoveTo').onchange = () => { if (!busy && selected) transfer(selected, pages.find(page => page.id === Number($('MoveTo').value))); };
 $('Edit').onclick = () => { if (selected) openEdit(selected); };
-$('RemovePhoto').onclick = () => {
+function removeSelected() {
  if (busy || !selected) return;
- current.items.splice(current.items.indexOf(selected), 1); URL.revokeObjectURL(selected.photo.url); selected = null; paint();
+ const photo = selected.photo;
+ if (photo) URL.revokeObjectURL(photo.url);
+ current.items.splice(current.items.indexOf(selected), 1); selected = null; paint();
+ $(photo ? 'AddPhoto' : 'AddText').focus({preventScroll: true});
+}
+$('RemovePhoto').onclick = $('RemoveText').onclick = removeSelected;
+
+function updateText(changes, reflow = false) {
+ const item = selected;
+ if (busy || item?.kind !== 'text') return;
+ Object.assign(item, changes);
+ if (reflow) {
+  const rect = layoutText(textMetrics, item, current);
+  const anchor = item.align === 'center' ? .5 : item.align === 'right' ? 1 : 0;
+  rect.x = clamp(item.x + (item.w - rect.w) * anchor, 0, current.width - rect.w);
+  Object.assign(item, rect);
+  $('TextSize').value = Math.round(item.size * 10) / 10;
+ }
+ styleItem($('Paper').querySelector('.image-pdf-text.selected'), item, current);
+ refreshSave();
+}
+$('TextValue').oninput = () => updateText({text: $('TextValue').value.replace(/\t/g, ' ')}, true);
+$('TextValue').onchange = paintPages;
+$('TextSize').onchange = () => {
+ const size = $('TextSize').valueAsNumber;
+ if (selected?.kind === 'text' && Number.isFinite(size)) {
+  updateText({size: clamp(size, 1, TEXT_MAX_SIZE)}, true);
+  paintPages();
+ } else if (selected?.kind === 'text') $('TextSize').value = Math.round(selected.size * 10) / 10;
+};
+$('TextAlign').onchange = () => { updateText({align: $('TextAlign').value}); paintPages(); };
+$('TextColor').oninput = () => updateText({color: $('TextColor').value});
+$('TextColor').onchange = paintPages;
+$('TextBold').onclick = () => {
+ if (selected?.kind !== 'text') return;
+ updateText({bold: !selected.bold}, true);
+ $('TextBold').setAttribute('aria-pressed', String(selected.bold)); paintPages();
 };
 $('CropRect').onpointerdown = startCropDrag;
 $('CropRect').onkeydown = cropKey;
@@ -559,4 +688,4 @@ new ResizeObserver(paintPaperSize).observe($('Scroll'));
 syncWatermarkControls();
 paint();
 })();
-// Modified by AI on 2026-11-30 14:24:15
+// Modified by AI on 2026-12-01 15:41:43

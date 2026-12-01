@@ -1,11 +1,22 @@
 'use strict';
 (() => {
-const A4 = {width: 595.28, height: 841.89};
+const PAPER_SIZES = [
+ {name: 'A3', mm: [297, 420]},
+ {name: 'A4', mm: [210, 297]},
+ {name: 'A5', mm: [148, 210]},
+ {name: 'B5', mm: [176, 250]},
+ {name: 'Letter', mm: [215.9, 279.4]},
+ {name: 'Legal', mm: [215.9, 355.6]}
+];
+const TEXT_LINE_HEIGHT = 1.3;
+const TEXT_MAX_SIZE = 144;
 const fullCrop = () => ({x: 0, y: 0, w: 1, h: 1});
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
-function pageSize(landscape) {
- return landscape ? {width: A4.height, height: A4.width} : A4;
+function pageSize(landscape, name = 'A4') {
+ const paper = PAPER_SIZES.find(size => size.name === name) || PAPER_SIZES[1];
+ const [short, long] = paper.mm.map(mm => Math.round(mm * 7200 / 25.4) / 100);
+ return landscape ? {width: long, height: short} : {width: short, height: long};
 }
 
 function fit(aspect, width, height) {
@@ -19,11 +30,62 @@ function keepOnPage(rect, page) {
  return {x: clamp(rect.x, 0, page.width - w), y: clamp(rect.y, 0, page.height - h), w, h};
 }
 
-function resize(rect, width, page) {
+function resize(rect, width, page, minWidth = 20) {
  const aspect = rect.w / rect.h;
  const max = Math.max(0.1, Math.min(page.width - rect.x, (page.height - rect.y) * aspect));
- const w = clamp(width, Math.min(20, max), max);
+ const w = clamp(width, Math.min(minWidth, max), max);
  return {...rect, w, h: w / aspect};
+}
+
+function textFont(item, size = item.size, unit = 'px') {
+ return `${item.bold ? 700 : 400} ${size}${unit} system-ui, sans-serif`;
+}
+
+function wrapTextLine(ctx, line, limit) {
+ if (ctx.measureText(line).width <= limit) return [line];
+ const lines = [];
+ let row = '';
+ for (const word of line.match(/\S+\s*|\s+/gu)) {
+  if (row && ctx.measureText(row + word).width > limit) {
+   lines.push(row.trimEnd()); row = '';
+  }
+  if (ctx.measureText(word).width <= limit) {
+   row += word; continue;
+  }
+  for (const char of word) {
+   if (row && ctx.measureText(row + char).width > limit) {
+    lines.push(row.trimEnd()); row = '';
+   }
+   row += char;
+  }
+ }
+ lines.push(row.trimEnd());
+ return lines;
+}
+
+function layoutText(ctx, item, page) {
+ ctx.font = textFont(item);
+ const lines = item.text.trim()
+  ? item.text.split('\n').flatMap(line => wrapTextLine(ctx, line, page.width * .94))
+  : ['输入文字'];
+ const w = Math.max(item.size * 1.5, ...lines.map(line => ctx.measureText(line).width)) + 2;
+ const h = item.size * TEXT_LINE_HEIGHT * lines.length;
+ const rect = keepOnPage({...item, w, h}, page);
+ return {...rect, lines, size: item.size * rect.w / w};
+}
+
+function drawPageText(ctx, item) {
+ if (!item.text.trim()) return;
+ ctx.save();
+ ctx.font = textFont(item);
+ ctx.fillStyle = item.color;
+ ctx.textAlign = item.align;
+ ctx.textBaseline = 'middle';
+ const offset = item.align === 'center' ? item.w / 2 : item.align === 'right' ? item.w - 1 : 1;
+ for (const [index, line] of item.lines.entries()) {
+  ctx.fillText(line, item.x + offset, item.y + (index + .5) * item.size * TEXT_LINE_HEIGHT, item.w);
+ }
+ ctx.restore();
 }
 
 function applyCrop(item, crop, page) {
@@ -143,7 +205,7 @@ async function renderPage(page, dpi) {
  const ctx = canvas.getContext('2d', {alpha: false});
  ctx.fillStyle = '#fff';
  ctx.fillRect(0, 0, canvas.width, canvas.height);
- for (const item of page.items) {
+ for (const item of page.items.filter(item => item.photo)) {
   const bitmap = await decode(item.photo.file);
   try {
    const src = [item.crop.x * bitmap.width, item.crop.y * bitmap.height, item.crop.w * bitmap.width, item.crop.h * bitmap.height];
@@ -173,10 +235,9 @@ async function renderPage(page, dpi) {
  }
  const width = canvas.width, height = canvas.height;
  try {
-  if (page.watermark?.text) {
-   ctx.setTransform(width / page.width, 0, 0, height / page.height, 0, 0);
-   drawWatermark(ctx, page, page.watermark);
-  }
+  ctx.setTransform(width / page.width, 0, 0, height / page.height, 0, 0);
+  for (const item of page.items) if (item.kind === 'text') drawPageText(ctx, item);
+  drawWatermark(ctx, page, page.watermark);
   return {blob: await jpeg(canvas, 0.94), width, height};
  }
  finally { canvas.width = canvas.height = 0; }
@@ -218,7 +279,7 @@ async function writePdf(pages, rasterize) {
  return new Blob(chunks, {type: 'application/pdf'});
 }
 
-window.ImagePdf = {pageSize, fullCrop, clamp, fit, keepOnPage, resize, applyCrop, cropDrag, colorTable, drawWatermark,
- readPhoto, writePdf, renderPage};
+window.ImagePdf = {PAPER_SIZES, TEXT_LINE_HEIGHT, TEXT_MAX_SIZE, pageSize, fullCrop, clamp, fit, keepOnPage, resize,
+ applyCrop, cropDrag, colorTable, drawWatermark, textFont, layoutText, drawPageText, readPhoto, writePdf, renderPage};
 })();
-// Modified by AI on 2026-11-30 10:38:04
+// Modified by AI on 2026-12-01 15:41:43
