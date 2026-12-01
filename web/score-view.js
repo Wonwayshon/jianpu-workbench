@@ -5,7 +5,7 @@
 const $=id=>document.getElementById(id);
 const VIEWS={flute:'scoreOutput',source:'scorePreview',staff:'staffOutput',trans:'transBox'};
 const TAB_BUTTONS={flute:'viewFlute',source:'viewSource',staff:'viewStaff',trans:'viewTrans'},VIEWER_BUTTONS={flute:'viewerFlute',source:'viewerSource',staff:'viewerStaff',trans:'viewerTrans'};
-const HINTS={trans:'选一个调重新记谱：「保持音高」按新调改写数字（原音高演奏）；「移到新调」数字不变、整曲升降到新调，试听也跟着变。',flute:'音名谱：固定 1=C（C=1、D=2…），中音 1 = C4，长笛等 C 调乐器直接照读；每个升降号只管当前一个音。',source:'按原谱写法排版，便于对照原图核对。',staff:'按实际音高记的五线谱（总谱低声部自动用低音谱号），调号沿用原谱；试听时同步高亮。'};
+const HINTS={trans:'选一个调重新记谱：「保持音高」按新调改写数字（原音高演奏）；「移到新调」数字不变、整曲升降到新调，试听也跟着变。',flute:'音名谱：固定 1=C（C=1、D=2…），中音 1 = C4，长笛等 C 调乐器直接照读；每个升降号只管当前一个音。',source:'',staff:'按实际音高记的五线谱（总谱低声部自动用低音谱号），调号沿用原谱；试听时同步高亮。'};
 let view='source';
 let settings=ScorePlayer.loadSettings(),tempoFromScore=null,staffDirty=true;
 const save=()=>ScorePlayer.saveSettings(settings);
@@ -905,4 +905,4 @@ window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open
 
 setView(view);syncTempoLabel();if(lastConverted)window.onScoreConverted();
 })();
-// Modified by AI on 2026-11-30 15:02:50
+// Modified by AI on 2026-12-01 21:26:45

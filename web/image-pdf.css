@@ -19,7 +19,9 @@
 .image-pdf-sidebar-head { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; padding: 10px 12px; }
 .image-pdf-sidebar-head h2 { margin: 0; font-size: 15px; }
 .image-pdf-sidebar-head span { flex: 1; white-space: nowrap; }
-.image-pdf-sidebar-head button { margin-left: auto; }
+.image-pdf-page-actions { display: flex; gap: 4px; flex: 1 0 100%; }
+.image-pdf-page-actions button { flex: 1; white-space: nowrap; }
+.image-pdf-rotation { display: flex; align-items: center; gap: 5px; margin: 0; white-space: nowrap; }
 .image-pdf-page-list { min-width: 0; max-height: min(58dvh, 560px); overflow: auto; padding: 4px 10px; scrollbar-width: thin; }
 .image-pdf-page {
  position: relative; display: grid; place-items: center; gap: 5px; width: 100%; margin-bottom: 6px; padding: 7px;
@@ -125,6 +127,7 @@
 .image-pdf-text-content { display: block; width: 100%; white-space: pre; pointer-events: none; }
 .image-pdf-text.empty .image-pdf-text-content { opacity: .55; }
 .image-pdf-photo-clip { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.image-pdf-photo-frame { position: absolute; top: 50%; left: 50%; }
 .image-pdf-photo img { position: absolute; max-width: none; max-height: none; object-fit: fill; }
 .image-pdf-paper .image-pdf-item { touch-action: none; user-select: none; -webkit-touch-callout: none; cursor: move; }
 .image-pdf-selection-frame { position: absolute; z-index: 3; outline: 2px solid var(--accent); outline-offset: -1px; pointer-events: none; }
@@ -193,6 +196,7 @@
  .image-pdf-order { padding: 5px 8px; }
  .image-pdf-sidebar-head { padding: 5px 8px; }
  .image-pdf-sidebar-head span { flex: 0 1 auto; }
+ .image-pdf-page-actions { flex: 0 1 auto; }
  .image-pdf-page-list { grid-row: 2; grid-column: 1 / -1; display: flex; gap: 4px; padding: 3px 8px; max-height: none; }
  .image-pdf-page { flex: 0 0 57px; width: auto; padding: 4px; margin-bottom: 0; }
  .image-pdf-miniature { width: 32px; }
@@ -215,7 +219,8 @@
  .image-pdf-zoom input { width: 85px; }
 }
 @container (max-width: 320px) {
- .image-pdf-toolbar #imagePdfSize { max-width: 80px; }
+ .image-pdf-toolbar #imagePdfSize { max-width: 90px; }
+ .image-pdf-zoom input { width: 48px; }
 }
 @media (max-width: 440px) {
  .tool-subtabs { gap: 4px 8px; padding-inline: 12px; }
@@ -225,11 +230,11 @@
  .image-pdf-watermark-text { gap: 5px; }
  .image-pdf-watermark-controls { grid-template-columns: repeat(auto-fit, minmax(min(100%, 126px), 1fr)); column-gap: 8px; }
  .image-pdf-head:has(~ #imagePdfWork:not([hidden])) .intro { display: none; }
+ .image-pdf-sidebar-head, .image-pdf-order { gap: 4px; }
+ .image-pdf-sidebar :is(.image-pdf-page-actions,.image-pdf-order) button { padding-inline: 6px; }
+ .image-pdf-head .image-pdf-actions { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
+ .image-pdf-head .image-pdf-actions input[type=text] { width: 100%; grid-column: span 2; }
  .image-pdf-crop-controls { grid-template-columns: 1fr; }
-}
-@media (max-width: 350px) {
- .image-pdf-head .image-pdf-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
- .image-pdf-head .image-pdf-actions input[type=text] { width: 100%; }
 }
 @media (any-pointer: coarse) {
  #imagePdfPanel :is(.image-pdf-actions,.image-pdf-toolbar,.image-pdf-selection,.image-pdf-sidebar-head,.image-pdf-order,.image-pdf-watermark-text) :is(button,select,input[type=text],input[type=color],input[type=number]) {
@@ -239,4 +244,4 @@
  #imagePdfPanel .image-pdf-watermark-handle { min-width:var(--control-hit);min-height:var(--control-hit); }
  #imagePdfPanel .image-pdf-layers button { min-height:var(--control-hit);min-width:var(--control-hit); }
 }
-/* Modified by AI on 2026-12-01 17:46:24 */
+/* Modified by AI on 2026-12-02 00:28:55 */

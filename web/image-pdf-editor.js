@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(`imagePdf${id}`);
 const paperEmpty = $('PaperEmpty');
 const {PAPER_SIZES, TEXT_LINE_HEIGHT, TEXT_MAX_SIZE, pageSize, fullCrop, clamp, fit, keepOnPage, snapRect, resize, applyCrop,
- cropDrag, readPhoto, writePdf, renderPage, drawWatermark, textFont, layoutText} = ImagePdf;
+ cropDrag, readPhoto, readPdf, rotatePhoto, turned, writePdf, renderPage, drawWatermark, textFont, layoutText} = ImagePdf;
 const MAX_PAGES = 120, MAX_PHOTOS = 160;
 let pages = [], current = null, selected = null, busy = false, editing = null;
 let draftCrop, zoom = 1, drag = null, nextId = 0;
@@ -82,6 +82,8 @@ const percent = (value, total) => `${value / total * 100}%`;
 const watermarkDefaults = () => ({text: '', mode: 'single', size: 36, angle: 0, opacity: 20, gap: 52, x: .5, y: .5});
 const markSliders = {Size: ' pt', Angle: '°', Opacity: '%', Gap: ' pt'};
 const markModes = $('MarkModes').querySelectorAll('button');
+const sourceSizeOption = new Option('原始尺寸', 'source');
+$('Size').append(sourceSizeOption);
 for (const {name, mm} of PAPER_SIZES) {
  const group = document.createElement('optgroup');
  group.label = `${name} · ${mm.join(' × ')} mm`;
@@ -175,9 +177,12 @@ function moveWatermark(page, x, y) {
  paintWatermark();
 }
 
-function makePage({format = 'A4', landscape = false} = {}) {
- return {id: ++nextId, format, landscape, ...pageSize(landscape, format), items: []};
+function makePage({format = 'A4', landscape = false, sourceSize} = {}) {
+ const size = format === 'source' ? sourceSize : pageSize(landscape, format);
+ return {id: ++nextId, format, landscape, sourceSize, ...size, items: []};
 }
+
+const makePhotoItem = (photo, rect) => ({id: ++nextId, photo, crop: fullCrop(), brightness: 100, contrast: 100, ...rect});
 
 function positionItem(node, item, page) {
  Object.assign(node.style, {left: percent(item.x, page.width), top: percent(item.y, page.height),
@@ -196,7 +201,13 @@ function styleItem(node, item, page) {
   if (node.tabIndex === 0) node.setAttribute('aria-label', item.text.trim() || '空白文字框');
   return;
  }
- const image = node.querySelector('img');
+ const frame = node.querySelector('.image-pdf-photo-frame');
+ const sideways = turned(item.rotation);
+ Object.assign(frame.style, {
+  width: sideways ? percent(item.h, item.w) : '100%', height: sideways ? percent(item.w, item.h) : '100%',
+  transform: `translate(-50%, -50%) rotate(${item.rotation || 0}deg)`
+ });
+ const image = frame.firstElementChild;
  Object.assign(image.style, {left: percent(-item.crop.x, item.crop.w), top: percent(-item.crop.y, item.crop.h),
   width: percent(1, item.crop.w), height: percent(1, item.crop.h),
   filter: `brightness(${item.brightness}%) contrast(${item.contrast}%)`});
@@ -212,7 +223,8 @@ function makeItemNode(item, page, interactive) {
   const clip = element('div', 'image-pdf-photo-clip');
   const image = new Image(); image.src = item.photo.url; image.alt = ''; image.draggable = false;
   if (!interactive) image.loading = 'lazy';
-  clip.append(image); node.append(clip);
+  const frame = element('div', 'image-pdf-photo-frame');
+  frame.append(image); clip.append(frame); node.append(clip);
  }
  if (interactive) {
   node.dataset.item = item.id; node.tabIndex = 0; node.setAttribute('role', 'button');
@@ -245,7 +257,7 @@ function paintLayers() {
   row.className = 'image-pdf-layer-row';
   row.dataset.layer = item.id;
   const kind = element('span', 'image-pdf-layer-kind');
-  kind.textContent = item.photo ? '图片' : '文字';
+  kind.textContent = item.photo?.fromPdf ? 'PDF 页' : item.photo ? '图片' : '文字';
   const label = element('span', 'image-pdf-layer-label');
   label.textContent = row.title = layerName(item);
   row.append(kind, label);
@@ -315,7 +327,7 @@ function paintPages() {
  $('PageCount').textContent = `${pages.length} 页`;
  $('Earlier').disabled = busy || pages[0] === current;
  $('Later').disabled = busy || pages.at(-1) === current;
- $('AddPage').disabled = busy || pages.length >= MAX_PAGES;
+ syncPageActions();
 }
 
 function paintPaperSize() {
@@ -356,6 +368,7 @@ function choose(item, showControls = true) {
  }
  $('PhotoName').textContent = item.photo.file.name;
  $('PhotoScale').value = Math.round(item.w / current.width * 100);
+ $('Rotation').value = item.rotation || 0;
  $('MoveTo').replaceChildren(new Option('移到页面…', ''), ...pages.flatMap((page, i) =>
   page === current ? [] : [new Option(`第 ${i + 1} 页`, page.id)]));
  $('MoveTo').disabled = pages.length < 2;
@@ -365,7 +378,8 @@ function paintPaper() {
  paper.replaceChildren(...current.items.map(item => makeItemNode(item, current, true)));
  paper.append(markCanvas, paperEmpty, markHandle, selectionFrame, guideX, guideY);
  $('PageTitle').textContent = `第 ${pages.indexOf(current) + 1} 页`;
- $('Size').value = `${current.format}:${current.landscape ? 'landscape' : 'portrait'}`;
+ sourceSizeOption.hidden = !current.sourceSize;
+ $('Size').value = current.format === 'source' ? 'source' : `${current.format}:${current.landscape ? 'landscape' : 'portrait'}`;
  paintPaperSize(); choose(selected);
 }
 
@@ -373,7 +387,7 @@ function paint() {
  const hasPages = pages.length > 0;
  $('Empty').hidden = hasPages; $('Work').hidden = !hasPages;
  refreshSave();
- $('Filename').hidden = !hasPages;
+ $('Filename').hidden = $('Save').hidden = !hasPages;
  if (hasPages) { paintPages(); paintLayers(); paintPaper(); }
 }
 
@@ -399,20 +413,79 @@ function placePhotos(page, photos, quick) {
   if (!quick && page.items.length && photos.length === 1) {
    rect.x += (page.items.length % 5) * 7; rect.y += (page.items.length % 5) * 7;
   }
-  return {id: ++nextId, photo, crop: fullCrop(), brightness: 100, contrast: 100, ...keepOnPage(rect, page)};
+  return makePhotoItem(photo, keepOnPage(rect, page));
  });
 }
 
 function setBusy(value) {
  busy = value;
- for (const id of ['Fast', 'New', 'AddPhoto', 'AddText', 'DeletePage', 'Size', 'More', 'Watermark', 'WatermarkPanel']) $(id).disabled = value;
+ for (const id of ['Fast', 'New', 'Open', 'AddPhoto', 'AddText', 'DeletePage', 'Size', 'Rotation', 'More', 'Watermark', 'WatermarkPanel']) $(id).disabled = value;
  for (const control of $('TextSelection').querySelectorAll('textarea, input, select, button')) control.disabled = value;
  if (current) syncLayers();
  refreshSave();
  if (current) paintWatermark();
  $('Earlier').disabled = value || pages[0] === current;
  $('Later').disabled = value || pages.at(-1) === current;
- $('AddPage').disabled = value || pages.length >= MAX_PAGES;
+ syncPageActions();
+}
+
+function syncPageActions() {
+ const pageFull = pages.length >= MAX_PAGES;
+ const photoFull = photoCount() >= MAX_PHOTOS;
+ $('AddPage').disabled = busy || pageFull;
+ $('Insert').disabled = busy || pageFull || photoFull;
+ $('AddPdfContent').disabled = busy || photoFull;
+}
+
+function replaceProject(firstPages, name) {
+ for (const page of pages) for (const {photo} of page.items) if (photo) URL.revokeObjectURL(photo.url);
+ pages = firstPages;
+ current = pages[0]; selected = null; zoom = 1;
+ watermark = watermarkDefaults(); syncWatermarkControls(); setWatermarkOpen(false); setMoreOpen(false);
+ $('Filename').value = name;
+ $('Zoom').value = 100;
+ paint(); $('Scroll').scrollTo(0, 0);
+}
+
+async function addPdf(file, mode) {
+ if (!file || busy || drag) return;
+ const target = current;
+ setBusy(true);
+ try {
+  if (mode === 'open' && target && !await AppDialogs.confirm({
+   title: '打开 PDF', message: '打开另一份 PDF 会替换当前排版。需要保留的话，请先导出 PDF。', accept: '打开'
+  })) return;
+  const availablePhotos = MAX_PHOTOS - photoCount();
+  const capacity = mode === 'open' ? MAX_PAGES : mode === 'content'
+   ? Math.min(9, availablePhotos) : Math.min(MAX_PAGES - pages.length, availablePhotos);
+  if (capacity < 1) throw new Error('已达到页面或图片数量上限');
+  status('正在打开 PDF…');
+  const imported = await readPdf(file, capacity, (number, total) => status(`正在读取 PDF 第 ${number} / ${total} 页…`));
+  if (mode === 'content' && target) {
+   const items = placePhotos(target, imported.map(({photo}) => photo), false);
+   target.items.push(...items);
+   selected = items.length === 1 ? items[0] : null;
+   paint();
+   if (selected) revealItem(selected);
+   status(`已将 ${imported.length} 页添加为第 ${pages.indexOf(target) + 1} 页的元素`);
+   return;
+  }
+  const added = imported.map(({width, height, photo}) => {
+   const page = makePage({format: 'source', landscape: width > height, sourceSize: {width, height}});
+   page.items.push(makePhotoItem(photo, {x: 0, y: 0, w: width, h: height}));
+   return page;
+  });
+  if (mode === 'open' || !target) {
+   replaceProject(added, file.name.replace(/\.pdf$/i, '').slice(0, 100) || '乐谱 PDF');
+   status(`已打开 PDF，共 ${added.length} 页`);
+  } else {
+   const at = pages.indexOf(target) + 1;
+   pages.splice(at, 0, ...added); switchTo(added[0]);
+   status(`已在第 ${at} 页后插入 ${added.length} 页`);
+  }
+ } catch (error) {
+  status(error.name === 'PasswordException' ? '此 PDF 受密码保护，请先解锁后再导入。' : `PDF 导入失败：${error.message || error}`);
+ } finally { setBusy(false); }
 }
 
 async function addFiles(files, mode) {
@@ -677,6 +750,16 @@ function cropKey(event) {
 
 $('QuickFile').onchange = event => { const files = [...event.target.files]; event.target.value = ''; addFiles(files, 'quick'); };
 $('PageFile').onchange = event => { const files = [...event.target.files]; event.target.value = ''; addFiles(files, 'page'); };
+for (const [fileId, buttonId, mode] of [
+ ['OpenFile', 'Open', 'open'], ['InsertFile', 'Insert', 'insert'], ['ContentFile', 'AddPdfContent', 'content']
+]) {
+ const input = $(fileId);
+ $(buttonId).onclick = () => input.click();
+ input.onchange = () => {
+  const file = input.files[0]; input.value = '';
+  addPdf(file, mode);
+ };
+}
 $('Fast').onclick = () => $('QuickFile').click();
 $('Empty').ondragover = event => {
  if (!busy && event.dataTransfer.types.includes('Files')) { event.preventDefault(); $('Empty').classList.add('drop-target'); }
@@ -688,10 +771,7 @@ $('Empty').ondrop = event => {
 };
 $('New').onclick = async () => {
  if (pages.length && !await AppDialogs.confirm({title: '新建 PDF', message: '当前排版会清空。需要保留的话，请先导出 PDF。', accept: '新建'})) return;
- for (const page of pages) for (const {photo} of page.items) if (photo) URL.revokeObjectURL(photo.url);
- current = makePage(); pages = [current]; selected = null; zoom = 1;
- watermark = watermarkDefaults(); syncWatermarkControls(); setWatermarkOpen(false);
- $('Filename').value = '乐谱图片'; $('Zoom').value = 100; status(''); paint();
+ replaceProject([makePage()], '乐谱图片'); status('');
 };
 $('AddPage').onclick = () => {
  if (busy || pages.length >= MAX_PAGES) return;
@@ -780,8 +860,8 @@ $('DeletePage').onclick = async () => {
 $('Size').onchange = () => {
  const previous = {...current};
  const [format, direction] = $('Size').value.split(':');
- const landscape = direction === 'landscape';
- Object.assign(current, {format, landscape}, pageSize(landscape, format));
+ const size = format === 'source' ? current.sourceSize : pageSize(direction === 'landscape', format);
+ Object.assign(current, {format, landscape: size.width > size.height}, size);
  for (const item of current.items) {
   const scale = Math.min(current.width / previous.width, current.height / previous.height);
   const w = item.w * scale, h = item.h * scale;
@@ -805,6 +885,11 @@ $('PhotoScale').oninput = () => {
  styleItem($('Paper').querySelector('.image-pdf-photo.selected'), selected, current);
 };
 $('PhotoScale').onchange = () => { paintPages(); choose(selected); };
+$('Rotation').onchange = () => {
+ if (busy || drag || !selected?.photo) return;
+ rotatePhoto(selected, Number($('Rotation').value), current);
+ paint();
+};
 $('MoveTo').onchange = () => { if (!busy && selected) transfer(selected, pages.find(page => page.id === Number($('MoveTo').value))); };
 $('Edit').onclick = () => { if (selected) openEdit(selected); };
 function removeSelected() {
@@ -918,4 +1003,4 @@ new ResizeObserver(([entry]) => updateWorkspace(entry.contentRect.width)).observ
 syncWatermarkControls();
 paint();
 })();
-// Modified by AI on 2026-12-01 17:46:24
+// Modified by AI on 2026-12-02 00:25:42

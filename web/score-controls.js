@@ -282,10 +282,9 @@ let timer; ta.addEventListener('input', () => { clearTimeout(timer); timer = set
 new MutationObserver(status).observe(src, { childList: true, characterData: true, subtree: true });
 setInterval(() => { if (!document.hidden) title(); }, 1500);
 title(); status();
-// Header meta (design): 1=F · 4/4 · ♩=80 · N 个音; the view hint moves to the right end of the score toolbar.
+// Header meta: 1=F · 4/4 · ♩=80 · N 个音.
 const meta = document.createElement('span'); meta.className = 'ws-meta'; chip.after(meta);
 const hint = $('viewHint'), pitch = $('pitchSummary');
-if (hint && pitch) { pitch.hidden = true; pitch.after(hint); }
 function info() {
 const key = (optText($('songKey')).match(/^[^（(\s]+/) || [''])[0];
 const time = (ta.value.match(/^@time[ \t]+(\S+)/m) || [])[1], tempo = (ta.value.match(/^@tempo[ \t]+(?:\S+[ \t]+)?(\d+)/m) || [])[1];
@@ -322,4 +321,4 @@ const ver = (document.querySelector('meta[name="app-version"]') || {}).content |
 if ($('navVersion') && /^\d+\.\d+/.test(ver)) $('navVersion').textContent = ver.match(/^\d+\.\d+/)[0];
 })();
 })();
-// Modified by AI on 2026-11-30 14:58:47
+// Modified by AI on 2026-12-01 21:26:45

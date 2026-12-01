@@ -268,8 +268,6 @@ select.chip-source{display:none}
 .out-pill:hover{background:var(--bg)}
 .out-pill-k{color:var(--muted);font-weight:400}
 .out-pill.on{background:var(--accent-soft);color:var(--accent-ink);box-shadow:inset 0 0 0 1px var(--accent-line)}
-#pitchSummary{font-size:12px;color:var(--faint)}
-#viewHint{font-size:12px;margin:0 0 10px}
 .output-card .score{border:0;box-shadow:inset 0 0 0 1px var(--line-soft);border-radius:8px}
 .play-bar{position:sticky;bottom:16px;z-index:5;display:flex;align-items:center;gap:8px;margin-top:16px;padding:10px;background:#fff;border-radius:16px;box-shadow:0 8px 28px #0F11151f,0 0 0 1px var(--line)}
 #playScore{background:var(--accent);color:var(--on-accent,#fff);min-height:44px;padding:0 18px;border-radius:999px}
@@ -481,13 +479,18 @@ select.chip-source{display:none}
  body nav[aria-label="工具"] button{width:66px;min-height:60px;flex:none;border-radius:12px}
  body nav[aria-label="工具"] button[aria-selected=true]{background:var(--accent-soft)}
  main{margin-left:84px;padding:24px 24px 40px}
+ body[data-tab=score] main{display:flex;flex-direction:column;min-height:100dvh;padding-bottom:12px}
  .tool-subtabs{margin:-24px -24px 18px;padding:10px 24px 0}
  .conv-grid .result{bottom:16px}
  .play-bar{bottom:16px}
  .pane-switch{display:none}
- #scorePanel .score-work{display:flex;flex-direction:column}
+ #scorePanel:not([hidden]),#scorePanel .score-work{display:flex;flex:1;flex-direction:column}
+ #scorePanel .score-work{align-items:stretch;gap:12px}
  #scorePanel[data-pane] .score-controls,#scorePanel[data-pane] .output-card{display:flex}
- #scorePanel .output-card{order:-1;flex-direction:column}
+ #scorePanel .output-card{order:-1;flex:1;flex-direction:column}
+ #scorePanel .output-card>:is(.score,#transBox),#scorePanel #transBox>.score{flex:1 0 auto}
+ #scorePanel #transBox{display:flex;flex-direction:column}
+ #scorePanel .output-card>.play-bar{margin-block:8px 0}
  #scorePanel .score-controls #scoreInput{min-height:180px}
  .key-menu,.disp-menu{bottom:24px}
  .finger-detail{left:84px}
@@ -595,8 +598,8 @@ nav[aria-label="工具"] .nav-l{display:none}
 }
 /* Workbench fills the window (design): text and score scroll inside their own panes, the page itself does not. */
 @media screen and (min-width:900px) and (min-height:560px){
- body[data-tab=score] main{padding-bottom:20px}
- #scorePanel:not([hidden]){display:flex;flex-direction:column;height:calc(100dvh - 48px);min-height:0}
+ body[data-tab=score] main{height:100dvh;padding:28px 36px 8px}
+ #scorePanel:not([hidden]){display:flex;flex-direction:column;height:100%;min-height:0}
  #scorePanel>.ws-head{flex:none}
  #scorePanel .score-work{flex:1;min-height:0;align-items:stretch;grid-template-rows:minmax(0,1fr)}
  #scorePanel .score-controls{min-height:0;overflow-y:auto;overscroll-behavior:contain}
@@ -675,9 +678,8 @@ select{padding-right:34px!important}
 .float-player .beat-dots i.first{width:12px!important;height:12px!important}
 .float-player .beat-dots i.on{background:var(--accent)!important}.float-player .beat-dots i.first.on{background:#e07b24!important}
 .float-player .float-close{min-width:40px!important;min-height:40px!important;border-radius:10px!important;background:transparent!important;color:var(--muted)!important;font-size:16px!important}
-body:has(#floatPlayer:not([hidden])) main{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 @media screen and (min-width:600px) and (max-width:899px){.float-player{left:84px!important;bottom:0!important;padding:10px 24px calc(10px + env(safe-area-inset-bottom))!important}}
-@media screen and (min-width:900px){.float-player{left:var(--rail-width)!important;bottom:0!important;min-height:76px;padding:0 36px!important}body:has(#floatPlayer:not([hidden])) main{padding-bottom:110px}}
+@media screen and (min-width:900px){.float-player{left:var(--rail-width)!important;bottom:0!important;min-height:76px;padding:0 36px!important}}
 /* Switch (design): 44×26 track, white knob; used for each part's sound in the 声部 panel. */
 .part-switch{display:inline-flex;margin:0;cursor:pointer}
 .part-switch input,input[type=checkbox][role=switch]{-webkit-appearance:none;appearance:none;width:44px;height:26px;margin:0;border-radius:13px;background:#D9DCE2;position:relative;cursor:pointer;transition:background .15s;flex:none}
@@ -763,8 +765,6 @@ input[type=checkbox][role=switch]:focus-visible{outline:2px solid var(--accent);
 }
 /* Workbench shares the page heading and outer gutters; the two editing panes keep their own scroll area. */
 @media screen and (min-width:900px) and (min-height:560px){
- body[data-tab=score] main{padding:28px 36px 16px}
- #scorePanel:not([hidden]){height:calc(100dvh - 44px)}
  #scorePanel>.ws-head{height:auto;min-height:58px;margin:0 0 20px;padding:0;background:transparent;border:0;box-sizing:border-box;align-items:center}
  #scorePanel>.ws-head h1{font-size:26px}
  #scorePanel .score-work{gap:20px;grid-template-columns:clamp(320px,30vw,420px) minmax(0,1fr)}
@@ -779,12 +779,14 @@ input[type=checkbox][role=switch]:focus-visible{outline:2px solid var(--accent);
  #scorePanel .score-controls>.sym-bar::before{content:"点按插入符号";grid-column:1/-1;font-size:11px;color:var(--faint)}
  #scorePanel .score-work>.output-card{background:var(--bg);border-radius:0;padding:0;overflow:visible;z-index:2}
  #scorePanel .output-card>.out-bar{height:auto;min-height:52px;flex:none;box-sizing:border-box;padding:4px 0 12px;margin:0;border:0;background:transparent}
- #scorePanel .output-card>.score{margin:0 auto 16px;width:100%;max-width:900px;box-sizing:border-box;min-height:0!important}
+ #scorePanel .output-card>.score{margin:0 auto 8px;width:100%;max-width:900px;box-sizing:border-box;min-height:0!important}
+ #scorePanel .output-card>#transBox{margin-bottom:8px}
  #scorePanel .output-card>.play-bar{border-radius:14px;box-shadow:0 0 0 1px var(--line);margin:0;position:relative;bottom:auto}
- #scorePanel .output-card>#viewHint,#scorePanel .output-card>#rangeNote,#scorePanel .output-card>#playbackWarning{margin:10px 0}
+ #scorePanel .output-card>#rangeNote,#scorePanel .output-card>#playbackWarning{margin:10px 0}
 }
 .ws-meta{font-size:12px;color:var(--faint);white-space:nowrap}
 .out-bar #viewHint{margin:0 0 0 auto;font-size:12px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
+.out-bar #viewHint:empty{display:none}
 @media(max-width:899px){.out-bar #viewHint{display:none}}
 /* Keep secondary display settings together beside the score. */
 .viewer-bar .viewer-layout-controls{display:grid;gap:8px}
@@ -1068,8 +1070,8 @@ main header.page-head{position:static;background:transparent;border:0;z-index:au
 .float-player .beat-dots{display:none!important}
 .float-player #floatSettings{background:#1C1F26!important;color:#fff!important;font-size:16px}
 .float-player .float-close{color:#A7ADBA!important}
-body:has(#floatPlayer:not([hidden])) main{padding-bottom:110px}
-@media screen and (min-width:900px){body:has(#floatPlayer:not([hidden])) main{padding-bottom:48px}}
+body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:110px}
+@media screen and (min-width:900px){body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:48px}}
 @media(max-width:599px){.float-player{left:10px!important;right:10px!important;bottom:calc(80px + env(safe-area-inset-bottom))!important;max-width:none!important}.float-player #floatInfo{flex:1 1 auto}}
 /* Erhu markings are tappable for hand edits; edited ones get a faint underline on screen only. */
 .jp-annotated .jp-anno{pointer-events:auto;cursor:pointer;border-radius:4px}
@@ -1217,4 +1219,4 @@ body:has(#floatPlayer:not([hidden])) main{padding-bottom:110px}
  .perform-exit{width:var(--control-hit);height:var(--control-hit)}
  .sheet :is(.sheet-head,.dialog-actions,.image-pdf-edit-actions)>button{min-height:var(--control-hit);min-width:var(--control-hit)}
 }
-/* Modified by AI on 2026-12-01 17:42:52 */
+/* Modified by AI on 2026-12-01 21:31:16 */

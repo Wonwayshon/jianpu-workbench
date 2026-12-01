@@ -117,10 +117,32 @@ function drawPageText(ctx, item) {
  ctx.restore();
 }
 
+const turned = rotation => rotation === 90 || rotation === 270;
+
+function rotatePhoto(item, rotation, page) {
+ if (turned(item.rotation) !== turned(rotation)) {
+  const {x, y, w, h} = item;
+  Object.assign(item, keepOnPage({x: x + (w - h) / 2, y: y + (h - w) / 2, w: h, h: w}, page));
+ }
+ item.rotation = rotation;
+}
+
+// Crop coordinates refer to the original image. Use the rotated bounds to keep the crop in place.
+function displayCrop({x, y, w, h}, rotation) {
+ switch (rotation) {
+  case 90: return {x: 1 - y - h, y: x, w: h, h: w};
+  case 180: return {x: 1 - x - w, y: 1 - y - h, w, h};
+  case 270: return {x: y, y: 1 - x - w, w: h, h: w};
+  default: return {x, y, w, h};
+ }
+}
+
 function applyCrop(item, crop, page) {
- const sx = item.w / item.crop.w, sy = item.h / item.crop.h;
- const rect = {x: item.x + (crop.x - item.crop.x) * sx, y: item.y + (crop.y - item.crop.y) * sy,
-  w: crop.w * sx, h: crop.h * sy};
+ const before = displayCrop(item.crop, item.rotation);
+ const after = displayCrop(crop, item.rotation);
+ const sx = item.w / before.w, sy = item.h / before.h;
+ const rect = {x: item.x + (after.x - before.x) * sx, y: item.y + (after.y - before.y) * sy,
+  w: after.w * sx, h: after.h * sy};
  Object.assign(item, keepOnPage(rect, page), {crop: {...crop}});
 }
 
@@ -218,19 +240,81 @@ async function readPhoto(file) {
  try {
   const {width, height} = bitmap;
   if (!width || !height || width * height > 80_000_000) throw new Error('图片的像素尺寸太大');
-  const scale = Math.min(1, 960 / Math.max(width, height));
-  const preview = makeCanvas(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
-  const ctx = preview.getContext('2d');
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, preview.width, preview.height);
-  ctx.drawImage(bitmap, 0, 0, preview.width, preview.height);
-  return {file, width, height, url: URL.createObjectURL(await jpeg(preview, 0.91))};
+  return await makePhoto(file, bitmap);
  } finally { bitmap.close?.(); }
 }
 
+async function makePhoto(file, image) {
+ const {width, height} = image;
+ const scale = Math.min(1, 960 / Math.max(width, height));
+ const preview = makeCanvas(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
+ try {
+  const ctx = preview.getContext('2d', {alpha: false});
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, preview.width, preview.height);
+  ctx.drawImage(image, 0, 0, preview.width, preview.height);
+  return {file, width, height, url: URL.createObjectURL(await jpeg(preview, 0.91))};
+ } finally { preview.width = preview.height = 0; }
+}
+
+async function readPdf(file, capacity, onPage) {
+ if (!file.size || file.size > 80 * 1024 * 1024) throw new Error('请选择 80 MB 以内的 PDF');
+ const header = await file.slice(0, 1024).text();
+ if (!header.includes('%PDF-')) throw new Error('文件不是有效的 PDF');
+ const {createPdfTask} = await import('./pdf-source.mjs');
+ const task = await createPdfTask(file, undefined, {stopAtErrors: true, canvasMaxAreaInBytes: 32_000_000});
+ const loaded = [];
+ let bytes = 0;
+ try {
+  const doc = await SecurityLimits.timed(task.promise);
+  if (!doc.numPages) throw new Error('PDF 没有可导入的页面');
+  if (doc.numPages > capacity) throw new Error(`此 PDF 有 ${doc.numPages} 页，本次最多可导入 ${capacity} 页`);
+  for (let number = 1; number <= doc.numPages; number++) {
+   onPage(number, doc.numPages);
+   const page = await SecurityLimits.timed(doc.getPage(number));
+   const canvas = makeCanvas(1, 1);
+   try {
+    const {width, height} = page.getViewport({scale: 1});
+    if (![width, height].every(value => Number.isFinite(value) && value >= 1 && value <= 14400)) {
+     throw new Error(`第 ${number} 页的尺寸不受支持`);
+    }
+    const viewport = page.getViewport({scale: rasterScale(width, height, 240)});
+    canvas.width = Math.max(1, Math.round(viewport.width));
+    canvas.height = Math.max(1, Math.round(viewport.height));
+    const render = page.render({canvas, viewport, background: '#fff'});
+    await SecurityLimits.timed(render.promise, () => render.cancel());
+    const blob = await jpeg(canvas, 0.96);
+    bytes += blob.size;
+    if (bytes > 120 * 1024 * 1024) throw new Error('页面图片超过 120 MB，请拆分 PDF 后分批导入');
+    const image = new File([blob], `${file.name} · 第 ${number} 页`, {type: blob.type});
+    const photo = await makePhoto(image, canvas);
+    loaded.push({width, height, photo: {...photo, fromPdf: true}});
+   } finally {
+    canvas.width = canvas.height = 0;
+    page.cleanup();
+   }
+  }
+  return loaded;
+ } catch (error) {
+  for (const {photo} of loaded) URL.revokeObjectURL(photo.url);
+  throw error;
+ } finally { await task.destroy().catch(() => {}); }
+}
+
+function rasterScale(width, height, dpi) {
+ return Math.min(dpi / 72, Math.sqrt(8_000_000 / (width * height)), 4096 / Math.max(width, height));
+}
+
 async function renderPage(page, dpi) {
- const scale = dpi / 72;
- const canvas = makeCanvas(Math.round(page.width * scale), Math.round(page.height * scale));
+ const item = page.items[0];
+ if (page.items.length === 1 && item.photo?.fromPdf && !page.watermark?.text && !item.rotation &&
+  item.brightness === 100 && item.contrast === 100 && !item.x && !item.y &&
+  item.w === page.width && item.h === page.height && item.crop.w === 1 && item.crop.h === 1) {
+  const {file: blob, width, height} = item.photo;
+  return {blob, width, height};
+ }
+ const scale = rasterScale(page.width, page.height, dpi);
+ const canvas = makeCanvas(Math.max(1, Math.round(page.width * scale)), Math.max(1, Math.round(page.height * scale)));
  const ctx = canvas.getContext('2d', {alpha: false});
  ctx.fillStyle = '#fff';
  ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -241,16 +325,21 @@ async function renderPage(page, dpi) {
   for (const item of page.items) {
    if (item.kind === 'text') { drawPageText(ctx, item); continue; }
    const bitmap = await decode(item.photo.file);
+   ctx.save();
    try {
     const src = [item.crop.x * bitmap.width, item.crop.y * bitmap.height, item.crop.w * bitmap.width, item.crop.h * bitmap.height];
-    const dest = [item.x, item.y, item.w, item.h];
+    const sideways = turned(item.rotation);
+    const drawW = sideways ? item.h : item.w, drawH = sideways ? item.w : item.h;
+    const dest = [-drawW / 2, -drawH / 2, drawW, drawH];
+    ctx.translate(item.x + item.w / 2, item.y + item.h / 2);
+    ctx.rotate((item.rotation || 0) * Math.PI / 180);
     ctx.imageSmoothingQuality = 'high';
     if (item.brightness === 100 && item.contrast === 100) {
      ctx.fillRect(...dest);
      ctx.drawImage(bitmap, ...src, ...dest);
      continue;
     }
-    const layer = makeCanvas(Math.max(1, Math.round(item.w * sx)), Math.max(1, Math.round(item.h * sy)));
+    const layer = makeCanvas(Math.max(1, Math.round(drawW * (sideways ? sy : sx))), Math.max(1, Math.round(drawH * (sideways ? sx : sy))));
     const pixels = layer.getContext('2d', {alpha: false, willReadFrequently: true});
     pixels.fillStyle = '#fff';
     pixels.fillRect(0, 0, layer.width, layer.height);
@@ -265,7 +354,7 @@ async function renderPage(page, dpi) {
     pixels.putImageData(data, 0, 0);
     ctx.drawImage(layer, ...dest);
     layer.width = layer.height = 0;
-   } finally { bitmap.close?.(); }
+   } finally { ctx.restore(); bitmap.close?.(); }
   }
   drawWatermark(ctx, page, page.watermark);
   return {blob: await jpeg(canvas, 0.94), width, height};
@@ -310,6 +399,6 @@ async function writePdf(pages, rasterize) {
 }
 
 window.ImagePdf = {PAPER_SIZES, TEXT_LINE_HEIGHT, TEXT_MAX_SIZE, pageSize, fullCrop, clamp, fit, keepOnPage, snapRect, resize,
- applyCrop, cropDrag, colorTable, drawWatermark, textFont, layoutText, drawPageText, readPhoto, writePdf, renderPage};
+ applyCrop, cropDrag, colorTable, drawWatermark, textFont, layoutText, drawPageText, readPhoto, readPdf, rotatePhoto, turned, writePdf, renderPage};
 })();
-// Modified by AI on 2026-12-01 17:42:52
+// Modified by AI on 2026-12-02 00:24:51

@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const window = {};
 vm.runInNewContext(fs.readFileSync('web/image-pdf.js', 'utf8'), {window, Blob, TextEncoder});
 const {pageSize, fullCrop, fit, keepOnPage, resize, cropDrag, applyCrop, colorTable, readPhoto, writePdf, drawWatermark,
- layoutText, drawPageText, snapRect, textFont} = window.ImagePdf;
+ layoutText, drawPageText, snapRect, textFont, rotatePhoto, renderPage} = window.ImagePdf;
 const approx = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} should be ${expected}`);
 
 (async () => {
@@ -34,6 +34,19 @@ const approx = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-
  const outside = snapRect({...box, x: 1, y: 31}, snapPage, [], 6, 6);
  assert.deepEqual([outside.x, outside.y, outside.guideX, outside.guideY], [0, 31, 0, null]);
  assert.equal(snapRect(box, snapPage, [], 2, 2).guideX, null);
+ const rotated = {x: 100, y: 100, w: 80, h: 120, crop: fullCrop()};
+ rotatePhoto(rotated, 90, portrait);
+ assert.deepEqual([rotated.x, rotated.y, rotated.w, rotated.h, rotated.rotation], [80, 120, 120, 80, 90]);
+ applyCrop(rotated, {x: .25, y: .25, w: .5, h: .5}, portrait);
+ assert.deepEqual([rotated.x, rotated.y, rotated.w, rotated.h], [110, 140, 60, 40]);
+ rotatePhoto(rotated, 180, portrait);
+ assert.deepEqual([rotated.x, rotated.y, rotated.w, rotated.h, rotated.rotation], [120, 130, 40, 60, 180]);
+ applyCrop(rotated, fullCrop(), portrait);
+ assert.deepEqual([rotated.x, rotated.y, rotated.w, rotated.h], [100, 100, 80, 120]);
+ const edge = {x: 0, y: 10, w: portrait.width, h: 50};
+ rotatePhoto(edge, 270, portrait);
+ assert.equal(edge.w, 50);
+ assert.ok(edge.x >= 0 && edge.x + edge.w <= portrait.width && edge.y >= 0 && edge.y + edge.h <= portrait.height);
  const corner = cropDrag(fullCrop(), 'start', 7, 7);
  approx(corner.w, .025);
  approx(corner.h, .025);
@@ -88,6 +101,11 @@ const approx = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-
 
  const first = new Blob([new Uint8Array([255, 216, 226, 130, 0, 255, 217])], {type: 'image/jpeg'});
  const second = new Blob([new Uint8Array([255, 216, 204, 241, 255, 217])], {type: 'image/jpeg'});
+ const imported = {photo: {fromPdf: true, file: first, width: 16, height: 16}, crop: fullCrop(),
+  brightness: 100, contrast: 100, x: 0, y: 0, w: portrait.width, h: portrait.height};
+ const unchanged = await renderPage({...portrait, items: [imported]}, 240);
+ assert.equal(unchanged.blob, first);
+ assert.deepEqual([unchanged.width, unchanged.height], [16,16]);
  const pdf = await writePdf([landscape, letter], (_, index) => ({blob: index === 0 ? first : second, width: 16, height: 16}));
  assert.equal(pdf.type, 'application/pdf');
  const bytes = Buffer.from(await pdf.arrayBuffer()), data = bytes.toString('latin1');
@@ -104,4 +122,4 @@ const approx = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-
  }
  console.log('PASS: mixed paper sizes, cover text, image crop and contrast, watermark, PDF streams and offsets.');
 })().catch(error => { console.error(error); process.exitCode = 1; });
-// Modified by AI on 2026-12-01 17:42:52
+// Modified by AI on 2026-12-02 00:26:14

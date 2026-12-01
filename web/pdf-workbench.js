@@ -2,7 +2,7 @@
 (() => {
   const byId = id => document.getElementById(id);
   const state = {doc:null,file:null,loading:false,rendering:false,busy:false,cancelled:false,page:1,results:[],activePage:null,archiveId:null,createdAt:null,sourceName:'',pageCount:0,dirty:false,worker:null,renderTask:null,image:null,fileId:null,fileMeta:null};
-  let libraryPromise, databasePromise;
+  let databasePromise;
   const MAX_PAGES = 20;
   const MAX_FILE_BYTES = 80 * 1024 * 1024;
 
@@ -77,13 +77,6 @@
   function currentResult() { return state.results.find(row=>row.page===state.activePage); }
   function markDirty() { state.dirty=true;syncControls(); }
   function canReplace() { return !state.busy && !state.loading && !state.rendering && (!state.dirty || confirm('有未保存的结果。是否放弃这些修改，打开另一份内容？')); }
-  async function pdfLibrary() {
-    if(!libraryPromise) libraryPromise=import('./vendor/pdfjs/pdf.mjs').then(lib=>{
-      lib.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdfjs/pdf.worker.mjs',location.href).href;
-      return lib;
-    }).catch(error=>{libraryPromise=null;throw new Error('PDF 组件无法启动，请更新 Android System WebView / Chrome。'+error.message);});
-    return libraryPromise;
-  }
   async function closeDocument() { if(state.doc){await state.doc.destroy();state.doc=null;} }
   const isImage=file=>['image/png','image/jpeg','image/webp'].includes(file.type)||/\.(png|jpe?g|webp)$/i.test(file.name);
   const isDocx=file=>/\.docx$/i.test(file.name)||file.type==='application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -130,9 +123,8 @@
       if(image)bitmap=await SecurityLimits.bitmap(file);
       else if(word)wordDoc=await readDocx(file);
       else{
-        const lib=await pdfLibrary();
-        const data=new Uint8Array(await file.arrayBuffer());
-        task=lib.getDocument({data,password:byId('pdfPassword').value||undefined,isEvalSupported:false,enableXfa:false,cMapUrl:new URL('./vendor/pdfjs/cmaps/',location.href).href,cMapPacked:true,standardFontDataUrl:new URL('./vendor/pdfjs/standard_fonts/',location.href).href,wasmUrl:new URL('./vendor/pdfjs/wasm/',location.href).href});
+        const {createPdfTask}=await import('./pdf-source.mjs');
+        task=await createPdfTask(file,byId('pdfPassword').value||undefined);
         doc=await SecurityLimits.timed(task.promise,()=>task.destroy());if(doc.numPages>2000){await doc.destroy();throw new Error('PDF 超过 2000 页，请拆分文件。')}
       }
       await closeDocument();state.image?.close?.();state.doc=doc;state.image=bitmap;state.word=wordDoc;state.pageCount=doc?doc.numPages:wordDoc?wordDoc.pages.length:1;state.page=1;state.sourceName=file.name;state.dirty=false;
@@ -502,4 +494,4 @@
   window.PdfWorkbenchCore={parsePages,joinText,usableText,checkedRecord};
   syncControls();setLibraryView(true);
 })();
-// Modified by AI on 2026-10-12 09:30:59
+// Modified by AI on 2026-12-02 00:23:13
