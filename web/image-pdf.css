@@ -35,7 +35,10 @@
 .image-pdf-order { padding: 10px; gap: 4px; }
 .image-pdf-order button { flex: 1; }
 .image-pdf-workspace { min-width: 0; container: pdf-workspace / inline-size; }
-.image-pdf-editor { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; }
+.image-pdf-editor {
+ --layer-rail-width: 30px;
+ position: relative; display: grid; grid-template-columns: minmax(0, 1fr) var(--layer-rail-width); min-height: 0;
+}
 .image-pdf-canvas-area { min-width: 0; }
 .image-pdf-toolbar, .image-pdf-selection { padding: 8px 12px; border-bottom: 1px solid var(--line); }
 .image-pdf-toolbar strong { font-size: 14px; margin-inline-end: 3px; white-space: nowrap; }
@@ -50,7 +53,19 @@
 .image-pdf-direct-actions:empty { display: none; }
 .image-pdf-more > button { padding-inline: 8px; }
 .image-pdf-more .pop-menu { inset-inline: auto 0; min-width: 144px; }
-.image-pdf-more .pop-menu button { text-align: start; }
+.image-pdf-insert > .pop-menu { min-width: 136px; }
+.image-pdf-toolbar .pop-menu button { text-align: start; }
+.image-pdf-history { display: flex; gap: 2px; }
+.image-pdf-toolbar .image-pdf-history button { display: grid; place-items: center; width: var(--control-compact); padding: 0; }
+.image-pdf-history svg, .image-pdf-layer-rail svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.image-pdf-layer-rail {
+ display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 0;
+ border-inline-start: 1px solid var(--line); border-radius: 0; background: var(--paper);
+ color: var(--muted); font-size: 12px;
+}
+.image-pdf-layer-rail span { writing-mode: vertical-rl; }
+.image-pdf-layer-rail[aria-expanded=true] { color: var(--accent-ink); background: var(--accent-soft); }
+.image-pdf-layer-rail[aria-expanded=true] svg { transform: rotate(180deg); }
 .image-pdf-snap-option { display: flex; gap: 7px; align-items: center; padding: 7px 8px; margin: 0; min-height: var(--control-hit); white-space: nowrap; cursor: pointer; }
 .image-pdf-snap-option input { accent-color: var(--accent); }
 .image-pdf-zoom { margin-inline-start: auto; flex-wrap: nowrap; }
@@ -59,8 +74,8 @@
 .image-pdf-selection { background: var(--fill); }
 .image-pdf-toolbar button[aria-expanded=true] { color: var(--accent-ink); background: var(--accent-soft); }
 .image-pdf-layers {
- position: absolute; z-index: 7; inset: 6px 6px auto auto; display: flex; flex-direction: column;
- width: min(224px, calc(100% - 12px)); max-height: calc(100% - 12px); min-width: 0;
+ position: absolute; z-index: 7; inset: 6px calc(var(--layer-rail-width) + 4px) auto auto; display: flex; flex-direction: column;
+ width: min(224px, calc(100% - var(--layer-rail-width) - 10px)); max-height: calc(100% - 12px); min-width: 0;
  border-radius: 12px; box-shadow: 0 6px 20px #0003; background: var(--paper);
 }
 .image-pdf-layers-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border-bottom: 1px solid var(--line); }
@@ -79,6 +94,7 @@
 .image-pdf-layer-order button { min-height: var(--control-compact); padding: 4px 6px; font-size: 13px; }
 @container pdf-workspace (min-width: 760px) {
  .image-pdf-editor:has(.image-pdf-layers:not([hidden])) { grid-template-columns: minmax(0,1fr) clamp(176px,23cqw,218px); }
+ .image-pdf-layer-rail[aria-expanded=true] { display: none; }
  .image-pdf-layers { position: static; width: auto; min-height: 0; max-height: none; border-radius: 0; border-inline-start: 1px solid var(--line); box-shadow: none; }
  @media screen and (min-height: 540px) {
   .image-pdf-layer-list { contain: size; max-height: none; }
@@ -237,6 +253,7 @@
  .image-pdf-crop-controls { grid-template-columns: 1fr; }
 }
 @media (any-pointer: coarse) {
+ .image-pdf-editor { --layer-rail-width: var(--control-hit); }
  #imagePdfPanel :is(.image-pdf-actions,.image-pdf-toolbar,.image-pdf-selection,.image-pdf-sidebar-head,.image-pdf-order,.image-pdf-watermark-text) :is(button,select,input[type=text],input[type=color],input[type=number]) {
   min-height:var(--control-hit);min-width:var(--control-hit);
  }
@@ -244,4 +261,4 @@
  #imagePdfPanel .image-pdf-watermark-handle { min-width:var(--control-hit);min-height:var(--control-hit); }
  #imagePdfPanel .image-pdf-layers button { min-height:var(--control-hit);min-width:var(--control-hit); }
 }
-/* Modified by AI on 2026-12-02 00:28:55 */
+/* Modified by AI on 2026-12-02 09:20:14 */

@@ -18,7 +18,6 @@ const paper = $('Paper');
 const layerList = $('LayerList');
 const layerOrder = [...$('Layers').querySelectorAll('[data-layer-move]')];
 const pageActions = [$('Watermark'), $('DeletePage')];
-let layerChoice = null;
 const selectionFrame = element('div', 'image-pdf-selection-frame');
 const moveHandle = button('', null), resizeHandle = button('', null);
 moveHandle.className = 'image-pdf-move';
@@ -99,6 +98,69 @@ markHandle.setAttribute('role', 'group');
 markHandle.setAttribute('aria-label', '移动水印，可用方向键');
 let watermark = watermarkDefaults(), markPosition = null;
 
+// Document snapshots share the immutable photo files and preview URLs.
+const undo = [], redo = [], ownedPhotos = new Set();
+let editGroup = null;
+
+function snapshot() {
+ return {pages: pages.map(page => ({...page, items: page.items.map(item => ({...item}))})),
+  pageId: current?.id, itemId: selected?.id, watermark: {...watermark}};
+}
+
+function prunePhotos() {
+ const keep = new Set();
+ for (const documentPages of [pages, ...undo.map(entry => entry.state.pages), ...redo.map(entry => entry.state.pages)]) {
+  for (const page of documentPages) for (const item of page.items) if (item.photo) keep.add(item.photo);
+ }
+ for (const photo of ownedPhotos) if (!keep.has(photo)) {
+  URL.revokeObjectURL(photo.url); ownedPhotos.delete(photo);
+ }
+}
+
+function syncHistory() {
+ for (const [id, stack, title, keys] of [
+  ['Undo', undo, '撤回', 'Ctrl/⌘+Z'], ['Redo', redo, '重做', 'Ctrl+Y / ⌘+Shift+Z']
+ ]) {
+  const last = stack.at(-1), control = $(id);
+  control.disabled = busy || !last;
+  control.title = last ? `${title}${last.label}（${keys}）` : title;
+ }
+}
+
+function rememberEdit(label, state = snapshot()) {
+ editGroup = null;
+ const discard = undo.length === 40 || redo.length > 0;
+ undo.push({label, state});
+ if (undo.length > 40) undo.shift();
+ redo.length = 0;
+ if (discard) prunePhotos();
+ syncHistory();
+}
+
+function rememberInput(control, label) {
+ if (editGroup === control) return;
+ rememberEdit(label); editGroup = control;
+}
+
+function restoreEdit(from, to, action) {
+ if (busy || drag || !from.length || document.querySelector('dialog[open]')) return;
+ const {label, state} = from.pop();
+ to.push({label, state: snapshot()});
+ editGroup = null;
+ const pageChanged = current?.id !== state.pageId;
+ pages = state.pages; watermark = state.watermark;
+ current = pages.find(page => page.id === state.pageId);
+ selected = current?.items.find(item => item.id === state.itemId) || null;
+ closeMenus();
+ syncWatermarkControls(); paint(); syncHistory();
+ if (pageChanged) {
+  $('Scroll').scrollTo(0, 0);
+  $('PageList').querySelector('[aria-current="page"]')?.scrollIntoView({block: 'nearest', inline: 'nearest'});
+ }
+ status(`已${action}${label}`);
+}
+
+
 function refreshSave() {
  $('Save').disabled = busy || !pages.length || (!watermark.text && !pages.some(page =>
   page.items.some(item => item.photo || item.text.trim())));
@@ -149,9 +211,13 @@ function setWatermarkOpen(open) {
  if (current) paintWatermark();
 }
 
-function setMoreOpen(open) {
- $('MoreMenu').hidden = !open;
- $('More').setAttribute('aria-expanded', String(open));
+function setMenuOpen(id, open) {
+ $(`${id}Menu`).hidden = !open;
+ $(id).setAttribute('aria-expanded', String(open));
+}
+
+function closeMenus() {
+ for (const id of ['InsertContent', 'More']) setMenuOpen(id, false);
 }
 
 function setLayersOpen(open) {
@@ -168,7 +234,6 @@ function updateWorkspace(width) {
   else host.prepend(...pageActions);
   if (pageActions.includes(active)) (showDirect || !$('MoreMenu').hidden ? active : $('More')).focus({preventScroll: true});
  }
- if (width && layerChoice === null) setLayersOpen(width >= 760);
 }
 
 function moveWatermark(page, x, y) {
@@ -182,7 +247,10 @@ function makePage({format = 'A4', landscape = false, sourceSize} = {}) {
  return {id: ++nextId, format, landscape, sourceSize, ...size, items: []};
 }
 
-const makePhotoItem = (photo, rect) => ({id: ++nextId, photo, crop: fullCrop(), brightness: 100, contrast: 100, ...rect});
+function makePhotoItem(photo, rect) {
+ ownedPhotos.add(photo);
+ return {id: ++nextId, photo, crop: fullCrop(), brightness: 100, contrast: 100, ...rect};
+}
 
 function positionItem(node, item, page) {
  Object.assign(node.style, {left: percent(item.x, page.width), top: percent(item.y, page.height),
@@ -393,7 +461,7 @@ function paint() {
 
 function switchTo(page, item = null) {
  if (page === current && item === null) return;
- setMoreOpen(false);
+ closeMenus();
  current = page; selected = item;
  paint();
  $('Scroll').scrollTo(0, 0);
@@ -419,7 +487,8 @@ function placePhotos(page, photos, quick) {
 
 function setBusy(value) {
  busy = value;
- for (const id of ['Fast', 'New', 'Open', 'AddPhoto', 'AddText', 'DeletePage', 'Size', 'Rotation', 'More', 'Watermark', 'WatermarkPanel']) $(id).disabled = value;
+ syncHistory();
+ for (const id of ['Fast', 'New', 'Open', 'AddPhoto', 'AddText', 'DeletePage', 'Size', 'Rotation', 'InsertContent', 'More', 'Watermark', 'WatermarkPanel']) $(id).disabled = value;
  for (const control of $('TextSelection').querySelectorAll('textarea, input, select, button')) control.disabled = value;
  if (current) syncLayers();
  refreshSave();
@@ -438,10 +507,11 @@ function syncPageActions() {
 }
 
 function replaceProject(firstPages, name) {
- for (const page of pages) for (const {photo} of page.items) if (photo) URL.revokeObjectURL(photo.url);
+ undo.length = redo.length = 0; editGroup = null;
  pages = firstPages;
+ prunePhotos(); syncHistory();
  current = pages[0]; selected = null; zoom = 1;
- watermark = watermarkDefaults(); syncWatermarkControls(); setWatermarkOpen(false); setMoreOpen(false);
+ watermark = watermarkDefaults(); syncWatermarkControls(); setWatermarkOpen(false); closeMenus();
  $('Filename').value = name;
  $('Zoom').value = 100;
  paint(); $('Scroll').scrollTo(0, 0);
@@ -462,6 +532,7 @@ async function addPdf(file, mode) {
   status('正在打开 PDF…');
   const imported = await readPdf(file, capacity, (number, total) => status(`正在读取 PDF 第 ${number} / ${total} 页…`));
   if (mode === 'content' && target) {
+   rememberEdit('插入 PDF 元素');
    const items = placePhotos(target, imported.map(({photo}) => photo), false);
    target.items.push(...items);
    selected = items.length === 1 ? items[0] : null;
@@ -470,6 +541,7 @@ async function addPdf(file, mode) {
    status(`已将 ${imported.length} 页添加为第 ${pages.indexOf(target) + 1} 页的元素`);
    return;
   }
+  if (mode === 'insert' && target) rememberEdit('插入 PDF 页面');
   const added = imported.map(({width, height, photo}) => {
    const page = makePage({format: 'source', landscape: width > height, sourceSize: {width, height}});
    page.items.push(makePhotoItem(photo, {x: 0, y: 0, w: width, h: height}));
@@ -489,7 +561,7 @@ async function addPdf(file, mode) {
 }
 
 async function addFiles(files, mode) {
- if (!files.length || busy) return;
+ if (!files.length || busy || drag) return;
  const target = current;
  let capacity = MAX_PHOTOS - photoCount();
  if (mode === 'quick') capacity = Math.min(capacity, MAX_PAGES - pages.length);
@@ -503,6 +575,7 @@ async function addFiles(files, mode) {
    catch (error) { failed.push(`${file.name}（${error.message}）`); }
   }
   if (loaded.length) {
+   if (target) rememberEdit(mode === 'quick' ? '插入图片页面' : '插入图片');
    if (!pages.length) $('Filename').value = loaded[0].file.name.replace(/\.[^.]+$/, '').slice(0, 100);
    if (mode === 'quick') {
     const added = loaded.map(photo => {
@@ -524,7 +597,8 @@ async function addFiles(files, mode) {
 }
 
 function reorder(from, to) {
- if (to < 0 || to >= pages.length || from === to) return;
+ if (busy || to < 0 || to >= pages.length || from === to) return;
+ rememberEdit('调整页序');
  const [page] = pages.splice(from, 1);
  pages.splice(to, 0, page); paint();
  $('PageList').querySelector(`[data-page="${page.id}"]`)?.focus({preventScroll: true});
@@ -532,7 +606,8 @@ function reorder(from, to) {
 }
 
 function transfer(item, target) {
- if (!target || target === current) return;
+ if (busy || !target || target === current) return;
+ rememberEdit('跨页移动元素');
  current.items.splice(current.items.indexOf(item), 1);
  setItemRect(item, keepOnPage({...item, x: (target.width - item.w) / 2, y: (target.height - item.h) / 2}, target));
  target.items.push(item); switchTo(target, item);
@@ -569,10 +644,10 @@ markHandle.onpointerdown = event => {
  markHandle.focus({preventScroll: true});
  const page = current, {x, y} = markPosition;
  const oldX = watermark.x, oldY = watermark.y;
- const bounds = $('Paper').getBoundingClientRect();
+ const bounds = $('Paper').getBoundingClientRect(), state = snapshot();
  track(event, markHandle, {
   move: (_, state, dx, dy) => moveWatermark(page, x + dx * page.width / bounds.width, y + dy * page.height / bounds.height),
-  end: () => {},
+  end: () => { if (watermark.x !== oldX || watermark.y !== oldY) rememberEdit('移动水印', state); },
   cancel: () => { watermark.x = oldX; watermark.y = oldY; paintWatermark(); }
  });
 };
@@ -582,7 +657,9 @@ markHandle.onkeydown = event => {
  if (!delta) return;
  event.preventDefault();
  const step = event.shiftKey ? 12 : 3;
+ const state = snapshot();
  moveWatermark(current, markPosition.x + delta[0] * step, markPosition.y + delta[1] * step);
+ if (watermark.x !== state.watermark.x || watermark.y !== state.watermark.y) rememberEdit('移动水印', state);
 };
 
 function targetAt(event) {
@@ -635,12 +712,18 @@ function resizeItem(item, original, width, page) {
  return resize(original, width, page);
 }
 
+function itemRectChanged(a, b) {
+ return ['x', 'y', 'w', 'h'].some(key => Math.abs(a[key] - b[key]) > 1e-7);
+}
+
 function moveWithKeys(event, node, item) {
  const delta = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[event.key];
  if (!delta || busy || drag) return;
  event.preventDefault(); choose(item);
  const step = event.shiftKey ? 12 : 3;
- setItemRect(item, keepOnPage({...item, x: item.x + delta[0] * step, y: item.y + delta[1] * step}, current));
+ const rect = keepOnPage({...item, x: item.x + delta[0] * step, y: item.y + delta[1] * step}, current);
+ if (!itemRectChanged(item, rect)) return;
+ rememberEdit('移动元素'); setItemRect(item, rect);
  styleItem(node, item, current); paintPages();
 }
 
@@ -661,6 +744,7 @@ function startItemDrag(event, node, item) {
  const others = page.items.filter(other => other !== item && (other.photo || other.text.trim()));
  const sx = page.width / bounds.width, sy = page.height / bounds.height;
  choose(item, false); node.focus({preventScroll: true});
+ const stateBefore = snapshot();
  function finish() { clearTarget(); paintGuides(); paintPages(); choose(selected); }
  track(event, node, {
   hold: state => { if (state.long && longTransfer) dragLabel('拖到页面，或松手编辑', event); },
@@ -683,6 +767,7 @@ function startItemDrag(event, node, item) {
   end: (next, state) => {
    const target = !resizing && state.moved && targetAt(next);
    if (target && target !== page) { clearTarget(); paintGuides(); transfer(item, target); return; }
+   if (itemRectChanged(item, before)) rememberEdit(resizing ? '缩放元素' : '移动元素', stateBefore);
    finish();
    if (!state.moved && state.long && node === visual) editItem(item);
   },
@@ -700,7 +785,8 @@ resizeHandle.onkeydown = event => {
  if (!direction) return;
  event.preventDefault();
  const rect = resizeItem(selected, selected, selected.w + direction * (event.shiftKey ? 12 : 3), current);
- setItemRect(selected, rect); styleItem(itemNode(selected), selected, current);
+ if (!itemRectChanged(selected, rect)) return;
+ rememberEdit('缩放元素'); setItemRect(selected, rect); styleItem(itemNode(selected), selected, current);
  choose(selected); paintPages();
 };
 
@@ -754,7 +840,10 @@ for (const [fileId, buttonId, mode] of [
  ['OpenFile', 'Open', 'open'], ['InsertFile', 'Insert', 'insert'], ['ContentFile', 'AddPdfContent', 'content']
 ]) {
  const input = $(fileId);
- $(buttonId).onclick = () => input.click();
+ $(buttonId).onclick = () => {
+  if (mode === 'content') { closeMenus(); $('InsertContent').focus({preventScroll: true}); }
+  input.click();
+ };
  input.onchange = () => {
   const file = input.files[0]; input.value = '';
   addPdf(file, mode);
@@ -770,17 +859,20 @@ $('Empty').ondrop = event => {
  if (!busy) addFiles([...event.dataTransfer.files], 'quick');
 };
 $('New').onclick = async () => {
+ if (busy || drag) return;
  if (pages.length && !await AppDialogs.confirm({title: '新建 PDF', message: '当前排版会清空。需要保留的话，请先导出 PDF。', accept: '新建'})) return;
  replaceProject([makePage()], '乐谱图片'); status('');
 };
 $('AddPage').onclick = () => {
- if (busy || pages.length >= MAX_PAGES) return;
+ if (busy || drag || pages.length >= MAX_PAGES) return;
+ rememberEdit('插入空白页');
  const page = makePage(current);
  pages.splice(pages.indexOf(current) + 1, 0, page); switchTo(page);
 };
-$('AddPhoto').onclick = () => $('PageFile').click();
+$('AddPhoto').onclick = () => { closeMenus(); $('InsertContent').focus({preventScroll: true}); $('PageFile').click(); };
 $('AddText').onclick = () => {
- if (busy) return;
+ if (busy || drag) return;
+ closeMenus(); rememberEdit('插入文字');
  const item = {id: ++nextId, kind: 'text', text: '', size: 36, bold: true, align: 'center', color: '#181b25',
   x: 0, y: current.height * .24};
  Object.assign(item, layoutText(textMetrics, item, current));
@@ -788,18 +880,44 @@ $('AddText').onclick = () => {
  current.items.push(item); selected = item; paint();
  $('TextValue').focus();
 };
-$('More').onclick = () => setMoreOpen($('MoreMenu').hidden);
+for (const id of ['InsertContent', 'More']) {
+ const trigger = $(id), menu = $(`${id}Menu`);
+ trigger.onclick = () => {
+  const open = menu.hidden;
+  closeMenus(); setMenuOpen(id, open);
+  if (open) menu.querySelector('button:not(:disabled)')?.focus({preventScroll: true});
+ };
+ trigger.parentElement.onkeydown = event => {
+  if (event.key !== 'Escape' || menu.hidden) return;
+  event.preventDefault(); setMenuOpen(id, false); trigger.focus();
+ };
+ document.addEventListener('click', event => {
+  if (!menu.hidden && !trigger.parentElement.contains(event.target)) setMenuOpen(id, false);
+ });
+}
+$('Undo').onclick = () => restoreEdit(undo, redo, '撤回');
+$('Redo').onclick = () => restoreEdit(redo, undo, '重做');
+document.addEventListener('keydown', event => {
+ if ($('Panel').hidden || busy || drag || document.querySelector('dialog[open]') || event.defaultPrevented ||
+  event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey) ||
+  event.target.closest?.('textarea,input:not([type=range]),select,[contenteditable=true]')) return;
+ const key = event.key.toLowerCase();
+ if (key !== 'z' && key !== 'y') return;
+ event.preventDefault();
+ $(key === 'y' || event.shiftKey ? 'Redo' : 'Undo').click();
+});
+
 $('Snap').onchange = () => {
  try { localStorage.setItem(snapKey, $('Snap').checked ? 'on' : 'off'); } catch {}
  paintGuides();
 };
 $('LayersToggle').onclick = () => {
- layerChoice = $('Layers').hidden;
- setLayersOpen(layerChoice);
+ if (!$('Layers').hidden) { $('LayersClose').click(); return; }
+ closeMenus(); setLayersOpen(true);
+ $('LayersClose').focus({preventScroll: true});
 };
 $('LayersClose').onclick = () => {
- layerChoice = false; setLayersOpen(false);
- $('LayersToggle').focus({preventScroll: true});
+ setLayersOpen(false); $('LayersToggle').focus({preventScroll: true});
 };
 $('Layers').onkeydown = event => {
  if (event.key === 'Escape') { event.preventDefault(); $('LayersClose').click(); }
@@ -808,39 +926,40 @@ for (const control of layerOrder) control.onclick = () => {
  if (busy || drag || !selected || control.disabled) return;
  const items = current.items, from = items.indexOf(selected), last = items.length - 1;
  const to = {forward: from + 1, backward: from - 1, front: last, back: 0}[control.dataset.layerMove];
+ rememberEdit('调整图层');
  items.splice(from, 1); items.splice(to, 0, selected);
  paint();
  if (control.disabled) layerList.querySelector('[aria-pressed=true]')?.focus({preventScroll: true});
 };
-$('More').parentElement.onkeydown = event => {
- if (event.key !== 'Escape' || $('MoreMenu').hidden) return;
- event.preventDefault(); setMoreOpen(false); $('More').focus();
-};
-document.addEventListener('click', event => {
- if (!$('MoreMenu').hidden && !$('More').parentElement.contains(event.target)) setMoreOpen(false);
-});
 $('Watermark').onclick = () => {
- setMoreOpen(false);
+ closeMenus();
  const open = $('WatermarkPanel').hidden;
  setWatermarkOpen(open);
  $(open ? 'MarkText' : $('Watermark').parentElement === $('MoreMenu') ? 'More' : 'Watermark').focus({preventScroll: true});
 };
 $('MarkText').oninput = () => {
- watermark.text = $('MarkText').value.trim();
+ const text = $('MarkText').value.trim();
+ if (busy || watermark.text === text) return;
+ rememberInput($('MarkText'), '编辑水印'); watermark.text = text;
  $('MarkClear').disabled = !watermark.text;
  refreshSave(); paintWatermark();
 };
 $('MarkClear').onclick = () => {
- $('MarkText').value = ''; $('MarkText').oninput(); $('MarkText').focus();
+ if (busy || !watermark.text) return;
+ rememberEdit('清除水印');
+ watermark.text = ''; syncWatermarkControls(); refreshSave(); paintWatermark(); $('MarkText').focus();
 };
 for (const button of markModes) button.onclick = () => {
- watermark.mode = button.dataset.markMode;
+ if (busy || watermark.mode === button.dataset.markMode) return;
+ rememberEdit('调整水印'); watermark.mode = button.dataset.markMode;
  syncWatermarkControls(); paintWatermark();
 };
 for (const [id, unit] of Object.entries(markSliders)) {
  const slider = $(`Mark${id}`);
  slider.oninput = () => {
-  watermark[id.toLowerCase()] = Number(slider.value);
+  const field = id.toLowerCase(), value = Number(slider.value);
+  if (busy || watermark[field] === value) return;
+  rememberInput(slider, '调整水印'); watermark[field] = value;
   $(`Mark${id}Value`).textContent = slider.value + unit;
   paintWatermark();
  };
@@ -849,15 +968,18 @@ paperEmpty.onclick = () => { if (!busy) $('PageFile').click(); };
 $('Earlier').onclick = () => reorder(pages.indexOf(current), pages.indexOf(current) - 1);
 $('Later').onclick = () => reorder(pages.indexOf(current), pages.indexOf(current) + 1);
 $('DeletePage').onclick = async () => {
- setMoreOpen(false);
+ if (busy || drag) return;
+ closeMenus();
  ($('DeletePage').parentElement === $('MoreMenu') ? $('More') : $('DeletePage')).focus({preventScroll: true});
  if (current.items.length && !await AppDialogs.confirm({title: '删除页面', message: '该页上的图片和文字会从排版中移除。', accept: '删除'})) return;
- for (const {photo} of current.items) if (photo) URL.revokeObjectURL(photo.url);
+ rememberEdit('删除页面');
  const index = pages.indexOf(current);
  pages.splice(index, 1); if (!pages.length) pages.push(makePage(current));
  current = pages[Math.min(index, pages.length - 1)]; selected = null; paint();
 };
 $('Size').onchange = () => {
+ if (busy || drag) return;
+ rememberEdit('调整纸张尺寸');
  const previous = {...current};
  const [format, direction] = $('Size').value.split(':');
  const size = format === 'source' ? current.sourceSize : pageSize(direction === 'landscape', format);
@@ -880,14 +1002,18 @@ $('Paper').onclick = event => { if (!busy && !event.target.closest('[data-item],
 $('Scroll').ondragover = event => { if (!busy && event.dataTransfer.types.includes('Files')) event.preventDefault(); };
 $('Scroll').ondrop = event => { event.preventDefault(); if (!busy) addFiles([...event.dataTransfer.files], 'page'); };
 $('PhotoScale').oninput = () => {
- if (busy || !selected) return;
- Object.assign(selected, resize(selected, Number($('PhotoScale').value) / 100 * current.width, current));
+ if (busy || !selected?.photo) return;
+ const rect = resize(selected, Number($('PhotoScale').value) / 100 * current.width, current);
+ if (!itemRectChanged(selected, rect)) return;
+ rememberInput($('PhotoScale'), '缩放图片'); Object.assign(selected, rect);
  styleItem($('Paper').querySelector('.image-pdf-photo.selected'), selected, current);
 };
 $('PhotoScale').onchange = () => { paintPages(); choose(selected); };
 $('Rotation').onchange = () => {
  if (busy || drag || !selected?.photo) return;
- rotatePhoto(selected, Number($('Rotation').value), current);
+ const rotation = Number($('Rotation').value);
+ if (rotation === (selected.rotation || 0)) return;
+ rememberEdit('旋转图片'); rotatePhoto(selected, rotation, current);
  paint();
 };
 $('MoveTo').onchange = () => { if (!busy && selected) transfer(selected, pages.find(page => page.id === Number($('MoveTo').value))); };
@@ -895,15 +1021,17 @@ $('Edit').onclick = () => { if (selected) openEdit(selected); };
 function removeSelected() {
  if (busy || !selected) return;
  const photo = selected.photo;
- if (photo) URL.revokeObjectURL(photo.url);
+ rememberEdit(photo ? '移除图片' : '移除文字');
  current.items.splice(current.items.indexOf(selected), 1); selected = null; paint();
- $(photo ? 'AddPhoto' : 'AddText').focus({preventScroll: true});
+ $('InsertContent').focus({preventScroll: true});
 }
 $('RemovePhoto').onclick = $('RemoveText').onclick = removeSelected;
 
-function updateText(changes, reflow = false) {
+function updateText(changes, reflow = false, control = null) {
  const item = selected;
- if (busy || item?.kind !== 'text') return;
+ if (busy || item?.kind !== 'text' || Object.keys(changes).every(key => changes[key] === item[key])) return;
+ if (control) rememberInput(control, '编辑文字');
+ else rememberEdit('编辑文字');
  Object.assign(item, changes);
  if (reflow) {
   const rect = layoutText(textMetrics, item, current);
@@ -917,7 +1045,7 @@ function updateText(changes, reflow = false) {
  if (row && Object.hasOwn(changes, 'text')) row.querySelector('.image-pdf-layer-label').textContent = row.title = layerName(item);
  refreshSave();
 }
-$('TextValue').oninput = () => updateText({text: $('TextValue').value.replace(/\t/g, ' ')}, true);
+$('TextValue').oninput = () => updateText({text: $('TextValue').value.replace(/\t/g, ' ')}, true, $('TextValue'));
 $('TextValue').onchange = paintPages;
 fontSelect.onchange = async () => {
  const item = selected;
@@ -961,8 +1089,12 @@ $('TextSize').onchange = () => {
  } else if (selected?.kind === 'text') $('TextSize').value = Math.round(selected.size * 10) / 10;
 };
 $('TextAlign').onchange = () => { updateText({align: $('TextAlign').value}); paintPages(); };
-$('TextColor').oninput = () => updateText({color: $('TextColor').value});
+$('TextColor').oninput = () => updateText({color: $('TextColor').value}, false, $('TextColor'));
 $('TextColor').onchange = paintPages;
+for (const id of ['TextValue', 'TextColor', 'PhotoScale', 'MarkText', ...Object.keys(markSliders).map(name => `Mark${name}`)]) {
+ const control = $(id);
+ for (const event of ['change', 'blur']) control.addEventListener(event, () => { if (editGroup === control) editGroup = null; });
+}
 $('TextBold').onclick = () => {
  if (selected?.kind !== 'text') return;
  updateText({bold: !selected.bold}, true);
@@ -974,8 +1106,13 @@ for (const name of ['Brightness', 'Contrast']) $(name).oninput = updateCrop;
 $('ResetEdit').onclick = () => { draftCrop = fullCrop(); $('Brightness').value = $('Contrast').value = 100; updateCrop(); };
 $('ApplyEdit').onclick = () => {
  if (!editing) return;
- applyCrop(editing, draftCrop, current);
- editing.brightness = Number($('Brightness').value); editing.contrast = Number($('Contrast').value);
+ const brightness = Number($('Brightness').value), contrast = Number($('Contrast').value);
+ if (brightness !== editing.brightness || contrast !== editing.contrast ||
+  Object.keys(draftCrop).some(key => draftCrop[key] !== editing.crop[key])) {
+  rememberEdit('编辑图片');
+  applyCrop(editing, draftCrop, current);
+  Object.assign(editing, {brightness, contrast});
+ }
  $('EditDialog').close(); paint(); $('Edit').focus({preventScroll: true});
 };
 $('CancelEdit').onclick = () => $('EditDialog').close();
@@ -1001,6 +1138,7 @@ $('Save').onclick = async () => {
 new ResizeObserver(paintPaperSize).observe($('Scroll'));
 new ResizeObserver(([entry]) => updateWorkspace(entry.contentRect.width)).observe(workspace);
 syncWatermarkControls();
+syncHistory();
 paint();
 })();
-// Modified by AI on 2026-12-02 00:25:42
+// Modified by AI on 2026-12-02 09:24:33

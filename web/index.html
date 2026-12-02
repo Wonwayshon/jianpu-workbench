@@ -300,14 +300,22 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
   </aside>
   <div class="image-pdf-workspace">
     <div class="image-pdf-toolbar">
+      <div class="image-pdf-history" role="group" aria-label="编辑历史">
+        <button id="imagePdfUndo" type="button" aria-label="撤回" aria-keyshortcuts="Control+Z Meta+Z" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a5 5 0 0 1 0 10h-2"/></svg></button>
+        <button id="imagePdfRedo" type="button" aria-label="重做" aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Shift+Z" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5m5 5H10a5 5 0 0 0 0 10h2"/></svg></button>
+      </div>
+      <div class="menu-wrap image-pdf-insert">
+        <button id="imagePdfInsertContent" type="button" aria-expanded="false" aria-controls="imagePdfInsertContentMenu">插入<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+        <div id="imagePdfInsertContentMenu" class="pop-menu" role="group" aria-label="插入内容" hidden>
+          <button id="imagePdfAddText" type="button">文字</button>
+          <button id="imagePdfAddPhoto" type="button">图片</button>
+          <button id="imagePdfAddPdfContent" type="button" title="将 9 页以内的 PDF 逐页添加为本页元素">PDF 页面</button>
+        </div>
+      </div>
       <strong id="imagePdfPageTitle"></strong>
-      <select id="imagePdfSize" aria-label="纸张尺寸与方向"></select>
-      <button id="imagePdfAddPhoto" type="button">加图片</button>
-      <button id="imagePdfAddText" type="button">加文字</button>
       <button id="imagePdfFit" type="button" aria-label="适应页面" title="适应页面">适应</button>
-      <button id="imagePdfAddPdfContent" type="button" title="将 9 页以内的 PDF 逐页添加为本页元素">加 PDF</button>
+      <select id="imagePdfSize" aria-label="纸张尺寸与方向"></select>
       <div id="imagePdfDirectActions" class="image-pdf-direct-actions"></div>
-      <button id="imagePdfLayersToggle" type="button" aria-expanded="false" aria-controls="imagePdfLayers">元素</button>
       <div class="menu-wrap image-pdf-more">
         <button id="imagePdfMore" type="button" aria-label="更多页面操作" title="更多页面操作" aria-expanded="false" aria-controls="imagePdfMoreMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button>
         <div id="imagePdfMoreMenu" class="pop-menu" hidden>
@@ -366,6 +374,7 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
     </div>
     <p class="image-pdf-help subtle">拖动图片或文字摆放，拉右下角缩放。长按图片可编辑，拖到缩略图可移至其他页。</p>
     </div>
+    <button id="imagePdfLayersToggle" class="image-pdf-layer-rail" type="button" aria-label="本页元素" aria-expanded="false" aria-controls="imagePdfLayers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg><span>元素</span></button>
     <aside id="imagePdfLayers" class="image-pdf-layers" aria-labelledby="imagePdfLayersTitle" hidden>
       <div class="image-pdf-layers-head">
         <h2 id="imagePdfLayersTitle">本页元素</h2><span id="imagePdfLayerCount" class="subtle"></span>
@@ -832,4 +841,4 @@ showTab(TAB_NAMES.includes(location.hash.slice(1))?location.hash.slice(1):'instr
 </script>
 </body>
 </html>
-<!-- Modified by AI on 2026-12-02 00:24:51 -->
+<!-- Modified by AI on 2026-12-02 09:24:33 -->
