@@ -11,7 +11,7 @@
 - **Android**：Android 8.0 及以上，下载安装 APK。
 - **macOS**：macOS 13 及以上，Apple Silicon 设备使用 arm64 DMG。打开后把 App 拖到“应用程序”。当前包尚未经过 Apple Developer ID 签名和公证，首次打开可能需要在系统“隐私与安全性”中确认来源。
 - **Windows**：使用 Release 提供的 Windows 安装程序；需要系统 WebView2 运行时。
-- **浏览器**：可自行部署静态网页，也可按下面的方法在本机运行。
+- **浏览器、iPhone 和 iPad**：[打开网页版](https://wonwayshon.github.io/jianpu-workbench/)。iPhone / iPad 可在 Safari 的分享菜单中选「添加到主屏幕」。
 
 在“设置 → 应用更新”检查新版，也可直接打开发布页下载安装。覆盖更新前，建议在谱库导出备份。
 
