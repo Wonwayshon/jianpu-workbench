@@ -5,13 +5,16 @@ class Buffer{
 }
 const c=vm.createContext({console,atob,WebAssembly,AudioBuffer:Buffer,setTimeout,clearTimeout,setInterval:()=>1,clearInterval(){},requestAnimationFrame:()=>1,cancelAnimationFrame(){},performance,localStorage:{getItem:()=>null,setItem(){}},document:{dispatchEvent(){}},CustomEvent:class{}});
 vm.runInContext('window=globalThis',c);
-for(const file of ['vendor/faust/models','faust-engine','synth','jianpu','player'])vm.runInContext(fs.readFileSync('web/'+file+'.js','utf8'),c);
-const E=c.FaustEngine,S=c.Synth,P=c.ScorePlayer,J=c.Jianpu;
+for(const file of ['vendor/faust/models','faust-engine','vendor/samples/bank','sample-engine','synth','jianpu','player'])vm.runInContext(fs.readFileSync('web/'+file+'.js','utf8'),c);
+const E=c.FaustEngine,Sampler=c.SampleEngine,S=c.Synth,P=c.ScorePlayer,J=c.Jianpu;
 for(const [file,hash] of Object.entries(c.FaustBank.libraries))assert.equal(hash,crypto.createHash('sha256').update(fs.readFileSync('web/vendor/faust/source/'+file)).digest('hex'),'parameter curves match the generated bank');
 assert.ok(E.available,E.error);
-assert.equal(JSON.stringify(P.TIMBRE_LIST),JSON.stringify([['flute','笛子'],['erhu','二胡'],['yangqin','扬琴'],['guzheng','古筝'],['piano','钢琴'],['oboe','双簧管'],['clarinet','单簧管']]),'only the seven selected instruments appear in playback');
-assert.equal(Object.keys(E.presets).length,7);assert.ok(E.bankBytes<80*1024);
-assert.equal(JSON.stringify(Object.keys(S.MODELS).sort()),JSON.stringify(['clarinet','erhu','flute','guzheng','oboe','piano','reference','yangqin'].sort()),'old synthesis models are removed; tuner reference is internal');
+const names=['笛子','二胡','扬琴','古筝','钢琴','双簧管','单簧管','长笛','哨笛','小提琴','中阮'];
+assert.equal(JSON.stringify(P.TIMBRE_LIST.map(([,name])=>name)),JSON.stringify(names));
+assert.equal(Object.keys(E.presets).length,5);
+assert.ok(c.FaustBank.models.ocarina.wasmBytes<8*1024);
+assert.ok(E.bankBytes-c.FaustBank.models.ocarina.wasmBytes<80*1024);
+assert.equal(JSON.stringify(Object.keys(S.MODELS).sort()),JSON.stringify([...P.TIMBRE_LIST.map(([id])=>id),'reference'].sort()),'old synthesis models are removed; tuner reference is internal');
 const writes=[];c.localStorage={getItem:()=>JSON.stringify({timbre:'removed',partTimbres:{A:'removed',B:'piano'},partMute:{A:true},balance:.35,tempo:108}),setItem:(k,v)=>writes.push([k,v])};
 const saved=P.loadSettings();assert.equal(saved.timbre,'flute');assert.equal(JSON.stringify(saved.partTimbres),JSON.stringify({B:'piano'}));assert.equal(saved.balance,.35);assert.equal(saved.tempo,108);assert.equal(saved.partMute.A,true);assert.equal(writes.length,0,'loading an unsupported ID does not run or persist a migration');
 assert.equal(P.normalizeSettings({timbre:'constructor'}).timbre,'flute');assert.equal(P.normalizeSettings({timbre:{}}).timbre,'flute');assert.equal(JSON.stringify(P.normalizeSettings({partTimbres:{A:'',B:{},C:'erhu'}}).partTimbres),JSON.stringify({C:'erhu'}));
@@ -26,7 +29,7 @@ function pitch(data,f,sr){
  const started=performance.now();
  for(const id of Object.keys(E.presets)){
   assert.ok(P.TIMBRE_LIST.some(([name])=>name===id));
-  for(const midi of [60,69,72,84]){
+  for(const midi of id==='ruan'?[43,55,60,72]:[60,69,72,84]){
    const sr=midi===69?44100:48000,data=E.render(id,midi,.65,sr,null,{vibrato:false});assert.ok(data.every(Number.isFinite));assert.ok(data.some(x=>Math.abs(x)>.01));
    const f=440*2**((midi-69)/12),cents=1200*Math.log2(pitch(data,f,sr)/f);
    assert.ok(Math.abs(cents)<20,`${id} MIDI ${midi}: ${cents.toFixed(2)} cents`);
@@ -34,21 +37,26 @@ function pitch(data,f,sr){
   for(const duration of [.02,.06]){const b=S.note(id,72,duration,48000,null,{grace:true});assert.ok(b.duration<=duration+.0081);assert.ok(b.getChannelData().some(x=>Math.abs(x)>.1));assert.ok(b.getChannelData().every(x=>Math.abs(x)<=.901))}
   const high=S.note(id,96,.08,96000);assert.ok(high.getChannelData().every(Number.isFinite));
  }
- // Timbre regressions: a felt-piano impact should not dwarf the ringing
- // tone, and the two reed instruments should keep their intended spectra.
  const rms=(data,a,b)=>{let sum=0;for(let i=a;i<b;i++)sum+=data[i]*data[i];return Math.sqrt(sum/(b-a))};
  const harmonic=(data,n)=>{let re=0,im=0;for(let i=12000;i<36000;i++){const phase=2*Math.PI*440*n*i/48000;re+=data[i]*Math.cos(phase);im+=data[i]*Math.sin(phase)}return Math.hypot(re,im)};
- for(const id of ['piano']){
-  const data=E.render(id,69,1.2,48000,null,{vibrato:false});
-  assert.ok(rms(data,0,1440)/rms(data,4800,14400)<1.3,id+' has a restrained impact instead of a loud key click');
- }
- for(const id of ['oboe']){
-  const data=E.render(id,69,1.2,48000,null,{vibrato:false}),fund=harmonic(data,1);
-  assert.ok(harmonic(data,2)/fund>.65&&harmonic(data,3)/fund>.4,id+' retains the broad nasal reed formant');
- }
- for(const id of ['clarinet']){
-  const data=E.render(id,69,1.2,48000,null,{vibrato:false});
-  assert.ok(harmonic(data,9)/harmonic(data,1)<.06,id+' avoids the bright square-wave tail');
+ const chartTone=E.render('ocarina',69,10,48000,null);
+ assert.ok(chartTone.length>=480000&&chartTone.every(Number.isFinite)&&rms(chartTone,12000,36000)>.25);
+ assert.ok(Math.abs(1200*Math.log2(pitch(chartTone,440,48000)/440))<5);
+ assert.ok(harmonic(chartTone,2)/harmonic(chartTone,1)<.04&&harmonic(chartTone,3)/harmonic(chartTone,1)<.04);
+ const recorded=['clarinet','oboe','violin','whistle','concertFlute','piano'];
+ assert.deepEqual(Object.keys(c.InstrumentSamples.instruments).sort(),[...recorded].sort());
+ assert.ok(fs.statSync('web/vendor/samples/bank.js').size<1024*1024);
+ for(const id of recorded){
+  assert.ok(S.MODELS[id].sample&&S.canRender(id)&&!E.presets[id]);
+  const midi=id==='whistle'?79:69,f=440*2**((midi-69)/12);
+  const data=Sampler.render(id,midi,5,48000,null);
+  assert.ok(data.every(Number.isFinite)&&rms(data,12000,30000)>1e-4);
+  const cents=1200*Math.log2(pitch(data,f,48000)/f);
+  assert.ok(Math.abs(cents)<36,id+' cents '+cents);
+  if(id!=='piano')assert.ok(rms(data,192000,216000)>.0001,id+' sustains through the loop');
+  else assert.ok(rms(data,192000,216000)===0,'piano decays naturally');
+  const grace=S.note(id,midi,.025,44100,null,{grace:true});
+  assert.ok(grace.duration<=.033&&grace.getChannelData().some(x=>Math.abs(x)>.1));
  }
  const jobs=[{timbre:'flute',midi:67,dur:.345,sr:48000,grace:false},{timbre:'erhu',midi:74,dur:.035,sr:48000,grace:true}];
  let renders=0;const render=E.render;E.render=(...a)=>{renders++;return render(...a)};
@@ -90,10 +98,10 @@ function pitch(data,f,sr){
  c.document={getElementById:id=>elements[id],createElement:()=>new El(),dispatchEvent:e=>P.saveSettings({...P.loadSettings(),timbre:e.detail.id})};
  vm.runInContext(fs.readFileSync('scripts/audition-ui.js','utf8'),c);c.AudioLab.open();
  const menu=()=>elements.audioLabChoices.children;
- assert.equal(menu().length,7);assert.equal(JSON.stringify(menu().map(el=>el.children[0].textContent)),JSON.stringify(['笛子','二胡','扬琴','古筝','钢琴','双簧管','单簧管']));
+ assert.equal(menu().length,names.length);assert.equal(JSON.stringify(menu().map(el=>el.children[0].textContent)),JSON.stringify(names));
  const text=el=>el.textContent+el.children.map(text).join('');assert.ok(!/Faust|A\/B|推荐|现有|候选/.test(text(elements.audioLabChoices)),'chooser exposes ordinary instrument names only');
  menu().find(el=>el.dataset.timbre==='piano').children[2].children[1].onclick();assert.equal(P.loadSettings().timbre,'piano');assert.equal(menu().find(el=>el.dataset.timbre==='piano').children[2].children[1].textContent,'当前默认');
  elements.audioLabDialog.close();assert.equal(elements.audioLabDialog.open,false);assert.equal(P.isPlaying(),false);
- console.log(`PASS: 7 compiled DSPs / 7 selected instruments; source hashes and <128 KiB bank; pitch within 20 cents at 44.1/48 kHz, high register at 96 kHz; brief audible grace envelopes; deduplicated prewarm/cache; cancel and Context reuse; ensemble grace clock; seven-option chooser and saved-selection fallback; portable audition (${Math.round(performance.now()-started)} ms).`);
+ console.log(`PASS: 11 score instruments and chart ocarina; sample pitch, sustain and grace envelopes; bounded sample and DSP banks; prewarm/cache, playback sync and portable audition (${Math.round(performance.now()-started)} ms).`);
 })().catch(e=>{console.error(e);process.exitCode=1});
-// Modified by AI on 2026-10-10 15:20:21
+// Modified by AI on 2026-12-04 16:15:52

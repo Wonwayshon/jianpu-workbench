@@ -75,7 +75,7 @@ function render(){
    if(midi<lo||midi>hi)continue;
    const real=midi+shift,col=el('div','whistle-col'+(list.length>1?' has-alt':'')),head=el('div','whistle-head');
    head.append(jianpu(midi-62),el('small',null,`${NAMES[real%12]}${Math.floor(real/12)-1}`));col.append(head);
-   FingeringAudio.label(col,real,head);
+   FingeringAudio.label(col,real,head,'whistle');
    const figs=el('div','whistle-figs');
    list.forEach(([p,note],i)=>{const fig=el('div','whistle-fig'+(i?' alt':''));fig.setAttribute('role','img');fig.setAttribute('aria-label',`${NAMES[real%12]}：${describe(p)}${note?'，'+note:''}`);fig.title=note||(i?'替代指法':'基本指法');fig.append(diagram(p));figs.append(fig)});
    col.append(figs);
@@ -90,4 +90,4 @@ try{$('whistleKey').value=localStorage.getItem('flute.whistleKey')||'D'}catch{}
 $('whistleKey').onchange=()=>{try{localStorage.setItem('flute.whistleKey',$('whistleKey').value)}catch{}render()};
 render();
 })();
-// Modified by AI on 2026-12-04 11:25:34
+// Modified by AI on 2026-12-04 16:14:29

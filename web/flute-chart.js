@@ -135,7 +135,7 @@ function renderBasic(){
    // WFG lists this C7 fingering for C foot. It also gives players a starting point without a gizmo.
    if(m===96&&!hasKey('Gz'))playable.push(['L1 L2 L3 Gs R1',foot.value==='c'?'C 尾基本指法':'无辅助键 · 试用指法']);
    if(!playable.length)continue;
-   const row=html('div','flute-row'),note=pitchCell(m);row.append(note);FingeringAudio.label(row,m,note);
+   const row=html('div','flute-row'),note=pitchCell(m);row.append(note);FingeringAudio.label(row,m,note,'concertFlute');
    const variants=html('div','chart-variants');playable.forEach(([spec,note],i)=>variants.append(fingeringFigure(spec,note,i?'替代指法':'基本指法')));
    row.append(variants);card.append(row);
   }
@@ -159,12 +159,12 @@ function renderTrills(){
  trillCards.clear();trillHost.replaceChildren();
  for(const [m,list] of byLow){
   const card=html('section','card fingering-group flute-trill-card');card.dataset.low=m;
-  const h=html('h2');const title=html('span','flute-trill-title');title.append(staffPitch(m),jianpu(m),html('span',null,noteName(m)));FingeringAudio.label(title,m);h.append(title);card.append(h);
+  const h=html('h2');const title=html('span','flute-trill-title');title.append(staffPitch(m),jianpu(m),html('span',null,noteName(m)));FingeringAudio.label(title,m,title,'concertFlute');h.append(title);card.append(h);
   let current=null,variants=null;
   for(const [lo,hi,spec,note] of list){
    if(hi!==current){
     current=hi;const row=html('div','flute-row');
-    const noteCell=pitchCell(hi,hi-lo===1?'半音':'全音');FingeringAudio.label(row,hi,noteCell);variants=html('div','chart-variants');row.append(noteCell,variants);card.append(row);
+    const noteCell=pitchCell(hi,hi-lo===1?'半音':'全音');FingeringAudio.label(row,hi,noteCell,'concertFlute');variants=html('div','chart-variants');row.append(noteCell,variants);card.append(row);
    }
    variants.append(fingeringFigure(spec,note,'基本'));
   }
@@ -193,4 +193,4 @@ function segments(pairs,onChange){
 segments(['dizi','shino','flute','whistle','ocarina'].map(instrument=>[$(instrument+'ChartTab'),instrument+'ChartView']),()=>window.scrollTo(0,0));
 segments([[$('fluteBasicTab'),'fluteBasic'],[$('fluteTrillTab'),'fluteTrills']]);
 })();
-// Modified by AI on 2026-12-04 11:25:34
+// Modified by AI on 2026-12-04 16:14:29

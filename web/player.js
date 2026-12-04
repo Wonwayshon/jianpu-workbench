@@ -29,7 +29,7 @@ const DEFAULTS={tempo:80,metronome:false,accent:true,pattern:'quarter',time:'aut
 const mix=b=>({melodyVol:Math.min(1,2*(1-b))*0.85,clickVol:Math.min(1,2*b)*0.8});
 const STORE='flute.player.v1';
 // Available playback instruments. Removed or invalid IDs use the default.
-const INSTRUMENTS={flute:'笛子',erhu:'二胡',yangqin:'扬琴',guzheng:'古筝',piano:'钢琴',oboe:'双簧管',clarinet:'单簧管'};
+const INSTRUMENTS={flute:'笛子',erhu:'二胡',yangqin:'扬琴',guzheng:'古筝',piano:'钢琴',oboe:'双簧管',clarinet:'单簧管',concertFlute:'长笛',whistle:'哨笛',violin:'小提琴',ruan:'中阮'};
 const timbreId=id=>typeof id==='string'&&Object.hasOwn(INSTRUMENTS,id)?id:'flute';
 function normalizeSettings(settings){
  const s={...DEFAULTS,...(settings&&typeof settings==='object'&&!Array.isArray(settings)?settings:{})};s.timbre=timbreId(s.timbre);
@@ -265,7 +265,7 @@ function eventsFrom(all,{offset,seek}){
 // Prepare the first sounding window in a worker, then retain the established Web Audio clock.
 async function playReady(lines,opts,onEnd){
  const s=normalizeSettings(opts);
- if(!window.FaustEngine?.available||![s.timbre,...Object.values(s.partTimbres||{})].some(id=>Synth.MODELS[id]?.faust))return play(lines,opts,onEnd);
+ if(![s.timbre,...Object.values(s.partTimbres||{})].some(Synth.canRender))return play(lines,opts,onEnd);
  stop();const mine=audioEpoch;ctx=new (window.AudioContext||window.webkitAudioContext)();const prepared=ctx;
  if(ctx.state==='suspended')ctx.resume().catch(()=>{});preparing={mine,onEnd};opts.onPreparing?.();
  try{
@@ -467,4 +467,4 @@ function position(){return playing&&ctx&&playing.dur!=null?{elapsed:Math.min(Mat
 function duration(lines,opts){const s=normalizeSettings(opts);return schedule(lines,{tempo:s.tempo}).total*60/s.tempo}
 window.ScorePlayer={refreshCursor:()=>playing?.refresh(),currentToken:()=>playing?.currentToken(),startMetronome,paintBeatDots,position,duration,normalizeSettings,metronomeGrid,timingWarnings,setPartMute,setBalance,referenceTone,previewTimbre,PREVIEW_PHRASES,TIMBRE_LIST,play,playReady,stop,schedule,isPlaying:()=>!!playing||preparing!=null,PATTERNS,loadSettings,saveSettings,tempoName,patternIcon,meter};
 })();
-// Modified by AI on 2026-12-04 11:25:34
+// Modified by AI on 2026-12-04 16:14:29

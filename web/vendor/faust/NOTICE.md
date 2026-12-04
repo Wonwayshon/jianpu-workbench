@@ -1,19 +1,8 @@
-# Faust 候选音色
+# Faust 合成音色
 
-只分发预编译的 DSP 模型，不分发 Faust 编译器、在线编辑器或录音采样。浏览器、Android 和桌面共用同一份模型与 Web Audio 播放时钟。
+笛子、二胡、扬琴、古筝、中阮和指法表的陶笛使用预编译 DSP。浏览器、Android 和桌面共用同一套模型与播放时钟。
 
-管笛、弓弦、单簧管与钢琴模型改编自 Romain Michon 的 Faust-STK `flute.dsp`、`bowed.dsp`、`clarinet.dsp`、`piano.dsp`：
-
-- 上游固定提交：`grame-cncm/faust@8c00913e44d42f9d25aa3f1a0d500bde5662d7bc`
-- 原版权：Romain Michon。算法来源：Perry R. Cook、Gary P. Scavone 的 STK，Julius O. Smith 等人的数字波导研究。
-- 上游模型声明 STK-4.3 / MIT 风格许可。保留 `LICENSE-STK.txt` 中的 STK 许可与此版权声明。
-- 修改内容：移除插件 GUI、非线性调制、立体声扩展和模型自带混响；保留单声道波导核心，校准延迟，提供少量音色参数；起止包络、移调、颤音、混响由本项目管理。
-- 钢琴移植上游的琴槌、耦合琴弦和音板模型，将 `piano.h` 的数值参数曲线改写为 `piano-tables.lib`，无需 C++ 或录音数据；琴弦延迟补偿了 Faust 反馈环的一个采样点。第二轮候选移除直接敲击声通路，降低波导层比例，并加入原创的毡槌分音包络（GPL-3.0-only），用不同分音的起音和衰减控制敲击感。敲弦使用本项目的非谐性分音和模态共鸣滤波器；古筝使用带琴码损耗的拨弦波导；双簧管使用原创的气压相关分音 / 管体辐射候选，突出宽峰鼻音共鸣，包含细微气息变化。这三类原创新模型为 GPL-3.0-only。
-
-构建依赖锁定为 `@grame/faustwasm@0.19.0`（LGPL-3.0），所带 Faust 编译器为 2.90.0。标准库保留各文件许可；数学、滤波等库的 LGPL 许可含 Faust 生成代码例外，允许另选生成代码许可。实际使用的版权与许可摘录见 `LIBRARY-NOTICES.txt`。编译器本身仅用于开发，不进入安装包。
-
-可编辑源码在 `source/`。执行 `npm ci`、`npm run build:faust` 重新生成 `models.js`；DSP 与本地参数库的 SHA256、编译器版本和 WASM 字节数保存在生成文件中。正常网页、Android、桌面构建直接使用该文件，无需运行编译器。
-
-按试听选择，仅保留七个演奏预设：管笛 B、弓弦 A、敲弦 A、古筝 A、钢琴 B、双簧管 B、单簧管 A。界面统一使用乐器名称；已移除的旧标识按默认音色处理。原有的近似合成模型已移除，只保留调音用的稳定参考音。高音管笛通过稳定音区移调，避免直接过吹模型不稳定。
-
-音色在后台线程预生成短窗口，主播放器使用原有音符事件与时钟。无法创建 Worker 时可退回本机生成；无法初始化 WASM 时报告音色加载失败；调音参考音仍可使用。预生成与试听均不联网。
+- 笛子和二胡改编自 Romain Michon 的 Faust-STK `flute.dsp`、`bowed.dsp`，固定上游为 `grame-cncm/faust@8c00913e44d42f9d25aa3f1a0d500bde5662d7bc`。使用 Perry R. Cook、Gary P. Scavone 的 STK 和 Julius O. Smith 等人的数字波导算法。STK-4.3 / MIT 风格许可见 `LICENSE-STK.txt`。本项目保留单声道波导核心并调整延迟、包络和音色参数。
+- 扬琴、古筝、陶笛与中阮的音色设计采用 GPL-3.0-only。中阮在 Faust 标准库的 `pm.nylonGuitarModel` 上调整拨弦激励并叠加琴体共振。Faust 标准库的版权和链接例外见 `LIBRARY-NOTICES.txt`。
+- 可编辑源码位于 `source/`。运行 `npm run build:faust` 会根据锁定版本的 Faust 编译器重新生成 `models.js`。常规构建直接使用预编译文件。
+- 实录音色的独立来源与许可见 `../samples/NOTICE.md`。

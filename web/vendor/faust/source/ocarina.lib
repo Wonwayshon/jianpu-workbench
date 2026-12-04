@@ -1,0 +1,18 @@
+// Cavity-tone and jet model, Jianpu Workbench, GPL-3.0-only.
+import("stdfaust.lib");
+
+tone(freq, gate, touch, color) = pressure*(pitched*.64+air*turbulence)
+with {
+ t = (+(1) ~ _)/ma.SR;
+ arrival = exp(-t/.024);
+ vibrato = min(1,max(0,(t-.22)/.48))*(.00020+.00018*color)*os.osc(5.15+.25*color);
+ f = freq*(1-.002*arrival+vibrato);
+ phase = 2*ma.PI*os.phasor(65536,f)/65536;
+ partial(n,offset) = sin(n*phase+offset)*min(1,max(0,(ma.SR*.47-n*f)/(ma.SR*.07)));
+ harmonics = (1-.36*arrival)*(.76+.27*touch);
+ pitched = partial(1,0) + harmonics*((.013+.015*color)*partial(2,-.3)
+         + (.012+.032*color)*partial(3,-.7) + .004*color*partial(5,-1));
+ pressure = en.asr(.025+.011*color,1,.026,gate)*(1+.014*os.osc(1.31)+.008*os.osc(2.37));
+ air = .002+.019*arrival;
+ turbulence = no.noise : fi.resonbp(1460,.75,1);
+};

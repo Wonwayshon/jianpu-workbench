@@ -29,6 +29,8 @@
 <script src="score-ocr.js?v=1.20.0"></script>
 <script src="vendor/faust/models.js?v=1.20.0"></script>
 <script src="faust-engine.js?v=1.20.0"></script>
+<script src="vendor/samples/bank.js?v=1.20.0"></script>
+<script src="sample-engine.js?v=1.20.0"></script>
 <script src="synth.js?v=1.20.0"></script>
 <script src="player.js?v=1.20.0"></script>
 <script src="staff.js?v=1.20.0"></script>
@@ -47,6 +49,7 @@
 <script src="ocarina-chart.js?v=1.20.0" defer></script>
 <script src="tuner.js?v=1.20.0" defer></script><script src="practice.js?v=1.20.0" defer></script>
 <script src="app-dialogs.js?v=1.20.3" defer></script>
+<script src="vendor/markdown-it/markdown-it.min.js?v=1.20.0" defer></script>
 <script src="app-updates.js?v=1.20.0" defer></script>
 <script src="metronome.js?v=1.20.0" defer></script>
 <title>笛调之间 · 竹笛 / 篠笛 / 长笛 / 二胡</title>
@@ -443,7 +446,7 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 <section class="settings-group settings-privacy" aria-labelledby="setPriv"><h2 id="setPriv">数据与隐私</h2><div class="settings-card settings-text"><p>乐谱处理与谱库保存在本机。图片识谱会把所选图片和提示文字发给你配置的服务商；WebDAV 同步会把谱库发往你的网盘；检查更新会访问本项目的 GitHub 发布接口。</p><p>API Key 和网盘密码不包含在谱库备份、二维码中。导出的曲谱、二维码和备份本身不加密；换设备、卸载或清除数据前请导出备份。</p></div></section>
 </div></section>
 
-<dialog id="updateDialog" class="sheet update-sheet" aria-labelledby="updateHeading"><div class="sheet-body"><div class="sheet-head"><h2 id="updateHeading">应用更新</h2><button id="updateClose" type="button" class="small-btn">关闭</button></div><p id="updateCurrent" class="subtle"></p><p id="updateStatus" role="status"></p><div id="updateTransfer" class="update-transfer" hidden><progress id="updateProgress" max="100" aria-label="更新进度"></progress><span id="updatePercent" aria-hidden="true"></span></div><pre id="updateNotes" class="update-notes"></pre><div class="toolbar"><button id="updateRetry" type="button">重新检查</button><button id="updateManual" type="button" hidden>手动下载</button><button id="updateDownload" type="button" class="primary" hidden>下载新版安装包</button></div></div></dialog>
+<dialog id="updateDialog" class="sheet update-sheet" aria-labelledby="updateHeading"><div class="sheet-body"><div class="sheet-head"><h2 id="updateHeading">应用更新</h2><button id="updateClose" type="button" class="small-btn">关闭</button></div><p id="updateCurrent" class="subtle"></p><p id="updateStatus" role="status"></p><div id="updateTransfer" class="update-transfer" hidden><progress id="updateProgress" max="100" aria-label="更新进度"></progress><span id="updatePercent" aria-hidden="true"></span></div><div id="updateNotes" class="update-notes" role="region" aria-label="更新说明" tabindex="0"></div><div class="toolbar"><button id="updateRetry" type="button">重新检查</button><button id="updateManual" type="button" hidden>手动下载</button><button id="updateDownload" type="button" class="primary" hidden>下载新版安装包</button></div></div></dialog>
 </main>
 <dialog id="erhuPartDialog" class="sheet"><form method="dialog"><div class="sheet-head"><h2>二胡指法适用声部</h2><button value="cancel">取消</button></div><p class="subtle">只为勾选的声部推算二胡指法和弓法。各声部独立计算，未选声部保持普通排版。全选需在这里明确选择。</p><div class="toolbar"><button id="erhuSelectAll" type="button">全选</button><button id="erhuSelectNone" type="button">清空</button></div><div id="erhuPartChoices" class="part-display-choices"></div><p id="erhuPartError" class="error" role="alert" hidden></p><button id="erhuApplyParts" type="button" class="primary">应用声部</button></form></dialog>
 <dialog id="partDisplayDialog" class="sheet"><form method="dialog"><div class="sheet-head"><h2>选择显示的乐器</h2><button value="cancel">取消</button></div><p class="subtle">勾选的声部会一起显示在预览和全屏中。播放仍按「播放范围」设置。</p><div class="toolbar"><button id="displayAllParts" type="button">全选</button><button id="displayNoParts" type="button">清空选择</button></div><div id="partDisplayChoices" class="part-display-choices"></div><p id="partDisplayError" class="error" role="alert" hidden></p><button id="applyDisplayParts" type="button" class="primary">应用选择</button></form></dialog>
@@ -846,4 +849,4 @@ showTab(TAB_NAMES.includes(location.hash.slice(1))?location.hash.slice(1):'instr
 </script>
 </body>
 </html>
-<!-- Modified by AI on 2026-12-04 11:26:22 -->
+<!-- Modified by AI on 2026-12-04 16:18:52 -->

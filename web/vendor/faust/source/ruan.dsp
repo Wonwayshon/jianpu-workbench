@@ -1,0 +1,11 @@
+declare name "Zhongruan";
+import("stdfaust.lib");
+freq=hslider("freq",440,25,3500,.001);
+gate=button("gate");
+touch=.8;
+brightness=3650;
+excitation=no.noise*en.ar(.00065,.0052,gate):fi.lowpass(1,brightness*(.67+.33*touch));
+string=pm.nylonGuitarModel(pm.f2l(freq),.25,excitation):fi.highpass(1,70):fi.lowpass(2,brightness);
+body=string<:(fi.resonbp(235,3.2,.30),fi.resonbp(525,4,.135),fi.resonbp(1350,2.3,.13)):>_;
+pick=excitation:fi.highpass(2,1300):fi.lowpass(2,4600):*(.13*.025);
+process=(string*.82+body+pick)*en.asr(.0015,1,.072,gate);

@@ -1,7 +1,7 @@
 'use strict';
 (() => {
 const $=id=>document.getElementById(id),dialog=$('audioLabDialog');if(!dialog)return;
-const descriptions={flute:'柔和的气息与管体共鸣。',erhu:'温暖的弓弦音色。',yangqin:'圆润的敲弦音色。',guzheng:'清楚的拨弦起音与自然余韵。',piano:'柔和的起音与清晰的琴弦共鸣。',oboe:'明亮的簧片音色。',clarinet:'柔和的管体共鸣与气息。'};
+const descriptions={flute:'柔和的气息与管体共鸣。',erhu:'温暖的弓弦音色。',yangqin:'圆润的敲弦音色。',guzheng:'清楚的拨弦起音与自然余韵。',piano:'柔和的起音与清晰的琴弦共鸣。',oboe:'明亮的簧片音色。',clarinet:'柔和的管体共鸣与气息。',concertFlute:'横吹长笛的气息与清晰起音。',whistle:'D 调金属哨笛的清亮泛音。',violin:'带揉弦的独奏小提琴。',ruan:'圆润的拨弦起音与共鸣。'};
 let playing='',epoch=0;
 const status=text=>{$('audioLabStatus').textContent=text};
 function stop(){epoch++;playing='';ScorePlayer.stop();for(const b of $('audioLabChoices').querySelectorAll('[data-listen]')){b.textContent='试听';b.setAttribute('aria-pressed','false')}}
@@ -14,7 +14,7 @@ function render(){
   const info=document.createElement('p');info.className='subtle';info.textContent=descriptions[id];
   const actions=document.createElement('div');actions.className='audio-choice-actions';
   const listen=document.createElement('button');listen.type='button';listen.textContent='试听';listen.dataset.listen=id;listen.className='primary';listen.setAttribute('aria-pressed','false');listen.setAttribute('aria-label','试听 '+label);
-  const supported=!!window.FaustEngine?.available;listen.disabled=!supported;
+  const supported=window.Synth.canRender(id);listen.disabled=!supported;
   listen.onclick=async()=>{
    if(playing===id){stop();status('已停止。');return}
    stop();const mine=epoch;playing=id;listen.textContent='准备中…';listen.setAttribute('aria-pressed','true');status('正在准备 '+label+'…');
@@ -25,13 +25,13 @@ function render(){
   use.onclick=()=>{stop();document.dispatchEvent(new CustomEvent('score-timbre-choice',{detail:{id}}));render();status('默认音色已设为 '+label+'。总谱中已指定乐器的声部保留各自设置。')};
   actions.append(listen,use);card.append(heading,info,actions);$('audioLabChoices').append(card);
  }
- if(!window.FaustEngine?.available)status('音色未能加载，请重新打开应用。');
+ if(!ScorePlayer.TIMBRE_LIST.some(([id])=>window.Synth.canRender(id)))status('音色未能加载，请重新打开应用。');
 }
-function open(){stop();render();status(window.FaustEngine?.available?'选择一种乐器开始试听。':'音色未能加载，请重新打开应用。');dialog.showModal()}
+function open(){stop();render();status(ScorePlayer.TIMBRE_LIST.some(([id])=>window.Synth.canRender(id))?'选择一种乐器开始试听。':'音色未能加载，请重新打开应用。');dialog.showModal()}
 for(const id of ['settingsAudioLab','playAudioLab'])if($(id))$(id).onclick=open;
 $('audioLabClose').onclick=()=>dialog.close();dialog.addEventListener('close',()=>{stop();status('选择一种乐器开始试听。')});
 $('audioLabStop').onclick=()=>{stop();status('已停止。')};
 for(const id of ['audioLabPhrase','audioLabDry'])$(id).onchange=()=>{stop();status('已切换试听设置，点乐器重新试听。')};
 window.AudioLab={open};
 })();
-// Modified by AI on 2026-10-10 15:20:21
+// Modified by AI on 2026-12-04 16:15:52

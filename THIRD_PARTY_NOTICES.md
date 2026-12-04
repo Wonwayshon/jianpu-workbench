@@ -5,7 +5,9 @@
 | 依赖 | 许可证位置 |
 | --- | --- |
 | Faust 预编译音色与 Faust-STK 模型 | `web/vendor/faust/NOTICE.md`、`LICENSE-STK.txt`、`LIBRARY-NOTICES.txt` |
+| 实录乐器采样（VSCO 2 CE、Meta Open Sound、Waltons D 调哨笛） | `web/vendor/samples/NOTICE.md`（CC0 1.0） |
 | Capacitor 8.5.3 | `web/vendor/capacitor/LICENSE`（MIT）；AndroidX / Cordova 依赖由 Gradle 管理 |
+| markdown-it 15.0.3 | `web/vendor/markdown-it/LICENSE`（MIT） |
 | abcjs | `web/vendor/abcjs/LICENSE.md`（MIT） |
 | PDF.js | `web/vendor/pdfjs/LICENSE`（Apache-2.0） |
 | PDF.js 字符映射、字体与 WASM 组件 | `web/vendor/pdfjs/cmaps/LICENSE`、`standard_fonts/LICENSE_*`、`wasm/LICENSE_*` |

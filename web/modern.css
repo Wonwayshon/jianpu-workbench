@@ -94,8 +94,26 @@ nav[aria-label="工具"] .nav-brand,nav[aria-label="工具"] .nav-group,nav[aria
 @media print{.tool-subtabs{display:none!important}}
 
 /* Update progress shares the existing settings sheet. */
+dialog.update-sheet{background:var(--paper)}
 .update-sheet #updateStatus,.update-sheet #updateCurrent,.update-notes{margin:0}
-.update-notes{white-space:pre-wrap;max-height:40vh;overflow:auto;font:inherit;color:var(--muted);overflow-wrap:anywhere}
+.update-notes{min-width:0;max-height:40dvh;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;background:var(--bg);border-radius:10px;padding:14px 16px;color:var(--muted);font-size:.875rem;line-height:1.65;overflow-wrap:anywhere}
+.update-notes :is(h1,h2,h3,h4,h5,h6){margin:1em 0 .35em;color:var(--ink);font-size:1em;line-height:1.4}
+.update-notes :is(h1,h2){font-size:1.1em}
+.update-notes strong{color:var(--ink)}
+.update-notes :is(p,ul,ol,blockquote,pre,table){margin:.6em 0}
+.update-notes :is(ul,ol){padding-inline-start:1.35em}
+.update-notes li+li{margin-top:.4em}
+.update-notes a{color:var(--accent-ink,var(--blue));text-decoration:underline;text-underline-offset:.15em}
+.update-notes :is(code,pre,blockquote){background:var(--fill);border-radius:6px}
+.update-notes code{padding:.08em .25em;color:var(--ink)}
+.update-notes :is(pre,blockquote){padding:.5em .7em}
+.update-notes pre{overflow:auto}
+.update-notes pre code{padding:0}
+.update-notes hr{border:0;border-top:1px solid var(--line);margin:.75em 0}
+.update-notes table{border-collapse:collapse;max-width:100%}
+.update-notes :is(th,td){border:1px solid var(--line);padding:.3em .5em;text-align:start}
+.update-notes>:first-child{margin-top:0}
+.update-notes>:last-child{margin-bottom:0}
 .update-notes:empty{display:none}
 .update-transfer{display:flex;align-items:center;gap:10px;color:var(--ink);font-variant-numeric:tabular-nums}
 .update-transfer[hidden]{display:none}
@@ -1242,4 +1260,4 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
  .perform-exit{width:var(--control-hit);height:var(--control-hit)}
  .sheet :is(.sheet-head,.dialog-actions,.image-pdf-edit-actions)>button{min-height:var(--control-hit);min-width:var(--control-hit)}
 }
-/* Modified by AI on 2026-12-04 11:25:34 */
+/* Modified by AI on 2026-12-04 16:20:56 */
