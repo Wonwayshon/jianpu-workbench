@@ -445,24 +445,42 @@ function spaceAnnotations(host){
   for(let i=1;i<info.length;i++){const a=info[i-1],b=info[i];if(Math.abs(a.top-b.top)>4)continue;const need=a.r+gap-b.l;if(need>0.5)b.c.style.paddingLeft=((b.pad+need)/em).toFixed(3)+'em'}
  }
 }
-// Natural width of a full-score line (label + measures at their content width).
-function naturalWidth(row){let w=0;for(const c of row.children){if(c.classList.contains('jp-measure-numbers')||c.classList.contains('jp-slurs'))continue;const prev=c.style.flex;c.style.flex='0 0 auto';w+=c.getBoundingClientRect().width;c.style.flex=prev}return w+8}
-// Full score: bar k gets the same width in every part of a system (the widest content decides), so bar lines align.
+// Size each column from its densest part before fitting the complete system.
 function alignSystems(host){
+ let widest=0;
  for(const sys of host.querySelectorAll('.jp-system')){
   const rows=[...sys.querySelectorAll(':scope>.jp-line')],measures=rows.map(r=>[...r.querySelectorAll(':scope>.jp-measure')]);
   for(const ms of measures)for(const m of ms)m.style.flex='0 0 auto';
   const count=Math.max(0,...measures.map(ms=>ms.length));
-  for(let k=0;k<count;k++){const w=Math.max(...measures.map(ms=>ms[k]?ms[k].getBoundingClientRect().width:0));for(const ms of measures)if(ms[k])ms[k].style.flex=`1 1 ${w}px`}
+  const widths=Array.from({length:count},(_,k)=>Math.max(0,...measures.map(ms=>ms[k]?.getBoundingClientRect().width||0)));
+  const insets=el=>{
+   const css=getComputedStyle(el);
+   return ['paddingLeft','paddingRight','borderLeftWidth','borderRightWidth'].reduce((sum,key)=>sum+(parseFloat(css[key])||0),0);
+  };
+  const systemInset=insets(sys);
+  rows.forEach((row,i)=>{
+   const leading=[...row.children].filter(c=>!['jp-measure','jp-measure-numbers','jp-slurs'].some(name=>c.classList.contains(name)));
+   const fixed=leading.reduce((total,el)=>{
+    const css=getComputedStyle(el);
+    return total+el.getBoundingClientRect().width+(parseFloat(css.marginLeft)||0)+(parseFloat(css.marginRight)||0);
+   },0);
+   const width=widths.slice(0,measures[i].length).reduce((a,b)=>a+b,fixed);
+   widest=Math.max(widest,width+insets(row)+systemInset);
+  });
+  // Never compress a measure below its contents. An unusually wide system remains horizontally scrollable.
+  for(const ms of measures)ms.forEach((m,i)=>{m.style.flex=`1 0 ${widths[i]}px`});
  }
+ return widest;
 }
-// One text line = one displayed line: shrink the font until the widest line fits (down to minFont; then it scrolls).
+// Use the aligned system width, since the densest measure can come from a different part in each column.
 function fitWidth(host){
  if(!host._fit)return;
  host.style.fontSize='';const base=parseFloat(getComputedStyle(host).fontSize)||24;
  const style=getComputedStyle(host),avail=host.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
- let widest=0;for(const row of host.querySelectorAll('.jp-line'))widest=Math.max(widest,row.classList.contains('jp-part-line')?naturalWidth(row):row.scrollWidth);
- if(widest>avail&&avail>0)host.style.fontSize=Math.max(host._minFont,Math.floor(base*avail/widest*10)/10)+'px';
+ if(avail<=0)return;
+ const solos=[...host.querySelectorAll(':scope>.jp-line')];
+ const widest=Math.max(alignSystems(host),...solos.map(row=>row.scrollWidth));
+ if(widest>avail)host.style.fontSize=Math.max(host._minFont,Math.floor(base*avail/widest*10)/10)+'px';
 }
 
 function drawOverlay(host){
@@ -506,4 +524,4 @@ function drawOverlay(host){
 
 window.Jianpu={parse,tempoWarnings,serialize,render,normalize,parseKey,ORNAMENTS,redraw:drawOverlay,fitWidth,justify,alignSystems,groupSystems,filterParts,staffIdentity,measureTimeline,numberMeasures};
 })();
-// Modified by AI on 2026-10-21 14:06:41
+// Modified by AI on 2026-12-04 14:22:38

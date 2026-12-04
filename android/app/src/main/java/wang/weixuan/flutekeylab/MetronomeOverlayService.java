@@ -54,11 +54,18 @@ public final class MetronomeOverlayService extends Service {
         JSONObject data = new JSONObject();
         String time = settings.optString("time", "4/4"), pattern = settings.optString("pattern", "quarter");
         if (time.length() > 5 || pattern.length() > 30) { call.reject("节拍设置无效"); return; }
+        String sound = switch (settings.optString("sound", "digital")) {
+            case "wood" -> "wood";
+            case "mechanical" -> "mechanical";
+            case "soft" -> "soft";
+            default -> "digital";
+        };
         try {
             data.put("settings", new JSONObject()
                     .put("tempo", Math.max(30, Math.min(240, settings.optInt("tempo", 80))))
                     .put("time", time)
                     .put("pattern", pattern)
+                    .put("sound", sound)
                     .put("accent", settings.optBoolean("accent", true)));
             data.put("dark", dark);
         } catch (org.json.JSONException error) {
@@ -189,7 +196,7 @@ public final class MetronomeOverlayService extends Service {
         @JavascriptInterface public void resize(boolean expanded) {
             new Handler(Looper.getMainLooper()).post(() -> {
                 if (page == null) return;
-                position.height = dp(expanded ? 234 : 118);
+                position.height = dp(expanded ? 304 : 118);
                 clamp();
                 windows.updateViewLayout(page, position);
             });
@@ -218,4 +225,4 @@ public final class MetronomeOverlayService extends Service {
         super.onDestroy();
     }
 }
-// Modified by AI on 2026-12-04 11:30:37
+// Modified by AI on 2026-12-04 14:33:53

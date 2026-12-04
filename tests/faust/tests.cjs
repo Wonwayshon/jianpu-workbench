@@ -9,7 +9,8 @@ for(const file of ['vendor/faust/models','faust-engine','vendor/samples/bank','s
 const E=c.FaustEngine,Sampler=c.SampleEngine,S=c.Synth,P=c.ScorePlayer,J=c.Jianpu;
 for(const [file,hash] of Object.entries(c.FaustBank.libraries))assert.equal(hash,crypto.createHash('sha256').update(fs.readFileSync('web/vendor/faust/source/'+file)).digest('hex'),'parameter curves match the generated bank');
 assert.ok(E.available,E.error);
-const names=['笛子','二胡','扬琴','古筝','钢琴','双簧管','单簧管','长笛','哨笛','小提琴','中阮'];
+const names=['笛子','二胡','扬琴','古筝','钢琴','双簧管','单簧管','长笛','哨笛','小提琴','中阮',
+ '短笛','巴松','圆号','小号','长号','大号','小提琴组','中提琴组','大提琴组','竖琴','马林巴','定音鼓'];
 assert.equal(JSON.stringify(P.TIMBRE_LIST.map(([,name])=>name)),JSON.stringify(names));
 assert.equal(Object.keys(E.presets).length,5);
 assert.ok(c.FaustBank.models.ocarina.wasmBytes<8*1024);
@@ -43,18 +44,21 @@ function pitch(data,f,sr){
  assert.ok(chartTone.length>=480000&&chartTone.every(Number.isFinite)&&rms(chartTone,12000,36000)>.25);
  assert.ok(Math.abs(1200*Math.log2(pitch(chartTone,440,48000)/440))<5);
  assert.ok(harmonic(chartTone,2)/harmonic(chartTone,1)<.04&&harmonic(chartTone,3)/harmonic(chartTone,1)<.04);
- const recorded=['clarinet','oboe','violin','whistle','concertFlute','piano'];
+ const samplePitches={clarinet:69,oboe:69,violin:69,whistle:79,concertFlute:69,piano:69,
+  piccolo:84,bassoon:48,horn:53,trumpet:67,trombone:50,tuba:53,violins:69,violas:69,cellos:57,harp:72,marimba:72,timpani:37};
+ const recorded=Object.keys(samplePitches);
+ assert.equal(JSON.stringify(c.InstrumentSamples.oneShots),JSON.stringify(['piano','harp','marimba','timpani']));
  assert.deepEqual(Object.keys(c.InstrumentSamples.instruments).sort(),[...recorded].sort());
- assert.ok(fs.statSync('web/vendor/samples/bank.js').size<1024*1024);
+ assert.ok(fs.statSync('web/vendor/samples/bank.js').size<2.5*1024*1024);
  for(const id of recorded){
   assert.ok(S.MODELS[id].sample&&S.canRender(id)&&!E.presets[id]);
-  const midi=id==='whistle'?79:69,f=440*2**((midi-69)/12);
+  const midi=samplePitches[id],f=440*2**((midi-69)/12);
   const data=Sampler.render(id,midi,5,48000,null);
   assert.ok(data.every(Number.isFinite)&&rms(data,12000,30000)>1e-4);
   const cents=1200*Math.log2(pitch(data,f,48000)/f);
-  assert.ok(Math.abs(cents)<36,id+' cents '+cents);
-  if(id!=='piano')assert.ok(rms(data,192000,216000)>.0001,id+' sustains through the loop');
-  else assert.ok(rms(data,192000,216000)===0,'piano decays naturally');
+  if(id!=='timpani')assert.ok(Math.abs(cents)<36,id+' cents '+cents);
+  if(!c.InstrumentSamples.oneShots.includes(id))assert.ok(rms(data,192000,216000)>.0001,id+' sustains through the loop');
+  else assert.ok(rms(data,192000,216000)===0,id+' decays naturally');
   const grace=S.note(id,midi,.025,44100,null,{grace:true});
   assert.ok(grace.duration<=.033&&grace.getChannelData().some(x=>Math.abs(x)>.1));
  }
@@ -74,7 +78,8 @@ function pitch(data,f,sr){
  }
  c.AudioContext=Audio;
  const score=J.parse('@part A · 笛\n@part B · 胡\n[A] 2/^6//3/ ^3//5/2/ |\n[B] 2/2/ 5/5/ |');for(const t of score.notes)t.midi=60+[0,2,4,5,7,9,11][t.degree-1]+t.octave*12;
- const settings={tempo:120,timbre:'flute',partTimbres:{B:'erhu'}};
+ const settings={tempo:120,timbre:'trumpet',partTimbres:{B:'cellos'}};
+ assert.equal(P.normalizeSettings(settings).partTimbres.B,'cellos');
  const warm=S.prewarm;let release,ended=0;S.prewarm=()=>new Promise(r=>release=r);
  const cancelled=P.playReady(score.lines,settings,()=>ended++);assert.ok(P.isPlaying());P.stop();release();assert.equal(await cancelled,false);assert.equal(ended,1);assert.equal(audio.at(-1).nodes.length,0);assert.ok(audio.at(-1).closed,'cancel during rendering never starts stale playback');
  S.prewarm=warm;renders=0;
@@ -102,6 +107,6 @@ function pitch(data,f,sr){
  const text=el=>el.textContent+el.children.map(text).join('');assert.ok(!/Faust|A\/B|推荐|现有|候选/.test(text(elements.audioLabChoices)),'chooser exposes ordinary instrument names only');
  menu().find(el=>el.dataset.timbre==='piano').children[2].children[1].onclick();assert.equal(P.loadSettings().timbre,'piano');assert.equal(menu().find(el=>el.dataset.timbre==='piano').children[2].children[1].textContent,'当前默认');
  elements.audioLabDialog.close();assert.equal(elements.audioLabDialog.open,false);assert.equal(P.isPlaying(),false);
- console.log(`PASS: 11 score instruments and chart ocarina; sample pitch, sustain and grace envelopes; bounded sample and DSP banks; prewarm/cache, playback sync and portable audition (${Math.round(performance.now()-started)} ms).`);
+ console.log(`PASS: 23 score instruments and chart ocarina; sample pitch, sustain and grace envelopes; bounded sample and DSP banks; prewarm/cache, playback sync and portable audition (${Math.round(performance.now()-started)} ms).`);
 })().catch(e=>{console.error(e);process.exitCode=1});
-// Modified by AI on 2026-12-04 16:15:52
+// Modified by AI on 2026-12-04 16:40:30

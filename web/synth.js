@@ -11,6 +11,12 @@ const MODELS={
  piano:{gain:.36,reverb:.12,sample:true},oboe:{gain:.26,reverb:.10,sample:true},
  clarinet:{gain:.3,reverb:.10,sample:true},concertFlute:{gain:.30,reverb:.10,sample:true},
  whistle:{gain:.26,reverb:.10,sample:true},violin:{gain:.28,reverb:.10,sample:true},
+ piccolo:{gain:.24,reverb:.10,sample:true},bassoon:{gain:.30,reverb:.10,sample:true},
+ horn:{gain:.27,reverb:.10,sample:true},trumpet:{gain:.24,reverb:.10,sample:true},
+ trombone:{gain:.26,reverb:.10,sample:true},tuba:{gain:.28,reverb:.10,sample:true},
+ violins:{gain:.27,reverb:.10,sample:true},violas:{gain:.27,reverb:.10,sample:true},
+ cellos:{gain:.28,reverb:.10,sample:true},harp:{gain:.32,reverb:.12,sample:true},
+ marimba:{gain:.32,reverb:.11,sample:true},timpani:{gain:.25,reverb:.10,sample:true},
  reference:{gain:.4,reverb:.08,attack:.03,release:.18},
 };
 function renderReference(m,midi,dur,sr){
@@ -82,4 +88,4 @@ function impulse(ctx,seconds=1.8){
 }
 window.Synth={note,impulse,MODELS,prewarm,canRender,cacheInfo:()=>({bytes:cacheBytes,entries:cache.size,pending:pending.size,background:!!worker})};
 })();
-// Modified by AI on 2026-12-04 16:14:29
+// Modified by AI on 2026-12-04 16:37:28

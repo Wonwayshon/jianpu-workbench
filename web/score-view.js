@@ -244,6 +244,7 @@ function syncTimingWarning(lines){
  list.replaceChildren(...rows);
  panel.hidden=viewer.hidden=!rows.length;
  viewer.textContent=timing.length&&tempo.length?'查看播放提示':timing.length?'声部时值不齐':'速度需手动设置';
+ viewer.title=viewer.textContent;viewer.setAttribute?.('aria-label',viewer.textContent);
  viewer.onclick=()=>{
   closeViewer();
   if(warnings.length===1&&warnings[0].line){window.focusScoreLine(warnings[0].line,true);return}
@@ -419,8 +420,11 @@ document.addEventListener('scoreplay',e=>{
  const el=staff?e.detail.token._staffEls?.find(node=>host.contains(node)):e.detail.el;
  if(!el||!host.contains(el))return;
  if(e.detail.refresh){el.scrollIntoView({block:'nearest'});return}
- const r=el.getBoundingClientRect(),now=performance.now();
- if((r.top<70||r.bottom>innerHeight-110)&&now-lastScroll>400){lastScroll=now;el.scrollIntoView({block:'center',behavior:'smooth'})}
+ const r=el.getBoundingClientRect(),now=performance.now(),edge=host.getBoundingClientRect();
+ const scrollY=r.top<70||r.bottom>innerHeight-110,scrollX=r.left<edge.left||r.right>edge.right;
+ if((scrollY||scrollX)&&now-lastScroll>400){
+  lastScroll=now;el.scrollIntoView({block:scrollY?'center':'nearest',inline:'nearest',behavior:'smooth'});
+ }
 });
 
 // ---------- settings dialog ----------
@@ -433,7 +437,7 @@ function fillSettings(){
  for(const b of $('patternGrid').children)b.setAttribute('aria-checked',String(b.dataset.id===settings.pattern));
 }
 function setTempo(v,restart=true){settings.tempo=Math.round(Math.min(240,Math.max(30,Number(v)||80)));save();fillSettings();syncTempoLabel();if(restart)restartIfPlaying()}
-$('patternGrid').append(...ScorePlayer.PATTERNS.map(p=>{const b=document.createElement('button');b.type='button';b.className='pattern-btn';b.dataset.id=p.id;b.setAttribute('role','radio');b.title=p.label;b.setAttribute('aria-label',p.label);b.innerHTML=ScorePlayer.patternIcon(p);b.onclick=()=>{settings.pattern=p.id;save();fillSettings();restartIfPlaying()};return b}));
+ScorePlayer.fillPatternGrid($('patternGrid'),id=>{settings.pattern=id;save();fillSettings();restartIfPlaying()});
 const openSettings=()=>{fillSettings();if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','')};
 $('playSettings').onclick=openSettings;
 // Full score: one row per part with its own timbre ("跟随默认" uses the main timbre) and a mute switch.
@@ -444,36 +448,42 @@ function applyPartMutes(mutes){
 }
 function fillPartMixer(){
  const parts=scoreParts();
+ const defaultLabel=ScorePlayer.TIMBRE_LIST.find(([id])=>id===settings.timbre)?.[1]||'笛子';
  settings.partTimbres=settings.partTimbres||{};settings.partMute=settings.partMute||{};
  $('playPartScope').value=settings.partScope==='visible'?'visible':'all';
  for(const id of ['partMixer','partMixerInline']){
   const box=$(id);box.hidden=parts.length<2;box.replaceChildren();if(parts.length<2)continue;
-  const header=Object.assign(document.createElement('div'),{className:'sub-title',textContent:'声部发声'});
+  const inDialog=id==='partMixer';
+  const heading=document.createElement('div');heading.className='part-mixer-heading';
+  const title=Object.assign(document.createElement('div'),{className:'sub-title',textContent:'声部音色与发声'});
   const tools=document.createElement('div');tools.className='toolbar';
   for(const [label,muted] of [['全部发声',false],['全部静音',true]]){
    const b=document.createElement('button');b.type='button';b.textContent=label;
    b.onclick=()=>applyPartMutes(Object.fromEntries(parts.filter(()=>muted).map(p=>[p.id,true])));tools.append(b);
   }
-  const hint=Object.assign(document.createElement('p'),{className:'subtle compact',textContent:settings.muteMelody?'原曲声音已在播放设置中关闭，需开启后才能听到声部。':settings.partScope==='visible'&&partSel!=='all'?'当前只播放显示的声部；切换「总谱 · 全部声部」可听伴奏。':'勾选发声，取消即静音；播放中切换不中断进度。'});
-  box.append(header,hint,tools);
+  heading.append(title,tools);
+  box.append(heading);
+  const hint=settings.muteMelody?'开启「原曲旋律」后可听到声部。'
+   :settings.partScope==='visible'&&partSel!=='all'?'当前只播放显示的声部。切换「总谱 · 全部声部」可听伴奏。':'';
+  if(hint)box.append(Object.assign(document.createElement('p'),{className:'subtle compact',textContent:hint}));
   for(const p of parts){
    const row=document.createElement('div');row.className='part-row';
    const name=p.name===p.id?p.id:`${p.id} · ${p.name}`;
    const label=Object.assign(document.createElement('span'),{className:'part-name',textContent:name,title:name});
-   const mute=document.createElement('label');mute.className='part-switch';mute.title='发声';
+   const mute=document.createElement('label');mute.className='part-switch';mute.title='切换声部发声';
    const cb=Object.assign(document.createElement('input'),{type:'checkbox',checked:!settings.partMute[p.id]});cb.setAttribute('role','switch');cb.setAttribute('aria-label',`${name}发声`);
-   cb.onchange=()=>applyPartMutes({...settings.partMute,[p.id]:!cb.checked});mute.append(cb);
-   const sel=document.createElement('select');sel.setAttribute('aria-label',`${name}音色`);sel.add(new Option('默认音色',''));for(const [tid,label] of ScorePlayer.TIMBRE_LIST)sel.add(new Option(label,tid));sel.value=settings.partTimbres[p.id]||'';
+   cb.onchange=()=>applyPartMutes({...settings.partMute,[p.id]:!cb.checked});mute.append(cb,label);
+   const sel=document.createElement('select');sel.setAttribute('aria-label',`${name}音色`);sel.add(new Option(inDialog?'跟随默认':`跟随默认（${defaultLabel}）`,''));for(const [tid,label] of ScorePlayer.TIMBRE_LIST)sel.add(new Option(label,tid));sel.value=settings.partTimbres[p.id]||'';
    sel.onchange=()=>{if(sel.value)settings.partTimbres[p.id]=sel.value;else delete settings.partTimbres[p.id];save();fillPartMixer();restartIfPlaying()};
    const solo=document.createElement('button');solo.type='button';solo.textContent='只听';solo.setAttribute('aria-label',`只听${name}`);
    solo.onclick=()=>applyPartMutes(Object.fromEntries(parts.map(x=>[x.id,x.id!==p.id])));
-   row.append(label,sel,solo,mute);box.append(row);
+   row.append(mute,sel,solo);box.append(row);
   }
  }
 }
 $('playPartScope').onchange=()=>{settings.partScope=$('playPartScope').value;save();fillPartMixer();restartIfPlaying()};
 for(const [id,label] of ScorePlayer.TIMBRE_LIST)$('timbreSelect').add(new Option(label,id));
-$('timbreSelect').onchange=()=>{settings.timbre=$('timbreSelect').value;save();syncTempoLabel();if(ScorePlayer.isPlaying())restartIfPlaying();else ScorePlayer.previewTimbre(settings.timbre)};
+$('timbreSelect').onchange=()=>{settings.timbre=$('timbreSelect').value;save();fillPartMixer();syncTempoLabel();if(ScorePlayer.isPlaying())restartIfPlaying();else ScorePlayer.previewTimbre(settings.timbre)};
 document.addEventListener('score-timbre-choice',({detail})=>{if(!ScorePlayer.TIMBRE_LIST.some(([id])=>id===detail.id))return;ScorePlayer.stop();settings.timbre=detail.id;save();fillSettings();syncTempoLabel();});
 $('timbrePreview').onclick=()=>{if(ScorePlayer.isPlaying())ScorePlayer.stop();ScorePlayer.previewTimbre($('timbreSelect').value)};$('floatSettings').onclick=openSettings;
 $('tempoRange').oninput=()=>{$('tempoValue').textContent=$('tempoRange').value;$('tempoName').textContent=ScorePlayer.tempoName(Number($('tempoRange').value));$('playTempo').value=$('tempoRange').value};
@@ -997,4 +1007,4 @@ window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open
 
 setView(view);syncTempoLabel();if(lastConverted)window.onScoreConverted();
 })();
-// Modified by AI on 2026-12-04 11:25:34
+// Modified by AI on 2026-12-04 16:52:22

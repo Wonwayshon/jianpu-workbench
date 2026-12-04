@@ -183,13 +183,22 @@ async fn show_erhu_overlay(main: WebviewWindow, rows: Vec<[String; 3]>, dark: bo
 }
 
 #[derive(Deserialize, Serialize)]
-struct MetronomeSettings { tempo: u16, time: String, pattern: String, accent: bool }
+struct MetronomeSettings {
+    tempo: u16,
+    time: String,
+    pattern: String,
+    accent: bool,
+    #[serde(default)]
+    sound: String,
+}
 
 #[tauri::command]
 async fn show_metronome_overlay(
     main: WebviewWindow, settings: MetronomeSettings, dark: bool,
 ) -> Result<&'static str, String> {
-    if !(30..=240).contains(&settings.tempo) || settings.time.len() > 5 || settings.pattern.len() > 30 {
+    if !(30..=240).contains(&settings.tempo) || settings.time.len() > 5 || settings.pattern.len() > 30
+        || !matches!(settings.sound.as_str(), "" | "digital" | "wood" | "mechanical" | "soft")
+    {
         return Err("节拍设置无效".into());
     }
     let failed = |_| "无法显示节拍器悬浮窗".to_string();
@@ -228,7 +237,7 @@ fn erhu_overlay_action(window: WebviewWindow, action: &str) -> Result<(), String
         "drag" => window.start_dragging(),
         "close" => window.close(),
         "expand" | "collapse" if window.label() == METRONOME_OVERLAY => {
-            let height = if action == "expand" { 208.0 } else { 108.0 };
+            let height = if action == "expand" { 264.0 } else { 108.0 };
             window.set_size(tauri::LogicalSize::new(232.0, height))
         }
         _ => return Err("不支持的悬浮窗操作".into()),

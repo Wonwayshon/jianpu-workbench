@@ -190,7 +190,7 @@ function segments(pairs,onChange){
  const set=active=>{for(const [btn,view] of pairs){const on=btn===active;btn.setAttribute('aria-pressed',String(on));document.getElementById(view).hidden=!on}if(onChange)onChange()};
  for(const [btn] of pairs)btn.onclick=()=>set(btn);
 }
-segments(['dizi','shino','flute','whistle','ocarina'].map(instrument=>[$(instrument+'ChartTab'),instrument+'ChartView']),()=>window.scrollTo(0,0));
+segments(['dizi','shino','flute','whistle','ocarina'].map(instrument=>[$(instrument+'ChartTab'),instrument+'ChartView']),()=>{FingeringDetails.closeAll();window.scrollTo(0,0)});
 segments([[$('fluteBasicTab'),'fluteBasic'],[$('fluteTrillTab'),'fluteTrills']]);
 })();
 // Modified by AI on 2026-12-04 16:14:29

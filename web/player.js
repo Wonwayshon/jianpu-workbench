@@ -29,7 +29,12 @@ const DEFAULTS={tempo:80,metronome:false,accent:true,pattern:'quarter',time:'aut
 const mix=b=>({melodyVol:Math.min(1,2*(1-b))*0.85,clickVol:Math.min(1,2*b)*0.8});
 const STORE='flute.player.v1';
 // Available playback instruments. Removed or invalid IDs use the default.
-const INSTRUMENTS={flute:'笛子',erhu:'二胡',yangqin:'扬琴',guzheng:'古筝',piano:'钢琴',oboe:'双簧管',clarinet:'单簧管',concertFlute:'长笛',whistle:'哨笛',violin:'小提琴',ruan:'中阮'};
+const INSTRUMENTS={
+ flute:'笛子',erhu:'二胡',yangqin:'扬琴',guzheng:'古筝',piano:'钢琴',oboe:'双簧管',clarinet:'单簧管',
+ concertFlute:'长笛',whistle:'哨笛',violin:'小提琴',ruan:'中阮',
+ piccolo:'短笛',bassoon:'巴松',horn:'圆号',trumpet:'小号',trombone:'长号',tuba:'大号',
+ violins:'小提琴组',violas:'中提琴组',cellos:'大提琴组',harp:'竖琴',marimba:'马林巴',timpani:'定音鼓',
+};
 const timbreId=id=>typeof id==='string'&&Object.hasOwn(INSTRUMENTS,id)?id:'flute';
 function normalizeSettings(settings){
  const s={...DEFAULTS,...(settings&&typeof settings==='object'&&!Array.isArray(settings)?settings:{})};s.timbre=timbreId(s.timbre);
@@ -202,13 +207,40 @@ function percussion(time,accent=false,stacc=false,bus=null){
  const src=ctx.createBufferSource(),g=ctx.createGain();src.buffer=percussionBuf;g.gain.value=accent?1.25:0.9;src.connect(g);g.connect(bus||melodyBus);
  const at=Math.max(time,ctx.currentTime);src.start(at);if(stacc)src.stop(at+0.055);
 }
-// kind: 'accent' (bar downbeat), 'beat', 'sub' (subdivision). Each click is a short pre-rendered buffer: no
-// oscillator or gain automation per click, which kept many audio nodes alive and crackled on tablets.
-function clickBuffer(context,kind){
+const METRONOME_SOUNDS=[['digital','电子哔声'],['wood','木鱼'],['mechanical','机械滴答'],['soft','柔和提示音']];
+const metronomeSoundId=id=>METRONOME_SOUNDS.some(([sound])=>sound===id)?id:'digital';
+
+// Pre-render each accent, beat and subdivision once per sound, then schedule short buffers on the audio clock.
+function clickBuffer(context,kind,sound='digital'){
  const sr=context.sampleRate,n=Math.floor(sr*0.07),b=context.createBuffer(1,n,sr),d=b.getChannelData(0);
  const f=kind==='accent'?1760:kind==='beat'?1175:880,peak=kind==='accent'?0.55:kind==='beat'?0.4:0.22;
+ const ratio=f/1175;
+ const ring=(t,hz,decay)=>Math.sin(2*Math.PI*hz*ratio*t)*Math.exp(-t/decay);
+ if(sound!=='digital'){
+  for(let i=0;i<n;i++){
+   const t=i/sr,attack=Math.min(1,t/.0008),tail=Math.min(1,(n-1-i)/(sr*.004));
+   let x;
+   if(sound==='wood')x=ring(t,760,.013)+.48*ring(t,1310,.006)+.22*ring(t,2240,.003);
+   else if(sound==='mechanical')x=.62*ring(t,520,.009)+.62*ring(t,2400,.003)+.42*ring(t,3680,.0015);
+   else x=ring(t,495,.015)+.17*ring(t,990,.006);
+   d[i]=peak*.85*attack*tail*x;
+  }
+  return b;
+ }
  for(let i=0;i<n;i++){const t=i/sr,env=Math.min(1,t/0.002)*Math.exp(-t/0.014);let x=Math.sin(2*Math.PI*f*t);if(kind!=='sub')x=x+0.25*Math.sin(2*Math.PI*3*f*t)/3;d[i]=peak*env*x}
  return b;
+}
+function previewMetronomeSound(id){
+ const audio=new (window.AudioContext||window.webkitAudioContext)(),sound=metronomeSoundId(id);
+ const close=()=>{if(audio.state!=='closed')audio.close().catch(()=>{})};
+ audio.resume().catch(close);
+ const start=audio.currentTime+.05;
+ ['accent','beat','sub'].forEach((kind,i)=>{
+  const node=audio.createBufferSource();node.buffer=clickBuffer(audio,kind,sound);node.connect(audio.destination);
+  if(i===2)node.onended=close;
+  node.start(start+i*.22);
+ });
+ return close;
 }
 function click(time,kind,vol){
  if(!dry)setupMix();
@@ -363,7 +395,12 @@ async function startMetronome(settings){
  try{await audio.resume()}catch(error){await audio.close();throw error}
  const m=meter(settings.time),span=m.beats*m.unit,spb=60/settings.tempo,bar=span*spb;
  const grid=metronomeGrid({writtenBars:[],timeChanges:[{at:0,time:settings.time}],writtenTotal:span},{...settings,time:'auto'});
- const buffers=Object.fromEntries(['accent','beat','sub'].map(kind=>[kind,clickBuffer(audio,kind)]));
+ let buffers,sound;
+ function setSound(id){
+  const next=metronomeSoundId(id);if(next===sound)return;
+  sound=next;buffers=Object.fromEntries(['accent','beat','sub'].map(kind=>[kind,clickBuffer(audio,kind,sound)]));
+ }
+ setSound(settings.sound);
  const start=audio.currentTime+.08;let cycle=0,index=0;
  const pump=()=>{
   const now=audio.currentTime;
@@ -378,7 +415,7 @@ async function startMetronome(settings){
   }
  };
  pump();const timer=setInterval(pump,45);
- return {beat:()=>audio.currentTime<start?-1:Math.floor((audio.currentTime-start)/(m.unit*spb))%m.beats,
+ return {setSound,beat:()=>audio.currentTime<start?-1:Math.floor((audio.currentTime-start)/(m.unit*spb))%m.beats,
   close:()=>{clearInterval(timer);audio.close().catch(()=>{})}};
 }
 function paintBeatDots(box,index,count){
@@ -415,6 +452,16 @@ function patternIcon(p){
  if(p.tuplet)out+=`<path d="M${xs[0]} 5 v-3 h${xs[n-1]-xs[0]+4} v3" fill="none" stroke="currentColor" stroke-width="1"/><text x="${(xs[0]+xs[n-1]+4)/2}" y="5" font-size="8" text-anchor="middle" fill="currentColor" font-style="italic">3</text>`;
  return `<svg viewBox="0 -4 ${W} ${H+4}" width="${W}" height="${H}" aria-hidden="true">${out}</svg>`;
 }
+function fillPatternGrid(grid,onSelect,showLabels=false){
+ for(const pattern of PATTERNS){
+  const button=document.createElement('button');
+  button.type='button';button.className='pattern-btn';button.dataset.id=pattern.id;
+  button.setAttribute('role','radio');button.setAttribute('aria-label',pattern.label);button.title=pattern.label;
+  button.innerHTML=patternIcon(pattern);
+  if(showLabels){const label=document.createElement('span');label.textContent=pattern.label;button.append(label)}
+  button.onclick=()=>onSelect(pattern.id);grid.append(button);
+ }
+}
 
 // Sustained reference tone (fractional MIDI allowed, e.g. for A4 = 442 Hz); returns a stop function.
 function referenceTone(midi,seconds=4){
@@ -429,13 +476,16 @@ const PREVIEW_PHRASES={
  range:[[55,.55],[60,.55],[67,.55],[72,.55],[79,.55],[84,.9]],
  grace:[[62,.4],[69,.035,true],[64,.365],[64,.035,true],[67,.365],[62,.8],[60,.8]],
 };
+// Move the demo phrase to a representative octave for the extremes of the orchestra.
+const PREVIEW_SHIFT={piccolo:24,horn:-12,trombone:-12,tuba:-24,cellos:-12,timpani:-24};
 async function previewTimbre(name,vol=.8,{phrase='melody',dry:dryOnly=false,onEnd=null}={}){
  stop();const mine=audioEpoch;
  ctx=new (window.AudioContext||window.webkitAudioContext)();const audio=ctx;dry=wet=melodyBus=clickBus=null;
  if(ctx.state==='suspended')ctx.resume().catch(()=>{});
  timbreName=timbreId(name);previewEnd=onEnd;
  try{
-  let at=0;const notes=(PREVIEW_PHRASES[phrase]||PREVIEW_PHRASES.melody).map(([midi,dur,grace])=>{const n={at,timbre:timbreName,midi,dur,sr:audio.sampleRate,grace:!!grace};at+=dur;return n});
+  const shift=PREVIEW_SHIFT[timbreName]??0;
+  let at=0;const notes=(PREVIEW_PHRASES[phrase]||PREVIEW_PHRASES.melody).map(([midi,dur,grace])=>{const n={at,timbre:timbreName,midi:midi+shift,dur,sr:audio.sampleRate,grace:!!grace};at+=dur;return n});
   await Synth.prewarm?.(notes);if(mine!==audioEpoch||ctx!==audio)return false;
   // Render the whole phrase before starting: matched RMS and no buffer-render latency between notes.
   const data=new Float32Array(Math.ceil((at+.35)*audio.sampleRate));
@@ -465,6 +515,6 @@ function setPartMute(id,muted){
 // Playback position in seconds (piece time, count-in excluded) and the length of the whole piece at a tempo.
 function position(){return playing&&ctx&&playing.dur!=null?{elapsed:Math.min(Math.max(playing.offset,ctx.currentTime-playing.start),playing.dur),total:playing.dur}:null}
 function duration(lines,opts){const s=normalizeSettings(opts);return schedule(lines,{tempo:s.tempo}).total*60/s.tempo}
-window.ScorePlayer={refreshCursor:()=>playing?.refresh(),currentToken:()=>playing?.currentToken(),startMetronome,paintBeatDots,position,duration,normalizeSettings,metronomeGrid,timingWarnings,setPartMute,setBalance,referenceTone,previewTimbre,PREVIEW_PHRASES,TIMBRE_LIST,play,playReady,stop,schedule,isPlaying:()=>!!playing||preparing!=null,PATTERNS,loadSettings,saveSettings,tempoName,patternIcon,meter};
+window.ScorePlayer={refreshCursor:()=>playing?.refresh(),currentToken:()=>playing?.currentToken(),startMetronome,metronomeSoundId,previewMetronomeSound,METRONOME_SOUNDS,paintBeatDots,position,duration,normalizeSettings,metronomeGrid,timingWarnings,setPartMute,setBalance,referenceTone,previewTimbre,PREVIEW_PHRASES,TIMBRE_LIST,play,playReady,stop,schedule,isPlaying:()=>!!playing||preparing!=null,PATTERNS,loadSettings,saveSettings,tempoName,patternIcon,fillPatternGrid,meter};
 })();
-// Modified by AI on 2026-12-04 16:14:29
+// Modified by AI on 2026-12-04 16:37:28

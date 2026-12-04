@@ -63,7 +63,7 @@ function select(button,degree,pattern,index,open=true){
  if(selected){selected.classList.remove('selected');selected.setAttribute('aria-pressed','false')}
  selected=button;button.classList.add('selected');button.setAttribute('aria-pressed','true');
  const detail=$('diziDetail');detail.replaceChildren();
- const close=el('button','dizi-detail-close','关闭');close.type='button';close.onclick=()=>{detail.classList.remove('open');selected?.focus()};
+ const close=el('button','dizi-detail-close fingering-detail-close','关闭');close.type='button';close.onclick=()=>FingeringDetails.close(detail);
  const head=el('div','dizi-detail-head');head.append(note(degree,register-1),el('strong',null,`${REGISTERS[register]} ${degree} · ${pitch(degree)}`),close);detail.append(head);
  detail.append(el('p','subtle',`筒音作 ${mode()} · ${index?'替代指法 · ':''}${technique(pattern)}`));
  const pic=el('div','dizi-detail-pic');const ends=el('div','dizi-ends');ends.append(el('span',null,'吹口侧'),el('span',null,'笛尾'));
@@ -74,7 +74,7 @@ function select(button,degree,pattern,index,open=true){
  const highFa=register===2&&((mode()==='5'&&degree===4)||(mode()==='2'&&degree===1));
  if(highFa)detail.append(el('p','subtle','各支笛子的叉指音准不同。原指法偏高时，可试另一种叉指，或用右手无名指微盖尾孔，边吹边调开度。'));
  else detail.append(el('p','subtle','同一孔位可因气息不同发出不同八度；半孔开度、叉指音准请用调音器确认。'));
- detail.classList.toggle('open',open);
+ FingeringDetails.show(detail,button,open);
 }
 function render(){
  selected=null;
@@ -108,6 +108,5 @@ for(const [i,label] of REGISTERS.entries()){
  button.onclick=()=>{register=i;for(const b of $('diziRegisters').children)b.setAttribute('aria-pressed',String(b===button));render()};$('diziRegisters').append(button);
 }
 render();
-document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('diziChartView').hidden)$('diziDetail').classList.remove('open')});
 })();
-// Modified by AI on 2026-12-04 11:25:34
+// Modified by AI on 2026-12-04 14:22:38

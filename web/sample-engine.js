@@ -1,12 +1,12 @@
 'use strict';
 // The sample bank contains short mono IMA ADPCM recordings. Decode each zone once.
 (() => {
-const bank=window.InstrumentSamples,decoded=new Map();
+const bank=window.InstrumentSamples,decoded=new Map(),oneShots=new Set(bank?.oneShots??['piano']);
 const steps=[7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767];
 const adjust=[-1,-1,-1,-1,2,4,6,8];
 const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
 function has(id){return !!bank?.instruments&&Object.hasOwn(bank.instruments,id)}
-function decode(zone){
+function decode(zone,pluck){
  if(decoded.has(zone))return decoded.get(zone);
  const bytes=atob(zone.data),wave=new Float32Array(zone.frames);
  let at=0;
@@ -25,6 +25,9 @@ function decode(zone){
   }
  }
  if(at!==wave.length)throw Error('Incomplete instrument sample');
+ if(pluck){
+  const sample={wave};decoded.set(zone,sample);return sample;
+ }
  const overlap=Math.round(bank.rate*.038),loopStart=Math.round(wave.length*.39);
  const target=wave.length-overlap;
  const cycle=bank.rate/(440*2**((zone.pitch-69)/12));
@@ -45,7 +48,7 @@ function decode(zone){
 function render(id,midi,dur,sr,fromMidi,{grace=false}={}){
  if(!has(id)||!Number.isFinite(midi)||!Number.isFinite(dur)||dur<=0||dur>120||!Number.isFinite(sr)||sr<8000||sr>192000)throw Error('Invalid sample request');
  const zones=bank.instruments[id],zone=zones.reduce((a,b)=>Math.abs(a.pitch-midi)<=Math.abs(b.pitch-midi)?a:b);
- const {wave,loopStart,loopEnd,overlap}=decode(zone),pluck=id==='piano';
+ const pluck=oneShots.has(id),{wave,loopStart,loopEnd,overlap}=decode(zone,pluck);
  const ratio=bank.rate/sr*2**((midi-zone.pitch)/12),end=Math.round(dur*sr);
  const tail=Math.ceil((grace?Math.min(.008,dur/4):pluck?.14:.056)*sr);
  const attack=Math.max(1,Math.round(Math.min(grace?.002:.0035,dur/4)*sr));
@@ -70,4 +73,4 @@ function render(id,midi,dur,sr,fromMidi,{grace=false}={}){
 }
 window.SampleEngine={has,render};
 })();
-// Modified by AI on 2026-12-04 16:13:40
+// Modified by AI on 2026-12-04 16:37:28

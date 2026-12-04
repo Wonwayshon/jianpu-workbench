@@ -88,11 +88,16 @@ let stops=0,live=[],saved=0,played,focused;
 const u=vm.createContext({console,$,document:{createElement:()=>new El()},Option:function(text,value){return {text,value}},settings:{},scoreParts:()=>p.parts,ScorePlayer:{TIMBRE_LIST:[['flute','长笛']],setPartMute:(id,m)=>live.push([id,m]),isPlaying:()=>true,playReady:src=>(played=src,true)},save:()=>saved++,restartIfPlaying:()=>stops++,syncTimingWarning(){},syncTempoLabel(){},partSel:'all',perform:false,floatAvailable:false,floatDismissed:false,window:{},Platform:{setImmersive:()=>Promise.resolve()},setTimeout(){},rebuild(){},vIndex:0,clearStaffCursor(){},clearViewerHighlight(){},showBeat(){}});
 const view=read('score-view.js');
 vm.runInContext(view.slice(view.indexOf('function applyPartMutes('),view.indexOf("for(const [id,label] of ScorePlayer.TIMBRE_LIST)$('timbreSelect')")),u);
-u.fillPartMixer();let box=$('partMixerInline');assert.equal(box.hidden,false);
-box.children[3].children[3].children[0].checked=false;box.children[3].children[3].children[0].onchange();
+u.fillPartMixer();const box=$('partMixerInline');assert.equal(box.hidden,false);
+const mixerRows=()=>box.children.filter(el=>el.className==='part-row');
+const toggle=mixerRows()[0].children.find(el=>el.className==='part-switch').children[0];
+toggle.checked=false;toggle.onchange();
 assert.equal(u.settings.partMute['笛'],true);assert.ok(live.some(([id,m])=>id==='笛'&&m));assert.equal(stops,0);
-box.children[4].children[2].onclick();assert.equal(u.settings.partMute['琴'],false);assert.equal(u.settings.partMute['笛'],true);assert.equal(stops,0);
-box.children[2].children[0].onclick();assert.deepEqual(Object.keys(u.settings.partMute),[]);assert.ok(saved>=3);
+mixerRows()[1].children.find(el=>el.textContent==='只听').onclick();
+assert.equal(u.settings.partMute['琴'],false);assert.equal(u.settings.partMute['笛'],true);assert.equal(stops,0);
+const actions=box.children.find(el=>el.className==='part-mixer-heading').children.find(el=>el.className==='toolbar');
+actions.children.find(el=>el.textContent==='全部发声').onclick();
+assert.deepEqual(Object.keys(u.settings.partMute),[]);assert.ok(saved>=3);
 vm.runInContext(view.slice(view.indexOf('function syncFloatPlayer()'),view.indexOf("$('floatClose').onclick")),u);
 vm.runInContext(view.slice(view.indexOf('function setPlaying('),view.indexOf('async function startPlayback(')),u);
 u.ScorePlayer.tempoName=()=>'';
@@ -172,4 +177,4 @@ assert.equal(continued.length,2);assert.ok(continued.every(h=>Math.abs(h.time-.1
 assert.ok(hits.some(h=>!h.node.buffer?.m&&Math.abs(h.time-.47)<1e-8),'metronome resumes beyond the fermata');
 P.stop();
 console.log('PASS: seek follows the second repeat, sustained rests, audio tails and the shared fermata clock.');
-// Modified by AI on 2026-12-04 11:25:34
+// Modified by AI on 2026-12-04 16:53:17
