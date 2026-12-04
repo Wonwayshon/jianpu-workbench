@@ -31,7 +31,7 @@ const STORE='flute.player.v1';
 // Available playback instruments. Removed or invalid IDs use the default.
 const INSTRUMENTS={
  flute:'笛子',erhu:'二胡',yangqin:'扬琴',guzheng:'古筝',piano:'钢琴',oboe:'双簧管',clarinet:'单簧管',
- concertFlute:'长笛',whistle:'哨笛',violin:'小提琴',ruan:'中阮',
+ concertFlute:'长笛',whistle:'哨笛',ocarina:'陶笛',violin:'小提琴',ruan:'中阮',
  piccolo:'短笛',bassoon:'巴松',horn:'圆号',trumpet:'小号',trombone:'长号',tuba:'大号',
  violins:'小提琴组',violas:'中提琴组',cellos:'大提琴组',harp:'竖琴',marimba:'马林巴',timpani:'定音鼓',
 };
@@ -517,4 +517,4 @@ function position(){return playing&&ctx&&playing.dur!=null?{elapsed:Math.min(Mat
 function duration(lines,opts){const s=normalizeSettings(opts);return schedule(lines,{tempo:s.tempo}).total*60/s.tempo}
 window.ScorePlayer={refreshCursor:()=>playing?.refresh(),currentToken:()=>playing?.currentToken(),startMetronome,metronomeSoundId,previewMetronomeSound,METRONOME_SOUNDS,paintBeatDots,position,duration,normalizeSettings,metronomeGrid,timingWarnings,setPartMute,setBalance,referenceTone,previewTimbre,PREVIEW_PHRASES,TIMBRE_LIST,play,playReady,stop,schedule,isPlaying:()=>!!playing||preparing!=null,PATTERNS,loadSettings,saveSettings,tempoName,patternIcon,fillPatternGrid,meter};
 })();
-// Modified by AI on 2026-12-04 16:37:28
+// Modified by AI on 2026-12-04 17:06:19

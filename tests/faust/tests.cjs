@@ -9,7 +9,7 @@ for(const file of ['vendor/faust/models','faust-engine','vendor/samples/bank','s
 const E=c.FaustEngine,Sampler=c.SampleEngine,S=c.Synth,P=c.ScorePlayer,J=c.Jianpu;
 for(const [file,hash] of Object.entries(c.FaustBank.libraries))assert.equal(hash,crypto.createHash('sha256').update(fs.readFileSync('web/vendor/faust/source/'+file)).digest('hex'),'parameter curves match the generated bank');
 assert.ok(E.available,E.error);
-const names=['笛子','二胡','扬琴','古筝','钢琴','双簧管','单簧管','长笛','哨笛','小提琴','中阮',
+const names=['笛子','二胡','扬琴','古筝','钢琴','双簧管','单簧管','长笛','哨笛','陶笛','小提琴','中阮',
  '短笛','巴松','圆号','小号','长号','大号','小提琴组','中提琴组','大提琴组','竖琴','马林巴','定音鼓'];
 assert.equal(JSON.stringify(P.TIMBRE_LIST.map(([,name])=>name)),JSON.stringify(names));
 assert.equal(Object.keys(E.presets).length,5);
@@ -28,7 +28,7 @@ function pitch(data,f,sr){
 }
 (async()=>{
  const started=performance.now();
- for(const id of Object.keys(E.presets)){
+ for(const id of [...Object.keys(E.presets),'ocarina']){
   assert.ok(P.TIMBRE_LIST.some(([name])=>name===id));
   for(const midi of id==='ruan'?[43,55,60,72]:[60,69,72,84]){
    const sr=midi===69?44100:48000,data=E.render(id,midi,.65,sr,null,{vibrato:false});assert.ok(data.every(Number.isFinite));assert.ok(data.some(x=>Math.abs(x)>.01));
@@ -78,15 +78,16 @@ function pitch(data,f,sr){
  }
  c.AudioContext=Audio;
  const score=J.parse('@part A · 笛\n@part B · 胡\n[A] 2/^6//3/ ^3//5/2/ |\n[B] 2/2/ 5/5/ |');for(const t of score.notes)t.midi=60+[0,2,4,5,7,9,11][t.degree-1]+t.octave*12;
- const settings={tempo:120,timbre:'trumpet',partTimbres:{B:'cellos'}};
- assert.equal(P.normalizeSettings(settings).partTimbres.B,'cellos');
+ const settings={tempo:120,timbre:'trumpet',partTimbres:{B:'ocarina'}};
+ assert.equal(P.normalizeSettings(settings).partTimbres.B,'ocarina');
+ assert.equal(P.normalizeSettings({timbre:'ocarina'}).timbre,'ocarina');
  const warm=S.prewarm;let release,ended=0;S.prewarm=()=>new Promise(r=>release=r);
  const cancelled=P.playReady(score.lines,settings,()=>ended++);assert.ok(P.isPlaying());P.stop();release();assert.equal(await cancelled,false);assert.equal(ended,1);assert.equal(audio.at(-1).nodes.length,0);assert.ok(audio.at(-1).closed,'cancel during rendering never starts stale playback');
  S.prewarm=warm;renders=0;
  assert.equal(await P.playReady(score.lines,settings,()=>{}),true);assert.equal(audio.at(-1).closed,undefined,'prepared AudioContext is reused');
  const starts=audio.at(-1).nodes.filter(n=>n.buffer).map(n=>n.time);assert.ok(starts.some(t=>Math.abs(t-.12)<1e-8));assert.equal(starts.filter(t=>Math.abs(t-.43)<1e-8).length,2,'both main voices land after the same 60 ms grace slice');P.stop();
  E.render=render;
- assert.equal(await P.previewTimbre('yangqin',.85,{dry:true}),true);const preview=audio.at(-1).nodes.find(n=>n.buffer);
+ assert.equal(await P.previewTimbre('ocarina',.85,{dry:true}),true);const preview=audio.at(-1).nodes.find(n=>n.buffer);
  assert.ok(preview.buffer.duration>3);assert.ok(preview.buffer.getChannelData().every(Number.isFinite));P.stop();
  assert.ok(!/audioLabDialog|settingsAudioLab|playAudioLab|audio-lab\.js/.test(fs.readFileSync('web/index.html','utf8')),'app contains no audition page, dialog or entry');
  // Exercise the standalone developer audition tool without a device-specific browser.
@@ -107,6 +108,6 @@ function pitch(data,f,sr){
  const text=el=>el.textContent+el.children.map(text).join('');assert.ok(!/Faust|A\/B|推荐|现有|候选/.test(text(elements.audioLabChoices)),'chooser exposes ordinary instrument names only');
  menu().find(el=>el.dataset.timbre==='piano').children[2].children[1].onclick();assert.equal(P.loadSettings().timbre,'piano');assert.equal(menu().find(el=>el.dataset.timbre==='piano').children[2].children[1].textContent,'当前默认');
  elements.audioLabDialog.close();assert.equal(elements.audioLabDialog.open,false);assert.equal(P.isPlaying(),false);
- console.log(`PASS: 23 score instruments and chart ocarina; sample pitch, sustain and grace envelopes; bounded sample and DSP banks; prewarm/cache, playback sync and portable audition (${Math.round(performance.now()-started)} ms).`);
+ console.log(`PASS: 24 score instruments including the chart ocarina; sample pitch, sustain and grace envelopes; bounded sample and DSP banks; prewarm/cache, playback sync and portable audition (${Math.round(performance.now()-started)} ms).`);
 })().catch(e=>{console.error(e);process.exitCode=1});
-// Modified by AI on 2026-12-04 16:40:30
+// Modified by AI on 2026-12-04 17:06:19

@@ -113,7 +113,7 @@ function jianpu(m){
 }
 function pitchCell(m,interval){
  const head=html('div','flute-note'),labels=html('div','flute-pitch-labels');
- if(interval)labels.append(html('span','flute-interval',interval));
+ if(interval)head.append(html('span','flute-interval',interval));
  labels.append(jianpu(m),html('small',null,noteName(m)));
  head.append(staffPitch(m),labels);
  return head;
@@ -159,12 +159,17 @@ function renderTrills(){
  trillCards.clear();trillHost.replaceChildren();
  for(const [m,list] of byLow){
   const card=html('section','card fingering-group flute-trill-card');card.dataset.low=m;
-  const h=html('h2');const title=html('span','flute-trill-title');title.append(staffPitch(m),jianpu(m),html('span',null,noteName(m)));FingeringAudio.label(title,m,title,'concertFlute');h.append(title);card.append(h);
+  const h=html('h2');const title=html('span','flute-trill-title');title.append(staffPitch(m),jianpu(m),html('span',null,noteName(m)));
+  h.append(html('span','flute-trill-start','起音'),title);card.append(h);
   let current=null,variants=null;
   for(const [lo,hi,spec,note] of list){
    if(hi!==current){
-    current=hi;const row=html('div','flute-row');
-    const noteCell=pitchCell(hi,hi-lo===1?'半音':'全音');FingeringAudio.label(row,hi,noteCell,'concertFlute');variants=html('div','chart-variants');row.append(noteCell,variants);card.append(row);
+    current=hi;const row=html('div','flute-row flute-trill-row');
+    const noteCell=pitchCell(hi,hi-lo===1?'半音':'全音');
+    const listen=html('button','flute-trill-play');listen.type='button';listen.setAttribute('aria-pressed','false');
+    listen.setAttribute('aria-label','试听 '+noteName(lo)+' 到 '+noteName(hi)+' 的颤音');
+    FingeringAudio.trill(row,listen,lo,hi,'concertFlute');
+    variants=html('div','chart-variants');row.append(noteCell,variants,listen);card.append(row);
    }
    variants.append(fingeringFigure(spec,note,'基本'));
   }
@@ -193,4 +198,4 @@ function segments(pairs,onChange){
 segments(['dizi','shino','flute','whistle','ocarina'].map(instrument=>[$(instrument+'ChartTab'),instrument+'ChartView']),()=>{FingeringDetails.closeAll();window.scrollTo(0,0)});
 segments([[$('fluteBasicTab'),'fluteBasic'],[$('fluteTrillTab'),'fluteTrills']]);
 })();
-// Modified by AI on 2026-12-04 16:14:29
+// Modified by AI on 2026-12-04 17:13:28

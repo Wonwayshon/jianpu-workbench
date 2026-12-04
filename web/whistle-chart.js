@@ -73,13 +73,14 @@ function render(){
   const grid=el('div','whistle-grid');
   for(const [midi,list] of D_CHART){
    if(midi<lo||midi>hi)continue;
-   const real=midi+shift,col=el('div','whistle-col'+(list.length>1?' has-alt':'')),head=el('div','whistle-head');
-   head.append(jianpu(midi-62),el('small',null,`${NAMES[real%12]}${Math.floor(real/12)-1}`));col.append(head);
+   const real=midi+shift,col=el('div','whistle-col'+(list.length>1?' has-alt':'')),head=el('div','whistle-head'),audition=el('div','whistle-audition');
+   head.append(jianpu(midi-62),el('small',null,`${NAMES[real%12]}${Math.floor(real/12)-1}`));audition.append(head);col.append(audition);
    FingeringAudio.label(col,real,head,'whistle');
    const figs=el('div','whistle-figs');
-   list.forEach(([p,note],i)=>{const fig=el('div','whistle-fig'+(i?' alt':''));fig.setAttribute('role','img');fig.setAttribute('aria-label',`${NAMES[real%12]}：${describe(p)}${note?'，'+note:''}`);fig.title=note||(i?'替代指法':'基本指法');fig.append(diagram(p));figs.append(fig)});
-   col.append(figs);
-   const notes=list.map(([,n],i)=>n||(i?'替代':'')).filter(Boolean);if(notes.length)col.append(el('span','whistle-note',notes.join(' / ')));
+   list.forEach(([p,note],i)=>{const fig=el('div','whistle-fig'+(i?' alt':''));fig.setAttribute('role','img');fig.setAttribute('aria-label',`${NAMES[real%12]}：${describe(p)}${note?'，'+note:''}`);fig.append(diagram(p));figs.append(fig)});
+   audition.append(figs);
+   const notes=[...new Set(list.map(([,n],i)=>n||(i?'替代':'')).filter(Boolean))];
+   if(notes.length)col.append(el('span','whistle-note',notes.join(' / ')));
    grid.append(col);
   }
   card.append(grid);host.append(card);
@@ -90,4 +91,4 @@ try{$('whistleKey').value=localStorage.getItem('flute.whistleKey')||'D'}catch{}
 $('whistleKey').onchange=()=>{try{localStorage.setItem('flute.whistleKey',$('whistleKey').value)}catch{}render()};
 render();
 })();
-// Modified by AI on 2026-12-04 16:14:29
+// Modified by AI on 2026-12-04 17:10:07

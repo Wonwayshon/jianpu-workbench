@@ -171,7 +171,6 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 </section>
 <section id="fingeringPanel" role="tabpanel" aria-labelledby="fingeringTab" hidden>
 <div class="app-segments finger-instruments" role="group" aria-label="指法表"><button id="diziChartTab" aria-pressed="false">竹笛</button><button id="shinoChartTab" aria-pressed="true">篠笛</button><button id="fluteChartTab" aria-pressed="false">长笛</button><button id="whistleChartTab" aria-pressed="false">哨笛</button><button id="ocarinaChartTab" aria-pressed="false">陶笛</button></div>
-<p id="chartAuditionHelp" class="subtle chart-audition-help">双击试听 5 秒，四击试听 10 秒。双击正在响的音可停止。</p>
 <div id="diziChartView" hidden>
 <h1>中国竹笛指法表</h1><p class="intro">六孔竹笛 · 筒音作 5、2、1。选择笛身调性与筒音，按音区查看指法；点击孔位放大查看。</p>
 <div class="card dizi-controls"><div class="fields"><div class="field"><label for="diziChartKey">笛身标注的调</label><select id="diziChartKey"></select></div><div class="field"><label for="diziMode">筒音作</label><select id="diziMode"><option value="5">5 · 常用</option><option value="2">2 · 常用</option><option value="1">1</option></select></div></div><p class="subtle" id="diziSummary" aria-live="polite"></p><div class="chart-legend"><span><i class="legend-hole open"></i>打开</span><span><i class="legend-hole closed"></i>按住</span><span><i class="legend-hole half"></i>半孔</span></div><p class="subtle">孔位从吹口侧到笛尾排列，只画 6 个按音孔，左、右手各 3 孔。图中从左到右的顺序不代表传统孔号；膜孔无需按住。</p></div>
@@ -200,7 +199,7 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 </div>
 <div class="app-segments" aria-label="长笛指法类型"><button id="fluteBasicTab" aria-pressed="true">基本指法</button><button id="fluteTrillTab" aria-pressed="false">颤音指法</button></div>
 <div id="fluteBasic" class="fingering-groups flute-groups"></div>
-<div id="fluteTrills" hidden><div class="card flute-trill-filter"><label for="fluteTrillFrom">颤音的起始（较低）音</label><select id="fluteTrillFrom"></select><p class="subtle">每个起始音列出向上半音、全音的颤音。橙色键是颤音时反复按放的键，其余手指保持在所示位置。“音程偏窄”指两个音靠得略近，“偏高 / 偏低”指该音的音准倾向。</p></div><div id="fluteTrillList" class="fingering-groups flute-groups"></div></div>
+<div id="fluteTrills" hidden><div class="card flute-trill-filter"><div class="flute-trill-chooser"><label for="fluteTrillFrom">按起音筛选</label><select id="fluteTrillFrom"></select></div><p class="subtle">在起音与上方音之间交替。橙色键反复按放，其余键按图保持。</p></div><div id="fluteTrillList" class="fingering-groups flute-groups"></div></div>
 <p class="subtle smallprint">键位与指法参考 <a href="https://www.wfg.woodwind.org/flute/" target="_blank" rel="noopener">The Woodwind Fingering Guide</a> 和 <a href="https://www.yamaha.com/en/musical_instrument_guide/flute/play/play002.html" target="_blank" rel="noopener">Yamaha 长笛指法</a>。当前表适用于闭口 G♯ 的常规长笛。</p>
 </div>
 <div id="whistleChartView" hidden>
@@ -221,6 +220,7 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
  <div id="ocarinaGroups" class="ocarina-groups"></div>
  <p class="subtle smallprint">参照 <a href="https://www.imperialcityocarina.com/images/cache/ac-12-hole-fingering-chart.pdf" target="_blank" rel="noopener">Imperial City Ocarina · 12 孔中音 C 调</a>，音名标的是实际发出的音高。</p>
 </div>
+<details class="chart-audition-help"><summary>试听说明</summary><p id="chartAuditionHelp" class="subtle">双击试听 5 秒，四击试听 10 秒。再双击可停止。键盘可用回车键或空格键试听。</p></details>
 </section>
 <section id="tunerPanel" role="tabpanel" aria-labelledby="tunerTab" hidden>
 <h1>调音器</h1><p class="intro">用麦克风听音高，显示最接近的音、音分偏差和频率。吹一个稳定的长音，指针居中、变绿即为准。</p>
@@ -849,4 +849,4 @@ showTab(TAB_NAMES.includes(location.hash.slice(1))?location.hash.slice(1):'instr
 </script>
 </body>
 </html>
-<!-- Modified by AI on 2026-12-04 16:42:30 -->
+<!-- Modified by AI on 2026-12-04 17:12:27 -->
