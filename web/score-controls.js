@@ -24,7 +24,7 @@ for (const id of ['copyScore', 'downloadScore', 'printScore', 'archiveScoreAs', 
 // ---------- notation × key ----------
 function current() {
 const trans = pressed('viewTrans');
-const staff = pressed('viewStaff') || (trans && $('transShow').value === 'staff');
+const staff = pressed('viewStaff') || (trans && window.scoreTransNotation());
 const key = trans ? 'trans' : pressed('viewFlute') ? 'fixed' : pressed('viewStaff') ? keySel === 'trans' ? 'orig' : keySel : 'orig';
 return { staff, key };
 }
@@ -43,8 +43,7 @@ $('keyBtn').classList.toggle('on', key !== 'orig');
 function apply(staff, key) {
 keySel = key;
 if (key === 'trans') {
-const want = staff ? 'staff' : 'jianpu';
-if ($('transShow').value !== want) { $('transShow').value = want; if ($('transShow').onchange) $('transShow').onchange(); }
+if (window.scoreTransNotation() !== staff) window.scoreTransNotation(staff);
 if (!pressed('viewTrans')) $('viewTrans').click();
 } else if (staff) { if (!pressed('viewStaff')) $('viewStaff').click(); }
 else $(key === 'fixed' ? 'viewFlute' : 'viewSource').click();
@@ -54,7 +53,7 @@ $('notationJp').onclick = () => apply(false, current().key);
 $('notationStaff').onclick = () => apply(true, current().key);
 for (const b of $('keyMenu').querySelectorAll('[data-key]')) b.onclick = () => { apply(current().staff, b.dataset.key); if (b.dataset.key !== 'trans') closeMenus(); };
 for (const id of ['viewFlute', 'viewSource', 'viewStaff', 'viewTrans']) new MutationObserver(render).observe($(id), { attributes: true, attributeFilter: ['aria-pressed'] });
-for (const id of ['songKey', 'transKey', 'transMode', 'transShow']) $(id).addEventListener('change', () => setTimeout(render));
+for (const id of ['songKey', 'transKey', 'transMode']) $(id).addEventListener('change', () => setTimeout(render));
 // @key in the text sets songKey without a change event; every re-render of the score refreshes the label.
 for (const id of ['scorePreview', 'scoreOutput']) if ($(id)) new MutationObserver(render).observe($(id), { childList: true });
 render();
@@ -160,7 +159,7 @@ const sel = box.querySelector('select'), seg = box.querySelectorAll('[data-n]');
 let vKey = 'fixed';
 function state() {
 const trans = vp('viewerTrans');
-const staff = vp('viewerStaff') || (trans && $('transShow').value === 'staff');
+const staff = vp('viewerStaff') || (trans && window.scoreTransNotation());
 const key = trans ? 'trans' : vp('viewerFlute') ? 'fixed' : vp('viewerStaff') ? (vKey === 'trans' ? 'orig' : vKey) : 'orig';
 return { staff, key };
 }
@@ -174,8 +173,7 @@ sel.options[2].textContent = t ? '转 1=' + t : '转调';
 function go(staff, key) {
 vKey = key;
 if (key === 'trans') {
-const want = staff ? 'staff' : 'jianpu';
-if ($('transShow').value !== want) { $('transShow').value = want; if ($('transShow').onchange) $('transShow').onchange(); }
+if (window.scoreTransNotation() !== staff) window.scoreTransNotation(staff);
 $('viewerTrans').click();
 } else if (staff) $('viewerStaff').click();
 else $(key === 'fixed' ? 'viewerFlute' : 'viewerSource').click();
@@ -191,22 +189,38 @@ sync();
 (() => {
 const err = $('scoreError'), inline = $('scoreErrorInline'), ta = $('scoreInput');
 // Red band behind the faulty line (the textarea is transparent over it), kept in place while scrolling.
-const band = document.createElement('div'); band.className = 'err-band'; band.hidden = true; band.ariaHidden = 'true';
-if (ta.closest('.editor-wrap')) ta.closest('.editor-wrap').prepend(band);
+const band = document.createElement('div'), warningBand = document.createElement('div');
+band.className = 'err-band';
+warningBand.className = 'err-band warning-band';
+for (const el of [band, warningBand]) {
+  el.hidden = true; el.ariaHidden = 'true';
+  ta.closest('.editor-wrap')?.prepend(el);
+}
 function place() {
-if (band.hidden) return;
-const cs = getComputedStyle(ta), lh = parseFloat(cs.lineHeight) || 28;
-band.style.top = (parseFloat(cs.paddingTop) + (band.line - 1) * lh - ta.scrollTop) + 'px'; band.style.height = lh + 'px';
+  const cs = getComputedStyle(ta), lh = parseFloat(cs.lineHeight) || 28;
+  for (const el of [band, warningBand]) {
+    if (el.hidden) continue;
+    el.style.top = (parseFloat(cs.paddingTop) + (el.line - 1) * lh - ta.scrollTop) + 'px';
+    el.style.height = lh + 'px';
+  }
 }
 ta.addEventListener('scroll', place);
-function jump(n) {
-const lines = ta.value.split('\n'); let start = 0;
-for (let i = 0; i < n - 1 && i < lines.length; i++) start += lines[i].length + 1;
-const end = start + (lines[n - 1] || '').length;
-if (window.setScorePane) window.setScorePane('text');
-ta.focus(); ta.setSelectionRange(start, end);
-const lh = parseFloat(getComputedStyle(ta).lineHeight) || 28; ta.scrollTop = Math.max(0, (n - 3) * lh);
+ta.addEventListener('input', () => { warningBand.hidden = true; });
+function jump(n, advisory = false) {
+  const lines = ta.value.split('\n');
+  if (n < 1 || n > lines.length) return;
+  let start = 0;
+  for (let i = 0; i < n - 1; i++) start += lines[i].length + 1;
+  const end = start + lines[n - 1].length;
+  window.setScorePane?.('text');
+  document.querySelector('#scorePanel .src-tabs [data-src="text"]')?.click();
+  ta.scrollIntoView({block:'center'});
+  ta.focus({preventScroll:true}); ta.setSelectionRange(start, end);
+  const lh = parseFloat(getComputedStyle(ta).lineHeight) || 28;
+  ta.scrollTop = Math.max(0, (n - 3) * lh);
+  if (advisory) { warningBand.line = n; warningBand.hidden = false; place(); }
 }
+window.focusScoreLine = jump;
 function sync() {
 const msg = err.hidden ? '' : err.textContent.trim();
 ta.classList.toggle('has-error', !!msg);
@@ -321,4 +335,4 @@ const ver = (document.querySelector('meta[name="app-version"]') || {}).content |
 if ($('navVersion') && /^\d+\.\d+/.test(ver)) $('navVersion').textContent = ver.match(/^\d+\.\d+/)[0];
 })();
 })();
-// Modified by AI on 2026-12-01 21:26:45
+// Modified by AI on 2026-12-04 11:25:34

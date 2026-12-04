@@ -8,10 +8,17 @@ function release(raw,current,platform,arch){
  if(!raw||raw.draft||raw.prerelease||!version(raw.tag_name))throw Error('发布版本信息无效。');
  const tag=raw.tag_name,page=ROOT+'/releases/tag/'+tag;
  if(raw.html_url!==page)throw Error('更新地址不属于项目的官方发布页。');
- const available=(Array.isArray(raw.assets)?raw.assets:[]).filter(a=>a.state==='uploaded'&&typeof a.name==='string'&&a.size>0&&a.size<=300*1024*1024&&trusted(a.browser_download_url,'releases/download/'+tag+'/')&&new URL(a.browser_download_url).pathname===`/${REPO}/releases/download/${tag}/${encodeURIComponent(a.name)}`);
+ const available=(Array.isArray(raw.assets)?raw.assets:[]).filter(a=>a.state==='uploaded'&&typeof a.name==='string'&&Number.isSafeInteger(a.size)&&a.size>0&&a.size<=300*1024*1024&&trusted(a.browser_download_url,'releases/download/'+tag+'/')&&new URL(a.browser_download_url).pathname===`/${REPO}/releases/download/${tag}/${encodeURIComponent(a.name)}`);
  const select=platform==='android'?a=>a.name.endsWith('.apk'):platform==='darwin'?a=>a.name.includes('macos-'+arch+'-')&&a.name.endsWith('.dmg'):platform==='win32'?a=>a.name.includes('windows-'+arch+'-')&&a.name.endsWith('.exe'):()=>false;
  const asset=available.find(select);
- return {version:tag.replace(/^v/,''),newer:newer(tag,current),notes:String(raw.body||'暂无更新说明。').slice(0,20000),page,download:asset?.browser_download_url||page,hasInstaller:!!asset};
+ const next=tag.replace(/^v/,'');
+ const hash=/^sha256:([a-f0-9]{64})$/.exec(asset?.digest)?.[1];
+ const installer=platform==='android'&&tag==='v'+next&&asset?.name===`flute-key-lab-${next}.apk`&&hash
+  ?{size:asset.size,hash}:null;
+ const signedDesktop=tag==='v'+next&&available.some(a=>a.name==='latest.json')&&(
+  platform==='darwin'&&arch==='arm64'&&available.some(a=>a.name===`flute-key-lab-macos-arm64-${next}.app.tar.gz`)||
+  platform==='win32'&&arch==='x64'&&!!asset);
+ return {version:next,newer:newer(tag,current),notes:String(raw.body||'暂无更新说明。').slice(0,20000),page,download:asset?.browser_download_url||page,hasInstaller:!!asset,installer,signedDesktop};
 }
 async function check(current,platform,arch){
  const response=await Platform.request('GET',API,{Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2026-03-10'},null,{timeout:20000,maxBytes:1024*1024,textLimit:1024*1024});
@@ -25,20 +32,71 @@ async function check(current,platform,arch){
 window.AppUpdates={version,newer,release,check,REPO};
 if(typeof document==='undefined')return;
 function mount(){
- const button=document.getElementById('appUpdate'),dialog=document.getElementById('updateDialog');if(!button||!dialog)return;
- const meta=name=>document.querySelector(`meta[name="${name}"]`)?.content||'',current=meta('app-version'),platform=meta('app-platform'),arch=meta('app-arch'),status=document.getElementById('updateStatus'),notes=document.getElementById('updateNotes'),download=document.getElementById('updateDownload'),retry=document.getElementById('updateRetry');let busy=false,target=null;
- document.getElementById('appVersion').textContent='v'+(version(current)?current:'开发版');document.getElementById('updateCurrent').textContent='当前版本：'+(version(current)?current:'开发版');
- document.getElementById('appReleases').onclick=()=>Platform.openExternal(ROOT+'/releases').catch(()=>{status.textContent='无法打开浏览器，请手动访问项目发布页。'});
- async function run(){if(busy)return;busy=true;retry.disabled=true;download.hidden=true;target=null;notes.textContent='';status.textContent='正在检查 GitHub 最新版本…';
-  try{const result=await check(current,platform,arch);notes.textContent=result.notes;status.textContent=result.newer?'有新版本：v'+result.version:'当前已是最新版本（v'+result.version+'）。';
-   if(result.newer){target=result.download;download.textContent=result.hasInstaller?'下载新版安装包':'查看新版发布';download.hidden=false}
-  }catch(error){status.textContent=error.message||'检查更新失败，请稍后重试。'}finally{busy=false;retry.disabled=false}
+ const $=id=>document.getElementById(id),button=$('appUpdate'),dialog=$('updateDialog');
+ if(!button||!dialog)return;
+ const meta=name=>document.querySelector(`meta[name="${name}"]`)?.content||'';
+ const current=meta('app-version'),platform=meta('app-platform'),arch=meta('app-arch');
+ const status=$('updateStatus'),notes=$('updateNotes'),download=$('updateDownload'),retry=$('updateRetry'),manual=$('updateManual');
+ const transfer=$('updateTransfer'),bar=$('updateProgress'),percent=$('updatePercent');
+ let busy=false,target=null,inApp=false;
+ $('appVersion').textContent='v'+(version(current)?current:'开发版');
+ $('updateCurrent').textContent='当前版本：'+(version(current)?current:'开发版');
+ const open=url=>Platform.openExternal(url).catch(()=>{status.textContent='无法打开浏览器，请手动访问项目发布页。'});
+ $('appReleases').onclick=()=>open(ROOT+'/releases');
+ function lock(on){
+  busy=on;
+  for(const control of [retry,download,manual])control.disabled=on;
  }
- button.onclick=()=>{if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','');run()};retry.onclick=run;
- download.onclick=()=>{if(target)Platform.openExternal(target).catch(()=>{status.textContent='无法打开浏览器，请从 GitHub 发布页下载安装。'})};
- document.getElementById('updateClose').onclick=()=>dialog.close();dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});
- const previous=window.handleAppBack;window.handleAppBack=()=>{if(dialog.open){dialog.close();return true}return previous?.()||false};
+ async function run(){
+  if(busy)return;
+  lock(true);download.hidden=manual.hidden=transfer.hidden=true;target=null;notes.textContent='';
+  status.textContent='正在检查 GitHub 最新版本…';
+  try{
+   const result=await check(current,platform,arch);
+   notes.textContent=result.notes;
+   status.textContent=result.newer?'有新版本：v'+result.version:'当前已是最新版本（v'+result.version+'）。';
+   if(!result.newer)return;
+   target=result;
+   inApp=!!Platform.installUpdate&&(!!result.installer||result.signedDesktop&&await Platform.canInstallUpdate?.().catch(()=>false));
+   download.textContent=inApp?'下载并安装':result.hasInstaller?'下载新版安装包':'查看新版发布';
+   download.hidden=false;manual.hidden=!inApp;
+  }catch(error){status.textContent=error.message||'检查更新失败，请稍后重试。'}finally{lock(false)}
+ }
+ function showProgress({stage,received=0,total=0}){
+  transfer.hidden=false;
+  if(stage==='downloading'&&total>0){
+   const value=Math.min(100,Math.floor(received/total*100));
+   bar.value=value;percent.textContent=value+'%';
+  }else{
+   bar.removeAttribute('value');percent.textContent='';
+  }
+  const label={downloading:'正在下载安装包…',installing:'正在验证并安装更新…',restarting:'安装完成，正在重启…',permission:'请在系统设置中允许安装，再返回应用。'}[stage];
+  if(label&&status.textContent!==label)status.textContent=label;
+ }
+ manual.onclick=()=>{if(target)open(target.download)};
+ download.onclick=async()=>{
+  if(!target||busy)return;
+  if(!inApp){open(target.download);return}
+  lock(true);showProgress({stage:'downloading'});
+  try{
+   await Platform.installUpdate(target,showProgress);
+   if(platform==='android'){
+    transfer.hidden=true;status.textContent='请在系统安装界面确认更新。';
+    download.textContent='继续安装';
+   }
+  }catch(error){
+   transfer.hidden=true;
+   status.textContent=error.message||String(error||'更新失败，请重试。');
+   download.textContent=status.textContent.includes('继续安装')?'继续安装':'重试安装';
+  }finally{lock(false)}
+ };
+ button.onclick=()=>{if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','');if(!busy)run()};
+ retry.onclick=run;
+ $('updateClose').onclick=()=>dialog.close();
+ dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});
+ const previous=window.handleAppBack;
+ window.handleAppBack=()=>{if(dialog.open){dialog.close();return true}return previous?.()||false};
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
 })();
-// Modified by AI on 2026-10-08 20:21:31
+// Modified by AI on 2026-12-04 11:25:34

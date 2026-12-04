@@ -71,13 +71,14 @@ function schedule(lines,{tempo=80}={}){
  return {events,total:warpBeat(writtenTotal),parts:ids,bars:writtenBars.map(warpBeat),writtenBars,writtenTotal,warpBeat,holds,timeChanges};
 }
 // Diagnose transcription differences without inserting invented notes or rests.
-function timingWarnings(lines){
+function timingWarnings(lines, locations=false){
  const warnings=[];
  for(const block of window.Jianpu.groupSystems(lines)){
   if(block.kind!=='system'||block.lines.length<2)continue;
   const rows=block.lines.map(line=>{const r=scheduleStream(line.tokens.map(t=>t.t==='bar'?{...t,text:'|'}:t));return {part:line.part,line:line.tokens.find(t=>t.line||t.src?.line)?.line||line.tokens.find(t=>t.src?.line)?.src.line,beats:r.total,bars:r.bars}});
   const first=rows[0];if(rows.some(r=>Math.abs(r.beats-first.beats)>1e-6||r.bars.length!==first.bars.length||r.bars.some((b,i)=>Math.abs(b-first.bars[i])>1e-6))){
-   warnings.push('声部时值或小节线不齐：'+rows.map(r=>`${r.part}（第 ${r.line||'?'} 行，${Number(r.beats.toFixed(3))} 拍）`).join('；')+'。请对照原谱核对，播放不会自动补音。');
+   const message='声部时值或小节线不齐：'+rows.map(r=>`${r.part}（第 ${r.line||'?'} 行，${Number(r.beats.toFixed(3))} 拍）`).join('；')+'。请对照原谱核对。';
+   warnings.push(locations?{message,line:rows.find(r=>r.line)?.line}:message);
   }
  }
  return warnings;
@@ -203,15 +204,15 @@ function percussion(time,accent=false,stacc=false,bus=null){
 }
 // kind: 'accent' (bar downbeat), 'beat', 'sub' (subdivision). Each click is a short pre-rendered buffer: no
 // oscillator or gain automation per click, which kept many audio nodes alive and crackled on tablets.
-function clickBuffer(kind){
- const sr=ctx.sampleRate,n=Math.floor(sr*0.07),b=ctx.createBuffer(1,n,sr),d=b.getChannelData(0);
+function clickBuffer(context,kind){
+ const sr=context.sampleRate,n=Math.floor(sr*0.07),b=context.createBuffer(1,n,sr),d=b.getChannelData(0);
  const f=kind==='accent'?1760:kind==='beat'?1175:880,peak=kind==='accent'?0.55:kind==='beat'?0.4:0.22;
  for(let i=0;i<n;i++){const t=i/sr,env=Math.min(1,t/0.002)*Math.exp(-t/0.014);let x=Math.sin(2*Math.PI*f*t);if(kind!=='sub')x=x+0.25*Math.sin(2*Math.PI*3*f*t)/3;d[i]=peak*env*x}
  return b;
 }
 function click(time,kind,vol){
  if(!dry)setupMix();
- if(!clickBufs)clickBufs={accent:clickBuffer('accent'),beat:clickBuffer('beat'),sub:clickBuffer('sub')};
+ if(!clickBufs)clickBufs={accent:clickBuffer(ctx,'accent'),beat:clickBuffer(ctx,'beat'),sub:clickBuffer(ctx,'sub')};
  const src=ctx.createBufferSource();src.buffer=clickBufs[kind];
  if(vol!==1){const g=ctx.createGain();g.gain.value=vol;src.connect(g);g.connect(clickBus)}else src.connect(clickBus);
  src.start(Math.max(time,ctx.currentTime));
@@ -242,6 +243,25 @@ function renderPlans(events,s,sr){
  }
  return plans;
 }
+function playbackStart(all,s){
+ if(Number.isFinite(s.startSeconds)){
+  const offset=Math.min(all.total,Math.max(0,s.startSeconds*s.tempo/60));
+  let written=offset;
+  for(const [at,length] of all.holds){
+   if(written<at)break;
+   if(written<at+length){written=at;break}
+   written-=length;
+  }
+  return {offset,written,seek:true};
+ }
+ const hit=s.startToken&&all.events.find(e=>e.token===s.startToken||e.token.src===s.startToken);
+ if(!hit)return {offset:0,written:0,seek:false};
+ const first=all.events.find(e=>e.grace&&(e.mainToken===hit.token||Math.abs(e.scoreStart-hit.scoreStart)<1e-8))||hit;
+ return {offset:first.start,written:first.scoreStart,seek:false};
+}
+function eventsFrom(all,{offset,seek}){
+ return all.events.filter(e=>e.start>=offset-1e-9||seek&&!e.percussion&&e.start+e.beats>offset);
+}
 // Prepare the first sounding window in a worker, then retain the established Web Audio clock.
 async function playReady(lines,opts,onEnd){
  const s=normalizeSettings(opts);
@@ -249,9 +269,8 @@ async function playReady(lines,opts,onEnd){
  stop();const mine=audioEpoch;ctx=new (window.AudioContext||window.webkitAudioContext)();const prepared=ctx;
  if(ctx.state==='suspended')ctx.resume().catch(()=>{});preparing={mine,onEnd};opts.onPreparing?.();
  try{
-  const plan=schedule(lines,{tempo:s.tempo});let at=0;
-  if(s.startToken){const e=plan.events.find(e=>e.token===s.startToken||e.token.src===s.startToken);if(e)at=(plan.events.find(g=>g.grace&&Math.abs(g.scoreStart-e.scoreStart)<1e-8)||e).start}
-  await Synth.prewarm(renderPlans(plan.events,s,ctx.sampleRate).filter(p=>p.at>=at-.1&&p.at<at+3.6*s.tempo/60));
+  const plan=schedule(lines,{tempo:s.tempo}),point=playbackStart(plan,s);
+  await Synth.prewarm(renderPlans(eventsFrom(plan,point),s,ctx.sampleRate).filter(p=>p.at<point.offset+3.6*s.tempo/60));
   if(mine!==audioEpoch||ctx!==prepared)return false;
   preparing=null;return play(lines,{...s,_preparedContext:prepared},onEnd);
  }catch(e){if(mine===audioEpoch)stop();throw e}
@@ -262,17 +281,16 @@ function play(lines,opts,onEnd){
  const reuse=opts._preparedContext&&ctx===opts._preparedContext;
  if(!reuse)stop();
  const s={...normalizeSettings(opts),...mix(opts.balance??DEFAULTS.balance)},all=schedule(lines,{tempo:s.tempo}),total=all.total;
- // Optional start point: a token of the converted score or of the original (source) score.
- let offset=0,writtenOffset=0;if(s.startToken){const hit=all.events.find(e=>e.token===s.startToken||e.token.src===s.startToken);if(hit){const first=all.events.find(e=>e.grace&&(e.mainToken===hit.token||Math.abs(e.scoreStart-hit.scoreStart)<1e-8))||hit;offset=first.start;writtenOffset=first.scoreStart}}
- const events=all.events.filter(e=>e.start>=offset-1e-9);
- if(!events.length)return false; // silent cursor-only playback is allowed (melody and metronome both off)
+ const point=playbackStart(all,s),{offset,written:writtenOffset,seek}=point;
+ const events=eventsFrom(all,point);
+ if(!events.length||offset>=total){if(reuse)stop();return false;} // silence can still carry a cursor
  if(!reuse){if(ctx){ctx.close();}ctx=new (window.AudioContext||window.webkitAudioContext)()}dry=wet=melodyBus=clickBus=null;
  if(ctx.state==='suspended')ctx.resume().catch(()=>{});
  const audioContext=ctx;
  const spb=60/s.tempo,m=meter(s.time==='auto'?timeAt(all,writtenOffset):s.time),barBeats=m.beats*m.unit;
  // Playback starts right at the chosen note; clicks keep the piece's bar phase, so the accented click still falls
  // on each bar's first beat (count-in, when on, adds one bar before the start).
- const lead=s.countIn&&s.metronome?barBeats:0,t0=ctx.currentTime+0.12,start=t0+(lead-offset)*spb,cells=new Set();
+ const lead=s.countIn&&s.metronome?barBeats:0,t0=ctx.currentTime+0.12,musicStart=t0+lead*spb,start=musicStart-offset*spb,cells=new Set();
  timbreName=s.timbre in TIMBRES?s.timbre:'flute';setupMix();melodyBus.gain.value=s.melodyVol;clickBus.gain.value=s.clickVol;
  // Notes are rendered just ahead of time (about 1.2 s) so long scores start at once. Each part may have its own
  // timbre (s.partTimbres) or be muted (s.partMute); chords sound all their notes.
@@ -282,10 +300,10 @@ function play(lines,opts,onEnd){
  let si=0;const ahead=()=>{if(s.muteMelody)return;
   const warm=[];while(wi<plans.length&&start+plans[wi].at*spb<ctx.currentTime+3.6)warm.push(plans[wi++]);
   if(warm.length)Synth.prewarm(warm).catch(()=>{});while(si<events.length&&start+events[si].start*spb<ctx.currentTime+1.2){const e=events[si++];
-  const when=start+e.start*spb,now=ctx.currentTime,late=when<now-0.04,prev=prevByPart.get(e.part),bus=partBuses.get(e.part);
+  const original=start+e.start*spb,when=Math.max(musicStart,original),now=ctx.currentTime,late=when<now-0.04,prev=prevByPart.get(e.part),bus=partBuses.get(e.part);
   // Never replay a backlog at the current instant. Resume only the tail of a still-sounding note.
-  const resumeOffset=late?Math.max(0,now-when):0;
-  if(late&&(e.percussion||when+e.beats*spb<=now)){prevByPart.set(e.part,e.midi!=null?e:null);continue}
+  const resumeOffset=(late?Math.max(now,when):when)-original;
+  if(late&&(e.percussion||original+e.beats*spb<=now)){prevByPart.set(e.part,e.midi!=null?e:null);continue}
   if(e.percussion){percussion(when,(e.token.orns||[]).includes('accent'),e.stacc,bus);prevByPart.set(e.part,null)}
   else if(e.midis){for(const mm of e.midis)tone(when,mm,e.beats*spb,e.legato,e.stacc,0.75,null,timbreOf(e.part),bus,resumeOffset);prevByPart.set(e.part,null)}
   else if(e.midi!=null){tone(when,e.midi,e.beats*spb,e.legato,e.stacc,1,prev&&prev.legato?prev.midi:null,timbreOf(e.part),bus,resumeOffset,!!e.grace);prevByPart.set(e.part,e)}
@@ -293,7 +311,7 @@ function play(lines,opts,onEnd){
  ahead();
  const beats=[],clicks=[];let ci=0;
  if(s.metronome){
-  const until=Math.max(all.writtenTotal,writtenOffset+barBeats),grid=metronomeGrid(all,s,writtenOffset,until);
+  const until=seek?all.writtenTotal:Math.max(all.writtenTotal,writtenOffset+barBeats),grid=metronomeGrid(all,s,writtenOffset,until);
   if(lead){
    const signature=s.time==='auto'?timeAt(all,writtenOffset):s.time;
    const boundaries=[0,...all.writtenBars,...all.timeChanges.map(c=>c.at)].filter(b=>b<=writtenOffset+1e-8);
@@ -304,27 +322,33 @@ function play(lines,opts,onEnd){
   }
   for(const item of grid){
    const when=start+(item.beat<writtenOffset?offset+item.beat-writtenOffset:all.warpBeat(item.beat))*spb;
+   if(seek&&item.beat>=writtenOffset&&when<musicStart-1e-6)continue;
    clicks.push({when,kind:item.kind});if(item.index!=null)beats.push({time:when,index:item.index,count:item.count,signature:item.signature});
   }
   beats.sort((a,b)=>a.time-b.time);clicks.sort((a,b)=>a.when-b.when);
  }
  // Clicks are created just ahead of time too (about 1.2 s), never all at once.
  const aheadClicks=()=>{while(ci<clicks.length&&clicks[ci].when<ctx.currentTime+1.2){const item=clicks[ci++];if(item.when>=ctx.currentTime-0.04)click(item.when,item.kind,1)}};aheadClicks();
- const end=Math.max(start+total*spb,s.metronome?start+all.warpBeat(Math.max(all.writtenTotal,writtenOffset+barBeats))*spb:0);
- playing={raf:0,timer:0,cells,onEnd,start,dur:total*spb};const session=playing;
+ const end=Math.max(start+total*spb,s.metronome&&!seek?start+all.warpBeat(Math.max(all.writtenTotal,writtenOffset+barBeats))*spb:0);
+ playing={raf:0,timer:0,cells,onEnd,start,offset:offset*spb,dur:total*spb};const session=playing;
  // The audio clock runs independently of visual animation, which WebViews pause when hidden/occluded.
  const audioPulse=()=>{if(playing!==session||ctx!==audioContext)return;if(ctx.currentTime>=end+0.05){stop();return}ahead();aheadClicks()};
  session.timer=setInterval(audioPulse,50);
- let idx=0,bi=0;const current=new Map(),leadPart=all.parts.includes(s.followPart)?s.followPart:(all.parts[0]??'');
- const tick=()=>{
-  if(playing!==session||ctx!==audioContext)return;const now=ctx.currentTime,latest=new Map();
-  // When returning to the foreground, render only each part's current note, not every missed frame.
-  while(idx<events.length&&start+events[idx].start*spb<=now){const ev=events[idx++];latest.set(ev.part,ev)}
+ let idx=0,bi=0;const current=new Map(),active=new Map(),leadPart=all.parts.includes(s.followPart)?s.followPart:(all.parts[0]??'');
+ const paint=(latest,refresh=false)=>{
   for(const [part,ev] of latest){const els=visibleTargets(ev.token);
    for(const c of current.get(part)||[])c.classList.remove('jp-playing');current.set(part,els);
    for(const c of els){c.classList.add('jp-playing');cells.add(c)}
-   if(!ev.grace&&(ev.part??'')===leadPart)document.dispatchEvent(new CustomEvent('scoreplay',{detail:{token:ev.token,el:els[0]||null}}));
+   if((refresh||!ev.grace)&&part===leadPart)document.dispatchEvent(new CustomEvent('scoreplay',{detail:{token:ev.token,el:els[0]||null,refresh}}));
   }
+ };
+ session.refresh=()=>paint(active,true);
+ session.currentToken=()=>active.get(leadPart)?.token;
+ const tick=()=>{
+  if(playing!==session||ctx!==audioContext)return;const now=ctx.currentTime,latest=new Map();
+  // When returning to the foreground, render only each part's current note, not every missed frame.
+  while(idx<events.length&&Math.max(musicStart,start+events[idx].start*spb)<=now){const ev=events[idx++];latest.set(ev.part,ev);active.set(ev.part,ev)}
+  paint(latest);
   let beat=null;while(bi<beats.length&&beats[bi].time<=now)beat=beats[bi++];if(beat)s.onBeat?.(beat.index,beat.count,beat.signature);
   if(now>=end+0.05){stop();return}
   session.raf=requestAnimationFrame(tick);
@@ -333,6 +357,34 @@ function play(lines,opts,onEnd){
  return true;
 }
 
+// An independent practice clock shares the playback click sounds and rhythm grid.
+async function startMetronome(settings){
+ const audio=new (window.AudioContext||window.webkitAudioContext)();
+ try{await audio.resume()}catch(error){await audio.close();throw error}
+ const m=meter(settings.time),span=m.beats*m.unit,spb=60/settings.tempo,bar=span*spb;
+ const grid=metronomeGrid({writtenBars:[],timeChanges:[{at:0,time:settings.time}],writtenTotal:span},{...settings,time:'auto'});
+ const buffers=Object.fromEntries(['accent','beat','sub'].map(kind=>[kind,clickBuffer(audio,kind)]));
+ const start=audio.currentTime+.08;let cycle=0,index=0;
+ const pump=()=>{
+  const now=audio.currentTime;
+  if(start+(cycle+1)*bar<now){cycle=Math.floor((now-start)/bar);index=0}
+  for(;;){
+   const item=grid[index],at=start+cycle*bar+item.beat*spb;
+   if(at>now+.18)break;
+   if(at>=now){
+    const node=audio.createBufferSource();node.buffer=buffers[item.kind];node.connect(audio.destination);node.start(at);
+   }
+   if(++index===grid.length){index=0;cycle++}
+  }
+ };
+ pump();const timer=setInterval(pump,45);
+ return {beat:()=>audio.currentTime<start?-1:Math.floor((audio.currentTime-start)/(m.unit*spb))%m.beats,
+  close:()=>{clearInterval(timer);audio.close().catch(()=>{})}};
+}
+function paintBeatDots(box,index,count){
+ if(box.childElementCount!==count)box.replaceChildren(...Array.from({length:count},()=>document.createElement('i')));
+ [...box.children].forEach((dot,i)=>{dot.classList.toggle('on',i===index);dot.classList.toggle('first',i===0)});
+}
 function tempoName(bpm){return bpm<40?'Grave':bpm<60?'Largo':bpm<66?'Larghetto':bpm<76?'Adagio':bpm<108?'Andante':bpm<120?'Moderato':bpm<156?'Allegro':bpm<176?'Vivace':bpm<200?'Presto':'Prestissimo'}
 
 // Small SVG rhythm icon for a pattern (note heads, stems, beams, flags, rests, dots, triplet bracket).
@@ -411,8 +463,8 @@ function setPartMute(id,muted){
  bus.gain.setTargetAtTime(muted?0:1,ctx.currentTime,0.008);
 }
 // Playback position in seconds (piece time, count-in excluded) and the length of the whole piece at a tempo.
-function position(){return playing&&ctx&&playing.dur!=null?{elapsed:Math.min(Math.max(0,ctx.currentTime-playing.start),playing.dur),total:playing.dur}:null}
+function position(){return playing&&ctx&&playing.dur!=null?{elapsed:Math.min(Math.max(playing.offset,ctx.currentTime-playing.start),playing.dur),total:playing.dur}:null}
 function duration(lines,opts){const s=normalizeSettings(opts);return schedule(lines,{tempo:s.tempo}).total*60/s.tempo}
-window.ScorePlayer={position,duration,normalizeSettings,metronomeGrid,timingWarnings,setPartMute,setBalance,referenceTone,previewTimbre,PREVIEW_PHRASES,TIMBRE_LIST,play,playReady,stop,schedule,isPlaying:()=>!!playing||preparing!=null,PATTERNS,loadSettings,saveSettings,tempoName,patternIcon,meter};
+window.ScorePlayer={refreshCursor:()=>playing?.refresh(),currentToken:()=>playing?.currentToken(),startMetronome,paintBeatDots,position,duration,normalizeSettings,metronomeGrid,timingWarnings,setPartMute,setBalance,referenceTone,previewTimbre,PREVIEW_PHRASES,TIMBRE_LIST,play,playReady,stop,schedule,isPlaying:()=>!!playing||preparing!=null,PATTERNS,loadSettings,saveSettings,tempoName,patternIcon,meter};
 })();
-// Modified by AI on 2026-10-27 14:05:21
+// Modified by AI on 2026-12-04 11:25:34

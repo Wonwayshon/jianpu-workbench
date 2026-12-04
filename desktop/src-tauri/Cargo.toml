@@ -1,6 +1,6 @@
 [package]
 name = "flute-key-lab-desktop"
-version = "1.23.17"
+version = "1.23.18"
 edition = "2021"
 rust-version = "1.77.2"
 
@@ -23,6 +23,7 @@ rfd = "0.15"
 arboard = { version = "3", default-features = false }
 webbrowser = "1"
 keyring = { version = "=3.6.3", features = ["apple-native", "windows-native"] }
+tauri-plugin-updater = { version = "2", default-features = false, features = ["rustls-tls"] }
 
 [profile.release]
 codegen-units = 1

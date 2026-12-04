@@ -4,9 +4,12 @@ use std::{collections::{BTreeMap, BTreeSet}, sync::Mutex, time::Duration};
 use tauri::{Manager, WebviewWindow};
 use url::Url;
 
+mod updates;
+
 const TOKEN: &str = "__FLUTE_STORED_CREDENTIAL__";
 const SERVICE: &str = "wang.weixuan.flutekeylab.credentials.v1";
 const ERHU_OVERLAY: &str = "erhu-overlay";
+const METRONOME_OVERLAY: &str = "metronome-overlay";
 struct State { credentials: Mutex<()>, slots: tokio::sync::Semaphore, client: reqwest::Client }
 #[derive(Clone, Serialize, Deserialize)]
 struct Credential { id: String, kind: String, url: String, user: String, secret: String }
@@ -179,27 +182,76 @@ async fn show_erhu_overlay(main: WebviewWindow, rows: Vec<[String; 3]>, dark: bo
     Ok("shown")
 }
 
+#[derive(Deserialize, Serialize)]
+struct MetronomeSettings { tempo: u16, time: String, pattern: String, accent: bool }
+
+#[tauri::command]
+async fn show_metronome_overlay(
+    main: WebviewWindow, settings: MetronomeSettings, dark: bool,
+) -> Result<&'static str, String> {
+    if !(30..=240).contains(&settings.tempo) || settings.time.len() > 5 || settings.pattern.len() > 30 {
+        return Err("节拍设置无效".into());
+    }
+    let failed = |_| "无法显示节拍器悬浮窗".to_string();
+    let app = main.app_handle();
+    let page = "metronome-overlay.html";
+    let url = main.url().map_err(failed)?.join(page).map_err(|_| "悬浮窗地址无效")?;
+    let data = serde_json::json!({"settings": settings, "dark": dark});
+    if let Some(overlay) = app.get_webview_window(METRONOME_OVERLAY) {
+        overlay.eval(format!("window.applyMetronomeWindow?.({data});")).map_err(failed)?;
+        overlay.show().map_err(failed)?;
+    } else {
+        let mut builder = tauri::WebviewWindowBuilder::new(app, METRONOME_OVERLAY, tauri::WebviewUrl::App(page.into()))
+            .title("节拍器")
+            .inner_size(232.0, 108.0)
+            .decorations(false)
+            .always_on_top(true)
+            .visible_on_all_workspaces(true)
+            .skip_taskbar(true)
+            .minimizable(false)
+            .resizable(false)
+            .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
+            .initialization_script(format!("window.metronomeWindow = {data};"))
+            .on_navigation(move |target| *target == url);
+        if let Ok(Some(monitor)) = main.current_monitor() {
+            let scale = monitor.scale_factor();
+            builder = builder.position(monitor.position().x as f64 / scale + 24.0, monitor.position().y as f64 / scale + 96.0);
+        }
+        builder.build().map_err(failed)?;
+    }
+    Ok("shown")
+}
+
 #[tauri::command]
 fn erhu_overlay_action(window: WebviewWindow, action: &str) -> Result<(), String> {
     let result = match action {
         "drag" => window.start_dragging(),
         "close" => window.close(),
+        "expand" | "collapse" if window.label() == METRONOME_OVERLAY => {
+            let height = if action == "expand" { 208.0 } else { 108.0 };
+            window.set_size(tauri::LogicalSize::new(232.0, height))
+        }
         _ => return Err("不支持的悬浮窗操作".into()),
     };
     result.map_err(|_| "无法操作弦法悬浮窗".into())
 }
 
 pub fn run(){
-    let commands: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![credential_list,credential_store,credential_remove,http_request,save_file,copy_text,read_clipboard,print_score,set_theme,set_immersive,open_external,show_erhu_overlay,erhu_overlay_action];
-    tauri::Builder::default().manage(State {credentials:Mutex::new(()),slots:tokio::sync::Semaphore::new(4),client:reqwest::Client::builder().user_agent(concat!("JianpuWorkbench/",env!("CARGO_PKG_VERSION"))).redirect(reqwest::redirect::Policy::none()).timeout(Duration::from_secs(250)).connect_timeout(Duration::from_secs(20)).build().expect("HTTPS client")})
+    let commands: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![credential_list,credential_store,credential_remove,http_request,save_file,copy_text,read_clipboard,print_score,set_theme,set_immersive,open_external,show_erhu_overlay,show_metronome_overlay,erhu_overlay_action,updates::can_install_update,updates::install_update];
+    tauri::Builder::default()
+    .plugin(tauri_plugin_updater::Builder::new().build())
+    .manage(updates::UpdateLock::default())
+    .manage(State {credentials:Mutex::new(()),slots:tokio::sync::Semaphore::new(4),client:reqwest::Client::builder().user_agent(concat!("JianpuWorkbench/",env!("CARGO_PKG_VERSION"))).redirect(reqwest::redirect::Policy::none()).timeout(Duration::from_secs(250)).connect_timeout(Duration::from_secs(20)).build().expect("HTTPS client")})
     .setup(|app|{tauri::WebviewWindowBuilder::new(app,"main",tauri::WebviewUrl::App("index.html".into())).title("笛调之间").inner_size(1280.0,840.0).min_inner_size(760.0,540.0)
         .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
         .on_navigation(|url|url.scheme()=="tauri"||url.host_str()==Some("tauri.localhost")||(cfg!(debug_assertions)&&[Some("localhost"),Some("127.0.0.1")].contains(&url.host_str())&&url.port()==Some(1420)))
         .build()?;Ok(())})
     .on_window_event(|window, event| {
         if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
-            if let Some(overlay) = window.app_handle().get_webview_window(ERHU_OVERLAY) {
-                let _ = overlay.close();
+            for label in [ERHU_OVERLAY, METRONOME_OVERLAY] {
+                if let Some(overlay) = window.app_handle().get_webview_window(label) {
+                    let _ = overlay.close();
+                }
             }
         }
     })
@@ -208,6 +260,7 @@ pub fn run(){
         match invoke.message.webview_ref().label() {
             "main" if !overlay_action => commands(invoke),
             ERHU_OVERLAY if overlay_action && cfg!(target_os = "macos") => commands(invoke),
+            METRONOME_OVERLAY if overlay_action => commands(invoke),
             _ => false,
         }
     })

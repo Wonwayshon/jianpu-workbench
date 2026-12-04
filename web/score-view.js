@@ -45,7 +45,7 @@ function applyVisibleParts(ids){
  if(!selectedParts.length)return false;
  partSel=selectedParts.length===parts.length?'all':selectedParts.length===1?selectedParts[0]:'__custom';
  try{localStorage.setItem('flute.partSel',partSel);localStorage.setItem('flute.visibleParts',JSON.stringify(selectedParts))}catch{}
- if(ScorePlayer.isPlaying())ScorePlayer.stop();renderMain();if(viewerOpen)rebuild(0);return true;
+ idleSeek=null;if(ScorePlayer.isPlaying())ScorePlayer.stop();renderMain();if(viewerOpen)rebuild(0);return true;
 }
 function chooseParts(){
  const box=$('partDisplayChoices'),visible=new Set(visiblePartIds());box.replaceChildren();$('partDisplayError').hidden=true;
@@ -69,7 +69,8 @@ $('applyDisplayParts').onclick=()=>{
 const KEY_NAMES=['C','D♭','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
 for(let i=0;i<12;i++)$('transKey').add(new Option(`1 = ${KEY_NAMES[i]}`,i));
 try{$('transKey').value=localStorage.getItem('flute.transKey')||'7';$('transMode').value=localStorage.getItem('flute.transMode')||'keep'}catch{}
-let transLines=null,transAllLines=null;
+let transLines=null,transAllLines=null,transSource=null,transChoice='',transNotation='jianpu';
+try{if(localStorage.getItem('flute.transShow')==='staff')transNotation='staff'}catch{}
 // keep: same pitches written in 1=X (middle 1 = X4). move: same digits, every pitch shifted to key X.
 function buildTransposed(){
  const X=Number($('transKey').value),mode=$('transMode').value,flat=[1,3,5,8,10].includes(X);
@@ -85,7 +86,7 @@ function buildTransposed(){
   };
   return {kind:'music',part:line.part,tokens:line.tokens.map(t=>{
    if(t.t==='chord'){const c={...t,notes:t.notes.map(mapNote)};for(const n of c.notes)n.chord=c;return c}
-   if(t.t!=='note')return t.t==='percussion'?{...t}:t;
+   if(t.t!=='note')return ['percussion','rest'].includes(t.t)?{...t}:t;
    if(mode==='move'){const src=t.src||t;return {...t,label:undefined,degree:src.degree,acc:src.acc,natural:src.natural,octave:src.octave,midi:t.midi+shift}}
    const sp=spellIn(t,X,curKey,digits);return {...t,...sp,degree:Number(sp.label.slice(-1))||t.degree,natural:false};
   })};
@@ -103,22 +104,39 @@ function spellIn(t,X,fromKey,digits){
  const rel=t.midi-(60+X);return {label:digits[((rel%12)+12)%12],octave:Math.floor(rel/12)};
 }
 function refreshTransLines(){
- if(!(lastConverted?.notes.length||lastConverted?.percussionCount)){$('transOutput').replaceChildren();transLines=transAllLines=null;return}
- transAllLines=buildTransposed();transLines=F(transAllLines);
- if(!transLines.some(l=>l.kind==='meta'&&l.name==='note'))transLines.unshift({kind:'meta',name:'note',value:`原谱 1=${lastConverted.keyLabel} → 1=${KEY_NAMES[Number($('transKey').value)]}${$('transMode').value==='move'?'（整曲移调）':''}`});
+ if(!lastConverted?.hasMusic){$('transOutput').replaceChildren();$('transStaff').replaceChildren();transSource=null;transLines=transAllLines=null;return}
+ const key=$('transKey').value,mode=$('transMode').value,choice=key+'|'+mode;
+ if(transSource!==lastConverted||transChoice!==choice){
+  transSource=lastConverted;transChoice=choice;transAllLines=buildTransposed();
+  if(!transAllLines.some(l=>l.kind==='meta'&&l.name==='note'))transAllLines.unshift({kind:'meta',name:'note',value:`原谱 1=${lastConverted.keyLabel} → 1=${KEY_NAMES[Number(key)]}${mode==='move'?'（整曲移调）':''}`});
+ }
+ transLines=F(transAllLines);
 }
-function renderTrans(){
+async function renderTrans(){
  refreshTransLines();if(!transLines)return;
  $('transOutput').hidden=transStaff();$('transStaff').hidden=!transStaff();
- if(transStaff())Staff.render($('transStaff'),transLines,{keyLabel:staffKey('trans'),partNames:scoreParts(),...scoreDisplayOptions(transLines,'trans')}).catch(e=>{$('transStaff').textContent='五线谱无法显示：'+e.message});
- else Jianpu.render($('transOutput'),transLines,erhuOpts(transLines,'trans'));
+ if(transStaff()){
+  try{await Staff.render($('transStaff'),transLines,{keyLabel:staffKey('trans'),partNames:scoreParts(),...scoreDisplayOptions(transLines,'trans')})}
+  catch(e){$('transStaff').textContent='五线谱无法显示：'+e.message}
+ }else Jianpu.render($('transOutput'),transLines,erhuOpts(transLines,'trans'));
+ if(!viewerOpen&&view==='trans')ScorePlayer.refreshCursor();
 }
-$('transKey').onchange=$('transMode').onchange=$('transShow').onchange=()=>{fillTunings();syncErhuBar();try{localStorage.setItem('flute.transKey',$('transKey').value);localStorage.setItem('flute.transMode',$('transMode').value);localStorage.setItem('flute.transShow',$('transShow').value)}catch{}if(ScorePlayer.isPlaying())ScorePlayer.stop();renderTrans()};
-// The transposition tab can be drawn as staff notation too.
-const transStaff=()=>$('transShow').value==='staff';
+$('transKey').onchange=$('transMode').onchange=()=>{
+ syncErhuBar();
+ try{localStorage.setItem('flute.transKey',$('transKey').value);localStorage.setItem('flute.transMode',$('transMode').value)}catch{}
+ if(ScorePlayer.isPlaying()&&(viewerOpen?vView:view)==='trans')ScorePlayer.stop();
+ idleSeek=null;
+ renderTrans();
+};
+const transStaff=()=>transNotation==='staff';
+window.scoreTransNotation=staff=>{
+ if(staff===undefined)return transStaff();
+ transNotation=staff?'staff':'jianpu';
+ try{localStorage.setItem('flute.transShow',transNotation)}catch{}
+ syncErhuBar();renderTrans();
+};
 const isStaff=v=>v==='staff'||(v==='trans'&&transStaff());
 const staffKey=v=>v==='trans'?KEY_NAMES[Number($('transKey').value)]:lastConverted.keyLabel;
-try{$('transShow').value=localStorage.getItem('flute.transShow')||'jianpu'}catch{}
 // Lines that playback and export use for a tab: the transposition tab has its own pitches.
 const linesFor=v=>v==='trans'?transLines:v==='source'?lastConverted.source.lines:lastConverted.lines;
 
@@ -191,7 +209,7 @@ function labelKeys(){
  for(const id of ['songKey','transKey'])for(const o of $(id).options){o.dataset.base??=o.text;const pc=Number(o.value);
   o.text=on&&Number.isFinite(pc)?`${o.dataset.base}（${ErhuFingering.stringsName(ErhuFingering.autoTuning(pc),pc)}）`:o.dataset.base}
 }
-function syncErhuBar(){fillErhuParts();$('transControls').hidden=view!=='trans';$('fluteBar').hidden=!(view==='flute'||view==='staff');$('erhuBar').hidden=!(view==='source'||(view==='trans'&&!transStaff()));$('erhuTuning').hidden=!$('erhuFinger').checked;fillTunings()}
+function syncErhuBar(){fillErhuParts();$('fluteBar').hidden=!(view==='flute'||view==='staff');$('erhuBar').hidden=!(view==='source'||(view==='trans'&&!transStaff()));$('erhuTuning').hidden=!$('erhuFinger').checked;fillTunings()}
 $('erhuFinger').onchange=$('erhuTuning').onchange=()=>{try{localStorage.setItem('flute.erhuFinger',$('erhuFinger').checked?'1':'0');localStorage.setItem('flute.erhuTuning',$('erhuTuning').value)}catch{}syncErhuBar();renderMain();if($('erhuFinger').checked&&scoreParts().length>1&&!erhuPartIds().length)chooseErhuParts()};
 
 // ---------- rendering ----------
@@ -200,7 +218,7 @@ async function renderStaff(host,lines){
 }
 function renderMain(){
  if(!lastConverted&&$('scoreOutput').closest('.output-card')?.classList.contains('stale'))return; // keep the last good score visible while the text has a parse error
- if(!lastConverted||!(lastConverted.notes.length||lastConverted.percussionCount)){$('scoreOutput').replaceChildren('输入音符后在这里显示');$('scorePreview').replaceChildren();$('staffOutput').replaceChildren();return}
+ if(!lastConverted?.hasMusic){$('scoreOutput').replaceChildren('输入音符后在这里显示');$('scorePreview').replaceChildren();$('staffOutput').replaceChildren();return}
  syncPartBar();fillErhuParts();
  // The editor is the visible score. Defer the three background card engravings until it closes.
  if(viewerOpen&&vEdit){staffDirty=true;return}
@@ -208,35 +226,67 @@ function renderMain(){
  const summary=(view==='trans'?erhuFor(transLines,'trans'):so.summary);$('erhuSummary').textContent=summary?`推算：换把 ${summary.shifts} 次${summary.unplayable?`，${summary.unplayable} 个音无法推算（音域或颤音手型，标 ?）`:''}；仅供参考`:'';
  staffDirty=true;if(view==='staff')showStaff();
 }
-function showStaff(){if(!staffDirty||!lastConverted)return;staffDirty=false;renderStaff($('staffOutput'),F(lastConverted.lines))}
-function syncTimingWarning(lines){
- const timing=ScorePlayer.timingWarnings?.(lines||[])||[],tempo=Jianpu.tempoWarnings(lines||[]).map(w=>w.message),warnings=[...timing,...tempo],text=warnings.slice(0,3).join(' ')+(warnings.length>3?` 另有 ${warnings.length-3} 处。`:'');
- $('playbackWarning').textContent=text;$('playbackWarning').hidden=!text;
- $('viewerPlaybackWarning').hidden=!text;$('viewerPlaybackWarning').textContent=text?[timing.length?'声部时值不齐':'',tempo.length?'速度需手动设置':''].filter(Boolean).join(' · '):' ';$('viewerPlaybackWarning').title=text;
+function showStaff(){
+ if(!staffDirty||!lastConverted)return Promise.resolve();
+ staffDirty=false;return renderStaff($('staffOutput'),F(lastConverted.lines));
 }
-$('playbackWarning').onclick=()=>{
- const warning=$('playbackWarning'),collapse=warning.getAttribute('aria-expanded')==='true';
- warning.setAttribute('aria-expanded',String(!collapse));warning.title=collapse?'点击展开提示':'点击折叠提示';
-};
+function syncTimingWarning(lines){
+ const timing=ScorePlayer.timingWarnings?.(lines||[],true)||[];
+ const tempo=lastConverted?.source?.warnings||Jianpu.tempoWarnings(lines||[]);
+ const warnings=[...timing,...tempo],panel=$('playbackWarning'),list=$('playbackWarningList');
+ const fold=$('playbackWarningFold'),viewer=$('viewerPlaybackWarning');
+ const rows=warnings.map(({line,message})=>{
+  const row=document.createElement(line?'button':'span');
+  row.className='playback-warning-row';row.textContent=message;row.title=message;
+  if(line){row.type='button';row.onclick=()=>window.focusScoreLine(line,true)}
+  return row;
+ });
+ list.replaceChildren(...rows);
+ panel.hidden=viewer.hidden=!rows.length;
+ viewer.textContent=timing.length&&tempo.length?'查看播放提示':timing.length?'声部时值不齐':'速度需手动设置';
+ viewer.onclick=()=>{
+  closeViewer();
+  if(warnings.length===1&&warnings[0].line){window.focusScoreLine(warnings[0].line,true);return}
+  panel.scrollIntoView({block:'center'});
+  list.querySelector('button')?.focus({preventScroll:true});
+ };
+ const paint=()=>{
+  const collapsed=rows.length>1&&fold.getAttribute('aria-expanded')==='false';
+  for(let i=1;i<rows.length;i++)rows[i].hidden=collapsed;
+  list.classList.toggle('collapsed',collapsed);
+  fold.hidden=rows.length<2;fold.textContent=collapsed?`展开 ${rows.length} 条`:'收起';
+ };
+ fold.onclick=()=>{
+  fold.setAttribute('aria-expanded',String(fold.getAttribute('aria-expanded')==='false'));
+  list.scrollTop=0;paint();
+ };
+ paint();
+}
 window.onScoreConverted=()=>{
+ idleSeek=null;
  if(ScorePlayer.isPlaying())ScorePlayer.stop();
  fillTunings();renderMain();syncTimingWarning(lastConverted?.lines);
  const t=lastConverted?.source.meta.tempo?.value??null;if(t&&t!==tempoFromScore){settings.tempo=t;save()}tempoFromScore=t;syncTempoLabel();
 };
 function setView(v){
- view=v;try{localStorage.setItem('flute.scoreView',v)}catch{}
+ const keyChanged=(v==='trans')!==(view==='trans');
+ view=v;if(keyChanged)idleSeek=null;try{localStorage.setItem('flute.scoreView',v)}catch{}
  for(const [k,id] of Object.entries(VIEWS)){$(id).hidden=k!==v;$(TAB_BUTTONS[k]).setAttribute('aria-pressed',String(k===v))}
- $('viewHint').textContent=HINTS[v];$('printScore').textContent='另存为 PDF';if(ScorePlayer.isPlaying())ScorePlayer.stop();
- if(v==='staff')showStaff();
- syncErhuBar();if(v==='trans'||v==='source')renderMain();
+ $('viewHint').textContent=HINTS[v];$('printScore').textContent='另存为 PDF';if(keyChanged&&ScorePlayer.isPlaying()&&!viewerOpen)ScorePlayer.stop();
+ if(v==='staff')showStaff().then(()=>{if(!viewerOpen&&view===v)ScorePlayer.refreshCursor()});
+ syncErhuBar();
+ if(v==='trans'||v==='source')renderMain();
+ if(!viewerOpen&&v!=='staff'&&v!=='trans')ScorePlayer.refreshCursor();
 }
 $('viewTrans').onclick=()=>setView('trans');$('viewFlute').onclick=()=>setView('flute');$('viewSource').onclick=()=>setView('source');$('viewStaff').onclick=()=>setView('staff');
 
 // ---------- playback ----------
 function syncTempoLabel(){const t=ScorePlayer.TIMBRE_LIST.find(x=>x[0]===settings.timbre);$('playTempoLabel').textContent=`♩=${settings.tempo}${settings.muteMelody?' · 无旋律':t?' · '+t[1]:''}${settings.metronome?' · 节拍器':''}`}
 function showBeat(index,count,signature){
- for(const id of ['beatDots','floatBeats']){const box=$(id);if(signature)box.title=`节拍器 ${signature}${settings.time==='auto'?' · 跟随谱面':' · 手动拍号'}`;if(box.childElementCount!==count){box.replaceChildren(...Array.from({length:count},()=>document.createElement('i')))}
-  [...box.children].forEach((d,i)=>{d.classList.toggle('on',i===index);d.classList.toggle('first',i===0)})}
+ for(const id of ['beatDots','floatBeats']){
+  const box=$(id);if(signature)box.title=`节拍器 ${signature}${settings.time==='auto'?' · 跟随谱面':' · 手动拍号'}`;
+  ScorePlayer.paintBeatDots(box,index,count);
+ }
 }
 function setPlaying(on){
  $('playScore').textContent=on?'■ 停止':'▶ 试听';$('playScore').classList.toggle('playing',on);
@@ -245,32 +295,57 @@ function setPlaying(on){
  $('floatInfo').innerHTML=`<b>♩=${settings.tempo}</b> <small>${ScorePlayer.tempoName(settings.tempo)}</small>`;
  if(!on){for(const id of ['beatDots','floatBeats'])$(id).replaceChildren();clearStaffCursor()}
 }
-async function startPlayback(startToken){
- if(!(lastConverted?.notes.length||lastConverted?.percussionCount))return;
- const all=(viewerOpen?vView:view)==='trans'?transAllLines:lastConverted.lines;
- const src=settings.partScope==='visible'?F(all):all;
+function playbackLines(){
+ const all=(viewerOpen?vView:view)==='trans'&&transAllLines?transAllLines:lastConverted?.lines;
+ return {all,visible:settings.partScope==='visible'};
+}
+async function startPlayback(startToken,startSeconds,resume=false){
+ if(!lastConverted?.hasMusic)return;
+ const {all,visible}=playbackLines(),src=visible?F(all):all;
+ const saved=idleSeek;idleSeek=null;pendingSeek=startSeconds??(!startToken&&saved!=null&&saved<pieceLength()?saved:undefined);
  syncTimingWarning(src);
  followHold=false;
- try{const ok=await ScorePlayer.playReady(src,{...settings,startToken,followPart:partSel==='all'?undefined:visiblePartIds()[0],onBeat:showBeat,onPreparing:()=>{setPlaying(true);$('playScore').textContent='正在准备音色…'}},()=>{setPlaying(false);clearViewerHighlight()});
+ const attempt=++playAttempt;
+ try{const ok=await ScorePlayer.playReady(src,{...settings,startToken,startSeconds:pendingSeek,countIn:!resume&&settings.countIn,followPart:partSel==='all'?undefined:visiblePartIds()[0],onBeat:showBeat,onPreparing:()=>{setPlaying(true);$('playScore').textContent='正在准备音色…'}},()=>{setPlaying(false);clearViewerHighlight()});
+ if(attempt!==playAttempt)return;
  if(ok)setPlaying(true);else if(!ScorePlayer.isPlaying())setPlaying(false);
- }catch{setPlaying(false);$('viewHint').textContent='音色准备失败，请切换到现有音色后重试。'}
+ }catch{if(attempt===playAttempt){setPlaying(false);$('viewHint').textContent='音色准备失败，请切换到现有音色后重试。'}}
+ finally{if(attempt===playAttempt)pendingSeek=undefined}
 }
 const toggle=()=>ScorePlayer.isPlaying()?ScorePlayer.stop():startPlayback();
 $('playScore').onclick=()=>{floatDismissed=false;toggle()};$('floatStop').onclick=toggle;$('viewerPlay').onclick=toggle;
-// Play bar clock: elapsed / total while playing; 0:00 / total (whole piece at the current tempo) when idle.
+// The slider and the audio engine use the same seconds after repeats and fermata holds.
 const mmss=t=>{t=Math.max(0,Math.round(t||0));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
-let idleTotal={key:null,value:0};
+let idleTotal={},idleSeek=null,seekDraft=null,pendingSeek,playAttempt=0;
+const seekControl=$('playSeek');
 function pieceLength(){
- if(!lastConverted)return 0;const all=view==='trans'&&transAllLines?transAllLines:lastConverted.lines;
- if(idleTotal.key!==all||idleTotal.tempo!==settings.tempo){let v=0;try{v=ScorePlayer.duration?ScorePlayer.duration(all,settings):0}catch{}idleTotal={key:all,tempo:settings.tempo,value:v}}
+ if(!lastConverted?.hasMusic)return 0;
+ const {all,visible}=playbackLines(),parts=visible?visiblePartIds().join('\u0000'):'';
+ if(idleTotal.all!==all||idleTotal.parts!==parts||idleTotal.tempo!==settings.tempo){
+  idleTotal={all,parts,tempo:settings.tempo,value:ScorePlayer.duration(visible?F(all):all,settings)};
+ }
  return idleTotal.value;
 }
 function showClock(){
- const pos=ScorePlayer.position?.(),total=pos?pos.total:pieceLength(),now=pos?pos.elapsed:0,text=mmss(now)+' / '+mmss(total);
- if($('playTime')&&$('playTime').textContent!==text)$('playTime').textContent=text;
- if($('playProg'))$('playProg').style.width=(total?Math.min(100,now/total*100):0)+'%';
- if(pos&&$('floatInfo'))$('floatInfo').innerHTML=`<b>${mmss(now)} / ${mmss(total)}</b> <small>♩=${settings.tempo}</small>`;
+ const pos=ScorePlayer.position(),total=pos?.total??pieceLength(),now=Math.min(total,seekDraft??pos?.elapsed??pendingSeek??idleSeek??0);
+ const text=mmss(now)+' / '+mmss(total);
+ if($('playTime').textContent!==text)$('playTime').textContent=text;
+ seekControl.disabled=total<=0;
+ if(seekDraft===null){seekControl.max=String(total);seekControl.value=String(now)}
+ seekControl.setAttribute('aria-valuetext',`${mmss(now)}，总长 ${mmss(total)}`);
+ seekControl.style.setProperty('--seek-value',(total?now/total*100:0)+'%');
+ if(pos)$('floatInfo').innerHTML=`<b>${text}</b> <small>♩=${settings.tempo}</small>`;
 }
+seekControl.oninput=()=>{seekDraft=Number(seekControl.value);showClock()};
+seekControl.onchange=()=>{
+ const time=Number(seekControl.value),total=ScorePlayer.position()?.total??pieceLength();
+ seekDraft=null;
+ if(!ScorePlayer.isPlaying())idleSeek=time;
+ else if(time>=total){ScorePlayer.stop();idleSeek=total}
+ else startPlayback(undefined,time,true);
+ showClock();
+};
+seekControl.onpointercancel=()=>{seekDraft=null;showClock()};
 setInterval(()=>{if(!document.hidden)showClock();syncMediaSession()},300);
 // System media controls where the platform exposes them (desktop browsers; WebViews mostly ignore Web Audio).
 const media='mediaSession' in navigator?navigator.mediaSession:null;let mediaOn=null;
@@ -324,9 +399,9 @@ function restartIfPlaying(){if(ScorePlayer.isPlaying()){ScorePlayer.stop();start
 // Staff cursor: a translucent rounded block behind the playing note (drawn in the note's own SVG coordinates).
 const SVGNS='http://www.w3.org/2000/svg';
 function clearStaffCursor(){for(const r of document.querySelectorAll('.staff-cursor'))r.remove()}
-function staffCursor(token){
+function staffCursor(token,host=$('viewerBody')){
  clearStaffCursor();
- const els=(token?._staffEls||[]).filter(e=>e.isConnected&&e.getClientRects().length);if(!els.length)return;
+ const els=(token?._staffEls||[]).filter(e=>host.contains(e)&&e.isConnected&&e.getClientRects().length);if(!els.length)return;
  const parent=els[0].parentNode;let x1=Infinity,y1=Infinity,x2=-Infinity,y2=-Infinity;
  for(const e of els){if(e.parentNode!==parent||!e.getBBox)continue;const b=e.getBBox();x1=Math.min(x1,b.x);y1=Math.min(y1,b.y);x2=Math.max(x2,b.x+b.width);y2=Math.max(y2,b.y+b.height)}
  if(!Number.isFinite(x1))return;
@@ -339,8 +414,12 @@ function staffCursor(token){
 let lastScroll=0;
 document.addEventListener('scoreplay',e=>{
  if(viewerOpen){followInViewer(e.detail.token).then(()=>{if(isStaff(vView))staffCursor(e.detail.token)});return}
- if(isStaff(view))staffCursor(e.detail.token);
- const el=e.detail.el;if(!el)return;const r=el.getBoundingClientRect(),now=performance.now();
+ const staff=isStaff(view),host=$(view==='trans'&&staff?'transStaff':VIEWS[view]==='transBox'?'transOutput':VIEWS[view]);
+ if(staff)staffCursor(e.detail.token,host);
+ const el=staff?e.detail.token._staffEls?.find(node=>host.contains(node)):e.detail.el;
+ if(!el||!host.contains(el))return;
+ if(e.detail.refresh){el.scrollIntoView({block:'nearest'});return}
+ const r=el.getBoundingClientRect(),now=performance.now();
  if((r.top<70||r.bottom>innerHeight-110)&&now-lastScroll>400){lastScroll=now;el.scrollIntoView({block:'center',behavior:'smooth'})}
 });
 
@@ -814,15 +893,28 @@ async function showPage(i){
  const last=Math.min(vPages.length,vIndex+step);$('viewerPage').textContent=`${vIndex+1}${last>vIndex+1?'–'+last:''} / ${vPages.length}`;$('performPage').textContent=$('viewerPage').textContent;
  $('viewerPrev').disabled=vIndex===0;$('viewerNext').disabled=last>=vPages.length;
 }
-async function rebuild(keep=0){if(!viewerOpen)return;if(vEdit){buildEditor();return}vPages=paginate();computeFont();await showPage(keep)}
+async function rebuild(keep=0,follow=false){
+ if(!viewerOpen)return;
+ if(vEdit){buildEditor();if(follow)ScorePlayer.refreshCursor();return}
+ vPages=paginate();computeFont();
+ const token=follow&&ScorePlayer.currentToken(),page=token?pageOf(token):-1;
+ await showPage(page>=0?page:keep);
+ if(follow)ScorePlayer.refreshCursor();
+}
 // The erhu toggle in the viewer mirrors the card's switch and only shows for the numbered original / transposed views.
 function syncViewerErhu(){fillErhuParts();$('viewerErhuParts').hidden||=!(vView==='source'||vView==='trans');$('viewerErhuWrap').hidden=!(vView==='source'||vView==='trans');$('viewerErhu').checked=$('erhuFinger').checked}
 $('viewerErhu').onchange=()=>{$('erhuFinger').checked=$('viewerErhu').checked;$('erhuFinger').onchange();rebuild(vIndex)};
-function setViewerView(v){if(ScorePlayer.isPlaying())ScorePlayer.stop();vView=v;for(const [k,id] of Object.entries(VIEWER_BUTTONS))$(id).setAttribute('aria-pressed',String(k===v));syncViewerErhu();rebuild(0)}
+function setViewerView(v){
+ const keyChanged=(v==='trans')!==(vView==='trans');
+ if(keyChanged){idleSeek=null;if(ScorePlayer.isPlaying())ScorePlayer.stop()}
+ vView=v;
+ for(const [k,id] of Object.entries(VIEWER_BUTTONS))$(id).setAttribute('aria-pressed',String(k===v));
+ syncViewerErhu();rebuild(keyChanged?0:vIndex,true);
+}
 async function openViewer(){
- if(!(lastConverted?.notes.length||lastConverted?.percussionCount))return;savedScroll=scrollY;viewerOpen=true;$('scoreViewer').hidden=false;document.body.classList.add('viewer-open');
+ if(!lastConverted?.hasMusic)return;savedScroll=scrollY;viewerOpen=true;$('scoreViewer').hidden=false;document.body.classList.add('viewer-open');
  $('viewerLayout').value=vLayoutPref;applyLayout();vView=view;syncViewerErhu();for(const [k,id] of Object.entries(VIEWER_BUTTONS))$(id).setAttribute('aria-pressed',String(k===vView));
- await new Promise(r=>requestAnimationFrame(r));await rebuild(0);
+ await new Promise(r=>requestAnimationFrame(r));await rebuild(0,true);
 }
 function closeViewer(){
  viewerRenderId++;
@@ -831,7 +923,7 @@ function closeViewer(){
  window.ErhuDeveloper?.endReview();viewerOpen=false;$('scoreViewer').hidden=true;document.body.classList.remove('viewer-open');$('viewerBody').replaceChildren();clearViewerHighlight();
  syncFloatPlayer();
  // The viewer re-rendered tokens into its own cells; draw the card again so highlights land there.
- renderMain();scrollTo(0,savedScroll);
+ renderMain();scrollTo(0,savedScroll);ScorePlayer.refreshCursor();
 }
 function clearViewerHighlight(){for(const el of vHighlight)el.classList.remove('jp-playing');vHighlight=[]}
 function pageOf(token){
@@ -905,4 +997,4 @@ window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open
 
 setView(view);syncTempoLabel();if(lastConverted)window.onScoreConverted();
 })();
-// Modified by AI on 2026-12-01 21:26:45
+// Modified by AI on 2026-12-04 11:25:34

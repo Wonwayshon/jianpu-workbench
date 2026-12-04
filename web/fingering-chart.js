@@ -19,7 +19,18 @@ const tabs=document.createElement('div');tabs.className='app-segments finger-reg
 const detail=document.createElement('aside');detail.className='finger-detail';detail.id='fingerDetail';detail.setAttribute('aria-live','polite');
 const split=document.createElement('div');split.className='finger-split';host.before(split);split.append(host,detail);
 // One table card (design): register tabs and the legend on top, then a header row and compact rows.
-const bar=document.createElement('div');bar.className='finger-bar';bar.append(tabs);const legend=document.querySelector('#shinoChartView .chart-legend');if(legend)bar.append(legend);host.append(bar);
+const bar=document.createElement('div');bar.className='finger-bar';bar.append(tabs);
+const listenHon=document.createElement('select');listenHon.id='shinoAuditionHon';listenHon.setAttribute('aria-label','试听用篠笛本数');
+for(let n=1;n<=12;n++)listenHon.add(new Option(n+' 本',n));
+listenHon.value=document.getElementById('existingHon').value||'8';
+const listen=document.createElement('label');listen.className='chart-audition-hon';
+listen.append(document.createTextNode('试听本数'),listenHon);
+listen.title='八本「一」按 C5，筒音按低小三度估算。';bar.append(listen);
+const tuningRows=[];
+listenHon.onchange=()=>{
+ for(const [row,offset] of tuningRows)row.dataset.auditionMidi=String(64+Number(listenHon.value)+offset);
+};
+const legend=document.querySelector('#shinoChartView .chart-legend');if(legend)bar.append(legend);host.append(bar);
 const guide=document.querySelector('#shinoChartView .chart-guide');if(guide){const h=guide.querySelector('h2');if(h)h.textContent='关于这张表';split.after(guide)}
 const sections=[];let current=null;
 function select(button,info){
@@ -41,6 +52,8 @@ groups.forEach(([heading,japanese,rows],gi)=>{
  for(const [label,pitch,variants] of rows){
  const row=document.createElement('div');row.className='chart-row';
  const name=document.createElement('strong');name.className='chart-note';name.textContent=label;row.append(name);
+ const offset=pitch===null?(gi===2?24+({'8':0,'2̇':2,'3̇':4,'4̇':5,'5̇':7}[label]??0):-3):pitch+gi*12;
+ tuningRows.push([row,offset]);FingeringAudio.label(row,64+Number(listenHon.value)+offset,name);
  const list=document.createElement('div');list.className='chart-variants';
  variants.forEach(([pattern,technique],index)=>{
  const button=document.createElement('button');button.className='chart-fingering';button.type='button';
@@ -48,7 +61,7 @@ groups.forEach(([heading,japanese,rows],gi)=>{
  button.setAttribute('aria-label',`${heading} ${label}，第 ${index+1} 种指法，${description}${technique?'，'+technique:''}。查看详情`);
  button.append(diagram(pattern,true));const text=document.createElement('span');text.className='chart-technique';text.textContent=(technique||'基本指法')+' · '+(pitch===null?'带入校准':'作 1');button.append(text);
  const info={pattern,pitch,heading,label,technique};
- button.onclick=()=>select(button,info);list.append(button);
+ button.onclick=event=>FingeringAudio.detail(event,()=>select(button,info));list.append(button);
  if(gi===0&&!current)queueMicrotask(()=>{if(!current){select(button,info);detail.classList.remove('open')}});
  });row.append(list);section.append(row);
  }
@@ -57,4 +70,4 @@ groups.forEach(([heading,japanese,rows],gi)=>{
  t.onclick=()=>{sections.forEach((s,i)=>s.hidden=i!==gi);for(const b of tabs.children)b.setAttribute('aria-pressed',String(b===t))};tabs.append(t);
 });
 })();
-// Modified by AI on 2026-10-11 06:25:46
+// Modified by AI on 2026-12-04 11:25:34

@@ -72,9 +72,10 @@ for (const [title, range, start, end] of [['低音区','A4–B4',69,71],['中音
   const label = node('div','flute-note');
   label.append(scoreLabel(midi),node('small',null,names[midi%12]+(Math.floor(midi/12)-1)));
   row.append(label,picture(patterns[midi-69]));
+  FingeringAudio.label(row,midi,label);
   rows.append(row);
  }
  host.append(card);
 }
 })();
-// Modified by AI on 2026-12-01 17:42:52
+// Modified by AI on 2026-12-04 11:25:34

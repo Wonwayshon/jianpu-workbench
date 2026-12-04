@@ -1,9 +1,18 @@
 const assert=require('node:assert/strict');
 (async()=>{
- const {expectedFiles,verifyTag,verifyAssets,obsoleteReleases,compareVersions,project}=await import('../../scripts/ci-release.mjs');
+ const {expectedFiles,updaterManifest,verifyTag,verifyAssets,obsoleteReleases,compareVersions,project}=await import('../../scripts/ci-release.mjs');
  assert.equal(compareVersions('v1.21.4','v1.21.3'),1);assert.equal(compareVersions('v1.21.4','v1.22.0'),-1);assert.equal(compareVersions('v1.21.4','v1.21.4'),0);assert.throws(()=>compareVersions('nightly','v1.0.0'));
  assert.equal(expectedFiles().length,7);assert.equal(new Set(expectedFiles()).size,7);
  assert.ok(!expectedFiles().includes('instrument-audition.html'));
+ const signed=expectedFiles(project.version,true),repo='Wonwayshon/jianpu-workbench',signature='A'.repeat(160);
+ assert.equal(signed.length,11);assert.ok(signed.includes('latest.json'));
+ const manifest=updaterManifest(repo,project.version,'notes',()=>signature);
+ assert.equal(manifest.version,project.version);
+ for(const target of ['darwin-aarch64','windows-x86_64']){
+  const data=manifest.platforms[target],file=new URL(data.url).pathname.split('/').at(-1);
+  assert.equal(data.signature,signature);assert.ok(signed.includes(file)&&signed.includes(file+'.sig'));
+ }
+ assert.throws(()=>updaterManifest(repo,project.version,'',()=>''),/signature/);
  const workflow=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../.github/workflows/release.yml'),'utf8');
  assert.match(workflow,/node scripts\/ci-release.mjs published/);assert.equal((workflow.match(/if: needs\.verify\.outputs\.published != 'true'/g)||[]).length,3);
  assert.ok(!workflow.includes('build:audition'));assert.ok(!workflow.includes('instrument-audition.html'));
@@ -14,4 +23,4 @@ const assert=require('node:assert/strict');
  assert.deepEqual(obsoleteReleases(releases,'v1.21.4').map(x=>x.tag_name),['v1.21.3']);
  console.log('PASS: tag/version mismatch fails; all asset counts/sizes/digests required; only strictly older stable releases removed');
 })().catch(e=>{console.error(e);process.exitCode=1});
-// Modified by AI on 2026-10-21 13:51:18
+// Modified by AI on 2026-12-04 11:25:34

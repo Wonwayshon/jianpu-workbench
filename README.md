@@ -11,6 +11,7 @@
 - **Android**：Android 8.0 及以上，下载安装 APK。
 - **macOS**：macOS 13 及以上，Apple Silicon 设备使用 arm64 DMG。打开后把 App 拖到“应用程序”。当前包尚未经过 Apple Developer ID 签名和公证，首次打开可能需要在系统“隐私与安全性”中确认来源。
 - **Windows**：使用 Release 提供的 Windows 安装程序；需要系统 WebView2 运行时。
+- **应用内更新**：在「设置 → 检查更新」下载新版。Android 下载后打开系统安装界面，首次会请你授权安装未知应用。支持签名更新的 macOS 和 Windows 版本可以在应用内下载、安装并重启。
 - **浏览器、iPhone 和 iPad**：[打开网页版](https://wonwayshon.github.io/jianpu-workbench/)。iPhone / iPad 可在 Safari 的分享菜单中选「添加到主屏幕」。
 
 在“设置 → 应用更新”检查新版，也可直接打开发布页下载安装。覆盖更新前，建议在谱库导出备份。
@@ -94,6 +95,10 @@ npm run build:checker       # 供 AI 自检的简谱检查器
 | `scripts/`、`tests/` | 构建与回归测试 |
 
 版本统一在 `project.json` 管理。发布时更新版本及 Android versionCode，添加 `docs/releases/v版本号.md`，提交后推送对应 `v版本号` 标签。GitHub Actions 自动测试、构建三平台安装包、校验并发布 Release；发布失败时保留上一版。也可在 Actions 的 Release 工作流选择版本标签重新运行。
+
+### 桌面更新签名
+
+在发布环境用 `npx tauri signer generate -w <本机私钥文件>` 生成并保管一对更新密钥。将公钥设为仓库的 Actions 变量 `JIANPU_UPDATER_PUBLIC_KEY`，私钥和口令分别放入 Actions Secrets `TAURI_SIGNING_PRIVATE_KEY` 和 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`。已安装的版本会固定使用构建时的公钥，后续发布应使用同一对密钥。配置后的 Release 会自动生成签名更新包和 `latest.json`。用户先覆盖安装一次带公钥的版本，后续即可从设置内更新。
 
 上游仓库的 Android 签名由 Actions Secrets 保存：`ANDROID_KEYSTORE_BASE64`（PKCS12 的 Base64）、`ANDROID_STORE_PASSWORD`、`ANDROID_CERT_SHA256`（原发布证书指纹）。Fork 使用自己的签名，不能覆盖原发布版。签名私钥不写入仓库或源码包。
 

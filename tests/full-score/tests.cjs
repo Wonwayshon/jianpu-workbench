@@ -80,7 +80,7 @@ console.log('PASS: 3/4 → 4/4 changes audible grid and light counts; no duplica
 // Execute the actual UI functions and handlers with simple controls; no browser layout claims.
 class El{
  constructor(){this.children=[];this.hidden=false;this.value='';this.attrs={};this.classList={toggle(){},remove(){},add(){}}}
- append(...x){this.children.push(...x)} replaceChildren(...x){this.children=x} add(x){this.append(x)} setAttribute(k,v){this.attrs[k]=v}
+ append(...x){this.children.push(...x)} replaceChildren(...x){this.children=x} add(x){this.append(x)} setAttribute(k,v){this.attrs[k]=v} getAttribute(k){return this.attrs[k]}
  focus(){focused=this}
 }
 const elements=new Map(),$=id=>{if(!elements.has(id))elements.set(id,new El());return elements.get(id)};
@@ -101,7 +101,7 @@ u.setPlaying(true);assert.equal($('floatPlayer').hidden,false);u.setPerform(true
 u.setPlaying(true);assert.equal($('floatPlayer').hidden,true);u.setPlaying(false);assert.equal($('floatPlayer').hidden,true);
 u.setPerform(false);assert.equal($('floatPlayer').hidden,false);assert.equal(focused,$('viewerPerform'));u.floatDismissed=true;u.setPerform(true);u.setPerform(false);assert.equal($('floatPlayer').hidden,true);
 $('scoreViewer').classList.contains=x=>x==='editing';u.floatDismissed=false;u.setPlaying(true);assert.equal($('floatPlayer').hidden,true,'editor toolbar replaces floating controls');$('scoreViewer').classList.contains=()=>false;u.setPlaying(true);assert.equal($('floatPlayer').hidden,false);
-const all=[{part:'笛'},{part:'琴'}];u.lastConverted={notes:[60],lines:all};u.transAllLines=[{part:'笛',trans:true},{part:'琴',trans:true}];u.viewerOpen=false;u.view='source';u.F=lines=>lines.filter(l=>l.part==='笛');
+const all=[{part:'笛'},{part:'琴'}];u.lastConverted={hasMusic:true,notes:[60],lines:all};u.idleSeek=null;u.playAttempt=0;u.transAllLines=[{part:'笛',trans:true},{part:'琴',trans:true}];u.viewerOpen=false;u.view='source';u.F=lines=>lines.filter(l=>l.part==='笛');
 vm.runInContext(view.slice(view.indexOf('async function startPlayback('),view.indexOf('const toggle=')),u);
 u.startPlayback();assert.equal(played,all);u.settings.partScope='visible';u.startPlayback();assert.equal(played.length,1);
 u.settings.partScope='all';u.viewerOpen=true;u.vView='trans';u.startPlayback();assert.equal(played,u.transAllLines);
@@ -113,8 +113,28 @@ hits=[];P.play(fermata.lines,{tempo:60,metronome:true},()=>{});contexts.at(-1).c
 const afterHold=hits.filter(h=>h.node.buffer?.m===62);assert.equal(afterHold.length,2);assert.ok(afterHold.every(h=>Math.abs(h.time-1.72)<1e-8));assert.ok(hits.some(h=>!h.node.buffer?.m&&Math.abs(h.time-1.72)<1e-8));P.stop();
 // Starting after a hold preserves count-in spacing and does not repeat the hold.
 hits=[];P.play(fermata.lines,{tempo:60,metronome:true,countIn:true,startToken:fermata.notes[1]},()=>{});contexts.at(-1).currentTime=3.1;audioPump();raf();const resumed=hits.filter(h=>h.node.buffer?.m===62);assert.ok(resumed.every(h=>Math.abs(h.time-4.12)<1e-8));assert.equal(resumed.length,2);P.stop();
-u.Jianpu=J;vm.runInContext(view.slice(view.indexOf('function syncTimingWarning('),view.indexOf('window.onScoreConverted=')),u);u.ScorePlayer.timingWarnings=()=>['笛一第 52 行 10 拍；笛二第 53 行 14 拍'];u.syncTimingWarning([]);assert.equal($('playbackWarning').hidden,false);assert.match($('playbackWarning').textContent,/14 拍/);assert.equal($('viewerPlaybackWarning').hidden,false);u.ScorePlayer.timingWarnings=()=>[];u.syncTimingWarning([]);assert.equal($('playbackWarning').hidden,true);
-u.syncTimingWarning(J.parse('@tempo 稍快\n1 2 |').lines);assert.equal($('playbackWarning').hidden,false);assert.match($('playbackWarning').textContent,/手动调整速度/);assert.equal($('viewerPlaybackWarning').textContent,'速度需手动设置');u.syncTimingWarning([]);assert.equal($('playbackWarning').hidden,true);
+u.Jianpu=J;
+vm.runInContext(view.slice(view.indexOf('function syncTimingWarning('),view.indexOf('window.onScoreConverted=')),u);
+u.ScorePlayer.timingWarnings=()=>[{message:'笛一第 52 行 10 拍；笛二第 53 行 14 拍',line:52}];
+let jumped;u.window.focusScoreLine=(line,highlight)=>{jumped=[line,highlight]};
+u.syncTimingWarning([]);
+const warningRows=$('playbackWarningList');
+assert.equal($('playbackWarning').hidden,false);
+assert.match(warningRows.children[0].textContent,/14 拍/);
+warningRows.children[0].onclick();assert.deepEqual(jumped,[52,true]);
+assert.equal($('viewerPlaybackWarning').hidden,false);
+u.ScorePlayer.timingWarnings=()=>[];u.syncTimingWarning([]);assert.equal($('playbackWarning').hidden,true);
+const sourceWarnings=J.parse('@octave 4\n@tempo rit.\n1 2 |\n@tempo a tempo\n3 4 |');
+u.lastConverted.source=sourceWarnings;
+u.syncTimingWarning(sourceWarnings.lines.slice(1));
+assert.equal(warningRows.children.length,2);
+assert.match(warningRows.children[0].textContent,/第 2 行.*手动调整速度/);
+warningRows.children[1].onclick();assert.deepEqual(jumped,[4,true]);
+const fold=$('playbackWarningFold');
+fold.onclick();assert.equal(warningRows.children[1].hidden,true);
+fold.onclick();assert.equal(warningRows.children[1].hidden,false);
+assert.equal($('viewerPlaybackWarning').textContent,'速度需手动设置');
+delete u.lastConverted.source;u.syncTimingWarning([]);assert.equal($('playbackWarning').hidden,true);
 console.log('PASS: real scheduling synchronizes post-fermata notes/metronome, count-in from a selected note, and timing-warning UI clear/update.');
 
 // No animation callbacks run while another application covers the WebView. Audio must continue anyway.
@@ -134,4 +154,22 @@ assert.equal(hits.filter(h=>!h.node.buffer?.m).length,1,'no old percussion or cl
 const count=hits.length;raf();raf();assert.equal(hits.length,count,'visual frames never schedule sound');
 P.stop();assert.equal(timerActive,false);audioPump();assert.equal(hits.length,count,'stopped timer callback cannot revive audio');
 console.log('PASS: audio and metronome run with animation suspended; missed notes/clicks are not replayed in a burst; stop releases the audio timer.');
-// Modified by AI on 2026-11-30 15:00:50
+// Seek to a silent span on a second repeat, and into a held note during a shared fermata.
+const silent=J.parse('|: X 0 - - | 0 0 0 0 :|');
+const rest=silent.lines[0].tokens.find(t=>t.t==='rest'),on=new Set();
+rest._cell={isConnected:true,getClientRects:()=>[1],classList:{add:k=>on.add(k),remove:k=>on.delete(k)}};
+hits=[];assert.equal(P.play(silent.lines,{tempo:60,startSeconds:10}),true);
+assert.equal(P.position().total,16);assert.equal(P.position().elapsed,10);
+raf();assert.equal(on.size,0,'seeking does not highlight before audio starts');
+contexts.at(-1).currentTime=.13;raf();assert.ok(on.has('jp-playing'));
+contexts.at(-1).currentTime=1.8;raf();assert.ok(on.has('jp-playing'),'one zero remains active through extension dashes');
+assert.equal(hits.length,0,'no replayed percussion before the sought time');
+contexts.at(-1).currentTime=2.2;raf();assert.equal(on.size,0);P.stop();
+
+hits=[];P.play(fermata.lines,{tempo:60,startSeconds:1.25,metronome:true});
+const continued=hits.filter(h=>h.node.buffer?.m===61||h.node.buffer?.m===65);
+assert.equal(continued.length,2);assert.ok(continued.every(h=>Math.abs(h.time-.12)<1e-8&&Math.abs(h.offset-1.25)<1e-8));
+assert.ok(hits.some(h=>!h.node.buffer?.m&&Math.abs(h.time-.47)<1e-8),'metronome resumes beyond the fermata');
+P.stop();
+console.log('PASS: seek follows the second repeat, sustained rests, audio tails and the shared fermata clock.');
+// Modified by AI on 2026-12-04 11:25:34

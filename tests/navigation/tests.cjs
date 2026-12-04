@@ -5,13 +5,13 @@ function setup(){
  const compact=()=>!media.matches||classes.has('nav-collapsed');
  function button(id,tool){
   const b={id,dataset:tool?{tool}:{},attrs:{},tabIndex:-1,setAttribute(k,v){this.attrs[k]=v},
-   getClientRects(){return (tool?!sub.hidden:id==='navCollapse'?media.matches:id==='toolsTab'?compact():['instrumentTab','fingeringTab','tunerTab','erhuTab','imagePdfTab'].includes(id)?!compact():true)?[{}]:[]},
+   getClientRects(){return (tool?!sub.hidden:id==='navCollapse'?media.matches:id==='toolsTab'?compact():['instrumentTab','fingeringTab','metronomeTab','tunerTab','erhuTab','imagePdfTab'].includes(id)?!compact():true)?[{}]:[]},
    closest(){return this},focus(){if(this.getClientRects().length){document.activeElement=this;listeners.focusin?.({target:this})}},click(){this.onclick?.()}};
   elements[id]=b;return b;
  }
- const main=['score','pdf','practice','tools','instrument','fingering','tuner','erhu','imagePdf','settings'].map(n=>button(n+'Tab'));
- const children=['instrument','fingering','tuner','erhu','imagePdf'].map(n=>button('sub-'+n,n));button('navCollapse');
- for(const name of ['instrument','score','practice','fingering','tuner','erhu','imagePdf','pdf','settings'])elements[name+'Panel']={hidden:true};
+ const main=['score','pdf','practice','tools','instrument','fingering','metronome','tuner','erhu','imagePdf','settings'].map(n=>button(n+'Tab'));
+ const children=['instrument','fingering','metronome','tuner','erhu','imagePdf'].map(n=>button('sub-'+n,n));button('navCollapse');
+ for(const name of ['instrument','score','practice','fingering','metronome','tuner','erhu','imagePdf','pdf','settings'])elements[name+'Panel']={hidden:true};
  document.getElementById=id=>elements[id];document.querySelector=()=>sub;
  document.querySelectorAll=selector=>selector.startsWith('nav')?main:children;
  const window={matchMedia:()=>media,scrollTo(){}};const c=vm.createContext({window,document});
@@ -37,7 +37,8 @@ s.e.fingeringTab.click();s.e.fingeringTab.focus();s.current('fingering');assert.
 s.collapse(true);s.current('fingering');assert.equal(s.sub.hidden,false);assert.equal(s.document.activeElement,s.e.toolsTab);assert.equal(s.e.toolsTab.attrs['aria-controls'],'fingeringPanel');
 s.e.scoreTab.click();s.current('score');assert.equal(s.sub.hidden,true);s.e.toolsTab.click();s.current('fingering');
 s.e.practiceTab.focus();s.key(s.e.practiceTab,'ArrowRight');s.current('fingering');assert.equal(s.document.activeElement,s.e.toolsTab);
-s.e['sub-fingering'].focus();s.key(s.e['sub-fingering'],'ArrowRight');s.current('tuner');assert.equal(s.document.activeElement,s.e['sub-tuner']);
+s.e['sub-fingering'].focus();s.key(s.e['sub-fingering'],'ArrowRight');s.current('metronome');assert.equal(s.document.activeElement,s.e['sub-metronome']);
+s.key(s.e['sub-metronome'],'ArrowRight');s.current('tuner');
 s.key(s.e['sub-tuner'],'End');s.current('imagePdf');s.key(s.e['sub-imagePdf'],'ArrowRight');s.current('instrument');
 s.key(s.e['sub-instrument'],'ArrowLeft');s.current('imagePdf');s.key(s.e['sub-imagePdf'],'ArrowLeft');s.current('erhu');
 // Re-expanding and crossing the desktop breakpoint must not strand focus on a hidden tab.
@@ -49,4 +50,4 @@ s.e.settingsTab.click();s.current('settings');s.resize(false);s.current('setting
 assert.equal(s.key(s.e.settingsTab,'ArrowRight',{ctrlKey:true}),false);s.current('settings');
 s.window.showTab('invalid');s.current('settings');s.window.AppNavigation.init();s.current('settings');
 console.log('PASS: expanded/collapsed/phone/tablet tool access, visible keyboard order, remembered tool, selected panels, focus recovery and resize transitions.');
-// Modified by AI on 2026-11-30 09:33:35
+// Modified by AI on 2026-12-04 11:25:34

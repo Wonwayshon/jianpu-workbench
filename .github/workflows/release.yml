@@ -8,6 +8,8 @@ concurrency:
   cancel-in-progress: false
 permissions:
   contents: read
+env:
+  JIANPU_UPDATER_PUBLIC_KEY: ${{ vars.JIANPU_UPDATER_PUBLIC_KEY }}
 jobs:
   verify:
     if: github.repository == 'Wonwayshon/jianpu-workbench' && startsWith(github.ref, 'refs/tags/v')
@@ -84,7 +86,14 @@ jobs:
       - run: npm ci
       - run: rustup update stable
       - run: npm run check:desktop
-      - run: npm run build:desktop -- --bundles ${{ matrix.bundle }}
+      - name: Bundle desktop and sign updater artifacts when configured
+        run: npm run build:desktop -- --bundles ${{ matrix.bundle }}
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      - name: Collect signed Mac updater
+        if: runner.os == 'macOS'
+        run: node scripts/ci-release.mjs mac-updater
       - name: Package Mac DMG and ZIP
         if: runner.os == 'macOS'
         shell: bash
@@ -103,6 +112,9 @@ jobs:
             outputs/flute-key-lab-macos-arm64-*.dmg
             outputs/flute-key-lab-macos-arm64-*.zip
             outputs/flute-key-lab-windows-x64-*.exe
+            outputs/flute-key-lab-windows-x64-*.exe.sig
+            outputs/flute-key-lab-macos-arm64-*.app.tar.gz
+            outputs/flute-key-lab-macos-arm64-*.app.tar.gz.sig
           if-no-files-found: error
   publish:
     if: needs.verify.outputs.published != 'true'

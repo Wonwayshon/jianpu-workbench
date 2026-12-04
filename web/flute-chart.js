@@ -75,6 +75,30 @@ function describe(spec){
  return `按下：${names(pressed)||'全部放开'}${trill.size?`；颤音时反复按放：${names(trill)}`:''}`;
 }
 function noteName(m){const pc=m%12,oct=Math.floor(m/12)-1;return SHARP[pc]===FLAT[pc]?`${SHARP[pc]}${oct}`:`${SHARP[pc]}${oct} / ${FLAT[pc]}${oct}`}
+function staffPitch(m){
+ const pc=m%12,oct=Math.floor(m/12)-1;
+ const names=SHARP[pc]===FLAT[pc]?[SHARP[pc]]:[SHARP[pc],FLAT[pc]];
+ const steps=names.map(name=>oct*7+'CDEFGAB'.indexOf(name[0])-30);
+ const y=step=>37-step*3.5;
+ const top=Math.min(0,...steps.map(step=>y(step)-6)),bottom=Math.max(45,...steps.map(step=>y(step)+6));
+ const svg=el('svg',{viewBox:`0 ${top} 84 ${bottom-top}`,class:'flute-staff-pitch','aria-hidden':'true'});
+ svg.append(el('path',{d:[0,2,4,6,8].map(step=>`M1 ${y(step)}H83`).join(' '),class:'flute-staff-lines'}));
+ // The curl sits on G4, the line named by the treble clef.
+ const clef='M8 34 C3 32 4 25 9 22 C15 18 20 13 18 6 C16 0 12 11 11 17 C10 24 16 34 15 41 C14 47 7 46 7 42 C7 40 10 39 11 42 M8 31 C7 26 12 24 16 27 C21 31 16 37 11 36 C8 36 6 35 5 33';
+ svg.append(el('path',{d:clef,class:'flute-staff-clef'}));
+ names.forEach((name,i)=>{
+  const step=steps[i],cx=names.length===1?54:37+i*32,cy=y(step);
+  for(let ledger=step<0?-2:10;step<0?ledger>=step:ledger<=step;ledger+=step<0?-2:2){
+   svg.append(el('path',{d:`M${cx-7} ${y(ledger)}h14`,class:'flute-staff-ledger'}));
+  }
+  const acc=name.slice(1);
+  if(acc){
+   const label=el('text',{x:cx-10,y:cy+4,class:'flute-staff-acc'});label.textContent=acc;svg.append(label);
+  }
+  svg.append(el('ellipse',{cx,cy,rx:4.8,ry:3.4,transform:`rotate(-18 ${cx} ${cy})`,class:'flute-staff-note'}));
+ });
+ return svg;
+}
 function jianpuPart(text,rel){
  const box=html('span','jp');const acc=text.length>1?text[0]:'';if(acc)box.append(html('span','jp-acc',acc));
  const digit=html('span','jp-digit',text.slice(-1));
@@ -86,6 +110,13 @@ function jianpu(m){
  wrap.append(jianpuPart(JP_SHARP[pc],rel));
  if(JP_SHARP[pc]!==JP_FLAT[pc]){wrap.append(html('span','jp-sep','/'));wrap.append(jianpuPart(JP_FLAT[pc],rel))}
  return wrap;
+}
+function pitchCell(m,interval){
+ const head=html('div','flute-note'),labels=html('div','flute-pitch-labels');
+ if(interval)labels.append(html('span','flute-interval',interval));
+ labels.append(jianpu(m),html('small',null,noteName(m)));
+ head.append(staffPitch(m),labels);
+ return head;
 }
 function fingeringFigure(spec,caption,fallback){
  const fig=html('div','flute-fingering');fig.setAttribute('role','img');
@@ -104,7 +135,7 @@ function renderBasic(){
    // WFG lists this C7 fingering for C foot. It also gives players a starting point without a gizmo.
    if(m===96&&!hasKey('Gz'))playable.push(['L1 L2 L3 Gs R1',foot.value==='c'?'C 尾基本指法':'无辅助键 · 试用指法']);
    if(!playable.length)continue;
-   const row=html('div','flute-row');const head=html('div','flute-note');head.append(jianpu(m),html('small',null,noteName(m)));row.append(head);
+   const row=html('div','flute-row'),note=pitchCell(m);row.append(note);FingeringAudio.label(row,m,note);
    const variants=html('div','chart-variants');playable.forEach(([spec,note],i)=>variants.append(fingeringFigure(spec,note,i?'替代指法':'基本指法')));
    row.append(variants);card.append(row);
   }
@@ -128,13 +159,12 @@ function renderTrills(){
  trillCards.clear();trillHost.replaceChildren();
  for(const [m,list] of byLow){
   const card=html('section','card fingering-group flute-trill-card');card.dataset.low=m;
-  const h=html('h2');const title=html('span','flute-trill-title');title.append(jianpu(m),html('span',null,noteName(m)));h.append(title);card.append(h);
+  const h=html('h2');const title=html('span','flute-trill-title');title.append(staffPitch(m),jianpu(m),html('span',null,noteName(m)));FingeringAudio.label(title,m);h.append(title);card.append(h);
   let current=null,variants=null;
   for(const [lo,hi,spec,note] of list){
    if(hi!==current){
-    current=hi;const row=html('div','flute-row');const head=html('div','flute-note');
-    head.append(html('span','flute-interval',hi-lo===1?'半音':'全音'),jianpu(hi),html('small',null,noteName(hi)));
-    variants=html('div','chart-variants');row.append(head,variants);card.append(row);
+    current=hi;const row=html('div','flute-row');
+    const noteCell=pitchCell(hi,hi-lo===1?'半音':'全音');FingeringAudio.label(row,hi,noteCell);variants=html('div','chart-variants');row.append(noteCell,variants);card.append(row);
    }
    variants.append(fingeringFigure(spec,note,'基本'));
   }
@@ -163,4 +193,4 @@ function segments(pairs,onChange){
 segments(['dizi','shino','flute','whistle','ocarina'].map(instrument=>[$(instrument+'ChartTab'),instrument+'ChartView']),()=>window.scrollTo(0,0));
 segments([[$('fluteBasicTab'),'fluteBasic'],[$('fluteTrillTab'),'fluteTrills']]);
 })();
-// Modified by AI on 2026-12-01 15:41:43
+// Modified by AI on 2026-12-04 11:25:34

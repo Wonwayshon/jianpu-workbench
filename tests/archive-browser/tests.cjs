@@ -1,6 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 class El{
- constructor(tag='div'){this.tag=tag;this.children=[];this.listeners={};this.value='';this.hidden=false;this.disabled=false;this.isConnected=true;this.classList={toggle(){}}}
+ constructor(tag='div'){this.tag=tag;this.children=[];this.listeners={};this.value='';this.hidden=false;this.disabled=false;this.isConnected=true;this.classList={toggle(){},add(){}}}
  append(...nodes){this.children.push(...nodes)}
  replaceChildren(...nodes){for(const n of this.children)if(typeof n==='object')n.isConnected=false;this.children=nodes}
  addEventListener(e,fn){this.listeners[e]=fn}
@@ -66,4 +66,4 @@ vm.runInContext(pdf.slice(pdf.indexOf('  let archiveBrowser='),pdf.indexOf('  as
  assert.deepEqual(actions,['打开','校对识别','加载到转谱','分享','编辑','原文件','更换原文件','导出文字','删除']);
  console.log('PASS: local inclusive date boundaries, calendar ranges/leap day, search/type/status/sort, immutable records, bounded pagination, empty/reset/invalid filters, collapse/expand, stale refresh guard, existing management actions.');
 })().catch(e=>{console.error(e);process.exitCode=1});
-// Modified by AI on 2026-10-11 05:55:14
+// Modified by AI on 2026-12-04 11:25:34

@@ -28,6 +28,10 @@ ctx.lastConverted=ctx.convertScore('X/X/ |',5,4,12,false);ctx.KEY_NAMES=['C','Db
 ctx.$=id=>({value:id==='transKey'?'7':id==='transMode'?'move':'5'});
 const trans=ctx.buildTransposed(),before=ctx.lastConverted.lines[0].tokens[0],after=trans[0].tokens[0];
 assert.notEqual(after,before,'transposition view must own its own X cells');assert.equal(after.src,before.src);assert.equal(after.midi,undefined);assert.equal(J.serialize(trans),'X/X/ |');
+const restOnly=ctx.convertScore('0 - | 0 0 |',5,4,0,false);
+assert.equal(restOnly.hasMusic,true);ctx.lastConverted=restOnly;
+const rest=restOnly.lines[0].tokens[0],transposeRest=ctx.buildTransposed()[0].tokens[0];
+assert.notEqual(rest,rest.src);assert.notEqual(rest,transposeRest);assert.equal(transposeRest.src,rest.src);
 ctx.$=()=>({value:'sharp'});
 const mixed=ctx.convertScore('@key 1=F\n@part 笛 · 竹笛\n@part 打 · 打击乐\n[笛] 1 2 |\n[打] 0/X/ X/X/ |',5,4,0,false);
 assert.equal(P.schedule(mixed.lines).total,2);assert.equal(P.schedule(mixed.lines).events.filter(e=>e.percussion).length,3);
@@ -59,4 +63,4 @@ const tool=require(path.resolve('outputs/ai-score-checker/validate-score.cjs')),
 for(const x of ['X X |','x/x/ |',text]){const r=tool.validate(x,{kind:'jianpu'},app).report;assert.equal(r.ok,true);assert.ok(r.summary.percussion>0)}
 assert.equal(tool.validate('\n'.repeat(29)+text,{kind:'jianpu'},app).report.ok,true);
 console.log('PASS: exact 7-bar user example (18 hits/10 rests/14 beats); rhythm/roundtrip/errors; cleanup; real transposition; parts; ABC cross heads; audio/mute dispatch; X-only checker; line 30.');
-// Modified by AI on 2026-10-08 14:27:11
+// Modified by AI on 2026-12-04 11:25:34

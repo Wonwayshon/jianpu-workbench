@@ -6,7 +6,21 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 export const project=JSON.parse(fs.readFileSync(path.join(root,'project.json'),'utf8'));
-export function expectedFiles(version=project.version){return [`flute-key-lab-${version}.apk`,`flute-key-lab-macos-arm64-${version}.dmg`,`flute-key-lab-macos-arm64-${version}.zip`,`flute-key-lab-windows-x64-${version}.exe`,`flute-key-lab-project-${version}.zip`,'LICENSE',`SHA256SUMS-${version}.txt`]}
+const macUpdate=version=>`flute-key-lab-macos-arm64-${version}.app.tar.gz`;
+const windowsSetup=version=>`flute-key-lab-windows-x64-${version}.exe`;
+export function expectedFiles(version=project.version,signed=false){
+ const base=[`flute-key-lab-${version}.apk`,`flute-key-lab-macos-arm64-${version}.dmg`,`flute-key-lab-macos-arm64-${version}.zip`,windowsSetup(version),`flute-key-lab-project-${version}.zip`,'LICENSE'];
+ if(signed)base.push(macUpdate(version),macUpdate(version)+'.sig',windowsSetup(version)+'.sig','latest.json');
+ return [...base,`SHA256SUMS-${version}.txt`];
+}
+export function updaterManifest(repo,version,notes,readSignature){
+ const platforms=Object.fromEntries([['darwin-aarch64',macUpdate(version)],['windows-x86_64',windowsSetup(version)]].map(([platform,file])=>{
+  const signature=readSignature(file+'.sig').trim();
+  if(!/^[A-Za-z0-9+/]+={0,2}$/.test(signature)||signature.length<100||signature.length>4096)throw Error(`Invalid updater signature: ${file}`);
+  return [platform,{signature,url:`https://github.com/${repo}/releases/download/v${version}/${file}`}];
+ }));
+ return {version,notes,platforms};
+}
 export function verifyTag(tag){if(tag!==`v${project.version}`)throw Error('Tag must match project.json exactly');return tag}
 export function verifyAssets(assets,files){
  if(assets.length!==files.length)throw Error('Unexpected Release asset count');
@@ -26,7 +40,7 @@ const api=(p,method='GET',body)=>JSON.parse(command('gh',['api',p,'--method',met
 // manifest and GitHub digests, never against a second build of the same source tag.
 export function verifyPublishedRelease(release,repo,tag){
  if(release.draft||release.prerelease||release.tag_name!==tag)throw Error('Expected a published stable release');
- const names=expectedFiles();
+ const names=expectedFiles(project.version,release.assets.some(a=>a.name==='latest.json'));
  if(release.assets.length!==names.length||new Set(release.assets.map(a=>a.name)).size!==names.length||release.assets.some(a=>!names.includes(a.name)))throw Error('Unexpected Release asset count or names');
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'jianpu-release-verify-'));
  try{
@@ -45,11 +59,19 @@ export function validateRelease(tag){
 async function main(){
  const task=process.argv[2],tag=process.env.GITHUB_REF_NAME,version=project.version,out=path.join(root,'outputs');
  if(task==='validate'){validateRelease(tag);if(!fs.existsSync(path.join(root,'docs/releases',`${tag}.md`)))throw Error('Missing version release notes');console.log('Validated tag and release notes');return}
- if(task==='windows'){
-  const dir=path.join(root,'desktop/src-tauri/target/release/bundle/nsis'),files=fs.readdirSync(dir).filter(n=>n.endsWith('.exe'));
-  if(files.length!==1||!files[0].includes(version))throw Error('Expected exactly one current-version Windows installer');
-  const data=fs.readFileSync(path.join(dir,files[0]));if(data.subarray(0,2).toString()!=='MZ')throw Error('Invalid Windows executable');
-  fs.mkdirSync(out,{recursive:true});fs.writeFileSync(path.join(out,expectedFiles()[3]),data);return;
+ const signed=!!process.env.JIANPU_UPDATER_PUBLIC_KEY?.trim();
+ if(task==='windows'||task==='mac-updater'){
+  const mac=task==='mac-updater';
+  if(mac&&!signed)return;
+  const dir=path.join(root,'desktop/src-tauri/target/release/bundle',mac?'macos':'nsis');
+  const suffix=mac?'.app.tar.gz':'.exe',files=fs.readdirSync(dir).filter(n=>n.endsWith(suffix));
+  if(files.length!==1||(!mac&&!files[0].includes(version)))throw Error('Expected exactly one current updater bundle');
+  const data=fs.readFileSync(path.join(dir,files[0]));
+  if(mac?data.readUInt16BE(0)!==0x1f8b:data.subarray(0,2).toString()!=='MZ')throw Error('Invalid updater bundle');
+  const target=mac?macUpdate(version):windowsSetup(version);
+  fs.mkdirSync(out,{recursive:true});fs.writeFileSync(path.join(out,target),data);
+  if(signed)fs.copyFileSync(path.join(dir,files[0]+'.sig'),path.join(out,target+'.sig'));
+  return;
  }
  if(task==='published'){
   const head=validateRelease(tag),repo=process.env.GITHUB_REPOSITORY;if(repo!=='Wonwayshon/jianpu-workbench')throw Error('Unexpected release repository');
@@ -67,8 +89,14 @@ async function main(){
  const releases=JSON.parse(gh('api',`${endpoint}/releases?per_page=100`)),existing=releases.find(r=>r.tag_name===tag);
  if(existing&&!existing.draft){verifyPublishedRelease(existing,repo,tag);console.log('Release already published and verified');return}
  fs.copyFileSync(path.join(root,'LICENSE'),path.join(out,'LICENSE'));
- const payload=expectedFiles().slice(0,-1).map(name=>{const data=fs.readFileSync(path.join(out,name));if(!data.length)throw Error('Empty release asset');return {name,size:data.length,hash:crypto.createHash('sha256').update(data).digest('hex')}});
- const sum=expectedFiles().at(-1);fs.writeFileSync(path.join(out,sum),payload.map(f=>`${f.hash}  ${f.name}`).join('\n')+'\n');
+ const notes=fs.readFileSync(path.join(root,'docs/releases',`${tag}.md`),'utf8');
+ if(signed){
+  const manifest=updaterManifest(repo,version,notes,name=>fs.readFileSync(path.join(out,name),'utf8'));
+  fs.writeFileSync(path.join(out,'latest.json'),JSON.stringify(manifest,null,2)+'\n');
+ }
+ const names=expectedFiles(version,signed);
+ const payload=names.slice(0,-1).map(name=>{const data=fs.readFileSync(path.join(out,name));if(!data.length)throw Error('Empty release asset');return {name,size:data.length,hash:crypto.createHash('sha256').update(data).digest('hex')}});
+ const sum=names.at(-1);fs.writeFileSync(path.join(out,sum),payload.map(f=>`${f.hash}  ${f.name}`).join('\n')+'\n');
  const sums=fs.readFileSync(path.join(out,sum)),files=[...payload,{name:sum,size:sums.length,hash:crypto.createHash('sha256').update(sums).digest('hex')}];
  const previous=releases.filter(r=>!r.draft&&!r.prerelease&&/^v\d+\.\d+\.\d+$/.test(r.tag_name)).sort((a,b)=>compareVersions(b.tag_name,a.tag_name))[0];
  if(previous){
@@ -78,7 +106,7 @@ async function main(){
  }
  // The existing tag is verified above. Omit target_commitish: an explicit old SHA
  // can trigger workflow-write checks when main's workflow changes during a build.
- let release=existing||api(`${endpoint}/releases`,'POST',{tag_name:tag,draft:true,name:`笛调之间 ${version}`,body:fs.readFileSync(path.join(root,'docs/releases',`${tag}.md`),'utf8')});
+ let release=existing||api(`${endpoint}/releases`,'POST',{tag_name:tag,draft:true,name:`笛调之间 ${version}`,body:notes});
  gh('release','upload',tag,...files.map(f=>path.join(out,f.name)),'--repo',repo,'--clobber');
  release=api(`${endpoint}/releases/${release.id}`);verifyAssets(release.assets,files);
  release=api(`${endpoint}/releases/${release.id}`,'PATCH',{draft:false,make_latest:'true'});
@@ -91,4 +119,4 @@ async function main(){
  console.log(`Published and verified ${release.html_url} (${files.length} assets)`);
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))await main();
-// Modified by AI on 2026-10-21 13:51:18
+// Modified by AI on 2026-12-04 11:25:34

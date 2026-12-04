@@ -1,15 +1,95 @@
 package wang.weixuan.flutekeylab;
 
+import android.content.Intent;
+import android.net.Uri;
+import android.provider.Settings;
+import androidx.activity.result.ActivityResult;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.File;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Narrow Capacitor bridge; secrets stay in the original Android Keystore vault. */
 @CapacitorPlugin(name = "FluteNative")
 public final class FluteNativePlugin extends Plugin {
+    private final AtomicBoolean updating = new AtomicBoolean();
+    private File pendingApk;
+    private String pendingDigest;
+    private String pendingVersion;
+
+    @PluginMethod public void installUpdate(PluginCall call) {
+        MainActivity activity = (MainActivity) getActivity();
+        if (!activity.trustedPage()) { call.reject("当前页面不能访问系统功能"); return; }
+        if (!updating.compareAndSet(false, true)) { call.reject("已有更新正在安装"); return; }
+        String version = call.getString("version", ""), hash = call.getString("hash", "");
+        long size = call.getInt("size", 0);
+        new Thread(() -> {
+            try {
+                if (pendingApk == null || !pendingApk.isFile() || !hash.equals(pendingDigest) || !version.equals(pendingVersion)) {
+                    pendingApk = AppUpdate.download(activity, version, size, hash, (received, total) -> {
+                        JSObject progress = new JSObject();
+                        progress.put("stage", "downloading");
+                        progress.put("received", received);
+                        progress.put("total", total);
+                        notifyListeners("updateProgress", progress);
+                    });
+                    pendingDigest = hash;
+                    pendingVersion = version;
+                }
+                activity.runOnUiThread(() -> {
+                    if (!activity.getPackageManager().canRequestPackageInstalls()) {
+                        try {
+                            JSObject progress = new JSObject();
+                            progress.put("stage", "permission");
+                            notifyListeners("updateProgress", progress);
+                            startActivityForResult(call, new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                    Uri.parse("package:" + activity.getPackageName())), "updatePermission");
+                        } catch (Exception error) {
+                            updating.set(false);
+                            call.reject("无法打开安装权限设置，请在系统设置中允许安装未知应用后重试");
+                        }
+                    } else {
+                        openUpdateInstaller(call);
+                    }
+                });
+            } catch (Exception error) {
+                updating.set(false);
+                call.reject("更新失败：" + error.getMessage());
+            }
+        }, "app-update-download").start();
+    }
+
+    @ActivityCallback private void updatePermission(PluginCall call, ActivityResult result) {
+        if (call == null) { updating.set(false); return; }
+        openUpdateInstaller(call);
+    }
+
+    private void openUpdateInstaller(PluginCall call) {
+        MainActivity activity = (MainActivity) getActivity();
+        try {
+            if (!activity.trustedPage()) { call.reject("当前页面不能访问系统功能"); return; }
+            if (!activity.getPackageManager().canRequestPackageInstalls()) {
+                call.reject("允许安装未知应用后，可点「继续安装」");
+                return;
+            }
+            if (pendingApk == null || !pendingApk.isFile()) {
+                call.reject("安装包缓存已清理，请重试");
+                return;
+            }
+            AppUpdate.launchInstaller(activity, pendingApk);
+            call.resolve();
+        } catch (Exception error) {
+            call.reject("无法打开系统安装界面，请从 GitHub 发布页下载安装");
+        } finally {
+            updating.set(false);
+        }
+    }
+
     @PluginMethod public void invoke(PluginCall call) {
         MainActivity activity = (MainActivity) getActivity();
         if (!activity.trustedPage()) { call.reject("当前页面不能访问系统功能"); return; }
@@ -35,6 +115,9 @@ public final class FluteNativePlugin extends Plugin {
                 case "setTheme": tools.setTheme(a.getBoolean(0)); break;
                 case "setImmersive": tools.setImmersive(a.getBoolean(0)); break;
                 case "openExternal": tools.openExternal(a.getString(0)); break;
+                case "showMetronomeOverlay":
+                    MetronomeOverlayService.open(activity, a.getJSONObject(0), a.getBoolean(1), call);
+                    return;
                 case "showErhuOverlay":
                     ErhuOverlayService.openOrUpdate(activity, a.getJSONArray(0), a.getBoolean(1), a.optBoolean(2), call);
                     return;
@@ -46,4 +129,4 @@ public final class FluteNativePlugin extends Plugin {
         } catch (Exception error) { call.reject("系统操作失败：" + error.getMessage()); }
     }
 }
-// Modified by AI on 2026-12-01 09:42:11
+// Modified by AI on 2026-12-04 11:25:34

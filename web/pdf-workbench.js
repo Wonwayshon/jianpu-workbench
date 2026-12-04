@@ -380,9 +380,9 @@
         if(record.fileId)actions.push(['原文件',()=>downloadOriginal(record)]);
         actions.push([record.fileId?'更换原文件':'关联 PDF / 图片',()=>relinkFile(record)]);
         if(record.results.length)actions.push(['导出文字',()=>exportFile(record.title+'.txt','text/plain',archiveText(record))]);
-        actions.push(['删除',async()=>{if(!confirm(`将「${record.title}」移至本机回收站？删除状态也会通过 WebDAV 同步，原文件暂保留供恢复。`))return;await ScoreLibrary.removeRecord(record.id);if(state.archiveId===record.id){state.archiveId=null;state.createdAt=null;state.fileMeta=null;markDirty();}await refreshArchives();}]);
-        for(const [label,action] of actions){
-          const button=document.createElement('button');button.textContent=label;button.onclick=()=>Promise.resolve().then(action).catch(error=>report('pdfArchiveStatus',error.message,true));body.append(button);
+        actions.push(['删除',async()=>{if(!confirm(`将「${record.title}」移至本机回收站？删除状态也会通过 WebDAV 同步，原文件暂保留供恢复。`))return;await ScoreLibrary.removeRecord(record.id);if(state.archiveId===record.id){state.archiveId=null;state.createdAt=null;state.fileMeta=null;markDirty();}await refreshArchives();},'archive-delete']);
+        for(const [label,action,style] of actions){
+          const button=document.createElement('button');button.textContent=label;if(style)button.classList.add(style);button.onclick=()=>Promise.resolve().then(action).catch(error=>report('pdfArchiveStatus',error.message,true));body.append(button);
         }
     row.append(body);return row;
   }
@@ -494,4 +494,4 @@
   window.PdfWorkbenchCore={parsePages,joinText,usableText,checkedRecord};
   syncControls();setLibraryView(true);
 })();
-// Modified by AI on 2026-12-02 00:23:13
+// Modified by AI on 2026-12-04 11:25:34
