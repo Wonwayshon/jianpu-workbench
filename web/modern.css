@@ -69,7 +69,7 @@ body nav[aria-label="工具"] button[aria-selected=true]{color:var(--accent-text
 body nav[aria-label="工具"] button[aria-selected=true] .app-nav-icon{background:transparent}
 body nav[aria-label="工具"] button[aria-selected=true] svg{stroke:var(--accent)}
 nav[aria-label="工具"] .nav-brand,nav[aria-label="工具"] .nav-group,nav[aria-label="工具"] .nav-spacer{display:none}
-#instrumentTab,#fingeringTab,#metronomeTab,#tunerTab,#erhuTab,#imagePdfTab{display:none}
+#instrumentTab,#fingeringTab,#metronomeTab,#tunerTab,#scoreSendTab,#erhuTab,#imagePdfTab{display:none}
 .tool-subtabs{position:sticky;top:0;z-index:12;display:flex;flex-wrap:wrap;gap:clamp(12px,2.4vw,22px);margin:-22px -16px 18px;padding:10px 20px 0;background:#fff;border-bottom:1px solid var(--line)}
 .tool-subtabs[hidden]{display:none}
 .tool-subtabs button{background:transparent;border-radius:0;min-height:42px;padding:0;color:var(--muted);font-weight:500;font-size:15px}
@@ -81,7 +81,7 @@ nav[aria-label="工具"] .nav-brand,nav[aria-label="工具"] .nav-group,nav[aria
  nav[aria-label="工具"] .nav-brand{display:block;font-size:16px;font-weight:700;letter-spacing:.5px;padding:4px 10px 18px;color:var(--ink)}
  nav[aria-label="工具"] .nav-group{display:block;font-size:11px;font-weight:600;letter-spacing:.5px;color:var(--faint);padding:18px 10px 6px}
  nav[aria-label="工具"] .nav-spacer{display:block;flex:1}
- #instrumentTab,#fingeringTab,#metronomeTab,#tunerTab,#erhuTab,#imagePdfTab{display:flex}
+ #instrumentTab,#fingeringTab,#metronomeTab,#tunerTab,#scoreSendTab,#erhuTab,#imagePdfTab{display:flex}
  #toolsTab{display:none}
  body nav[aria-label="工具"] button{flex-direction:row;justify-content:flex-start;gap:10px;min-height:40px;height:40px;padding:0 10px;border-radius:10px;font-size:14px;color:#3F4450}
  body nav[aria-label="工具"] button:hover{background:var(--fill)}
@@ -462,7 +462,7 @@ select.chip-source{display:none}
 #shinoChartView .fingering-groups{grid-template-columns:minmax(0,1fr)!important;margin:0}
 .chart-fingering.selected{background:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent)}
 .finger-detail{background:#fff;border-radius:18px;box-shadow:0 0 0 1px var(--line-soft);padding:20px;display:flex;flex-direction:column;gap:14px}
-.finger-detail-head{display:flex;align-items:center;gap:12px}
+.finger-detail-head{display:flex;align-items:center;gap:8px}
 .finger-detail-head strong{font-size:48px;line-height:1;font-weight:600}
 .finger-detail-head span{flex:1;display:flex;flex-direction:column}
 .finger-detail-head small{color:var(--muted)}
@@ -476,6 +476,7 @@ select.chip-source{display:none}
 .finger-detail p{margin:0;font-size:13px}
 .finger-go{min-height:48px}
 .chart-guide{padding:16px 18px}
+#shinoChartView .finger-split+.chart-guide{margin-top:16px}
 @media screen and (min-width:1000px){.finger-split{grid-template-columns:minmax(0,1fr) 360px}.finger-detail{position:sticky;top:24px}}
 @media(max-width:999px){
  :is(.fingering-detail-card,.sheet.erhu-edit-sheet){
@@ -486,7 +487,7 @@ select.chip-source{display:none}
  }
  .fingering-detail-card{z-index:85;padding:14px;visibility:hidden;display:flex;flex-direction:column;gap:10px}
  .fingering-detail-card.open{visibility:visible}
- .fingering-detail-card .fingering-detail-close{display:inline-flex;align-items:center;min-height:44px;margin-left:auto}
+ .fingering-detail-card .fingering-detail-close{display:inline-flex;align-items:center;min-height:44px;flex:none}
  .fingering-detail-card p{margin:0;font-size:13px}
  .fingering-detail-card :is(.finger-detail-pic,.dizi-detail-pic){margin-top:0;padding:10px}
 }
@@ -743,7 +744,8 @@ select{padding-right:34px!important}
 #partMixer{--part-control-height:var(--control-compact);padding:8px 10px;gap:4px}
 .part-mixer-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px var(--control-gap)}
 .part-mixer-heading .sub-title,.part-mixer .part-mixer-heading .toolbar{margin:0}
-#partMixer .part-row{grid-template-columns:minmax(0,1fr) minmax(92px,.58fr) auto;gap:var(--control-gap)}
+#partMixer .part-row{grid-template-columns:minmax(0,1fr) minmax(84px,.58fr) auto auto;gap:var(--control-gap)}
+.part-row label.part-name{margin:0;cursor:pointer;color:inherit}
 #partMixer .part-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #partMixer .part-switch{min-height:var(--part-control-height);gap:6px}
 #partMixer .part-switch input{width:34px;height:20px}
@@ -759,7 +761,7 @@ input[type=checkbox][role=switch]::after{content:"";position:absolute;top:3px;le
 input[type=checkbox][role=switch]:checked{background:var(--accent)}
 input[type=checkbox][role=switch]:checked::after{transform:translateX(18px)}
 input[type=checkbox][role=switch]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.parts-menu .part-mixer .part-row{grid-template-columns:minmax(0,1fr) 150px auto;padding:0 10px;border-radius:10px;background:#FAFAFB}
+.parts-menu .part-mixer .part-row{grid-template-columns:minmax(0,1fr) minmax(84px,150px) auto auto;padding:0 10px;border-radius:10px;background:#FAFAFB}
 /* Edit mode errors (design): the faulty line gets a red band with a left bar; the status pill is red and jumps to it. */
 .edit-line.has-error,.edit-line.has-error:focus{background:#FEF1F1;border-color:transparent;box-shadow:inset 3px 0 0 #D92D20;color:#8F1D1D}
 .viewer.editing .edit-status.error{display:block;padding:6px 12px;border-radius:9px;background:#FEF1F1;color:#8F1D1D;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -928,7 +930,8 @@ input[type=checkbox][role=switch]:focus-visible{outline:2px solid var(--accent);
 #shinoChartView .fingering-group>h2{display:none}
 .chart-head{display:grid;grid-template-columns:64px 268px minmax(0,1fr);gap:0 12px;align-items:center;padding:8px 8px;font-size:11px;color:var(--faint);border-bottom:1px solid var(--line-soft)}
 .chart-head-hands{display:grid;grid-template-columns:116px 152px;text-align:center}
-#shinoChartView .chart-row{grid-template-columns:64px minmax(0,1fr);gap:0 12px;padding:0 8px;border-top:0;border-bottom:1px solid #F3F4F6}
+#shinoChartView .chart-row{grid-template-columns:64px minmax(0,1fr);gap:0 12px;padding:0 8px;border-top:0;border-bottom:1px solid var(--line-soft)}
+#shinoChartView .fingering-group>.chart-row:last-child{border-bottom:0}
 #shinoChartView .chart-note{font:600 20px/1.2 -apple-system,"PingFang SC",sans-serif;text-align:left}
 #shinoChartView .chart-fingering{display:grid;grid-template-columns:268px minmax(0,1fr);gap:12px;align-items:center;padding:6px 8px;margin:2px 0;border-radius:10px}
 #shinoChartView .chart-holes{width:268px;max-height:36px}
@@ -1060,7 +1063,7 @@ input[type=checkbox][role=switch]:focus-visible{outline:2px solid var(--accent);
  body.nav-collapsed{--rail-width:72px}
  body.nav-collapsed nav[aria-label="工具"]{padding:16px 6px;align-items:center;gap:4px}
  body.nav-collapsed nav[aria-label="工具"] .nav-brand,body.nav-collapsed nav[aria-label="工具"] .nav-group{display:none}
- body.nav-collapsed #instrumentTab,body.nav-collapsed #fingeringTab,body.nav-collapsed #metronomeTab,body.nav-collapsed #tunerTab,body.nav-collapsed #erhuTab,body.nav-collapsed #imagePdfTab{display:none}
+ body.nav-collapsed #instrumentTab,body.nav-collapsed #fingeringTab,body.nav-collapsed #metronomeTab,body.nav-collapsed #tunerTab,body.nav-collapsed #scoreSendTab,body.nav-collapsed #erhuTab,body.nav-collapsed #imagePdfTab{display:none}
  body.nav-collapsed #toolsTab{display:flex}
  body.nav-collapsed .tool-subtabs:not([hidden]){display:flex;margin:-28px -36px 18px;padding:10px 36px 0}
  body.nav-collapsed nav[aria-label="工具"] button{flex-direction:column;justify-content:center;width:58px;height:56px;min-height:56px;padding:0;gap:2px;font-size:11px;border-radius:12px}
@@ -1305,4 +1308,23 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
  .perform-exit{width:var(--control-hit);height:var(--control-hit)}
  .sheet :is(.sheet-head,.dialog-actions,.image-pdf-edit-actions)>button{min-height:var(--control-hit);min-width:var(--control-hit)}
 }
-/* Modified by AI on 2026-12-04 16:52:22 */
+#drillDialog{width:min(680px,calc(100% - 20px));max-height:90dvh;overflow:auto}
+#drillBars{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:6px;max-height:50dvh;overflow:auto;padding:3px}
+#drillBars button{display:grid;gap:3px;text-align:start;min-width:0}
+#drillBars small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+#drillBars button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:-2px;background:var(--accent-soft);color:var(--accent-ink)}
+.drill-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-block:10px}
+.drill-toolbar label{display:inline-flex;align-items:center;gap:5px;margin:0}
+#drillTempo{width:5em}#drillName{flex:1;min-width:8em}
+#drillScore{max-height:50dvh;overflow:auto;padding:8px}
+.note-menu{max-width:calc(100vw - 16px);flex-wrap:wrap}
+#scorePreview .jp-n,#scoreOutput .jp-n,#viewerBody .jp-n,#transOutput .jp-n{-webkit-touch-callout:none;user-select:none}
+.send-tool{max-width:780px;display:grid;gap:10px}
+.send-tool .toolbar,.send-tool p{margin:0}
+.send-method button[aria-pressed=true]{color:var(--accent-ink);background:var(--accent-soft);box-shadow:inset 0 0 0 2px var(--accent)}
+#sendStage{display:grid;place-items:center;min-width:0;background:#111;border-radius:8px;overflow:hidden}
+#sendStage canvas,#sendStage video{display:block;max-width:100%;width:auto;max-height:68dvh;object-fit:contain}
+#sendStage canvas{image-rendering:pixelated}
+.send-tool [hidden]{display:none!important}
+#sendStatus:empty{display:none}
+/* Modified by AI on 2026-12-04 18:00:07 */

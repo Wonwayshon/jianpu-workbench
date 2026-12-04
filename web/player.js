@@ -269,7 +269,7 @@ function renderPlans(events,s,sr){
  const prev=new Map(),plans=[];
  for(const e of events){const before=prev.get(e.part);prev.set(e.part,e);
   const timbre=s.partTimbres?.[e.part] in TIMBRES?s.partTimbres[e.part]:s.timbre;
-  if(!Synth.MODELS[timbre]?.faust)continue;
+  if(!Synth.MODELS[timbre]?.faust&&!Synth.MODELS[timbre]?.glide)continue;
   const dur=e.grace?Math.max(.002,e.beats*60/s.tempo):Math.max(.06,e.beats*60/s.tempo*(e.stacc?.45:e.legato?1:.93));
   for(const midi of e.midis||[e.midi])if(midi!=null)plans.push({at:e.start,timbre,midi,dur,sr,fromMidi:!e.midis&&before?.legato?before.midi:null,grace:!!e.grace});
  }
@@ -322,15 +322,17 @@ function play(lines,opts,onEnd){
  const spb=60/s.tempo,m=meter(s.time==='auto'?timeAt(all,writtenOffset):s.time),barBeats=m.beats*m.unit;
  // Playback starts right at the chosen note; clicks keep the piece's bar phase, so the accented click still falls
  // on each bar's first beat (count-in, when on, adds one bar before the start).
- const lead=s.countIn&&s.metronome?barBeats:0,t0=ctx.currentTime+0.12,musicStart=t0+lead*spb,start=musicStart-offset*spb,cells=new Set();
- timbreName=s.timbre in TIMBRES?s.timbre:'flute';setupMix();melodyBus.gain.value=s.melodyVol;clickBus.gain.value=s.clickVol;
+ const lead=s.countIn&&s.metronome?barBeats:0,t0=ctx.currentTime+(opts.resume ? .035 : .12),musicStart=t0+lead*spb,start=musicStart-offset*spb,cells=new Set();
+ timbreName=s.timbre in TIMBRES?s.timbre:'flute';setupMix();melodyBus.gain.value=s.muteMelody?0:s.melodyVol;clickBus.gain.value=s.metronome?s.clickVol:0;
  // Notes are rendered just ahead of time (about 1.2 s) so long scores start at once. Each part may have its own
  // timbre (s.partTimbres) or be muted (s.partMute); chords sound all their notes.
  for(const id of all.parts){const bus=ctx.createGain();bus.gain.value=s.partMute?.[id]?0:1;bus.connect(melodyBus);partBuses.set(id,bus)}
  const prevByPart=new Map(),timbreOf=p=>{const t=s.partTimbres?.[p];return t&&t in TIMBRES?t:timbreName};
  const plans=renderPlans(events,s,ctx.sampleRate);let wi=0;
  let si=0;const ahead=()=>{if(s.muteMelody)return;
-  const warm=[];while(wi<plans.length&&start+plans[wi].at*spb<ctx.currentTime+3.6)warm.push(plans[wi++]);
+  const warm=[];while(wi<plans.length&&start+plans[wi].at*spb<ctx.currentTime+3.6){
+   const plan=plans[wi++];if(start+plan.at*spb+plan.dur>ctx.currentTime)warm.push(plan);
+  }
   if(warm.length)Synth.prewarm(warm).catch(()=>{});while(si<events.length&&start+events[si].start*spb<ctx.currentTime+1.2){const e=events[si++];
   const original=start+e.start*spb,when=Math.max(musicStart,original),now=ctx.currentTime,late=when<now-0.04,prev=prevByPart.get(e.part),bus=partBuses.get(e.part);
   // Never replay a backlog at the current instant. Resume only the tail of a still-sounding note.
@@ -342,7 +344,7 @@ function play(lines,opts,onEnd){
   else prevByPart.set(e.part,null)}};
  ahead();
  const beats=[],clicks=[];let ci=0;
- if(s.metronome){
+ {
   const until=seek?all.writtenTotal:Math.max(all.writtenTotal,writtenOffset+barBeats),grid=metronomeGrid(all,s,writtenOffset,until);
   if(lead){
    const signature=s.time==='auto'?timeAt(all,writtenOffset):s.time;
@@ -360,11 +362,19 @@ function play(lines,opts,onEnd){
   beats.sort((a,b)=>a.time-b.time);clicks.sort((a,b)=>a.when-b.when);
  }
  // Clicks are created just ahead of time too (about 1.2 s), never all at once.
- const aheadClicks=()=>{while(ci<clicks.length&&clicks[ci].when<ctx.currentTime+1.2){const item=clicks[ci++];if(item.when>=ctx.currentTime-0.04)click(item.when,item.kind,1)}};aheadClicks();
+ const aheadClicks=()=>{if(!s.metronome)return;while(ci<clicks.length&&clicks[ci].when<ctx.currentTime+1.2){const item=clicks[ci++];if(item.when>=ctx.currentTime-0.04)click(item.when,item.kind,1)}};aheadClicks();
  const end=Math.max(start+total*spb,s.metronome&&!seek?start+all.warpBeat(Math.max(all.writtenTotal,writtenOffset+barBeats))*spb:0);
- playing={raf:0,timer:0,cells,onEnd,start,offset:offset*spb,dur:total*spb};const session=playing;
+ playing={raf:0,timer:0,cells,onEnd,start,offset:offset*spb,dur:total*spb,spb};const session=playing;
  // The audio clock runs independently of visual animation, which WebViews pause when hidden/occluded.
  const audioPulse=()=>{if(playing!==session||ctx!==audioContext)return;if(ctx.currentTime>=end+0.05){stop();return}ahead();aheadClicks()};
+ session.sound=({muteMelody=s.muteMelody,metronome=s.metronome,balance=s.balance})=>{
+  Object.assign(s,{muteMelody,metronome,balance});
+  const volumes=mix(balance),now=ctx.currentTime;
+  melodyBus.gain.setTargetAtTime(muteMelody?0:volumes.melodyVol,now,.015);
+  clickBus.gain.setTargetAtTime(metronome?volumes.clickVol:0,now,.015);
+  if(!metronome)s.onBeat?.(-1,0);
+  ahead();aheadClicks();
+ };
  session.timer=setInterval(audioPulse,50);
  let idx=0,bi=0;const current=new Map(),active=new Map(),leadPart=all.parts.includes(s.followPart)?s.followPart:(all.parts[0]??'');
  const paint=(latest,refresh=false)=>{
@@ -381,7 +391,7 @@ function play(lines,opts,onEnd){
   // When returning to the foreground, render only each part's current note, not every missed frame.
   while(idx<events.length&&Math.max(musicStart,start+events[idx].start*spb)<=now){const ev=events[idx++];latest.set(ev.part,ev);active.set(ev.part,ev)}
   paint(latest);
-  let beat=null;while(bi<beats.length&&beats[bi].time<=now)beat=beats[bi++];if(beat)s.onBeat?.(beat.index,beat.count,beat.signature);
+  let beat=null;while(bi<beats.length&&beats[bi].time<=now)beat=beats[bi++];if(beat&&s.metronome)s.onBeat?.(beat.index,beat.count,beat.signature);
   if(now>=end+0.05){stop();return}
   session.raf=requestAnimationFrame(tick);
  };
@@ -502,8 +512,13 @@ async function previewTimbre(name,vol=.8,{phrase='melody',dry:dryOnly=false,onEn
 
 const TIMBRE_LIST=Object.entries(TIMBRES).map(([id,t])=>[id,t.label]);
 // Changes the melody / metronome balance of the running playback without restarting it.
+function setPlaybackSound(settings){
+ if(!playing)return false;
+ playing.sound(settings);
+ return true;
+}
 function setBalance(b){
- if(!ctx||!melodyBus)return;const m=mix(b),t=ctx.currentTime;
+ if(setPlaybackSound({balance:b})||!ctx||!melodyBus)return;const m=mix(b),t=ctx.currentTime;
  melodyBus.gain.setTargetAtTime(m.melodyVol,t,0.04);clickBus.gain.setTargetAtTime(m.clickVol,t,0.04);
 }
 // Muting routes both sounding and already scheduled notes through a silent part bus.
@@ -513,8 +528,12 @@ function setPartMute(id,muted){
  bus.gain.setTargetAtTime(muted?0:1,ctx.currentTime,0.008);
 }
 // Playback position in seconds (piece time, count-in excluded) and the length of the whole piece at a tempo.
-function position(){return playing&&ctx&&playing.dur!=null?{elapsed:Math.min(Math.max(playing.offset,ctx.currentTime-playing.start),playing.dur),total:playing.dur}:null}
+function position(){
+ if(!playing||!ctx)return null;
+ const elapsed=Math.min(Math.max(playing.offset,ctx.currentTime-playing.start),playing.dur);
+ return {elapsed,total:playing.dur,beat:elapsed/playing.spb};
+}
 function duration(lines,opts){const s=normalizeSettings(opts);return schedule(lines,{tempo:s.tempo}).total*60/s.tempo}
-window.ScorePlayer={refreshCursor:()=>playing?.refresh(),currentToken:()=>playing?.currentToken(),startMetronome,metronomeSoundId,previewMetronomeSound,METRONOME_SOUNDS,paintBeatDots,position,duration,normalizeSettings,metronomeGrid,timingWarnings,setPartMute,setBalance,referenceTone,previewTimbre,PREVIEW_PHRASES,TIMBRE_LIST,play,playReady,stop,schedule,isPlaying:()=>!!playing||preparing!=null,PATTERNS,loadSettings,saveSettings,tempoName,patternIcon,fillPatternGrid,meter};
+window.ScorePlayer={refreshCursor:()=>playing?.refresh(),currentToken:()=>playing?.currentToken(),startMetronome,metronomeSoundId,previewMetronomeSound,METRONOME_SOUNDS,paintBeatDots,position,duration,normalizeSettings,metronomeGrid,timingWarnings,setPartMute,setBalance,setPlaybackSound,referenceTone,previewTimbre,PREVIEW_PHRASES,TIMBRE_LIST,play,playReady,stop,schedule,isPlaying:()=>!!playing||preparing!=null,PATTERNS,loadSettings,saveSettings,tempoName,patternIcon,fillPatternGrid,meter};
 })();
-// Modified by AI on 2026-12-04 17:06:19
+// Modified by AI on 2026-12-04 17:31:16

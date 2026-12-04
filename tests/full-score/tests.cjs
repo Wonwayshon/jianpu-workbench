@@ -177,4 +177,29 @@ assert.equal(continued.length,2);assert.ok(continued.every(h=>Math.abs(h.time-.1
 assert.ok(hits.some(h=>!h.node.buffer?.m&&Math.abs(h.time-.47)<1e-8),'metronome resumes beyond the fermata');
 P.stop();
 console.log('PASS: seek follows the second repeat, sustained rests, audio tails and the shared fermata clock.');
-// Modified by AI on 2026-12-04 16:53:17
+
+hits=[];const sustained=J.parse('@time 4/4\n|: 1 - - - | 2 - - - :|');
+for(const note of sustained.notes)note.midi=59+note.degree;
+P.play(sustained.lines,{tempo:60});
+const beforeChange=contexts.at(-1);
+beforeChange.currentTime=10.37;audioPump();
+const beat=P.position().beat;
+assert.ok(Math.abs(beat-10.25)<1e-8);
+const melody=hits.find(hit=>hit.node.buffer?.m===60);
+assert.ok(P.setPlaybackSound({muteMelody:true,metronome:true,balance:.5}));
+assert.equal(melody.node.target.target.target.gain.value,0);
+assert.ok(hits.some(hit=>!hit.node.buffer?.m&&hit.time>10));
+assert.ok(P.setPlaybackSound({muteMelody:false,metronome:false,balance:.5}));
+assert.ok(melody.node.target.target.target.gain.value>0);
+assert.equal(contexts.at(-1),beforeChange);
+assert.equal(P.position().beat,beat);
+P.stop();hits=[];
+assert.equal(P.play(sustained.lines,{tempo:120,startSeconds:beat*60/120,metronome:true,resume:true}),true);
+assert.ok(Math.abs(P.position().beat-beat)<1e-8);
+const heldAfterTempo=hits.find(hit=>hit.node.buffer?.m===60);
+assert.ok(Math.abs(heldAfterTempo.time-.035)<1e-8);
+assert.ok(Math.abs(heldAfterTempo.offset-1.125)<1e-8,'held note keeps its beat position on the second pass');
+P.stop();
+assert.equal(P.setPlaybackSound({metronome:true}),false);
+console.log('PASS: live mixer switches and beat-preserving tempo changes on the second repeat.');
+// Modified by AI on 2026-12-04 17:31:51

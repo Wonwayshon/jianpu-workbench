@@ -5,13 +5,13 @@ function setup(){
  const compact=()=>!media.matches||classes.has('nav-collapsed');
  function button(id,tool){
   const b={id,dataset:tool?{tool}:{},attrs:{},tabIndex:-1,setAttribute(k,v){this.attrs[k]=v},
-   getClientRects(){return (tool?!sub.hidden:id==='navCollapse'?media.matches:id==='toolsTab'?compact():['instrumentTab','fingeringTab','metronomeTab','tunerTab','erhuTab','imagePdfTab'].includes(id)?!compact():true)?[{}]:[]},
+   getClientRects(){return (tool?!sub.hidden:id==='navCollapse'?media.matches:id==='toolsTab'?compact():['instrumentTab','fingeringTab','metronomeTab','tunerTab','scoreSendTab','erhuTab','imagePdfTab'].includes(id)?!compact():true)?[{}]:[]},
    closest(){return this},focus(){if(this.getClientRects().length){document.activeElement=this;listeners.focusin?.({target:this})}},click(){this.onclick?.()}};
   elements[id]=b;return b;
  }
- const main=['score','pdf','practice','tools','instrument','fingering','metronome','tuner','erhu','imagePdf','settings'].map(n=>button(n+'Tab'));
- const children=['instrument','fingering','metronome','tuner','erhu','imagePdf'].map(n=>button('sub-'+n,n));button('navCollapse');
- for(const name of ['instrument','score','practice','fingering','metronome','tuner','erhu','imagePdf','pdf','settings'])elements[name+'Panel']={hidden:true};
+ const main=['score','pdf','practice','tools','instrument','fingering','metronome','tuner','scoreSend','erhu','imagePdf','settings'].map(n=>button(n+'Tab'));
+ const children=['instrument','fingering','metronome','tuner','scoreSend','erhu','imagePdf'].map(n=>button('sub-'+n,n));button('navCollapse');
+ for(const name of ['instrument','score','practice','fingering','metronome','tuner','scoreSend','erhu','imagePdf','pdf','settings'])elements[name+'Panel']={hidden:true};
  document.getElementById=id=>elements[id];document.querySelector=()=>sub;
  document.querySelectorAll=selector=>selector.startsWith('nav')?main:children;
  const window={matchMedia:()=>media,scrollTo(){}};const c=vm.createContext({window,document});
@@ -50,4 +50,4 @@ s.e.settingsTab.click();s.current('settings');s.resize(false);s.current('setting
 assert.equal(s.key(s.e.settingsTab,'ArrowRight',{ctrlKey:true}),false);s.current('settings');
 s.window.showTab('invalid');s.current('settings');s.window.AppNavigation.init();s.current('settings');
 console.log('PASS: expanded/collapsed/phone/tablet tool access, visible keyboard order, remembered tool, selected panels, focus recovery and resize transitions.');
-// Modified by AI on 2026-12-04 11:25:34
+// Modified by AI on 2026-12-04 17:47:40

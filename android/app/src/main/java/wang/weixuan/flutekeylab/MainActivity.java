@@ -187,12 +187,16 @@ public final class MainActivity extends BridgeActivity {
                 Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
                 String accept = String.join(",", parameters.getAcceptTypes()).toLowerCase(Locale.ROOT);
-                pendingFileKind = accept.contains("pdf") && accept.contains("image") ? "score" : accept.contains("pdf") ? "pdf"
+                pendingFileKind = accept.contains("pdf") && accept.contains("image/heic") ? "transfer"
+                        : accept.contains("pdf") && accept.contains("image") ? "score" : accept.contains("pdf") ? "pdf"
                         : accept.contains("json") || accept.contains("zip") ? "json" : "image";
                 pendingMultipleImages = pendingFileKind.equals("image") && parameters.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE;
                 if (pendingMultipleImages) intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                 if (pendingFileKind.equals("pdf")) {
                     intent.setType("application/pdf");
+                } else if (pendingFileKind.equals("transfer")) {
+                    intent.setType("*/*");
+                    intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/pdf", "image/*"});
                 } else if (pendingFileKind.equals("score")) {
                     intent.setType("*/*");
                     intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/pdf", "image/png", "image/jpeg", "image/webp",
@@ -598,6 +602,7 @@ public final class MainActivity extends BridgeActivity {
             }
             boolean pdf = "application/pdf".equals(mime) || name.endsWith(".pdf");
             if (pendingFileKind.equals("pdf")) return pdf;
+            if (pendingFileKind.equals("transfer")) return pdf || (mime != null && mime.startsWith("image/"));
             if (pendingFileKind.equals("score")) {
                 boolean word = name.endsWith(".docx") || name.endsWith(".doc") || (mime != null && (mime.contains("wordprocessingml") || mime.equals("application/msword")));
                 return pdf || image || word;
@@ -686,4 +691,4 @@ public final class MainActivity extends BridgeActivity {
         webView = null;
     }
 }
-// Modified by AI on 2026-11-30 09:33:35
+// Modified by AI on 2026-12-04 18:01:40

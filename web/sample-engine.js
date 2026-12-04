@@ -54,11 +54,13 @@ function render(id,midi,dur,sr,fromMidi,{grace=false}={}){
  const attack=Math.max(1,Math.round(Math.min(grace?.002:.0035,dur/4)*sr));
  const pos0=grace&&!pluck?Math.round(bank.rate*.045):0;
  const out=new Float32Array(end+tail);
+ const bend=id==='erhu'&&!grace&&Number.isFinite(fromMidi)&&Math.abs(fromMidi-midi)<=7?fromMidi-midi:0;
+ const bendFrames=Math.round(sr*.075);
  const read=pos=>{
   const n=Math.floor(pos),fraction=pos-n;
   return wave[n]*(1-fraction)+wave[n+1]*fraction;
  };
- for(let i=0,pos=pos0;i<out.length;i++,pos+=ratio){
+ for(let i=0,pos=pos0;i<out.length;i++){
   if(!pluck&&pos>=loopEnd)pos=loopStart+overlap+(pos-loopEnd)%(loopEnd-loopStart-overlap);
   if(pos>=wave.length-1)break;
   let sample=read(pos);
@@ -68,9 +70,10 @@ function render(id,midi,dur,sr,fromMidi,{grace=false}={}){
   }
   const fade=pluck?Math.min(1,(wave.length-1-pos)/(bank.rate*.035)):1;
   out[i]=sample*fade*Math.min(1,i/attack,(out.length-i-1)/tail);
+  pos+=bend&&i<bendFrames?ratio*2**(bend*(1-i/bendFrames)/12):ratio;
  }
  return out;
 }
 window.SampleEngine={has,render};
 })();
-// Modified by AI on 2026-12-04 16:37:28
+// Modified by AI on 2026-12-04 17:28:49

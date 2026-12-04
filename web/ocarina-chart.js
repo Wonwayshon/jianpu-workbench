@@ -70,12 +70,13 @@ for (const [title, range, start, end] of [['低音区','A4–B4',69,71],['中音
  for (let midi=start; midi<=end; midi++) {
   const row = node('div','flute-row ocarina-row');
   const label = node('div','flute-note');
-  label.append(scoreLabel(midi),node('small',null,names[midi%12]+(Math.floor(midi/12)-1)));
-  row.append(label,picture(patterns[midi-69]));
+  const pitch=names[midi%12]+(Math.floor(midi/12)-1);
+  label.append(scoreLabel(midi),node('small',null,pitch));
   FingeringAudio.label(row,midi,label,'ocarina');
+  row.append(label,picture(patterns[midi-69]),FingeringAudio.button(row,pitch));
   rows.append(row);
  }
  host.append(card);
 }
 })();
-// Modified by AI on 2026-12-04 15:16:57
+// Modified by AI on 2026-12-04 17:27:52

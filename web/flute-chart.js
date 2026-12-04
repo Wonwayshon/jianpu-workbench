@@ -137,7 +137,7 @@ function renderBasic(){
    if(!playable.length)continue;
    const row=html('div','flute-row'),note=pitchCell(m);row.append(note);FingeringAudio.label(row,m,note,'concertFlute');
    const variants=html('div','chart-variants');playable.forEach(([spec,note],i)=>variants.append(fingeringFigure(spec,note,i?'替代指法':'基本指法')));
-   row.append(variants);card.append(row);
+   row.append(variants,FingeringAudio.button(row,noteName(m)));card.append(row);
   }
   host.append(card);
  }
@@ -166,9 +166,7 @@ function renderTrills(){
    if(hi!==current){
     current=hi;const row=html('div','flute-row flute-trill-row');
     const noteCell=pitchCell(hi,hi-lo===1?'半音':'全音');
-    const listen=html('button','flute-trill-play');listen.type='button';listen.setAttribute('aria-pressed','false');
-    listen.setAttribute('aria-label','试听 '+noteName(lo)+' 到 '+noteName(hi)+' 的颤音');
-    FingeringAudio.trill(row,listen,lo,hi,'concertFlute');
+    const listen=FingeringAudio.button(row,noteName(lo)+' 到 '+noteName(hi)+' 的颤音',{midi:lo,upper:hi,timbre:'concertFlute'});
     variants=html('div','chart-variants');row.append(noteCell,variants,listen);card.append(row);
    }
    variants.append(fingeringFigure(spec,note,'基本'));
@@ -198,4 +196,4 @@ function segments(pairs,onChange){
 segments(['dizi','shino','flute','whistle','ocarina'].map(instrument=>[$(instrument+'ChartTab'),instrument+'ChartView']),()=>{FingeringDetails.closeAll();window.scrollTo(0,0)});
 segments([[$('fluteBasicTab'),'fluteBasic'],[$('fluteTrillTab'),'fluteTrills']]);
 })();
-// Modified by AI on 2026-12-04 17:13:28
+// Modified by AI on 2026-12-04 17:27:52

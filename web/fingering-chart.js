@@ -34,6 +34,7 @@ const legend=document.querySelector('#shinoChartView .chart-legend');if(legend)b
 const guide=document.querySelector('#shinoChartView .chart-guide');if(guide){const h=guide.querySelector('h2');if(h)h.textContent='关于这张表';split.after(guide)}
 const smallScreen=window.matchMedia('(max-width:999px)');
 function closeDetail(card,focus=true){
+ FingeringAudio.stopIn(card);
  card.classList.remove('open');
  if(focus&&smallScreen.matches)card._trigger?.focus({preventScroll:true});
 }
@@ -57,7 +58,7 @@ function select(button,info,open=true){
  if(current)current.classList.remove('selected');current=button;button.classList.add('selected');
  const {pattern,pitch,heading,label,technique}=info;detail.replaceChildren();
  const close=document.createElement('button');close.type='button';close.className='finger-detail-close fingering-detail-close small-btn';close.textContent='关闭';close.onclick=()=>closeDetail(detail);
- const head=document.createElement('div');head.className='finger-detail-head';const big=document.createElement('strong');big.textContent=label;const meta=document.createElement('span');const reg=document.createElement('b');reg.textContent=heading;const tech=document.createElement('small');tech.textContent=technique||'基本指法';meta.append(reg,tech);head.append(big,meta,close);
+ const head=document.createElement('div');head.className='finger-detail-head';const big=document.createElement('strong');big.textContent=label;const meta=document.createElement('span');const reg=document.createElement('b');reg.textContent=heading;const tech=document.createElement('small');tech.textContent=technique||'基本指法';meta.append(reg,tech);head.append(big,meta,FingeringAudio.button(button.closest('.chart-row'),heading+' '+label),close);
  const pic=document.createElement('div');pic.className='finger-detail-pic';const ends=document.createElement('div');ends.className='finger-detail-ends';ends.innerHTML='<span>吹口侧</span><span>笛尾</span>';const fingers=document.createElement('div');fingers.className='finger-detail-fingers';fingers.innerHTML='<span>左食</span><span>左中</span><span>左无</span><span>右食</span><span>右中</span><span>右无</span><span>右小</span>';pic.append(ends,diagram(pattern),fingers);
  detail.append(head,pic);
  const tip=TIPS.find(([re])=>re.test(technique||''));if(tip){const t=document.createElement('div');t.className='finger-tip';const b=document.createElement('b');b.textContent=tip[1];const p=document.createElement('span');p.textContent=tip[2];t.append(b,p);detail.append(t)}
@@ -90,4 +91,4 @@ groups.forEach(([heading,japanese,rows],gi)=>{
  t.onclick=()=>{sections.forEach((s,i)=>s.hidden=i!==gi);for(const b of tabs.children)b.setAttribute('aria-pressed',String(b===t))};tabs.append(t);
 });
 })();
-// Modified by AI on 2026-12-04 14:22:38
+// Modified by AI on 2026-12-04 17:27:52

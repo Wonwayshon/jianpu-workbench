@@ -22,6 +22,37 @@ public final class FluteNativePlugin extends Plugin {
     private String pendingDigest;
     private String pendingVersion;
 
+    @PluginMethod public void sendWithLocalSend(PluginCall call) {
+        if (!((MainActivity) getActivity()).trustedPage()) { call.reject("当前页面不能访问系统功能"); return; }
+        Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/pdf", "image/*"});
+        startActivityForResult(call, pick, "localSendFile");
+    }
+
+    @ActivityCallback private void localSendFile(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        JSObject answer = new JSObject();
+        if (result.getResultCode() != android.app.Activity.RESULT_OK) {
+            answer.put("opened", false); call.resolve(answer); return;
+        }
+        if (!((MainActivity) getActivity()).trustedPage()) { call.reject("当前页面不能访问系统功能"); return; }
+        Uri uri = result.getData() == null ? null : result.getData().getData();
+        if (uri == null || !"content".equals(uri.getScheme())) { call.reject("无法读取所选文件"); return; }
+        try {
+            String mime = getContext().getContentResolver().getType(uri);
+            Intent send = new Intent(Intent.ACTION_SEND).setPackage("org.localsend.localsend_app")
+                    .setType(mime == null ? "application/octet-stream" : mime)
+                    .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            send.setClipData(android.content.ClipData.newRawUri("曲谱", uri));
+            getActivity().startActivity(send);
+            answer.put("opened", true); call.resolve(answer);
+        } catch (android.content.ActivityNotFoundException error) {
+            call.reject("请先安装 LocalSend 客户端，再选择曲谱。");
+        } catch (RuntimeException error) {
+            call.reject("无法把曲谱交给 LocalSend，请重新选择文件。");
+        }
+    }
+
     @PluginMethod public void installUpdate(PluginCall call) {
         MainActivity activity = (MainActivity) getActivity();
         if (!activity.trustedPage()) { call.reject("当前页面不能访问系统功能"); return; }
@@ -129,4 +160,4 @@ public final class FluteNativePlugin extends Plugin {
         } catch (Exception error) { call.reject("系统操作失败：" + error.getMessage()); }
     }
 }
-// Modified by AI on 2026-12-04 11:25:34
+// Modified by AI on 2026-12-04 18:00:07

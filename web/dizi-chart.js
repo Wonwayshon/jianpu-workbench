@@ -64,7 +64,7 @@ function select(button,degree,pattern,index,open=true){
  selected=button;button.classList.add('selected');button.setAttribute('aria-pressed','true');
  const detail=$('diziDetail');detail.replaceChildren();
  const close=el('button','dizi-detail-close fingering-detail-close','关闭');close.type='button';close.onclick=()=>FingeringDetails.close(detail);
- const head=el('div','dizi-detail-head');head.append(note(degree,register-1),el('strong',null,`${REGISTERS[register]} ${degree} · ${pitch(degree)}`),close);detail.append(head);
+ const head=el('div','dizi-detail-head');head.append(note(degree,register-1),el('strong',null,`${REGISTERS[register]} ${degree} · ${pitch(degree)}`),FingeringAudio.button(button.closest('.dizi-row'),REGISTERS[register]+' '+pitch(degree)),close);detail.append(head);
  detail.append(el('p','subtle',`筒音作 ${mode()} · ${index?'替代指法 · ':''}${technique(pattern)}`));
  const pic=el('div','dizi-detail-pic');const ends=el('div','dizi-ends');ends.append(el('span',null,'吹口侧'),el('span',null,'笛尾'));
  const fingers=el('div','dizi-fingers');for(const hand of HANDS)fingers.append(el('span',null,hand));pic.append(ends,diagram(pattern),fingers);detail.append(pic);
@@ -85,7 +85,7 @@ function render(){
  for(const [degree,patterns] of CHARTS[mode()][register]){
   const row=el('div','dizi-row'),label=el('div','dizi-row-note');label.append(note(degree,register-1),el('small',null,pitch(degree)));row.append(label);
   const midi=67+Number($('diziChartKey').value)-SCALE[Number(mode())-1]+SCALE[degree-1]+12*register;
-  FingeringAudio.label(row,midi,label);
+  FingeringAudio.label(row,midi,label,'flute');
   const variants=el('div','dizi-variants');patterns.forEach((pattern,index)=>{
    const button=el('button','dizi-fingering');button.type='button';button.setAttribute('aria-pressed','false');
    button.setAttribute('aria-label',`${REGISTERS[register]} ${degree}，${pitch(degree)}，${index?'替代指法':'常用指法'}：${describe(pattern)}。查看详情`);
@@ -109,4 +109,4 @@ for(const [i,label] of REGISTERS.entries()){
 }
 render();
 })();
-// Modified by AI on 2026-12-04 14:22:38
+// Modified by AI on 2026-12-04 17:40:10

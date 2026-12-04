@@ -24,7 +24,7 @@
 .ocarina-guide p{margin:8px 0 0;font-size:13px}
 .ocarina-groups{display:grid;gap:12px;margin:16px 0;container-type:inline-size}
 .ocarina-rows{display:grid;column-gap:16px}
-.ocarina-row{grid-template-columns:44px minmax(0,1fr);min-height:57px;padding:6px 10px}
+.ocarina-row{grid-template-columns:44px minmax(0,1fr) auto;min-height:57px;padding:6px 10px}
 .ocarina-row .ocarina-holes{max-width:270px}
 @container (min-width:490px){.ocarina-rows{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container (min-width:740px){.ocarina-rows{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -61,9 +61,9 @@
 .dizi-holes{display:block;width:232px;max-width:100%;height:auto;flex:0 1 232px;color:var(--ink)}
 .dizi-technique{font-size:12px;font-weight:400;color:var(--muted)}
 .dizi-detail{position:sticky;top:24px}
-.dizi-detail-head{display:flex;align-items:center;gap:18px}
+.dizi-detail-head{display:flex;align-items:center;gap:8px}
 .dizi-detail-head .dizi-note{font-size:42px}
-.dizi-detail-head strong{font-size:18px}
+.dizi-detail-head strong{font-size:18px;flex:1;min-width:0}
 .dizi-detail-close{display:none}
 .dizi-detail p{font-size:14px;margin:12px 0 0}
 .dizi-detail-pic{background:var(--bg);border-radius:14px;padding:14px 10px;margin-top:16px}
@@ -76,4 +76,4 @@
 .dizi-guide p{font-size:14px;margin:12px 0 0}
 @media(max-width:999px){.dizi-layout{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:480px){.dizi-table,.dizi-detail{padding:16px}.dizi-table-head,.dizi-row{grid-template-columns:52px minmax(0,1fr);gap:6px}.dizi-table-head{font-size:10px}.dizi-fingering{padding:6px 2px}.dizi-controls .field{flex:1 1 130px}}
-/* Modified by AI on 2026-12-04 14:22:38 */
+/* Modified by AI on 2026-12-04 17:27:52 */

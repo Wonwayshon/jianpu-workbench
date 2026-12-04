@@ -88,7 +88,7 @@ nav[aria-label="工具"]{grid-template-columns:repeat(7,1fr)}
 #fluteChartView .fingering-groups{gap:10px;margin-block:12px}
 #fluteChartView .fingering-group{padding:10px;container:flute-card / inline-size}
 #fluteChartView .flute-row{padding-inline:8px;-webkit-user-select:none;user-select:none}
-.flute-row{display:grid;grid-template-columns:108px minmax(0,1fr);gap:6px;padding:4px 0;border-top:1px solid var(--line);align-items:center}
+.flute-row{display:grid;grid-template-columns:108px minmax(0,1fr) auto;gap:6px;padding:4px 0;border-top:1px solid var(--line);align-items:center}
 .flute-note{display:grid;grid-template-columns:54px minmax(0,1fr);align-items:center;text-align:center;gap:3px}
 .flute-pitch-labels{display:grid;justify-items:center;align-content:center;gap:1px}
 .flute-pitch-labels .jp-group{font-size:17px;line-height:1.5;gap:2px}
@@ -117,16 +117,16 @@ nav[aria-label="工具"]{grid-template-columns:repeat(7,1fr)}
 .flute-trill-row>.flute-note{grid-template-columns:1fr;justify-items:center;gap:2px;min-width:0}
 .flute-trill-row .flute-staff-pitch{width:50px}
 .flute-trill-row .flute-interval{white-space:nowrap}
-.flute-trill-play{display:grid;place-items:center;width:var(--control-compact);min-height:var(--control-compact);padding:0}
-.flute-trill-play::before{content:"";width:12px;height:12px;background:currentColor;clip-path:polygon(16% 0,100% 50%,16% 100%)}
-.flute-trill-play[aria-pressed=true]{background:var(--accent);color:var(--on-accent,#fff)}
-.flute-trill-play[aria-pressed=true]::before{clip-path:none;border-radius:2px}
+.chart-play{display:grid;place-items:center;width:var(--control-compact);min-height:var(--control-compact);padding:0}
+.chart-play::before{content:"";width:12px;height:12px;background:currentColor;clip-path:polygon(16% 0,100% 50%,16% 100%)}
+.chart-play[aria-pressed=true]{background:var(--accent);color:var(--on-accent,#fff)}
+.chart-play[aria-pressed=true]::before{clip-path:none;border-radius:2px}
 @container flute-card (min-width:390px){
  .flute-fingering{display:flex;align-items:center;gap:8px}
  .flute-fingering .flute-keys{flex:0 1 218px;min-width:0}
  .flute-fingering .chart-technique{flex:1 1 78px;min-width:0;overflow-wrap:anywhere}
 }
-@media(pointer:coarse){.flute-trill-play{min-width:44px;min-height:44px}}
+@media(pointer:coarse){.chart-play{min-width:44px;min-height:44px}}
 .jp-group{display:inline-flex;align-items:baseline;gap:3px;font:22px/1.6 "Times New Roman",serif;white-space:nowrap}
 .jp-sep{font-size:14px;color:var(--muted)}
 .jp{display:inline-flex;align-items:baseline}
@@ -136,7 +136,7 @@ nav[aria-label="工具"]{grid-template-columns:repeat(7,1fr)}
 .jp-dots.up{bottom:88%}
 .jp-dots.down{top:92%}
 @media screen and (min-width:768px){.fingering-groups.flute-groups{grid-template-columns:repeat(auto-fill,minmax(min(100%,342px),1fr))}}
-@media(max-width:360px){.flute-row{grid-template-columns:98px minmax(0,1fr)}.flute-note{grid-template-columns:46px minmax(0,1fr)}.jp-group{font-size:19px}}
+@media(max-width:360px){.flute-row{grid-template-columns:98px minmax(0,1fr) auto}.flute-note{grid-template-columns:46px minmax(0,1fr)}.jp-group{font-size:19px}}
 #fingeringPanel [data-audition-midi]{touch-action:manipulation;user-select:none}
 #fingeringPanel .chart-audition-target{cursor:pointer}
 #fingeringPanel :is(.chart-audition-on:not(.whistle-col),.whistle-col.chart-audition-on .whistle-audition){background:var(--accent-soft);outline:1px solid var(--accent-line);outline-offset:-1px;border-radius:8px}
@@ -449,9 +449,12 @@ body.viewer-open>main,body.viewer-open>header,body.viewer-open>nav{display:none!
 /* Whistle chart drawn vertically, notes side by side */
 .whistle-groups{display:grid;gap:18px;margin:20px 0}
 .whistle-card h2{margin-bottom:12px}
-.whistle-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:14px 8px;align-items:start}
-.whistle-col,.whistle-audition{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
-.whistle-audition{width:100%;padding:8px 4px 6px}
+.whistle-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:14px 8px;align-items:start}
+.whistle-col{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+.whistle-audition{display:grid;grid-template:"pitch play" "holes play" / minmax(0,1fr) auto;align-items:center;justify-items:center;gap:6px 4px;width:100%;padding:8px 4px 6px}
+.whistle-audition .whistle-head{grid-area:pitch}
+.whistle-audition .whistle-figs{grid-area:holes}
+.whistle-audition .chart-play{grid-area:play}
 .whistle-col.has-alt{grid-column:span 2}
 .whistle-head{display:flex;flex-direction:column;align-items:center;line-height:1.2;min-height:3.4em;justify-content:flex-end}
 .whistle-head .jp-group{font-size:22px}
@@ -686,4 +689,4 @@ body.viewer-open:has(.viewer.editing) .float-player{display:none!important}
 .viewer.editing .viewer-options{display:none}.viewer.editing .viewer-bar{grid-template-columns:minmax(0,1fr) auto}
 @media(max-width:1200px){.viewer-bar{grid-template-columns:minmax(0,1fr) auto}.viewer-middle{grid-column:1 / -1;grid-row:2}.viewer-tools{grid-column:2;grid-row:1}.viewer-tabs{justify-self:start}.viewer.editing .viewer-middle{grid-column:1;grid-row:1}}
 @media(max-width:680px){.viewer-bar{gap:8px;padding:8px!important}.viewer-bar .viewer-tabs{grid-column:1 / -1;justify-self:stretch}.viewer-bar .viewer-tools{grid-column:1 / -1;grid-row:3;justify-content:flex-end}.viewer-middle{grid-row:2}.viewer-bar .app-segments button{padding:0 6px;font-size:13px}.viewer-bar select{max-width:190px}.viewer.editing .viewer-tools{grid-row:1;grid-column:2}.viewer.editing .viewer-middle{grid-column:1}}
-/* Modified by AI on 2026-12-04 17:13:28 */
+/* Modified by AI on 2026-12-04 17:27:52 */

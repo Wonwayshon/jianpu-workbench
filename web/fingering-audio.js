@@ -4,6 +4,7 @@ const panel=document.getElementById('fingeringPanel');
 if(!panel)return;
 const interval=320;
 let audio=null,voice=null,taps=null,details=0;
+const buttons=new WeakMap();
 function stop(){
  if(!voice)return;
  const old=voice,now=audio.currentTime;voice=null;
@@ -39,7 +40,8 @@ function trillSamples(engine,timbre,midi,upper,rate){
  }
  return output;
 }
-function toggle(row,midi,upper=null,button=null){
+function toggle(row,midi,upper=null){
+ const button=buttons.get(row);
  const same=voice?.row===row&&voice.midi===midi;
  stop();
  if(same)return null;
@@ -61,7 +63,7 @@ function toggle(row,midi,upper=null,button=null){
    if(upper!==null)return null;
    source=audio.createOscillator();source.frequency.value=440*2**((midi-69)/12);
   }
-  const volume=audio.createGain(),start=audio.currentTime+.01,note={row,midi,source,volume,start,level,button};
+  const volume=audio.createGain(),start=audio.currentTime+.01,note={row,midi,upper,source,volume,start,level,button};
   if(audio.state==='suspended')audio.resume().catch(()=>{if(voice===note)stop()});
   source.connect(volume);volume.connect(audio.destination);
   volume.gain.setValueAtTime(0,start);
@@ -82,7 +84,7 @@ function eventNote(event){
  return Number.isInteger(midi)&&midi>=24&&midi<=108?{row,midi}:null;
 }
 panel.addEventListener('click',event=>{
- if(event.detail===0)return;
+ if(event.detail===0||event.target.closest('.chart-play'))return;
  const note=eventNote(event);
  if(!note)return;
  const {row,midi}=note,now=performance.now();
@@ -102,7 +104,8 @@ panel.addEventListener('keydown',event=>{
  if(note){event.preventDefault();toggle(note.row,note.midi)}
 });
 new MutationObserver(()=>{
- if(voice&&(!voice.row.isConnected||voice.row.closest('[hidden]')||(!voice.button&&Number(voice.row.dataset.auditionMidi)!==voice.midi)))stop();
+ if(voice&&(!voice.row.isConnected||voice.row.closest('[hidden]')||voice.button?.isConnected===false||
+  (voice.upper===null&&Number(voice.row.dataset.auditionMidi)!==voice.midi)))stop();
 }).observe(panel,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','data-audition-midi']});
 window.addEventListener('pagehide',stop);
 window.FingeringAudio={
@@ -113,10 +116,20 @@ window.FingeringAudio={
   frequencyLabel.classList.add('chart-audition-target');
   frequencyLabel.setAttribute('aria-describedby','chartAuditionHelp');
  },
- trill(row,button,midi,upper,timbre){
-  row.dataset.auditionTimbre=timbre;
-  button.onclick=()=>toggle(row,midi,upper,button);
+ button(row,name,{midi,upper=null,timbre}={}){
+  const button=document.createElement('button');
+  button.type='button';button.className='chart-play';button.setAttribute('aria-pressed','false');
+  button.setAttribute('aria-label','试听 '+name);
+  if(timbre)row.dataset.auditionTimbre=timbre;
+  buttons.set(row,button);
+  if(voice?.row===row){voice.button=button;showPlaying(voice,true)}
+  button.onclick=()=>{
+   clearTimeout(details);taps=null;
+   toggle(row,midi??Number(row.dataset.auditionMidi),upper);
+  };
+  return button;
  },
+ stopIn(container){if(voice?.button&&container.contains(voice.button))stop()},
  detail(event,show){
   if(event.detail===0){show();return}
   if(taps?.count===1){
@@ -126,4 +139,4 @@ window.FingeringAudio={
  }
 };
 })();
-// Modified by AI on 2026-12-04 17:13:28
+// Modified by AI on 2026-12-04 17:27:52

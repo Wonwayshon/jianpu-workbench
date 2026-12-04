@@ -5,7 +5,7 @@
 | 依赖 | 许可证位置 |
 | --- | --- |
 | Faust 预编译音色与 Faust-STK 模型 | `web/vendor/faust/NOTICE.md`、`LICENSE-STK.txt`、`LIBRARY-NOTICES.txt` |
-| 实录乐器采样（VSCO 2 CE、Meta Open Sound、Waltons D 调哨笛） | `web/vendor/samples/NOTICE.md`（CC0 1.0） |
+| 实录乐器采样（VSCO 2 CE、Meta Open Sound、Waltons D 调哨笛、Berklee 二胡） | `web/vendor/samples/NOTICE.md`（CC0 1.0、CC BY） |
 | Capacitor 8.5.3 | `web/vendor/capacitor/LICENSE`（MIT）；AndroidX / Cordova 依赖由 Gradle 管理 |
 | markdown-it 15.0.3 | `web/vendor/markdown-it/LICENSE`（MIT） |
 | abcjs | `web/vendor/abcjs/LICENSE.md`（MIT） |
@@ -18,3 +18,7 @@
 Node 与 Rust 依赖由 `package-lock.json` 和 `desktop/src-tauri/Cargo.lock` 锁定，各自许可证以相应上游包为准。
 
 完整第三方曲谱不随公开源码分发，测试使用程序生成的序列与短小技术案例。指法参考资料仍可能涉及独立的第三方权利；GPL 不自动授予第三方资料的使用、改编或公开传播许可。
+
+### libcimbar
+
+曲谱发送使用 [libcimbar v0.6.9](https://github.com/sz3/libcimbar/tree/v0.6.9) 的 WebAssembly 编解码器（MPL-2.0）。运行文件来自官方 cimbar.wasm.tar.gz，压缩包 SHA-256 为 `f847edd99779583dcca75b37d39cfe1f557f4fadb68638c5e8b6d6f0ef14ada0`。许可证随附于 `web/vendor/cimbar/LICENSES.txt`。局域网发送调用用户设备上的 [LocalSend](https://github.com/localsend/localsend) 客户端。

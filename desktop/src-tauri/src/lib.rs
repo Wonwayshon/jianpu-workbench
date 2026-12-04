@@ -97,6 +97,31 @@ async fn http_request(state:tauri::State<'_,State>,method:String,url:String,mut 
     Ok(HttpResponse{status,headers,body:STANDARD.encode(bytes)})
 }
 #[tauri::command]
+async fn send_with_localsend() -> Result<bool, String> {
+    let picker = rfd::AsyncFileDialog::new().set_title("选择要发送的曲谱")
+        .add_filter("PDF 或图片", &["pdf", "png", "jpg", "jpeg", "webp", "heic", "heif", "avif", "gif", "tif", "tiff", "bmp"]);
+    let Some(file) = picker.pick_file().await else { return Ok(false) };
+    let path = file.path();
+    let missing = "无法打开 LocalSend。请安装官方客户端，或在 LocalSend 中直接选择曲谱。";
+    #[cfg(target_os = "macos")]
+    {
+        let status = std::process::Command::new("/usr/bin/open")
+            .args(["-b", "org.localsend.localsendApp"]).arg(path).status();
+        if !status.is_ok_and(|s| s.success()) { return Err(missing.into()) }
+    }
+    #[cfg(target_os = "windows")]
+    {
+        use std::{env, path::PathBuf, process::Command};
+        let executable = [("ProgramFiles", "LocalSend"), ("LOCALAPPDATA", "Programs/LocalSend"), ("LOCALAPPDATA", "LocalSend")]
+            .iter().filter_map(|(key, dir)| env::var_os(key).map(|base| PathBuf::from(base).join(dir).join("localsend_app.exe")))
+            .find(|candidate| candidate.is_file()).ok_or(missing)?;
+        Command::new(executable).arg(path).spawn().map_err(|_| missing)?;
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    { std::process::Command::new("localsend_app").arg(path).spawn().map_err(|_| missing)?; }
+    Ok(true)
+}
+#[tauri::command]
 async fn save_file(name:String,data:String)->Result<bool,String>{
     if data.len()>400*1024*1024{return Err("导出内容超过大小限制".into());}
     let bytes=STANDARD.decode(data).map_err(|_|"导出内容无效")?;
@@ -246,7 +271,7 @@ fn erhu_overlay_action(window: WebviewWindow, action: &str) -> Result<(), String
 }
 
 pub fn run(){
-    let commands: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![credential_list,credential_store,credential_remove,http_request,save_file,copy_text,read_clipboard,print_score,set_theme,set_immersive,open_external,show_erhu_overlay,show_metronome_overlay,erhu_overlay_action,updates::can_install_update,updates::install_update];
+    let commands: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![credential_list,credential_store,credential_remove,http_request,save_file,send_with_localsend,copy_text,read_clipboard,print_score,set_theme,set_immersive,open_external,show_erhu_overlay,show_metronome_overlay,erhu_overlay_action,updates::can_install_update,updates::install_update];
     tauri::Builder::default()
     .plugin(tauri_plugin_updater::Builder::new().build())
     .manage(updates::UpdateLock::default())

@@ -5,7 +5,7 @@
 const TAU=Math.PI*2;
 let seed=22222;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/2147483648-1};
 const MODELS={
- flute:{gain:.34,reverb:.18,faust:true},erhu:{gain:.23,reverb:.18,glide:.09,faust:true},
+ flute:{gain:.34,reverb:.18,faust:true},erhu:{gain:.23,reverb:.18,glide:.09,sample:true},
  yangqin:{gain:.3,reverb:.18,faust:true},guzheng:{gain:.4,reverb:.18,faust:true},
  ruan:{gain:.34,reverb:.18,faust:true},ocarina:{gain:.26,reverb:.10,faust:true},
  piano:{gain:.36,reverb:.12,sample:true},oboe:{gain:.26,reverb:.10,sample:true},
@@ -88,4 +88,4 @@ function impulse(ctx,seconds=1.8){
 }
 window.Synth={note,impulse,MODELS,prewarm,canRender,cacheInfo:()=>({bytes:cacheBytes,entries:cache.size,pending:pending.size,background:!!worker})};
 })();
-// Modified by AI on 2026-12-04 17:06:19
+// Modified by AI on 2026-12-04 17:28:49

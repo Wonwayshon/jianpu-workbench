@@ -12,7 +12,7 @@ assert.ok(E.available,E.error);
 const names=['笛子','二胡','扬琴','古筝','钢琴','双簧管','单簧管','长笛','哨笛','陶笛','小提琴','中阮',
  '短笛','巴松','圆号','小号','长号','大号','小提琴组','中提琴组','大提琴组','竖琴','马林巴','定音鼓'];
 assert.equal(JSON.stringify(P.TIMBRE_LIST.map(([,name])=>name)),JSON.stringify(names));
-assert.equal(Object.keys(E.presets).length,5);
+assert.equal(Object.keys(E.presets).length,4);
 assert.ok(c.FaustBank.models.ocarina.wasmBytes<8*1024);
 assert.ok(E.bankBytes-c.FaustBank.models.ocarina.wasmBytes<80*1024);
 assert.equal(JSON.stringify(Object.keys(S.MODELS).sort()),JSON.stringify([...P.TIMBRE_LIST.map(([id])=>id),'reference'].sort()),'old synthesis models are removed; tuner reference is internal');
@@ -44,7 +44,7 @@ function pitch(data,f,sr){
  assert.ok(chartTone.length>=480000&&chartTone.every(Number.isFinite)&&rms(chartTone,12000,36000)>.25);
  assert.ok(Math.abs(1200*Math.log2(pitch(chartTone,440,48000)/440))<5);
  assert.ok(harmonic(chartTone,2)/harmonic(chartTone,1)<.04&&harmonic(chartTone,3)/harmonic(chartTone,1)<.04);
- const samplePitches={clarinet:69,oboe:69,violin:69,whistle:79,concertFlute:69,piano:69,
+ const samplePitches={erhu:69,clarinet:69,oboe:69,violin:69,whistle:79,concertFlute:69,piano:69,
   piccolo:84,bassoon:48,horn:53,trumpet:67,trombone:50,tuba:53,violins:69,violas:69,cellos:57,harp:72,marimba:72,timpani:37};
  const recorded=Object.keys(samplePitches);
  assert.equal(JSON.stringify(c.InstrumentSamples.oneShots),JSON.stringify(['piano','harp','marimba','timpani']));
@@ -62,8 +62,13 @@ function pitch(data,f,sr){
   const grace=S.note(id,midi,.025,44100,null,{grace:true});
   assert.ok(grace.duration<=.033&&grace.getChannelData().some(x=>Math.abs(x)>.1));
  }
+ const held=Sampler.render('erhu',69,3,48000,null);
+ const savedLevels=Array.from({length:20},(_,i)=>rms(held,48000+i*2400,48000+(i+1)*2400));
+ assert.ok(Math.max(...savedLevels)/Math.min(...savedLevels)<1.15,'erhu sustain stays level across loop boundaries');
  const jobs=[{timbre:'flute',midi:67,dur:.345,sr:48000,grace:false},{timbre:'erhu',midi:74,dur:.035,sr:48000,grace:true}];
- let renders=0;const render=E.render;E.render=(...a)=>{renders++;return render(...a)};
+ let renders=0;const render=E.render,sampleRender=Sampler.render;
+ E.render=(...a)=>{renders++;return render(...a)};
+ Sampler.render=(...a)=>{renders++;return sampleRender(...a)};
  await Promise.all([S.prewarm(jobs),S.prewarm(jobs)]);assert.equal(renders,2,'duplicate prewarm requests share one render');
  for(const n of jobs)S.note(n.timbre,n.midi,n.dur,n.sr,null,{grace:n.grace});assert.equal(renders,2,'ready audio buffers require no main-thread DSP');
  assert.ok(S.cacheInfo().bytes<24*1024*1024);
@@ -86,7 +91,7 @@ function pitch(data,f,sr){
  S.prewarm=warm;renders=0;
  assert.equal(await P.playReady(score.lines,settings,()=>{}),true);assert.equal(audio.at(-1).closed,undefined,'prepared AudioContext is reused');
  const starts=audio.at(-1).nodes.filter(n=>n.buffer).map(n=>n.time);assert.ok(starts.some(t=>Math.abs(t-.12)<1e-8));assert.equal(starts.filter(t=>Math.abs(t-.43)<1e-8).length,2,'both main voices land after the same 60 ms grace slice');P.stop();
- E.render=render;
+ E.render=render;Sampler.render=sampleRender;
  assert.equal(await P.previewTimbre('ocarina',.85,{dry:true}),true);const preview=audio.at(-1).nodes.find(n=>n.buffer);
  assert.ok(preview.buffer.duration>3);assert.ok(preview.buffer.getChannelData().every(Number.isFinite));P.stop();
  assert.ok(!/audioLabDialog|settingsAudioLab|playAudioLab|audio-lab\.js/.test(fs.readFileSync('web/index.html','utf8')),'app contains no audition page, dialog or entry');
@@ -110,4 +115,4 @@ function pitch(data,f,sr){
  elements.audioLabDialog.close();assert.equal(elements.audioLabDialog.open,false);assert.equal(P.isPlaying(),false);
  console.log(`PASS: 24 score instruments including the chart ocarina; sample pitch, sustain and grace envelopes; bounded sample and DSP banks; prewarm/cache, playback sync and portable audition (${Math.round(performance.now()-started)} ms).`);
 })().catch(e=>{console.error(e);process.exitCode=1});
-// Modified by AI on 2026-12-04 17:06:19
+// Modified by AI on 2026-12-04 17:28:49

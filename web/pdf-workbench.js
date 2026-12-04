@@ -313,7 +313,7 @@
       // Update only the affected PDF pages; leave other unsaved page drafts in place.
       if(source&&!asNew&&state.archiveId===source.id){const ids=new Set(source.rows.map(r=>r.page));state.results=state.results.map(row=>ids.has(row.page)?{...record.results.find(r=>r.page===row.page)}:row);state.dirty=JSON.stringify(state.results)!==JSON.stringify(record.results)||byId('pdfTitle').value.trim()!==record.title;renderResults()}
       if(scoreSource===source)bindScore(record,source&&!asNew?source.rows.map(r=>r.page):[1]);
-      byId('copyStatus').textContent=(source&&!asNew?'已更新原存档「':'已保存「')+record.title+'」。';await refreshArchives();
+      byId('copyStatus').textContent=(source&&!asNew?'已更新原存档「':'已保存「')+record.title+'」。';await refreshArchives();return true;
     }catch(error){byId('copyStatus').textContent='保存失败：'+error.message}
     finally{scoreSaving=false;syncScoreSource()}
   }
@@ -486,6 +486,7 @@
   byId('pdfRefresh').onclick=refreshArchives;
   byId('pdfBackup').onclick=async()=>{byId('pdfBackup').disabled=true;backupReport('正在打包…');try{const zip=await ScoreLibrary.exportZip();await ScoreLibrary.saveBlob(zip,`笛调之间-谱库备份-${new Date().toISOString().slice(0,10)}.zip`,'application/zip');backupReport(`备份已打包（${sizeText(zip.size)}），请选择保存位置。`);}catch(error){backupReport(error.message,true);}finally{byId('pdfBackup').disabled=false;}};
   byId('pdfImport').onchange=()=>{const file=byId('pdfImport').files[0],name=byId('pdfImportName');if(name)name.textContent=file?.name||'尚未选择文件';return importBackup(file)};
+  window.saveDrillArchive=()=>saveScoreArchive();
   byId('archiveScore').onclick=()=>saveScoreArchive();
   byId('archiveScoreAs').onclick=()=>saveScoreArchive(true);
   syncScoreSource();
@@ -494,4 +495,4 @@
   window.PdfWorkbenchCore={parsePages,joinText,usableText,checkedRecord};
   syncControls();setLibraryView(true);
 })();
-// Modified by AI on 2026-12-04 11:25:34
+// Modified by AI on 2026-12-04 17:47:40

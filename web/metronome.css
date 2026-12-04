@@ -1,12 +1,20 @@
 #metronomePanel>.page-head{justify-content:space-between}
 .metro-tool{display:grid;gap:10px;max-width:560px}
-.metro-controls,.metro-options,.metro-sound,.metro-steps{display:flex;align-items:end;gap:8px}
+.metro-controls,.metro-options,.metro-sound{display:flex;align-items:end;gap:8px}
 .metro-options{flex-wrap:wrap}
 .metro-sound{flex-wrap:nowrap;min-width:0}
 .metro-sound>label{flex:1}
-.metro-speed{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}
-.metro-speed input{width:100%;min-width:0;margin:0;accent-color:var(--accent)}
-.metro-tool .metro-steps button{padding-inline:8px;min-width:36px;font-variant-numeric:tabular-nums}
+#metronomePanel [data-tempo-range]{width:100%;min-width:0;margin:0;accent-color:var(--accent)}
+.metro-main-actions{display:flex;align-items:center;gap:8px}
+.metro-main-actions [data-play]{min-width:68px;min-height:44px}
+#metronomePanel .metro-tool .tap-btn{min-height:56px;font-weight:700}
+#metronomePanel .tempo-steps button{padding-inline:0;font-variant-numeric:tabular-nums}
+#metronomePanel .tempo-steps input{font-weight:500}
+#metronomePanel .metro-lights{justify-content:center;gap:clamp(4px,2%,9px);min-height:42px;padding-inline:4px;border-radius:10px;background:var(--bg)}
+#metronomePanel .metro-lights i{width:clamp(10px,5%,16px);height:auto;aspect-ratio:1;border:1px solid var(--line)}
+#metronomePanel .metro-lights i.first{width:clamp(14px,6%,20px);border-color:var(--faint)}
+#metronomePanel .metro-lights i.on{outline:2px solid var(--accent);outline-offset:2px}
+#metronomePanel .metro-lights[data-accent=true] i.first.on{outline-color:#e07b24}
 .metro-tool label{display:grid;gap:3px;min-width:0;margin:0;font-size:12px;font-weight:500;color:var(--muted)}
 .metro-tool .metro-tempo{width:88px}
 .metro-tool :is(input[type=number],select,button){min-height:38px;font:inherit}
@@ -16,9 +24,11 @@
 .metro-tool .metro-accent{display:flex;align-items:center;gap:5px;min-height:38px;white-space:nowrap}
 .metro-tool .metro-accent input{accent-color:var(--accent)}
 .metro-patterns{border-top:1px solid var(--line);padding-top:12px}
-.metro-patterns h2{font-size:14px;margin:0 0 8px}
+.metro-pattern-heading{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:8px}
+.metro-patterns h2{font-size:14px;margin:0}
+.metro-pattern-heading span{color:var(--muted);font-size:12px;text-align:right}
 .metro-tool .pattern-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
-.metro-tool .pattern-btn{align-content:start;gap:2px;min-height:64px;padding:4px 2px;font-size:11px;line-height:1.15}
+.metro-tool .pattern-btn{min-height:56px;padding:4px;background:var(--fill)}
 .metro-tool .pattern-btn svg{width:min(100%,56px);height:34px}
 .metro-tool .pattern-btn[aria-checked=true]{background:var(--accent-soft);color:var(--accent-ink);border-color:var(--accent)}
 @media(min-width:600px){.metro-tool .pattern-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
@@ -27,7 +37,7 @@
  #metronomePanel .metro-tool>:not(.metro-patterns){grid-column:1}
  #metronomePanel .metro-patterns{grid-column:2;grid-row:1 / span 5;border-top:0;border-inline-start:1px solid var(--line);padding:0 0 0 20px}
 }
-@media(max-width:375px){.metro-speed{grid-template-columns:1fr}.metro-steps>*{flex:1}}
+@media(max-width:375px){#metronomePanel .metro-tool .tap-btn{min-width:62px}.metro-main-actions{gap:6px}}
 @media(any-pointer:coarse){#metronomePanel .metro-tool :is(button,select,input[type=number]){min-height:44px}}
 .metro-lights{display:flex;align-items:center;gap:5px;min-height:26px;margin:0}
 .metro-lights i{width:9px;height:9px;flex:none;border-radius:50%;background:var(--fill-2);transition:none}
@@ -59,4 +69,4 @@
 .metro-overlay .metro-tool select{min-width:0;width:100%;padding-inline:4px}
 .metro-overlay :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 @media(pointer:coarse){.metro-overlay .metro-tool :is(button,input[type=number],select),.metro-window-head button{min-height:42px}}
-/* Modified by AI on 2026-12-04 16:45:16 */
+/* Modified by AI on 2026-12-04 17:33:22 */
