@@ -26,6 +26,9 @@ try{
  if(!cert||cert.toLowerCase()!==process.env.ANDROID_CERT_SHA256.replace(/:/g,'').trim().toLowerCase())throw Error('APK certificate differs from the original release; refuse to publish');
  const badging=command(path.join(tools,'aapt2'),['dump','badging',out]);
  for(const value of [`name='${project.identifier}'`,`versionCode='${project.androidVersionCode}'`,`versionName='${project.version}'`])if(!badging.includes(value))throw Error('APK metadata mismatch');
+ const native=badging.split('\n').find(line=>line.startsWith('native-code:'))||'';
+ const abis=[...native.matchAll(/'([^']+)'/g)].map(m=>m[1]).sort();
+ if(abis.join(',')!=='arm64-v8a,x86_64')throw Error('APK must include arm64-v8a and x86_64 LocalSend libraries');
  console.log(`Verified signed Android ${project.version}, original certificate, SHA256 ${crypto.createHash('sha256').update(fs.readFileSync(out)).digest('hex')}`);
 }finally{fs.rmSync(dir,{recursive:true,force:true})}
-// Modified by AI on 2026-10-12 16:25:09
+// Modified by AI on 2026-12-04 23:35:45

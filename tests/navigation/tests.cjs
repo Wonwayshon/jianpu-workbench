@@ -49,5 +49,18 @@ s.collapse(true);s.resize(false);s.resize(true);s.current('fingering');assert.eq
 s.e.settingsTab.click();s.current('settings');s.resize(false);s.current('settings');assert.equal(s.sub.hidden,true);
 assert.equal(s.key(s.e.settingsTab,'ArrowRight',{ctrlKey:true}),false);s.current('settings');
 s.window.showTab('invalid');s.current('settings');s.window.AppNavigation.init();s.current('settings');
+// Overflowing mobile strips scroll just far enough to expose the selected tool.
+const stripCase=setup();
+stripCase.resize(false);
+const strip=stripCase.sub;
+Object.assign(strip,{clientWidth:320,scrollWidth:500,scrollLeft:0,
+ getBoundingClientRect:()=>({left:0,right:320}),
+ querySelector:()=>stripCase.children.find(b=>b.attrs['aria-selected']==='true')});
+stripCase.e['sub-imagePdf'].getBoundingClientRect=()=>({left:430-strip.scrollLeft,right:490-strip.scrollLeft});
+stripCase.e['sub-instrument'].getBoundingClientRect=()=>({left:8-strip.scrollLeft,right:72-strip.scrollLeft});
+stripCase.window.showTab('imagePdf');
+assert.equal(strip.scrollLeft,178);
+stripCase.window.showTab('instrument');
+assert.equal(strip.scrollLeft,0);
 console.log('PASS: expanded/collapsed/phone/tablet tool access, visible keyboard order, remembered tool, selected panels, focus recovery and resize transitions.');
-// Modified by AI on 2026-12-04 17:47:40
+// Modified by AI on 2026-12-04 23:07:08

@@ -5,6 +5,7 @@ android {
     namespace = appRelease.identifier
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
+        ndk { abiFilters 'arm64-v8a', 'x86_64' }
         applicationId = appRelease.identifier
         minSdk = appRelease.minAndroidSdk
         targetSdk = appRelease.targetAndroidSdk
@@ -12,6 +13,9 @@ android {
         versionName = appRelease.version
     }
     sourceSets { main { assets.srcDirs = [new File(workspaceRoot, 'dist/android/capacitor-assets')] } }
+    ndkVersion '27.3.13750724'
+    packaging { jniLibs { useLegacyPackaging = true } }
+    sourceSets.main.jniLibs.srcDir(layout.buildDirectory.dir('generated/lanJni'))
     compileOptions { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }
     buildTypes { release { minifyEnabled = true; shrinkResources = true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro' } }
 }
@@ -20,6 +24,18 @@ dependencies {
     implementation 'androidx.appcompat:appcompat:1.7.1'
     implementation 'androidx.activity:activity:1.11.0'
 }
+def lanRoot = new File(rootProject.projectDir, 'localsend')
+tasks.register('buildLanCore', Exec) {
+    inputs.files(new File(workspaceRoot, 'scripts/build-lan.mjs'), new File(workspaceRoot, 'scripts/desktop-privacy.mjs'))
+    inputs.files(fileTree(lanRoot) { exclude 'target/**' })
+    outputs.dir(layout.buildDirectory.dir('generated/lanJni'))
+    workingDir lanRoot
+    doFirst {
+        commandLine 'node', new File(workspaceRoot, 'scripts/build-lan.mjs'), new File(android.sdkDirectory, "ndk/${android.ndkVersion}"),
+            layout.buildDirectory.dir('generated/lanJni').get().asFile, appRelease.minAndroidSdk.toString()
+    }
+}
+tasks.named('preBuild').configure { dependsOn 'buildLanCore' }
 tasks.register('syncWebAssets', Exec) {
     workingDir workspaceRoot
     commandLine 'node', 'scripts/build.mjs', 'web', '--target', 'android'

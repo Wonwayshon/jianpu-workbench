@@ -1,0 +1,116 @@
+/* Standard form controls and compact toolbars, shared by the app and native overlays. */
+:root {
+  --control-height: 40px;
+  --control-compact: 36px;
+  --control-hit: 44px;
+  --control-gap: 6px;
+  --control-padding: 12px;
+  --control-hit-floor: 0px;
+  --control-inset: 3px;
+}
+@media (any-pointer: coarse) {
+  :root { --control-hit-floor: var(--control-hit); --control-inset: 0px; }
+}
+
+[data-controls] { --row-height: max(var(--control-height), var(--control-hit-floor)); }
+[data-controls="compact"] { --row-height: max(var(--control-compact), var(--control-hit-floor)); }
+
+/* Only size the controls in this row. Menus, notation and multi-line cards keep their own layout. */
+[data-controls] > :is(button, select, input[type="number"], input[type="text"]),
+[data-controls] > label > :is(select, input[type="number"]),
+[data-controls] > .menu-wrap > :is(button, summary) {
+  box-sizing: border-box;
+  height: var(--row-height);
+  min-height: var(--row-height);
+  padding-block: 0;
+}
+[data-controls] > :is(.app-segments, .chips-seg) {
+  box-sizing: border-box;
+  height: var(--row-height);
+  min-height: var(--row-height);
+  padding-block: var(--control-inset);
+  align-items: stretch;
+  grid-template-rows: minmax(0, 1fr);
+}
+[data-controls] > :is(.app-segments, .chips-seg) > button {
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+  padding-block: 0;
+}
+
+/* Native selects and action menus use the same closed control in every shell. */
+:root {
+  --control-radius: 10px;
+  --control-arrow: linear-gradient(45deg, transparent 42%, currentColor 44% 64%, transparent 66%),
+                   linear-gradient(-45deg, transparent 42%, currentColor 44% 64%, transparent 66%);
+}
+:root body :is(select:not([multiple],[size],.chip-source), .menu-wrap > .ui-menu-trigger) {
+  appearance: none;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: var(--row-height, max(var(--control-height), var(--control-hit-floor)));
+  border: 0;
+  border-radius: var(--control-radius);
+  color: var(--ink);
+  background-color: var(--fill, var(--fill-2));
+  background-image: var(--control-arrow);
+  background-repeat: no-repeat;
+  background-size: 5px 6px;
+  background-position: right 14px center, right 9px center;
+  padding-inline: 10px 28px;
+  box-shadow: none;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+}
+:root body .menu-wrap > .ui-menu-trigger:is([aria-expanded=true], .on) {
+  background-color: var(--accent-soft);
+  color: var(--accent-ink);
+}
+:root body :is(select, .menu-wrap > .ui-menu-trigger):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+:root body .menu-wrap > .ui-menu-trigger[aria-label]:has(> svg:only-child) {
+  background-image: none;
+  padding-inline: 10px;
+}
+.menu-wrap > .pop-menu {
+  translate: var(--menu-offset, 0px) 0;
+  max-width: var(--menu-available, calc(100vw - 16px));
+}
+:root body :is(.app-segments, .chips-seg) {
+  border-radius: var(--control-radius);
+}
+.ui-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--control-gap);
+  min-height: var(--row-height, var(--control-height));
+  cursor: pointer;
+}
+:root body input[type=checkbox][role=switch] {
+  appearance: none;
+  flex: none;
+  box-sizing: border-box;
+  width: 29px;
+  height: 18px;
+  margin: 0;
+  border: 1px solid var(--muted);
+  border-radius: 10px;
+  background: radial-gradient(circle at 8px center, var(--muted) 5px, transparent 6px);
+  cursor: pointer;
+}
+:root body input[type=checkbox][role=switch]:checked {
+  border-color: var(--accent);
+  background: radial-gradient(circle at 19px center, var(--on-accent,white) 5px, transparent 6px) var(--accent);
+}
+input[role=switch]:focus-visible, .ui-switch:focus-within {outline:2px solid var(--accent);outline-offset:2px;border-radius:5px}
+@media (forced-colors: active) {
+  :root body input[type=checkbox][role=switch] {appearance:auto}
+  :root body select:not([multiple],[size],.chip-source) {appearance:auto}
+}
+/* Modified by AI on 2026-12-04 23:09:28 */

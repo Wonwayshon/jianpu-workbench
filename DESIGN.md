@@ -68,7 +68,7 @@ components:
 
 ## Layout
 
-布局随实际窗口宽高变化。手机用底部导航，600 px 起用侧栏，900 px 起展开侧栏。宽屏把页列表或设置放在侧边，谱面占用剩余宽高。预览、缩略图各自滚动。窄窗口允许工具分组换行或将低频项收入菜单，保留常用入口。触屏平板同时考虑触控、鼠标和键盘。[Apple HIG · Layout](https://developer.apple.com/design/human-interface-guidelines/layout) · [Designing for iPadOS](https://developer.apple.com/design/human-interface-guidelines/designing-for-ipados)
+布局随实际窗口宽高变化。手机用底部导航，600 px 起用侧栏，900–1099 px 使用窄侧栏，宽至 1366 px 的竖屏也使用窄侧栏，更宽的横屏恢复用户偏好。宽屏把页列表或设置放在侧边，谱面占用剩余宽高。预览、缩略图各自滚动。窄窗口允许工具分组换行或将低频项收入菜单，保留常用入口。触屏平板同时考虑触控、鼠标和键盘。[Apple HIG · Layout](https://developer.apple.com/design/human-interface-guidelines/layout) · [Designing for iPadOS](https://developer.apple.com/design/human-interface-guidelines/designing-for-ipados)
 
 - **转谱**把导入、存档留在工作区入口，格式、转调和显示选项靠近谱面。
 - **图片转 PDF**把页序放在缩略图栏，方向、图片与水印工具靠近画布，导出是主要操作。
@@ -84,6 +84,9 @@ components:
 
 ## Components
 
+- **同一行的控件**由 `web/controls.css` 管理。主界面和独立悬浮窗共用这份样式。表单行用 `data-controls="standard"`（40 px），紧凑工具栏用 `data-controls="compact"`（36 px），触屏两档均至少 44 px。按钮、下拉框、输入和分段选择组按外框对齐，嵌套的按钮行也标注密度。多行卡片、琴键和谱面符号沿用各自布局。
+- **选择组件**统一由 `web/controls.css` 绘制。单选字段直接使用原生 `select`，操作菜单用 `AppControls.bindMenu(trigger, panel)`，组件负责箭头、展开状态、互斥、键盘退出和窗口变宽变窄时收起。菜单内容放在 `.menu-wrap` 下的 `.pop-menu`。主题、触控密度和样式在组件层调整。
+- **即时开关**用 `label.ui-switch` 包住带有 `role="switch"` 的原生复选框和文字。多选项目保留方形复选框。手机工具导航单行横滑，工具名称保持完整，切换到末端工具时自动露出选中项。
 - **按钮**每个操作区突出一个主动作。辅助动作按文字或图标收缩，同组控件按同一视觉高度对齐。普通按钮用 40 px，紧凑工具栏用 36 px。使用底色和字重传达优先级，删除等操作有明确的危险提示。[Apple HIG · Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons)
 - **触控热区**单独量实际可点击范围。参考 Apple 的 44 × 44 pt 指南，本项目在触屏布局中把常用独立操作的热区目标定为 44 × 44 CSS px。按钮底色可以更紧凑，点击范围留在控件容器内。空间紧张时优先换行或重新分组。[Apple HIG · Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons)
 - **工具栏**按操作对象分组，常用命令就近显示。熟悉的图标可单独使用，同时提供可访问名称和鼠标提示。窄屏菜单优先收纳低频操作。[Apple HIG · Toolbars](https://developer.apple.com/design/human-interface-guidelines/toolbars)

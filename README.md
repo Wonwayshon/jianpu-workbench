@@ -8,7 +8,7 @@
 
 在 [GitHub Releases](https://github.com/Wonwayshon/jianpu-workbench/releases/latest) 下载适合设备的安装包。
 
-- **Android**：Android 8.0 及以上，下载安装 APK。
+- **Android**：Android 8.0 及以上，支持 arm64-v8a 和 x86_64。
 - **macOS**：macOS 13 及以上，Apple Silicon 设备使用 arm64 DMG。打开后把 App 拖到“应用程序”。当前包尚未经过 Apple Developer ID 签名和公证，首次打开可能需要在系统“隐私与安全性”中确认来源。
 - **Windows**：使用 Release 提供的 Windows 安装程序；需要系统 WebView2 运行时。
 - **应用内更新**：在「设置 → 检查更新」下载新版。Android 下载后打开系统安装界面，首次会请你授权安装未知应用。支持签名更新的 macOS 和 Windows 版本可以在应用内下载、安装并重启。
@@ -27,6 +27,7 @@
 - **谱库管理**：保存校对结果、更新原存档、时间筛选、回收站、备份恢复、二维码传输和 WebDAV 同步。
 - **乐器音色**：笛子、二胡、扬琴、古筝、钢琴、双簧管、单簧管七种音色，在播放设置选择默认乐器并试听；总谱可为各声部单独设置音色与静音。
 - **乐器工具**：竹笛、篠笛的调性换算与孔位选择，长笛指法参考，二胡各调空弦速查。Android、macOS 和 Windows 可手动开启弦法悬浮窗。
+- **曲谱发送**　在 Android 或桌面打开「工具 → 曲谱发送 → 开启局域网收发」，即可与同一网络上的笛调或 LocalSend 互传单个 PDF 或图片。接收方确认后可选择保存位置。
 - **PDF 编辑**：打开和合并已有的 PDF，也能把乐谱照片批量转成每图一页。可排布图片、PDF 页面和文字，裁切、旋转、调对比度及添加水印。本机导出图片型 PDF，方便导入笔记应用。
 
 ## 开始转谱
@@ -85,7 +86,7 @@ npm run export:android      # 导出 Android Studio 工程
 npm run build:checker       # 供 AI 自检的简谱检查器
 ```
 
-将 `dist/web` 部署到 HTTPS 静态站点即可使用网页版。Android 手机壳使用 Capacitor 8.5.3，构建需要 JDK 21、Android SDK 36、项目自带的 Gradle Wrapper 和自己的签名；桌面构建需要 Rust stable，以及 macOS 的 Xcode Command Line Tools 或 Windows 的 MSVC / Windows SDK。桌面使用系统 WebView。
+将 `dist/web` 部署到 HTTPS 静态站点即可使用网页版。Android 手机壳使用 Capacitor 8.5.3，构建需要 JDK 21、Android SDK 36、NDK 27.3.13750724、Rust stable（先运行 `rustup target add aarch64-linux-android x86_64-linux-android`）、项目自带的 Gradle Wrapper 和自己的签名；桌面构建需要 Rust stable，以及 macOS 的 Xcode Command Line Tools 或 Windows 的 MSVC / Windows SDK。桌面使用系统 WebView。
 
 | 目录 | 内容 |
 |---|---|

@@ -6,8 +6,19 @@
 .metro-sound>label{flex:1}
 #metronomePanel [data-tempo-range]{width:100%;min-width:0;margin:0;accent-color:var(--accent)}
 .metro-main-actions{display:flex;align-items:center;gap:8px}
-.metro-main-actions [data-play]{min-width:68px;min-height:44px}
-#metronomePanel .metro-tool .tap-btn{min-height:56px;font-weight:700}
+#metronomePanel .metro-options [data-play]{margin-inline-start:auto;min-width:54px}
+#metronomePanel .metro-tool {container-type:inline-size;width:100%}
+#metronomePanel .metro-options {
+  display:grid;
+  grid-template-columns:minmax(59px, .7fr) minmax(88px, 1.2fr) auto auto;
+  gap:var(--control-gap);
+}
+#metronomePanel .metro-options select {width:100%;min-width:0}
+#metronomePanel .metro-options .ui-switch {min-height:var(--row-height)}
+@container (max-width:305px) {
+  #metronomePanel .metro-options {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+}
+#metronomePanel .metro-tool .tap-btn{min-height:var(--row-height);font-weight:700}
 #metronomePanel .tempo-steps button{padding-inline:0;font-variant-numeric:tabular-nums}
 #metronomePanel .tempo-steps input{font-weight:500}
 #metronomePanel .metro-lights{justify-content:center;gap:clamp(4px,2%,9px);min-height:42px;padding-inline:4px;border-radius:10px;background:var(--bg)}
@@ -47,26 +58,28 @@
 .metro-overlay{--paper:#fff;--ink:#0f1115;--muted:#5b616e;--line:#e7e9ee;--fill-2:#eceef2;--accent:#4f46e5;box-sizing:border-box;margin:0;background:var(--paper);color:var(--ink);font:14px/1.35 system-ui,sans-serif}
 [data-theme=dark] .metro-overlay{color-scheme:dark;--paper:#17191f;--ink:#eef0f5;--muted:#b5bac6;--line:#383c47;--fill-2:#303542;--accent:#a5b4fc}
 .metro-overlay *{box-sizing:border-box}
-.metro-window-head{display:flex;align-items:center;min-height:32px;padding-left:10px;background:var(--fill-2);cursor:grab;touch-action:none;user-select:none}
-.metro-window-head strong{margin-right:auto}
-.metro-window-head button{border-radius:0;border:0;background:transparent;min-width:44px;min-height:34px}
-.metro-window-head button[aria-expanded=true]{background:var(--line)}
+.metro-window-head{display:flex;align-items:center;gap:2px;padding:0 4px 0 10px;border-bottom:1px solid var(--line);cursor:grab;touch-action:none;user-select:none}
+.metro-window-head strong{margin-right:auto;font-size:13px}
+.metro-window-head button{display:grid;place-items:center;height:max(var(--control-compact),var(--control-hit-floor));width:max(var(--control-compact),var(--control-hit-floor));padding:0;border:0;border-radius:7px;background:transparent;color:var(--muted)}
+.metro-window-head button[aria-expanded=true]{background:var(--fill-2);color:var(--ink)}
 .metro-window-head svg{width:16px;height:16px;stroke:currentColor;stroke-width:2;fill:none}
-.metro-overlay .metro-tool{padding:6px 8px;gap:4px}
-.metro-overlay .metro-tool :is(button,input[type=number],select),.metro-window-head button{color:var(--ink);font:inherit}
-.metro-overlay .metro-tool :is(button,input[type=number],select){min-height:34px;border:1px solid var(--line);border-radius:7px;background:var(--paper)}
-.metro-overlay .metro-tool button.primary{background:var(--accent);color:var(--paper);border-color:var(--accent);font-weight:600}
-.metro-overlay .metro-tool .metro-tempo{flex:1}
-.metro-overlay .metro-tempo>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.metro-overlay .metro-controls>button{min-width:62px}
-.metro-overlay .metro-lights{min-height:20px;justify-content:center}
-.metro-overlay .metro-options{display:grid;grid-template-columns:minmax(68px,.6fr) minmax(0,1.4fr);gap:5px 7px;border-top:1px solid var(--line);padding-top:5px;align-items:center}
+.metro-overlay .metro-tool{--action-width:58px;padding:6px 8px;gap:6px}
+.metro-overlay .metro-controls,.metro-overlay .metro-options,.metro-overlay .metro-sound{display:grid;grid-template-columns:minmax(0,1fr) var(--action-width);gap:var(--control-gap);align-items:end}
+.metro-overlay .metro-options{border-top:1px solid var(--line);padding-top:6px}
 .metro-overlay .metro-options[hidden]{display:none}
-.metro-overlay .metro-options .metro-accent{min-height:0}
-.metro-overlay .metro-options>[data-tap]{justify-self:end}
-.metro-overlay .metro-sound{grid-column:1/-1}
-.metro-overlay .metro-tool label{font-size:11px}
-.metro-overlay .metro-tool select{min-width:0;width:100%;padding-inline:4px}
-.metro-overlay :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-@media(pointer:coarse){.metro-overlay .metro-tool :is(button,input[type=number],select),.metro-window-head button{min-height:42px}}
-/* Modified by AI on 2026-12-04 17:33:22 */
+.metro-overlay .metro-signature,.metro-overlay .metro-sound{grid-column:1/-1}
+.metro-overlay .metro-sound{grid-template-columns:1fr}
+.metro-overlay .metro-signature{display:grid;grid-template-columns:minmax(62px,1fr) minmax(0,1.6fr);gap:var(--control-gap)}
+.metro-overlay .metro-tool :is(button,input[type=number],select){width:100%;min-width:0;border:0;border-radius:8px;background-color:var(--fill-2);color:var(--ink);font:600 13px/1.25 system-ui,sans-serif}
+.metro-overlay .metro-controls .metro-tempo{position:relative;width:auto}
+.metro-overlay .metro-tempo>span{position:absolute;right:9px;top:50%;transform:translateY(-50%);pointer-events:none;font-size:10px;color:var(--muted)}
+.metro-overlay .metro-tool .metro-tempo input{font-size:18px;padding-inline:9px 38px;appearance:textfield}
+.metro-overlay .metro-tempo input::-webkit-inner-spin-button{appearance:none}
+.metro-overlay .metro-tool button.primary{background:var(--accent);color:var(--paper)}
+.metro-overlay .metro-lights{min-height:17px;justify-content:center}
+.metro-overlay .metro-lights i.first{box-shadow:0 0 0 1px var(--muted)}
+.metro-overlay .metro-tool label{font-size:12px}
+.metro-overlay .metro-accent{align-self:stretch;min-height:0;gap:6px;color:var(--ink)}
+.metro-overlay .metro-accent input{width:16px;height:16px;margin:0}
+.metro-overlay :focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+/* Modified by AI on 2026-12-04 23:05:56 */

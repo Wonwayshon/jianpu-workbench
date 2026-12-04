@@ -211,14 +211,7 @@ function setWatermarkOpen(open) {
  if (current) paintWatermark();
 }
 
-function setMenuOpen(id, open) {
- $(`${id}Menu`).hidden = !open;
- $(id).setAttribute('aria-expanded', String(open));
-}
-
-function closeMenus() {
- for (const id of ['InsertContent', 'More']) setMenuOpen(id, false);
-}
+const closeMenus = () => window.AppControls.closeMenu();
 
 function setLayersOpen(open) {
  $('Layers').hidden = !open;
@@ -881,19 +874,7 @@ $('AddText').onclick = () => {
  $('TextValue').focus();
 };
 for (const id of ['InsertContent', 'More']) {
- const trigger = $(id), menu = $(`${id}Menu`);
- trigger.onclick = () => {
-  const open = menu.hidden;
-  closeMenus(); setMenuOpen(id, open);
-  if (open) menu.querySelector('button:not(:disabled)')?.focus({preventScroll: true});
- };
- trigger.parentElement.onkeydown = event => {
-  if (event.key !== 'Escape' || menu.hidden) return;
-  event.preventDefault(); setMenuOpen(id, false); trigger.focus();
- };
- document.addEventListener('click', event => {
-  if (!menu.hidden && !trigger.parentElement.contains(event.target)) setMenuOpen(id, false);
- });
+ window.AppControls.bindMenu($(id), $(id + 'Menu'), {focusFirst:true});
 }
 $('Undo').onclick = () => restoreEdit(undo, redo, '撤回');
 $('Redo').onclick = () => restoreEdit(redo, undo, '重做');
@@ -1141,4 +1122,4 @@ syncWatermarkControls();
 syncHistory();
 paint();
 })();
-// Modified by AI on 2026-12-02 09:24:33
+// Modified by AI on 2026-12-04 23:03:14

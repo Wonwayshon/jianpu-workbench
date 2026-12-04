@@ -11,7 +11,16 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import android.content.Context;
+import android.database.Cursor;
+import android.net.wifi.WifiManager;
+import android.provider.OpenableColumns;
 import java.io.File;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import org.json.JSONObject;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Narrow Capacitor bridge; secrets stay in the original Android Keystore vault. */
@@ -22,35 +31,117 @@ public final class FluteNativePlugin extends Plugin {
     private String pendingDigest;
     private String pendingVersion;
 
-    @PluginMethod public void sendWithLocalSend(PluginCall call) {
-        if (!((MainActivity) getActivity()).trustedPage()) { call.reject("当前页面不能访问系统功能"); return; }
-        Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-                .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/pdf", "image/*"});
-        startActivityForResult(call, pick, "localSendFile");
+    private static native String lanNative(String request);
+    private WifiManager.MulticastLock multicast;
+    private boolean lanStarted;
+
+    private JSONObject lanRequest(String action, String id) throws Exception {
+        return new JSONObject().put("action", action).put("id", id)
+                .put("dir", getContext().getFilesDir().getAbsolutePath())
+                .put("cache", new File(getContext().getCacheDir(), "lan").getAbsolutePath())
+                .put("alias", android.os.Build.MODEL);
     }
 
-    @ActivityCallback private void localSendFile(PluginCall call, ActivityResult result) {
+    private JSONObject runLan(JSONObject request) throws Exception {
+        System.loadLibrary("jianpu_lan");
+        JSONObject response = new JSONObject(lanNative(request.toString()));
+        if (response.has("error")) throw new java.io.IOException(response.getString("error"));
+        return response;
+    }
+
+    private synchronized JSONObject switchLan(String action) throws Exception {
+        try {
+            if (action.equals("start") && multicast == null) {
+                WifiManager wifi = (WifiManager) getContext().getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                multicast = wifi.createMulticastLock("score-transfer");
+                multicast.acquire();
+            }
+            JSONObject response = runLan(lanRequest(action, ""));
+            lanStarted = action.equals("start");
+            return response;
+        } finally {
+            if ((!lanStarted || action.equals("stop")) && multicast != null) {
+                if (multicast.isHeld()) multicast.release();
+                multicast = null;
+            }
+        }
+    }
+
+    @Override protected void handleOnDestroy() {
+        super.handleOnDestroy();
+        new Thread(() -> {
+            synchronized (this) {
+                if (lanStarted) try { switchLan("stop"); } catch (Exception ignored) { }
+            }
+        }, "lan-close").start();
+    }
+
+    @PluginMethod public void lanTransfer(PluginCall call) {
+        if (!((MainActivity) getActivity()).trustedPage()) { call.reject("当前页面不能访问系统功能"); return; }
+        String action = call.getString("action", "");
+        String id = call.getString("id", "");
+        if ("send".equals(action)) {
+            Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                    .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/pdf", "image/*"});
+            startActivityForResult(call, pick, "lanDocument");
+            return;
+        }
+        new Thread(() -> {
+            try {
+                JSONObject answer;
+                switch (action) {
+                    case "save":
+                        JSONObject file = runLan(lanRequest("read", id)).getJSONObject("value");
+                        Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                                .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, file.getString("name"));
+                        getActivity().runOnUiThread(() -> startActivityForResult(call, save, "lanDocument"));
+                        return;
+                    case "start": case "stop": answer = switchLan(action); break;
+                    case "state": case "refresh": case "find": case "accept": case "decline": case "discard": case "cancel":
+                        answer = runLan(lanRequest(action, id)); break;
+                    default: call.reject("不支持的传输操作"); return;
+                }
+                call.resolve(new JSObject(answer.toString()));
+            } catch (Exception e) { call.reject(e.getMessage()); }
+        }, "lan-control").start();
+    }
+
+    @ActivityCallback private void lanDocument(PluginCall call, ActivityResult result) {
         if (call == null) return;
-        JSObject answer = new JSObject();
         if (result.getResultCode() != android.app.Activity.RESULT_OK) {
-            answer.put("opened", false); call.resolve(answer); return;
+            call.resolve(new JSObject().put("value", false)); return;
         }
         if (!((MainActivity) getActivity()).trustedPage()) { call.reject("当前页面不能访问系统功能"); return; }
         Uri uri = result.getData() == null ? null : result.getData().getData();
-        if (uri == null || !"content".equals(uri.getScheme())) { call.reject("无法读取所选文件"); return; }
-        try {
-            String mime = getContext().getContentResolver().getType(uri);
-            Intent send = new Intent(Intent.ACTION_SEND).setPackage("org.localsend.localsend_app")
-                    .setType(mime == null ? "application/octet-stream" : mime)
-                    .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            send.setClipData(android.content.ClipData.newRawUri("曲谱", uri));
-            getActivity().startActivity(send);
-            answer.put("opened", true); call.resolve(answer);
-        } catch (android.content.ActivityNotFoundException error) {
-            call.reject("请先安装 LocalSend 客户端，再选择曲谱。");
-        } catch (RuntimeException error) {
-            call.reject("无法把曲谱交给 LocalSend，请重新选择文件。");
-        }
+        if (uri == null || !"content".equals(uri.getScheme())) { call.reject("无法访问所选文件"); return; }
+        new Thread(() -> {
+            File temp = null;
+            String id = call.getString("id", "");
+            try {
+                android.content.ContentResolver resolver = getContext().getContentResolver();
+                if ("save".equals(call.getString("action"))) {
+                    JSONObject file = runLan(lanRequest("read", id)).getJSONObject("value");
+                    try (OutputStream out = resolver.openOutputStream(uri, "wt")) {
+                        if (out == null) throw new java.io.IOException("无法打开目标文件");
+                        Files.copy(new File(file.getString("path")).toPath(), out);
+                    }
+                } else {
+                    String name;
+                    try (Cursor row = resolver.query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+                        if (row == null || !row.moveToFirst()) throw new java.io.IOException("无法读取文件名");
+                        name = row.getString(0);
+                    }
+                    temp = File.createTempFile("lan-out-", ".tmp", getContext().getCacheDir());
+                    try (InputStream in = resolver.openInputStream(uri)) {
+                        if (in == null) throw new java.io.IOException("无法读取文件");
+                        Files.copy(in, temp.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    }
+                    runLan(lanRequest("upload", id).put("name", name).put("path", temp.getAbsolutePath()));
+                }
+                call.resolve(new JSObject().put("value", true));
+            } catch (Exception e) { call.reject(e.getMessage()); }
+            finally { if (temp != null) temp.delete(); }
+        }, "lan-document").start();
     }
 
     @PluginMethod public void installUpdate(PluginCall call) {
@@ -160,4 +251,4 @@ public final class FluteNativePlugin extends Plugin {
         } catch (Exception error) { call.reject("系统操作失败：" + error.getMessage()); }
     }
 }
-// Modified by AI on 2026-12-04 18:00:07
+// Modified by AI on 2026-12-04 23:35:45

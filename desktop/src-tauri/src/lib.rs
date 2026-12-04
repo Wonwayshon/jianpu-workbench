@@ -97,29 +97,29 @@ async fn http_request(state:tauri::State<'_,State>,method:String,url:String,mut 
     Ok(HttpResponse{status,headers,body:STANDARD.encode(bytes)})
 }
 #[tauri::command]
-async fn send_with_localsend() -> Result<bool, String> {
-    let picker = rfd::AsyncFileDialog::new().set_title("选择要发送的曲谱")
-        .add_filter("PDF 或图片", &["pdf", "png", "jpg", "jpeg", "webp", "heic", "heif", "avif", "gif", "tif", "tiff", "bmp"]);
-    let Some(file) = picker.pick_file().await else { return Ok(false) };
-    let path = file.path();
-    let missing = "无法打开 LocalSend。请安装官方客户端，或在 LocalSend 中直接选择曲谱。";
-    #[cfg(target_os = "macos")]
-    {
-        let status = std::process::Command::new("/usr/bin/open")
-            .args(["-b", "org.localsend.localsendApp"]).arg(path).status();
-        if !status.is_ok_and(|s| s.success()) { return Err(missing.into()) }
+async fn lan_transfer(app: tauri::AppHandle, action: String, id: String) -> Result<serde_json::Value, String> {
+    let fail = |e: anyhow::Error| format!("{e:#}");
+    match action.as_str() {
+        "send" => {
+            let file = rfd::AsyncFileDialog::new().set_title("选择要发送的曲谱")
+                .add_filter("PDF 或图片", &["pdf","png","jpg","jpeg","webp","heic","heif","avif","gif","tif","tiff","bmp"]).pick_file().await;
+            let Some(file) = file else { return Ok(false.into()) };
+            jianpu_lan::send(&id, &file.file_name(), file.path()).await.map_err(fail)?;
+            Ok(true.into())
+        }
+        "save" => {
+            let (name, source) = jianpu_lan::received(&id).await.map_err(fail)?;
+            let Some(file) = rfd::AsyncFileDialog::new().set_file_name(name).save_file().await else { return Ok(false.into()) };
+            tokio::fs::copy(source.to_path_buf(), file.path()).await.map_err(|e| e.to_string())?;
+            Ok(true.into())
+        }
+        _ => {
+            let dir = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
+            let cache = app.path().app_cache_dir().map_err(|e| e.to_string())?.join("lan");
+            let alias = std::env::var("COMPUTERNAME").or_else(|_| std::env::var("HOSTNAME")).unwrap_or_else(|_| std::env::consts::OS.into());
+            jianpu_lan::control(&action, &id, dir, cache, alias).await.map_err(fail)
+        }
     }
-    #[cfg(target_os = "windows")]
-    {
-        use std::{env, path::PathBuf, process::Command};
-        let executable = [("ProgramFiles", "LocalSend"), ("LOCALAPPDATA", "Programs/LocalSend"), ("LOCALAPPDATA", "LocalSend")]
-            .iter().filter_map(|(key, dir)| env::var_os(key).map(|base| PathBuf::from(base).join(dir).join("localsend_app.exe")))
-            .find(|candidate| candidate.is_file()).ok_or(missing)?;
-        Command::new(executable).arg(path).spawn().map_err(|_| missing)?;
-    }
-    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
-    { std::process::Command::new("localsend_app").arg(path).spawn().map_err(|_| missing)?; }
-    Ok(true)
 }
 #[tauri::command]
 async fn save_file(name:String,data:String)->Result<bool,String>{
@@ -257,12 +257,12 @@ async fn show_metronome_overlay(
 }
 
 #[tauri::command]
-fn erhu_overlay_action(window: WebviewWindow, action: &str) -> Result<(), String> {
+fn erhu_overlay_action(window: WebviewWindow, action: &str, height: Option<u32>) -> Result<(), String> {
     let result = match action {
         "drag" => window.start_dragging(),
         "close" => window.close(),
-        "expand" | "collapse" if window.label() == METRONOME_OVERLAY => {
-            let height = if action == "expand" { 264.0 } else { 108.0 };
+        "resize" if window.label() == METRONOME_OVERLAY => {
+            let height = height.ok_or("缺少悬浮窗高度")?.clamp(80, 600) as f64;
             window.set_size(tauri::LogicalSize::new(232.0, height))
         }
         _ => return Err("不支持的悬浮窗操作".into()),
@@ -271,7 +271,7 @@ fn erhu_overlay_action(window: WebviewWindow, action: &str) -> Result<(), String
 }
 
 pub fn run(){
-    let commands: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![credential_list,credential_store,credential_remove,http_request,save_file,send_with_localsend,copy_text,read_clipboard,print_score,set_theme,set_immersive,open_external,show_erhu_overlay,show_metronome_overlay,erhu_overlay_action,updates::can_install_update,updates::install_update];
+    let commands: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![credential_list,credential_store,credential_remove,http_request,save_file,lan_transfer,copy_text,read_clipboard,print_score,set_theme,set_immersive,open_external,show_erhu_overlay,show_metronome_overlay,erhu_overlay_action,updates::can_install_update,updates::install_update];
     tauri::Builder::default()
     .plugin(tauri_plugin_updater::Builder::new().build())
     .manage(updates::UpdateLock::default())

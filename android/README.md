@@ -1,6 +1,6 @@
 # Android 手机壳
 
-手机壳使用 Capacitor 8.5.3，公共页面在 `web/`，系统适配在 `platform/android.js`。安装根目录 npm 依赖后，Android Studio 打开本目录；需要 JDK 21（HotSpot）、Android SDK 36。`./gradlew :app:assembleDebug` 会自动同步公共网页。正式 APK 使用 release 构建及既有证书签名。
+手机壳使用 Capacitor 8.5.3，公共页面在 `web/`，系统适配在 `platform/android.js`。安装根目录 npm 依赖后，Android Studio 打开本目录；需要 JDK 21（HotSpot）、Android SDK 36、NDK 27.3.13750724 和 Rust stable。先运行 `rustup target add aarch64-linux-android x86_64-linux-android`。`./gradlew :app:assembleDebug` 会自动同步公共网页。正式 APK 使用 release 构建及既有证书签名。
 
 `FluteNativePlugin` 提供异步、限定操作的插件接口；现有凭据保险库、HTTPS 文件传输、打印、文件选择及沉浸模式继续由原生代码实现。网页不会收到已保存的密钥明文。
 

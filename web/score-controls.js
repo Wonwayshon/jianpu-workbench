@@ -6,17 +6,10 @@ const pressed = (id) => $(id) && $(id).getAttribute('aria-pressed') === 'true';
 let keySel = 'orig';
 
 // ---------- pop-over menus ----------
-const menus = [['exportBtn', 'exportMenu'], ['keyBtn', 'keyMenu'], ['dispBtn', 'dispMenu']];
-function closeMenus(except) {
-for (const [b, m] of menus) if (m !== except && $(m) && !$(m).hidden) { $(m).hidden = true; $(b).setAttribute('aria-expanded', 'false'); }
+const closeMenus = window.AppControls.closeMenu;
+for (const [trigger, panel] of [['exportBtn','exportMenu'], ['keyBtn','keyMenu'], ['dispBtn','dispMenu'], ['helpBtn','helpMenu']]) {
+  window.AppControls.bindMenu($(trigger), $(panel));
 }
-for (const [b, m] of menus) {
-if (!$(b)) continue;
-$(b).addEventListener('click', (e) => { e.stopPropagation(); const open = $(m).hidden; closeMenus(m); $(m).hidden = !open; $(b).setAttribute('aria-expanded', String(open)); });
-$(m).addEventListener('click', (e) => e.stopPropagation());
-}
-document.addEventListener('click', () => closeMenus());
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenus(); });
 // Header keeps 导入 / 导出 / 存入谱库 (design); 另存为新存档 and 取消存档关联 live in the export menu.
 for (const id of ['archiveScoreAs', 'archiveDetach']) if ($(id) && $('exportMenu')) { $(id).classList.add('menu-item'); $('exportMenu').append($(id)); }
 for (const id of ['copyScore', 'downloadScore', 'printScore', 'archiveScoreAs', 'archiveDetach']) if ($(id)) $(id).addEventListener('click', () => closeMenus());
@@ -137,10 +130,8 @@ btn.classList.toggle('on', on.length > 0);
 btn.title = on.length ? '已开启：' + on.join('、') : '谱面显示选项';
 btn.setAttribute('aria-label', '显示，' + btn.title);
 }
-btn.onclick = (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', String(!menu.hidden)); label(); };
-menu.addEventListener('click', (e) => e.stopPropagation());
+window.AppControls.bindMenu(btn, menu);
 menu.addEventListener('change', label);
-document.addEventListener('click', () => { if (!menu.hidden) { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); } });
 new MutationObserver(label).observe($('viewerErhuWrap'), { attributes: true, attributeFilter: ['hidden'] });
 label();
 })();
@@ -151,7 +142,7 @@ const tabs = document.querySelector('.viewer-tabs');
 if (!tabs) return;
 const vp = (id) => $(id).getAttribute('aria-pressed') === 'true';
 const box = document.createElement('div');
-box.className = 'viewer-model';
+box.className = 'viewer-model'; box.dataset.controls = 'compact';
 box.innerHTML = '<div class="app-segments viewer-notation" role="group" aria-label="记谱法"><button type="button" data-n="jp">简谱</button><button type="button" data-n="staff">五线谱</button></div>'
 + '<select id="viewerKey" aria-label="调"><option value="orig">原调</option><option value="fixed">音名谱 1=C</option><option value="trans">转调</option></select>';
 tabs.after(box); tabs.hidden = true;
@@ -244,9 +235,7 @@ wrap.innerHTML = '<button type="button" id="partsBtn" class="out-pill" aria-hasp
 disp.parentElement.before(wrap);
 const btn = $('partsBtn'), menu = $('partsMenu');
 menu.append(bar, play);
-menus.push(['partsBtn', 'partsMenu']);
-btn.addEventListener('click', (e) => { e.stopPropagation(); const open = menu.hidden; closeMenus('partsMenu'); menu.hidden = !open; btn.setAttribute('aria-expanded', String(open)); });
-menu.addEventListener('click', (e) => e.stopPropagation());
+window.AppControls.bindMenu(btn, menu);
 function sync() {
 wrap.hidden = bar.hidden;
 const o = $('partSelect').selectedOptions[0];
@@ -261,12 +250,6 @@ sync();
 
 // ---------- text pane: help pop-over, text / original image, line numbers ----------
 (() => {
-const hb = $('helpBtn'), hm = $('helpMenu');
-if (hb && hm) {
-menus.push(['helpBtn', 'helpMenu']);
-hb.addEventListener('click', (e) => { e.stopPropagation(); const open = hm.hidden; closeMenus('helpMenu'); hm.hidden = !open; hb.setAttribute('aria-expanded', String(open)); });
-hm.addEventListener('click', (e) => e.stopPropagation());
-}
 const pane = document.querySelector('.score-controls'), img = $('srcImage'), prev = $('imagePreview');
 function syncImage() { const src = prev && !prev.hidden && prev.getAttribute('src'); img.hidden = !src; if (src) img.src = src; $('srcImageHint').hidden = !!src; }
 function setSrc(v) { pane.dataset.src = v; for (const b of pane.querySelectorAll('.src-tabs [data-src]')) b.setAttribute('aria-pressed', String(b.dataset.src === v)); pane.querySelector('.src-image').hidden = v !== 'img'; if (v === 'img') syncImage(); }
@@ -325,14 +308,29 @@ if (toast) { let t; new MutationObserver(() => { clearTimeout(t); if (toast.text
 // Sidebar collapse (desktop): a toggle next to 设置; the choice is remembered and applies on every page.
 const navBtn = $('navCollapse');
 if (navBtn) {
-const setNav = (on) => { document.body.classList.toggle('nav-collapsed', on); navBtn.setAttribute('aria-label', on ? '展开侧栏' : '收起侧栏'); navBtn.title = navBtn.getAttribute('aria-label'); navBtn.setAttribute('aria-expanded', String(!on)); window.AppNavigation?.sync(); };
-let on = false; try { on = localStorage.getItem('flute.navCollapsed') === '1'; } catch {}
-setNav(on);
-navBtn.onclick = () => { on = !document.body.classList.contains('nav-collapsed'); setNav(on); try { localStorage.setItem('flute.navCollapsed', on ? '1' : '0'); } catch {} };
+const narrow = matchMedia('(min-width:900px) and (max-width:1099px), (min-width:900px) and (max-width:1366px) and (orientation:portrait)');
+let preferred = false;
+try { preferred = localStorage.getItem('flute.navCollapsed') === '1'; } catch {}
+function syncRail() {
+ const collapsed = narrow.matches || preferred;
+ document.body.classList.toggle('nav-collapsed', collapsed);
+ navBtn.hidden = narrow.matches;
+ navBtn.title = collapsed ? '展开侧栏' : '收起侧栏';
+ navBtn.setAttribute('aria-label', navBtn.title);
+ navBtn.setAttribute('aria-expanded', String(!collapsed));
+ window.AppNavigation?.sync();
+}
+navBtn.onclick = () => {
+ preferred = !preferred;
+ try { localStorage.setItem('flute.navCollapsed', preferred ? '1' : '0'); } catch {}
+ syncRail();
+};
+narrow.addEventListener('change', syncRail);
+syncRail();
 }
 // Sidebar version tag (release builds only).
 const ver = (document.querySelector('meta[name="app-version"]') || {}).content || '';
 if ($('navVersion') && /^\d+\.\d+/.test(ver)) $('navVersion').textContent = ver.match(/^\d+\.\d+/)[0];
 })();
 })();
-// Modified by AI on 2026-12-04 11:25:34
+// Modified by AI on 2026-12-04 23:04:28

@@ -8,23 +8,21 @@ h2{font-size:16px;font-weight:600}
 a{color:var(--accent-text)}
 
 /* Buttons */
-:root{--control-height:40px;--control-compact:36px;--control-gap:6px;--control-padding:12px}
-button{border:0;border-radius:10px;background:var(--fill);color:var(--ink);padding:6px var(--control-padding);font-weight:600;min-height:var(--control-height);line-height:1.3;transition:background .12s,box-shadow .12s}
+button{border:0;border-radius:10px;background:var(--fill);color:var(--ink);padding:6px var(--control-padding);font-weight:600;min-height:max(var(--control-height),var(--control-hit-floor));line-height:1.3;transition:background .12s,box-shadow .12s}
 button:hover{background:#E9EBEF}
 button:active:not(:disabled){filter:brightness(.91)}
 button.primary{background:var(--accent);color:var(--on-accent,#fff);border:0}
 button.primary:hover{background:var(--accent-hover)}
 button:disabled{opacity:.45;cursor:default}
 button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.small-btn{min-height:34px;padding:6px 12px;font-size:13px}
+.small-btn{min-height:max(var(--control-compact),var(--control-hit-floor));padding:6px 12px;font-size:13px}
 .file-btn{border:0;background:var(--fill);border-radius:10px}
 .toolbar,.dialog-actions{gap:var(--control-gap)}
 .toolbar>button{flex:0 1 auto;min-width:0}
 
 /* Fields */
 label{font-size:13px;font-weight:500;color:var(--muted)}
-select,input[type=number],input[type=text],input[type=password],input[type=url],input[type=search],input[type=date]{border:0;border-radius:10px;background:var(--fill);color:var(--ink);min-height:44px;padding:0 12px;box-shadow:inset 0 0 0 1px transparent}
-select{-webkit-appearance:none;appearance:none;padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235B616E' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+select,input[type=number],input[type=text],input[type=password],input[type=url],input[type=search],input[type=date]{border:0;border-radius:10px;background:var(--fill);color:var(--ink);min-height:max(var(--control-height),var(--control-hit-floor));padding:0 var(--control-padding);box-shadow:inset 0 0 0 1px transparent}
 select:focus,input:focus,textarea:focus{background-color:#fff;box-shadow:inset 0 0 0 1.5px var(--accent);outline:none}
 textarea{border:0;border-radius:12px;background:#FBFBFC;box-shadow:inset 0 0 0 1px var(--line-soft);color:var(--ink)}
 input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
@@ -70,9 +68,9 @@ body nav[aria-label="工具"] button[aria-selected=true] .app-nav-icon{backgroun
 body nav[aria-label="工具"] button[aria-selected=true] svg{stroke:var(--accent)}
 nav[aria-label="工具"] .nav-brand,nav[aria-label="工具"] .nav-group,nav[aria-label="工具"] .nav-spacer{display:none}
 #instrumentTab,#fingeringTab,#metronomeTab,#tunerTab,#scoreSendTab,#erhuTab,#imagePdfTab{display:none}
-.tool-subtabs{position:sticky;top:0;z-index:12;display:flex;flex-wrap:wrap;gap:clamp(12px,2.4vw,22px);margin:-22px -16px 18px;padding:10px 20px 0;background:#fff;border-bottom:1px solid var(--line)}
+.tool-subtabs{position:sticky;top:0;z-index:12;display:flex;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;gap:clamp(12px,2.4vw,22px);margin:-22px -16px 18px;padding:10px 20px 0;background:#fff;border-bottom:1px solid var(--line)}
 .tool-subtabs[hidden]{display:none}
-.tool-subtabs button{background:transparent;border-radius:0;min-height:42px;padding:0;color:var(--muted);font-weight:500;font-size:15px}
+.tool-subtabs button{flex:none;white-space:nowrap;background:transparent;border-radius:0;min-height:42px;padding:0;color:var(--muted);font-weight:500;font-size:15px}
 .tool-subtabs button[aria-selected=true]{color:var(--ink);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
 
 /* Navigation: desktop sidebar */
@@ -290,10 +288,7 @@ select.chip-source{display:none}
 .out-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}
 .notation-seg{margin:0;grid-template-columns:auto auto}
 .notation-seg button{padding:0 14px;min-height:34px}
-.out-pill{min-height:36px;padding:0 12px;background:#fff;box-shadow:inset 0 0 0 1px var(--line);font-size:13px}
-.out-pill:hover{background:var(--bg)}
 .out-pill-k{color:var(--muted);font-weight:400}
-.out-pill.on{background:var(--accent-soft);color:var(--accent-ink);box-shadow:inset 0 0 0 1px var(--accent-line)}
 .output-card .score{border:0;box-shadow:inset 0 0 0 1px var(--line-soft);border-radius:8px}
 .play-bar{position:sticky;bottom:16px;z-index:5;display:flex;align-items:center;gap:8px;margin-top:16px;padding:10px;background:#fff;border-radius:16px;box-shadow:0 8px 28px #0F11151f,0 0 0 1px var(--line)}
 #playScore{background:var(--accent);color:var(--on-accent,#fff);min-height:44px;padding:0 18px;border-radius:999px}
@@ -558,7 +553,10 @@ select.chip-source{display:none}
 .ws-status{font-size:12px;border-radius:999px;padding:3px 10px;background:var(--warn-bg);color:var(--warn);white-space:nowrap}
 .ws-status.saved{background:var(--ok-bg);color:var(--ok)}
 .ws-title h1{white-space:nowrap}
-.pane-head{gap:8px;flex-wrap:wrap}
+.pane-head{gap:6px;flex-wrap:wrap}
+.pane-head>.grow{display:none}
+.pane-head>.menu-wrap{margin-inline-start:auto}
+body nav[aria-label="工具"] #navCollapse[hidden]{display:none}
 .src-tabs{margin:0;grid-template-columns:auto auto}
 .src-tabs button{min-height:32px;padding:0 12px;font-size:13px}
 #scorePanel .src-row select{padding:0 34px 0 12px;min-height:36px;min-width:84px;font-size:14px}
@@ -668,8 +666,6 @@ nav[aria-label="工具"] .nav-l{display:none}
  #scorePanel .play-bar{bottom:0}
  #scorePanel .output-card>.score{min-height:240px}
 }
-/* Every select draws its own chevron at the right; older rules with "padding:0 12px" let text run under it. */
-select{padding-right:34px!important}
 /* 练习 header (design): title + one-line hint on the left, score pill + reset on the right; settings sit on the page. */
 .practice-top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;margin-bottom:16px}
 .practice-top .practice-stats{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
@@ -739,7 +735,6 @@ select{padding-right:34px!important}
 .float-player .float-close{min-width:40px!important;min-height:40px!important;border-radius:10px!important;background:transparent!important;color:var(--muted)!important;font-size:16px!important}
 @media screen and (min-width:600px) and (max-width:899px){.float-player{left:84px!important;bottom:0!important;padding:10px 24px calc(10px + env(safe-area-inset-bottom))!important}}
 @media screen and (min-width:900px){.float-player{left:var(--rail-width)!important;bottom:0!important;min-height:76px;padding:0 36px!important}}
-/* Switch (design): 44×26 track, white knob; used for each part's sound in the 声部 panel. */
 .part-switch{display:flex;align-items:center;gap:8px;min-width:0;margin:0;cursor:pointer}
 #partMixer{--part-control-height:var(--control-compact);padding:8px 10px;gap:4px}
 .part-mixer-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px var(--control-gap)}
@@ -748,19 +743,11 @@ select{padding-right:34px!important}
 .part-row label.part-name{margin:0;cursor:pointer;color:inherit}
 #partMixer .part-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #partMixer .part-switch{min-height:var(--part-control-height);gap:6px}
-#partMixer .part-switch input{width:34px;height:20px}
-#partMixer .part-switch input::after{width:14px;height:14px}
-#partMixer .part-switch input:checked::after{transform:translateX(14px)}
 #partMixer :is(button,select){height:var(--part-control-height);min-height:var(--part-control-height);font-size:13px}
 #partMixer button{padding:0 8px;white-space:nowrap}
 #partMixer select{padding-inline-start:8px}
 @media(pointer:coarse){#partMixer{--part-control-height:44px}}
 @media(min-width:760px){#playDialog .sheet-cols{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
-.part-switch input,input[type=checkbox][role=switch]{-webkit-appearance:none;appearance:none;width:44px;height:26px;margin:0;border-radius:13px;background:#D9DCE2;position:relative;cursor:pointer;transition:background .15s;flex:none}
-input[type=checkbox][role=switch]::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0003;transition:transform .15s}
-input[type=checkbox][role=switch]:checked{background:var(--accent)}
-input[type=checkbox][role=switch]:checked::after{transform:translateX(18px)}
-input[type=checkbox][role=switch]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .parts-menu .part-mixer .part-row{grid-template-columns:minmax(0,1fr) minmax(84px,150px) auto auto;padding:0 10px;border-radius:10px;background:#FAFAFB}
 /* Edit mode errors (design): the faulty line gets a red band with a left bar; the status pill is red and jumps to it. */
 .edit-line.has-error,.edit-line.has-error:focus{background:#FEF1F1;border-color:transparent;box-shadow:inset 3px 0 0 #D92D20;color:#8F1D1D}
@@ -843,7 +830,7 @@ input[type=checkbox][role=switch]:focus-visible{outline:2px solid var(--accent);
  #scorePanel>.ws-head h1{font-size:26px}
  #scorePanel .score-work{gap:20px;grid-template-columns:clamp(320px,30vw,420px) minmax(0,1fr)}
  #scorePanel .score-work>.score-controls{border-radius:16px;box-shadow:0 0 0 1px var(--line-soft);border:0;padding:0;gap:0;background:var(--paper);overflow-y:auto}
- #scorePanel .score-controls>.pane-head{height:52px;box-sizing:border-box;padding:0 12px 0 16px;border-bottom:1px solid var(--line-soft);margin:0}
+ #scorePanel .score-controls>.pane-head{height:auto;min-height:52px;flex:0 0 auto;box-sizing:border-box;padding:4px 12px 4px 16px;border-bottom:1px solid var(--line-soft);margin:0}
  #scorePanel .score-controls>.src-row{padding:12px 16px;border-bottom:1px solid var(--line-soft);margin:0}
  #scorePanel .score-controls>.src-image{margin:12px 16px}
  #scorePanel .editor-wrap{border-radius:0;box-shadow:none;background:#FBFBFC;margin:0}
@@ -1245,8 +1232,7 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 .settings-row :is(button,select){min-height:var(--control-height)}
 
 .viewer-bar :is(.viewer-model,.viewer-tools,.viewer-options){gap:var(--control-gap)}
-.viewer-bar :is(.viewer-model .app-segments,.viewer-model select,.viewer-nav,.viewer-tools>button){height:var(--control-compact);min-height:var(--control-compact)}
-.viewer-bar .viewer-model .app-segments button{min-height:28px;height:28px}
+.viewer-bar .viewer-nav{height:var(--row-height);min-height:var(--row-height)}
 .viewer-bar .viewer-model select{padding:0 26px 0 10px;background-position:right 7px center}
 .viewer-bar .viewer-nav button{height:calc(var(--control-compact) - 2px);min-height:0}
 .viewer-bar #viewerPage{min-width:42px}
@@ -1261,10 +1247,9 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 .viewer.perform .perform-page:empty{display:none}
 
 .library-more{margin:0;padding:0;background:none;box-shadow:none}
-.library-more>summary{min-height:38px;padding:0 var(--control-padding);border-radius:10px;cursor:pointer}
 .library-more .pop-menu{min-width:0;width:max-content}
 .library-more .pop-menu button{width:100%;box-shadow:none;text-align:start}
-.library-more[open]>summary,.library-more .pop-menu button:hover{background:var(--fill-2)}
+.library-more .pop-menu button:hover{background:var(--fill-2)}
 .library-actions :is(#libImport,#pdfScan){margin:0}
 #pdfPanel:has(#pdfImportTab[aria-pressed=true]) #libImport{display:none}
 .practice-options{margin:0;padding:0;box-shadow:none;background:none}
@@ -1289,30 +1274,42 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 }
 
 @media(any-pointer:coarse){
- :root{--control-hit:44px}
  #scorePanel :is(.ws-actions>button,.ws-actions .menu-wrap>button,.out-bar .out-pill,#playSettings,#editView,#fullView),
- #pdfPanel :is(.library-actions>button,.library-more summary,.library-more button,.library-head .app-segments button,.archive-filters .toolbar button),
+ #pdfPanel :is(.library-actions>button,.library-more summary,.library-more button,.archive-filters .toolbar button),
  #practicePanel :is(.practice-actions button,.practice-quick select,.practice-options select,.practice-options summary),
  #settingsPanel :is(.settings-row button,.settings-row select),
  .viewer-bar :is(.viewer-tools>button,.viewer-model select,.viewer-disp>button,.viewer-nav button,.viewer-layout-controls .chip,#viewerPlaybackWarning),
  .perform-exit{
   min-height:var(--control-hit);min-width:var(--control-hit);
  }
- #scorePanel :is(#openImport,.pane-switch button,.notation-seg button){min-width:var(--control-hit);min-height:var(--control-hit)}
+ #scorePanel :is(#openImport,.pane-switch button){min-width:var(--control-hit);min-height:var(--control-hit)}
  #pdfPanel .archive-filter-grid select{min-height:var(--control-hit)}
- .viewer-bar :is(.viewer-model .app-segments,.viewer-model select,.viewer-nav,.viewer-tools>button,#viewerPlay,#viewerClose){height:var(--control-hit);min-height:var(--control-hit)}
+ .viewer-bar :is(#viewerPlay,#viewerClose){height:var(--control-hit);min-height:var(--control-hit)}
  .viewer-bar :is(#viewerPlay,#viewerClose){width:var(--control-hit);min-width:var(--control-hit)}
- .viewer-bar :is(.viewer-model .app-segments,.viewer-nav){padding-block:0}
- .viewer-bar :is(.viewer-model .app-segments button,.viewer-nav button){height:var(--control-hit);min-width:var(--control-hit)}
+ .viewer-bar .viewer-nav{padding-block:0}
+ .viewer-bar .viewer-nav button{height:calc(var(--control-hit) - 2px);min-width:var(--control-hit)}
  .viewer-bar .viewer-nav{border-block:0}
  .perform-exit{width:var(--control-hit);height:var(--control-hit)}
  .sheet :is(.sheet-head,.dialog-actions,.image-pdf-edit-actions)>button{min-height:var(--control-hit);min-width:var(--control-hit)}
 }
-#drillDialog{width:min(680px,calc(100% - 20px));max-height:90dvh;overflow:auto}
-#drillBars{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:6px;max-height:50dvh;overflow:auto;padding:3px}
-#drillBars button{display:grid;gap:3px;text-align:start;min-width:0}
+#drillDialog{background:var(--paper)}
+@media(min-width:600px){#drillDialog{width:min(600px,calc(100% - 24px))}}
+#drillDialog .sheet-body{display:flex;flex-direction:column;max-height:inherit;box-sizing:border-box}
+@media(max-width:599px){#drillDialog .sheet-body{max-height:calc(92dvh - 15px);padding-bottom:max(20px,env(safe-area-inset-bottom))}}
+#drillTitle:focus{outline:none}
+#drillChoose:not([hidden]){display:flex;flex-direction:column;min-height:0;gap:10px}
+#drillChoose h3{margin:0;font-size:15px}
+#drillBars{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,112px),1fr));gap:var(--control-gap);min-height:0;max-height:50dvh;overflow:auto;overscroll-behavior:contain;padding:3px;margin:-3px}
+@media(max-width:479px){#drillBars{grid-template-columns:repeat(auto-fit,minmax(40%,1fr))}}
+#drillBars button{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;text-align:start;min-width:0}
 #drillBars small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
-#drillBars button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:-2px;background:var(--accent-soft);color:var(--accent-ink)}
+#drillBars button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--accent);background:var(--accent-soft);color:var(--accent-ink)}
+#drillChoose .dialog-actions{justify-content:space-between;align-items:center;margin:2px 0 0}
+#drillEnter{flex:0 0 auto}
+#drillSession{min-height:0;overflow:auto;overscroll-behavior:contain}
+#drillSelection{min-width:0;overflow-wrap:anywhere}
+#drillSaved{max-width:100%}
+#drillStatus:empty{display:none}
 .drill-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-block:10px}
 .drill-toolbar label{display:inline-flex;align-items:center;gap:5px;margin:0}
 #drillTempo{width:5em}#drillName{flex:1;min-width:8em}
@@ -1324,7 +1321,12 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 .send-method button[aria-pressed=true]{color:var(--accent-ink);background:var(--accent-soft);box-shadow:inset 0 0 0 2px var(--accent)}
 #sendStage{display:grid;place-items:center;min-width:0;background:#111;border-radius:8px;overflow:hidden}
 #sendStage canvas,#sendStage video{display:block;max-width:100%;width:auto;max-height:68dvh;object-fit:contain}
-#sendStage canvas{image-rendering:pixelated}
+#sendStage:has(canvas){position:relative}
+#sendStage canvas{position:absolute;inset:50% auto auto 50%;max-width:none;max-height:none;image-rendering:pixelated}
+#sendStage video{width:100%;height:auto;object-fit:contain}
+.send-config label{display:flex;align-items:center;gap:var(--control-gap);min-width:0;margin:0}
+.send-config select{width:auto;min-width:0;max-width:100%}
+#sendCamera{max-width:min(64vw,360px)}#sendZoom{width:7em}
 .send-tool [hidden]{display:none!important}
 #sendStatus:empty{display:none}
-/* Modified by AI on 2026-12-04 18:00:07 */
+/* Modified by AI on 2026-12-04 23:07:08 */

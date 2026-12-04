@@ -8,6 +8,14 @@ const mainTabs=()=>Array.from(document.querySelectorAll('nav[aria-label="工具"
 const toolTabs=()=>Array.from(document.querySelectorAll('.tool-subtabs [data-tool]'));
 const navigationSelector='nav[aria-label="工具"],.tool-subtabs';
 let lastTool='instrument',initialized=false,lastFocus=null;
+function revealTool(strip) {
+ if(strip.hidden || !(strip.scrollWidth > strip.clientWidth))return;
+ const tab=strip.querySelector('[aria-selected="true"]');
+ if(!tab)return;
+ const item=tab.getBoundingClientRect(), bounds=strip.getBoundingClientRect();
+ if(item.left<bounds.left)strip.scrollLeft+=item.left-bounds.left-8;
+ else if(item.right>bounds.right)strip.scrollLeft+=item.right-bounds.right+8;
+}
 function sync(){
  const name=document.body.dataset.tab||'instrument',tool=tools.includes(name);
  const compact=!desktop.matches||document.body.classList.contains('nav-collapsed');
@@ -20,6 +28,7 @@ function sync(){
  for(const b of toolTabs()){
   const on=b.dataset.tool===name;b.setAttribute('aria-selected',String(on));b.tabIndex=on&&!sub.hidden?0:-1;
  }
+ revealTool(sub);
  // Collapsing or resizing can hide the focused navigation item. Keep focus on a usable tab.
  const active=document.activeElement;
  const focus=active?.closest?.(navigationSelector)?active:active===document.body?lastFocus:null;
@@ -27,6 +36,7 @@ function sync(){
 }
 function showTab(name){
  if(!names.includes(name))return;
+ if(document.body.dataset.tab!==name)window.AppControls?.closeMenu();
  for(const n of names)$(n+'Panel').hidden=n!==name;
  if(tools.includes(name))lastTool=name;
  document.body.dataset.tab=name;sync();window.scrollTo(0,0);
@@ -55,8 +65,10 @@ function init(){
   lastFocus=event.target.closest?.(navigationSelector)?event.target:null;
  });
  document.addEventListener('pointerdown',event=>{if(!event.target.closest?.(navigationSelector))lastFocus=null});
+ const strip=document.querySelector('.tool-subtabs');
+ if(window.ResizeObserver)new ResizeObserver(()=>revealTool(strip)).observe(strip);
  desktop.addEventListener('change',sync);sync();
 }
 window.AppNavigation={names,init,sync};window.showTab=showTab;
 })();
-// Modified by AI on 2026-12-04 17:47:40
+// Modified by AI on 2026-12-04 23:09:28

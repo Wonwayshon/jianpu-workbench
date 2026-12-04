@@ -15,18 +15,18 @@ const normalize=value=>({
  accent:value?.accent!==false,
  sound:ScorePlayer.metronomeSoundId(value?.sound)
 });
-let settings=normalize({...local,...window.metronomeWindow?.settings}),clock=null,wantPlay=false,rev=0,paint=0,lastBeat=-2,lastTap=0,stopPreview=null;
+let settings=normalize({...local,...window.metronomeWindow?.settings}),clock=null,wantPlay=false,rev=0,paint=0,lastBeat=-2,lastTap=0;
 const tempoInput="<input aria-label=\"速度数值\" type=\"number\" min=\"30\" max=\"240\" step=\"1\" inputmode=\"numeric\" data-field=\"tempo\">";
 const playButton="<button type=\"button\" class=\"primary\" data-play>开始</button>";
-tool.innerHTML=(inWindow?`<div class="metro-controls">
-  <label class="metro-tempo"><span>速度 · BPM</span>${tempoInput}</label>
+tool.innerHTML=(inWindow?`<div class="metro-controls" data-controls="compact">
+  <label class="metro-tempo">${tempoInput}<span aria-hidden="true">BPM</span></label>
   ${playButton}
 </div>`:`<div class="tempo-row">
   <div class="tempo-big"><span data-tempo-name></span><strong data-tempo-value></strong><small>拍 / 分钟（♩）</small></div>
-  <div class="metro-main-actions"><button type="button" class="tap-btn" data-tap aria-label="点拍设定速度">TAP</button>${playButton}</div>
+  <div class="metro-main-actions" data-controls="standard"><button type="button" class="tap-btn" data-tap aria-label="点拍设定速度">TAP</button></div>
 </div>
 <input type="range" min="30" max="240" step="1" aria-label="速度" data-tempo-range>
-<div class="tempo-steps">
+<div class="tempo-steps" data-controls="compact">
   <button type="button" data-step="-5" aria-label="减慢 5 BPM">−5</button>
   <button type="button" data-step="-1" aria-label="减慢 1 BPM">−1</button>
   ${tempoInput}
@@ -34,21 +34,21 @@ tool.innerHTML=(inWindow?`<div class="metro-controls">
   <button type="button" data-step="5" aria-label="加快 5 BPM">+5</button>
 </div>`)+`
  <div class="metro-lights beat-dots" aria-hidden="true"></div>
- <div class="metro-options" id="metronomeOptions"${inWindow?' hidden':''}>
+ <div class="metro-options" data-controls="compact" id="metronomeOptions"${inWindow?' hidden':''}>
+  ${inWindow?'<div class="metro-signature" data-controls="compact">':''}
   <label>拍号<select data-field="time"></select></label>
-  ${inWindow?'<label>分拍<select data-field="pattern"></select></label>':''}
-  <label class="metro-accent"><input type="checkbox" data-accent>首拍重音</label>
-  ${inWindow?'<button type="button" data-tap>点拍</button>':''}
-  <div class="metro-sound">
+  ${inWindow?'<label>分拍<select data-field="pattern"></select></label></div>':''}
+  <div class="metro-sound" data-controls="compact">
    <label>节拍音色<select data-field="sound"></select></label>
-   <button type="button" data-preview>试听</button>
   </div>
+  <label class="metro-accent ui-switch"><input type="checkbox" role="switch" data-accent>首拍重音</label>
+  ${inWindow?'<button type="button" data-tap aria-label="点拍设定速度">点拍</button>':playButton}
  </div>
  ${inWindow?'':'<section class="metro-patterns" aria-labelledby="metroPatternTitle"><header class="metro-pattern-heading"><h2 id="metroPatternTitle">分拍</h2><span data-pattern-name></span></header><div class="pattern-grid" role="radiogroup" aria-labelledby="metroPatternTitle"></div></section>'}
  <p class="metro-status" data-status role="status" hidden></p>`;
 const $=sel=>tool.querySelector(sel),tempo=$('[data-field="tempo"]'),time=$('[data-field="time"]'),pattern=$('[data-field="pattern"]');
 const lights=$('.metro-lights'),button=$('[data-play]'),status=$('[data-status]'),accent=$('input[data-accent]');
-const grid=$('.pattern-grid'),range=$('[data-tempo-range]'),sound=$('[data-field="sound"]'),preview=$('[data-preview]');
+const grid=$('.pattern-grid'),range=$('[data-tempo-range]'),sound=$('[data-field="sound"]');
 const tempoName=$('[data-tempo-name]'),tempoValue=$('[data-tempo-value]'),patternName=$('[data-pattern-name]');
 for(const value of meters)time.add(new Option(value));
 for(const [id,label] of ScorePlayer.METRONOME_SOUNDS)sound.add(new Option(label,id));
@@ -71,13 +71,12 @@ function render(){
   patternName.textContent=patterns.find(p=>p.id===settings.pattern).label;
   for(const b of grid.children)b.setAttribute('aria-checked',String(b.dataset.id===settings.pattern));
  }
- sound.value=settings.sound;preview.disabled=wantPlay;
+ sound.value=settings.sound;
  button.textContent=wantPlay?'停止':'开始';lights.dataset.accent=String(settings.accent);
  lastBeat=-2;showBeat(-1);
 }
-function endPreview(){stopPreview?.();stopPreview=null}
 function stop(){
- endPreview();rev++;wantPlay=false;cancelAnimationFrame(paint);clock?.close();clock=null;render();
+ rev++;wantPlay=false;cancelAnimationFrame(paint);clock?.close();clock=null;render();
 }
 async function start(){
  stop();wantPlay=true;const request=rev;render();
@@ -91,7 +90,7 @@ async function start(){
 function change(update){
  const previous=settings;
  settings=normalize({...settings,...update});
- endPreview();message('');
+ message('');
  if(!inWindow)try{localStorage.setItem(store,JSON.stringify(settings))}catch{}
  if(previous.tempo===settings.tempo&&previous.time===settings.time&&previous.pattern===settings.pattern&&previous.accent===settings.accent){
   clock?.setSound(settings.sound);sound.value=settings.sound;showTempo(settings.tempo);return;
@@ -104,11 +103,6 @@ if(range){
  range.onchange=()=>change({tempo:range.value});
  for(const step of tool.querySelectorAll('[data-step]'))step.onclick=()=>change({tempo:settings.tempo+Number(step.dataset.step)});
 }
-preview.onclick=()=>{
- endPreview();message('');
- try{stopPreview=ScorePlayer.previewMetronomeSound(settings.sound)}
- catch{message('无法试听，请重试。')}
-};
 accent.onchange=()=>change({accent:accent.checked});
 $('[data-tap]').onclick=()=>{
  const now=performance.now(),gap=now-lastTap;
@@ -135,12 +129,19 @@ if(inWindow){
   change(normalize(data.settings));
  }
  window.applyMetronomeWindow=apply;apply(window.metronomeWindow);
- const invoke=(action)=>window.__TAURI_INTERNALS__?.invoke('erhu_overlay_action',{action}).catch(()=>{});
+ const invoke=(action,height)=>window.__TAURI_INTERNALS__?.invoke('erhu_overlay_action',{action,height}).catch(()=>{});
  const options=document.getElementById('metronomeOptions'),settingsButton=document.getElementById('metronomeSettings');
  function setOptions(open){
   options.hidden=!open;settingsButton.setAttribute('aria-expanded',String(open));
-  if(window.MetroFloat)window.MetroFloat.resize(open);else invoke(open?'expand':'collapse');
  }
+ let lastHeight=0;
+ function fitWindow(){
+  const height=Math.ceil(document.body.getBoundingClientRect().height);
+  if(height===lastHeight||!height)return;
+  lastHeight=height;
+  if(window.MetroFloat)window.MetroFloat.resize(height);else invoke('resize',height);
+ }
+ new ResizeObserver(fitWindow).observe(document.body);
  settingsButton.onclick=()=>setOptions(options.hidden);
  const close=()=>{stop();if(window.MetroFloat)window.MetroFloat.close();else invoke('close')};
  document.getElementById('metronomeClose').onclick=close;
@@ -158,4 +159,4 @@ if(inWindow){
 window.addEventListener('pagehide',stop);
 render();
 })();
-// Modified by AI on 2026-12-04 17:32:59
+// Modified by AI on 2026-12-04 23:03:14

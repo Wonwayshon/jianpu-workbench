@@ -18,6 +18,7 @@ function csp(html,desktop=false){const inline=[...html.matchAll(/<script\s*>([\s
 export function buildWeb(target='web'){
  if(!['web','android','desktop'].includes(target))throw Error('Unknown target');
  const dest=target==='web'?path.join(root,'dist/web'):path.join(root,'dist',target,target==='android'?'assets':'web');fs.rmSync(dest,{recursive:true,force:true});fs.mkdirSync(dest,{recursive:true});fs.cpSync(path.join(root,'web'),dest,{recursive:true});fs.cpSync(path.join(root,'platform'),path.join(dest,'platform'),{recursive:true});
+ if(target!=='web')fs.copyFileSync(path.join(root,'android/localsend/upstream/LICENSE'),path.join(dest,'LocalSend-LICENSE.txt'));
  let html=read('web/index.html').replace(/([?&]v=)[0-9.]+/g,'$1'+project.version);const policy=csp(html,target==='desktop');
  for(const [name,value] of [['app-version',project.version],['app-platform',target==='desktop'?process.platform:target==='android'?'android':'browser'],['app-arch',process.arch]])html=html.replace(new RegExp('<meta name="'+name+'" content="[^"]*">'),'<meta name="'+name+'" content="'+value+'">');
  html=html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>\n?/,target==='desktop'?'':`<meta http-equiv="Content-Security-Policy" content="${policy}">\n`);fs.writeFileSync(path.join(dest,'index.html'),mark(html,'.html'));
@@ -38,16 +39,18 @@ function manifestForAndroid(){return mark(read('android/app/src/main/AndroidMani
 export function exportAndroid(){
  buildWeb('android');const dest=path.join(root,'outputs/android-source');fs.mkdirSync(dest,{recursive:true});
  for(const e of fs.readdirSync(dest)){if(e!=='.git')fs.rmSync(path.join(dest,e),{recursive:true,force:true})}
- fs.cpSync(path.join(root,'android'),dest,{recursive:true,filter:p=>!p.includes(`${path.sep}.git`)&&!p.includes(`${path.sep}.gradle`)&&!p.includes(`${path.sep}build${path.sep}`)});
+ fs.cpSync(path.join(root,'android'),dest,{recursive:true,filter:p=>!p.split(path.sep).includes('target')&&!p.includes(`${path.sep}.git`)&&!p.includes(`${path.sep}.gradle`)&&!p.includes(`${path.sep}build${path.sep}`)});
  fs.cpSync(path.join(root,'dist/android/capacitor-assets'),path.join(dest,'app/src/main/assets'),{recursive:true});
  fs.cpSync(path.join(root,'node_modules/@capacitor/android/capacitor'),path.join(dest,'capacitor-android'),{recursive:true,filter:p=>!p.includes(`${path.sep}build${path.sep}`)&&!p.endsWith(`${path.sep}build`)&&!p.includes(`${path.sep}.gradle`)});
  fs.copyFileSync(path.join(root,'node_modules/@capacitor/android/LICENSE'),path.join(dest,'capacitor-android/LICENSE'));
  fs.writeFileSync(path.join(dest,'project.json'),JSON.stringify(project,null,2)+'\n');
  fs.writeFileSync(path.join(dest,'app/src/main/AndroidManifest.xml'),manifestForAndroid());
+ fs.mkdirSync(path.join(dest,'scripts'),{recursive:true});
+ for(const script of ['build-lan.mjs','desktop-privacy.mjs'])fs.copyFileSync(path.join(root,'scripts',script),path.join(dest,'scripts',script));
  let settings=read('android/settings.gradle').replace('../node_modules/@capacitor/android/capacitor','capacitor-android');fs.writeFileSync(path.join(dest,'settings.gradle'),settings);
  let gradle=read('android/app/build.gradle').replace('rootProject.projectDir.parentFile','rootProject.projectDir').replace(/    sourceSets .*\n/,'');
  gradle=gradle.slice(0,gradle.indexOf("tasks.register('syncWebAssets'"));fs.writeFileSync(path.join(dest,'app/build.gradle'),gradle);
- fs.writeFileSync(path.join(dest,'README.md'),`# 笛调之间 Android ${project.version} 独立源码\n\n包含网页 assets、Capacitor Android 源码及许可证，可作为独立 Android Studio 工程打开。需要 JDK 21、Android SDK 36；执行 ./gradlew :app:assembleDebug。调试签名不能覆盖原发布版，源码包不含签名私钥。\n\n日常开发修改完整项目，再重新导出。\n`);
+ fs.writeFileSync(path.join(dest,'README.md'),`# 笛调之间 Android ${project.version} 独立源码\n\n包含网页 assets、Capacitor Android 源码及许可证，可作为独立 Android Studio 工程打开。需要 Node、JDK 21、Android SDK 36、NDK 27.3.13750724 和 Rust stable（rustup target add aarch64-linux-android x86_64-linux-android）；执行 ./gradlew :app:assembleDebug。调试签名不能覆盖原发布版，源码包不含签名私钥。\n\n日常开发修改完整项目，再重新导出。\n`);
  console.log('Exported standalone Capacitor Android source.');
 }
 
@@ -72,4 +75,4 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
  switch(task){case 'web':buildWeb(process.argv.includes('--target')?target:'web');break;case 'check':check();break;case 'export-android':exportAndroid();break;case 'checker':buildChecker();break;case 'android':exportAndroid();run('zsh',['scripts/build-android.sh']);break;case 'source':run('python3',['scripts/export-source.py']);break;default:throw Error('Unknown build command: '+task)}
  }catch(e){console.error(e.message);process.exitCode=1}
 }
-// Modified by AI on 2026-10-12 15:46:51
+// Modified by AI on 2026-12-04 23:36:43

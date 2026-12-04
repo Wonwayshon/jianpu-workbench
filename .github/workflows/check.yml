@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['web/**', 'platform/**', 'desktop/**', 'scripts/**', 'tests/**', 'project.json', 'package*.json', '.github/workflows/**']
+    paths: ['web/**', 'platform/**', 'desktop/**', 'android/**', 'scripts/**', 'tests/**', 'project.json', 'package*.json', '.github/workflows/**']
   pull_request:
 concurrency:
   group: check-${{ github.ref }}
@@ -20,6 +20,7 @@ jobs:
       - run: npm ci
       - run: npm run security:check
       - run: npm test
+      - run: cargo test --locked --manifest-path android/localsend/Cargo.toml
   desktop:
     if: github.event_name != 'push'
     needs: core

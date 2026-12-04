@@ -21,4 +21,4 @@ Node 与 Rust 依赖由 `package-lock.json` 和 `desktop/src-tauri/Cargo.lock` �
 
 ### libcimbar
 
-曲谱发送使用 [libcimbar v0.6.9](https://github.com/sz3/libcimbar/tree/v0.6.9) 的 WebAssembly 编解码器（MPL-2.0）。运行文件来自官方 cimbar.wasm.tar.gz，压缩包 SHA-256 为 `f847edd99779583dcca75b37d39cfe1f557f4fadb68638c5e8b6d6f0ef14ada0`。许可证随附于 `web/vendor/cimbar/LICENSES.txt`。局域网发送调用用户设备上的 [LocalSend](https://github.com/localsend/localsend) 客户端。
+曲谱发送使用 [libcimbar v0.6.9](https://github.com/sz3/libcimbar/tree/v0.6.9) 的 WebAssembly 编解码器（MPL-2.0）。运行文件来自官方 cimbar.wasm.tar.gz，压缩包 SHA-256 为 `f847edd99779583dcca75b37d39cfe1f557f4fadb68638c5e8b6d6f0ef14ada0`。许可证随附于 `web/vendor/cimbar/LICENSES.txt`。Android 和桌面版内置 [LocalSend v1.19.0 Rust 核心](https://github.com/localsend/localsend/tree/v1.19.0/packages/core)，启用局域网发现与 HTTP(S) 收发。上游源码和 Apache-2.0 许可证位于 `android/localsend/upstream`。

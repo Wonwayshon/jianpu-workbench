@@ -239,8 +239,8 @@
  .image-pdf-zoom input { width: 48px; }
 }
 @media (max-width: 440px) {
- .tool-subtabs { gap: 4px 8px; padding-inline: 12px; }
- .tool-subtabs button { font-size: 12px; white-space: nowrap; }
+ .tool-subtabs { gap: 16px; padding-inline: 12px; }
+ .tool-subtabs button { font-size: 14px; }
  .image-pdf-toolbar, .image-pdf-selection { padding: 6px 8px; gap: 5px; }
  .image-pdf-watermark-panel { padding: 7px 8px; }
  .image-pdf-watermark-text { gap: 5px; }
@@ -261,4 +261,4 @@
  #imagePdfPanel .image-pdf-watermark-handle { min-width:var(--control-hit);min-height:var(--control-hit); }
  #imagePdfPanel .image-pdf-layers button { min-height:var(--control-hit);min-width:var(--control-hit); }
 }
-/* Modified by AI on 2026-12-02 09:20:14 */
+/* Modified by AI on 2026-12-04 23:03:14 */

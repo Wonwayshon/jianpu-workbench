@@ -147,7 +147,7 @@ public final class MetronomeOverlayService extends Service {
                     String name = url.substring(ORIGIN.length());
                     String type = switch (name) {
                         case "metronome-overlay.html" -> "text/html";
-                        case "metronome.css" -> "text/css";
+                        case "metronome.css", "controls.css" -> "text/css";
                         case "player.js", "metronome.js" -> "application/javascript";
                         default -> null;
                     };
@@ -193,10 +193,10 @@ public final class MetronomeOverlayService extends Service {
 
     public final class Controls {
         @JavascriptInterface public void close() { stopSelf(); }
-        @JavascriptInterface public void resize(boolean expanded) {
+        @JavascriptInterface public void resize(int height) {
             new Handler(Looper.getMainLooper()).post(() -> {
                 if (page == null) return;
-                position.height = dp(expanded ? 304 : 118);
+                position.height = dp(Math.max(80, Math.min(600, height)));
                 clamp();
                 windows.updateViewLayout(page, position);
             });
@@ -225,4 +225,4 @@ public final class MetronomeOverlayService extends Service {
         super.onDestroy();
     }
 }
-// Modified by AI on 2026-12-04 14:33:53
+// Modified by AI on 2026-12-04 22:44:30

@@ -1,7 +1,16 @@
 'use strict';
 // The v0.6.9 WebAssembly codec uses GLFW for the sender and OpenCV for the receiver.
 const limit = 16 * 1024 * 1024;
-const mode = 68; // Interoperable Cimbar mode B.
+const modes = [68, 67, 66]; // Standard B, mini Bm and micro Bu.
+let scanIndex = 0, lockedMode = false, decodeMode = 0, frameTimer = 0;
+function draw() {
+  Module._cimbare_next_frame(0);
+  Module._cimbare_render();
+}
+function animate(running) {
+  clearInterval(frameTimer);
+  frameTimer = running ? setInterval(draw, 67) : 0;
+}
 let cameraBuffer = 0, cameraCapacity = 0, fountainBuffer = 0, fountainCapacity = 0, metadataBuffer = 0;
 var Module = {print() {}, printErr() {}};
 
@@ -13,10 +22,10 @@ function prepareSender(canvas) {
   Module.canvas = canvas;
 }
 
-async function encode(file) {
+async function encode(file, mode) {
   if (file.size < 1 || file.size > limit) throw Error('请选择 16 MiB 以内的曲谱。');
+  if (!modes.includes(mode) || Module._cimbare_configure(mode, -1) < 0) throw Error('无法设置点阵。');
   if (Module._cimbare_init_window(0, 0) < 0) throw Error('设备无法绘制动态图，请检查 WebGL 支持。');
-  Module._cimbare_configure(mode, -1);
   const chunk = Module._cimbare_encode_bufsize() * 16;
   const ptr = Module._malloc(chunk);
   try {
@@ -32,13 +41,9 @@ async function encode(file) {
     }
     if (more && Module._cimbare_encode(ptr, 0) !== 0) throw Error('曲谱编码未完成。');
   } finally { Module._free(ptr); }
-  function draw() {
-    Module._cimbare_next_frame(0);
-    Module._cimbare_render();
-  }
   draw();
-  postMessage({type:'show'});
-  setInterval(draw, 67);
+  postMessage({type:'show',width:Module.canvas.width,height:Module.canvas.height});
+
 }
 
 function finish(id) {
@@ -71,11 +76,19 @@ function decode({pixels, width, height}) {
     cameraCapacity = pixels.length;
     cameraBuffer = Module._malloc(cameraCapacity);
   }
+  if (!lockedMode) {
+    const mode = modes[scanIndex++ % modes.length];
+    if (decodeMode !== mode) {
+      Module._cimbard_configure_decode(mode);
+      decodeMode = mode;
+    }
+  }
   Module.HEAPU8.set(pixels, cameraBuffer);
   const length = Module._cimbard_scan_extract_decode(cameraBuffer, width, height, 4, fountainBuffer, fountainCapacity);
   let progress;
   if (length > 0) {
     const result = Module._cimbard_fountain_decode(fountainBuffer, length);
+    if (result >= 0) lockedMode = true;
     if (result > 0) { finish(Number(BigInt.asUintN(32, BigInt(result)))); return; }
     const len = Module._cimbard_get_report(metadataBuffer, 1024);
     try {
@@ -88,6 +101,7 @@ function decode({pixels, width, height}) {
 
 self.onmessage = async ({data}) => {
   try {
+    if (data.type === 'animate') { animate(data.running); return; }
     if (data.type === 'frame') { decode(data); return; }
     if (data.canvas) prepareSender(data.canvas);
     await new Promise((resolve, reject) => {
@@ -95,12 +109,14 @@ self.onmessage = async ({data}) => {
       Module.onAbort = () => reject(Error('无法启动 Cimbar 编解码器。'));
       importScripts('cimbar_js.2026-11-18T0531.js');
     });
-    if (data.canvas) { await encode(data.file); return; }
-    Module._cimbard_configure_decode(mode);
-    fountainCapacity = Module._cimbard_get_bufsize();
+    if (data.canvas) { await encode(data.file, data.mode ?? 68); return; }
+    for (const mode of modes) {
+      Module._cimbard_configure_decode(mode);
+      fountainCapacity = Math.max(fountainCapacity, Module._cimbard_get_bufsize());
+    }
     fountainBuffer = Module._malloc(fountainCapacity);
     metadataBuffer = Module._malloc(1024);
     postMessage({type:'ready'});
   } catch (error) { postMessage({type:'error', message:String(error.message || error)}); }
 };
-// Modified by AI on 2026-12-04 18:00:07
+// Modified by AI on 2026-12-04 22:44:30

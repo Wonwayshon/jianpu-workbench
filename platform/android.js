@@ -29,7 +29,7 @@ async function request(method,url,headers={},body=null,options={}){
 }
 async function saveBlob(blob,name,mime){const key=id('save');try{await upload(key,blob);await native().saveTransfer(key,name,mime||blob.type||'application/octet-stream');return true}catch(e){await native().releaseTransfer(key);throw e}}
 registry.android={kind:'android',available:()=>!!native(),ready,request,saveBlob,copyText:async text=>{await native().copyText(text);return true},readClipboard:async()=>(await native().readClipboard())||'',printScore:async title=>title&&native().printScoreTitled?native().printScoreTitled(String(title)):native().printScore(),setImmersive:async on=>native().setImmersive(on),setTheme:async scheme=>native().setTheme?.(scheme==='dark'),systemTheme:async()=>native().systemTheme?.(),openExternal:async url=>{if(native().openExternal)native().openExternal(url);else location.href=url},
- sendWithLocalSend:plugin?()=>plugin.sendWithLocalSend().then(result=>result.opened):undefined,
+ lanTransfer:plugin?(action,id='')=>plugin.lanTransfer({action,id}).then(result=>result.value):undefined,
  installUpdate:plugin?async({version,installer},onProgress)=>{
   const listener=await plugin.addListener('updateProgress',onProgress);
   try{await plugin.installUpdate({version,size:installer.size,hash:installer.hash})}finally{await listener.remove().catch(()=>{})}
@@ -38,4 +38,4 @@ registry.android={kind:'android',available:()=>!!native(),ready,request,saveBlob
  showErhuOverlay:plugin?(rows,dark,onlyIfOpen=false)=>call('showErhuOverlay',rows,dark,onlyIfOpen):undefined,
  credentials};
 })();
-// Modified by AI on 2026-12-04 18:00:07
+// Modified by AI on 2026-12-04 23:35:45
