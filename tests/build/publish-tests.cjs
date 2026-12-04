@@ -20,7 +20,7 @@ if(args[0]==='api'){
  else if(url.includes('/releases/tags/')){console.error('Draft tag lookup is intentionally unavailable');process.exit(1)}
  else if(url.endsWith('/releases')&&method==='POST'){const body=JSON.parse(fs.readFileSync(0,'utf8'));if(body.target_commitish!==undefined)throw Error('Explicit target SHA triggers workflow permission checks');if(body.tag_name!=='${tag}')throw Error('Release must use verified existing tag');s.events.push('create-draft');s.release={...body,id:2,assets:[],html_url:'https://example.invalid/release'};out(s.release)}
  else if(url.endsWith('/releases/2')&&method==='GET')out(s.release);
- else if(url.endsWith('/releases/2')&&method==='PATCH'){if(s.release.assets.length!==7)throw Error('Published before all uploads');Object.assign(s.release,JSON.parse(fs.readFileSync(0,'utf8')));s.events.push('publish');out(s.release)}
+ else if(url.endsWith('/releases/2')&&method==='PATCH'){if(s.release.assets.length!==(process.env.JIANPU_UPDATER_PUBLIC_KEY?11:7))throw Error('Published before all uploads');Object.assign(s.release,JSON.parse(fs.readFileSync(0,'utf8')));s.events.push('publish');out(s.release)}
  else if(url.endsWith('/releases/latest')){s.latestCalls++;out(s.latestCalls===1?old:s.release)}
  else throw Error('Unexpected API '+method+' '+url);
 }else if(args[0]==='release'&&args[1]==='download'){
@@ -32,16 +32,28 @@ if(args[0]==='api'){
  if(s.release.draft||s.latestCalls<2)throw Error('Deleted old release too soon');s.removed=true;s.events.push('delete-old');save();
 }else throw Error('Unexpected gh command');
 `,{mode:0o755});
- for(const corrupt of [false,true]){
+ for(const signed of [false,true])for(const corrupt of [false,true]){
+  const updaterKey=signed?'public signing fixture':'';
+  if(signed){
+   const mac=`flute-key-lab-macos-arm64-${project.version}.app.tar.gz`,windows=`flute-key-lab-windows-x64-${project.version}.exe`;
+   fs.writeFileSync(path.join(tmp,'outputs',mac),'test signed mac updater');
+   for(const name of [mac,windows])fs.writeFileSync(path.join(tmp,'outputs',name+'.sig'),'A'.repeat(160));
+  }
   const state=path.join(tmp,'state.json');fs.writeFileSync(state,JSON.stringify({events:[],latestCalls:0,corrupt}));
-  const r=spawnSync(process.execPath,[path.join(tmp,'scripts/ci-release.mjs'),'publish'],{env:{...process.env,PATH:path.join(tmp,'bin')+path.delimiter+process.env.PATH,GITHUB_REF_NAME:tag,GITHUB_REPOSITORY:'Wonwayshon/jianpu-workbench',PUBLISH_TEST_STATE:state},encoding:'utf8'});
+  const r=spawnSync(process.execPath,[path.join(tmp,'scripts/ci-release.mjs'),'publish'],{env:{...process.env,JIANPU_UPDATER_PUBLIC_KEY:updaterKey,PATH:path.join(tmp,'bin')+path.delimiter+process.env.PATH,GITHUB_REF_NAME:tag,GITHUB_REPOSITORY:'Wonwayshon/jianpu-workbench',PUBLISH_TEST_STATE:state},encoding:'utf8'});
   const result=JSON.parse(fs.readFileSync(state));
   if(corrupt){assert.notEqual(r.status,0);assert.equal(result.release.draft,true);assert.equal(result.removed,undefined);assert.deepEqual(result.events,['create-draft','upload'])}
-  else{assert.equal(r.status,0,r.stderr);assert.deepEqual(result.events,['create-draft','upload','publish','delete-old']);assert.equal(result.latestCalls,2);assert.equal(result.release.assets.length,7);assert.ok(!result.release.assets.some(a=>a.name==='instrument-audition.html'));assert.ok(!fs.readFileSync(path.join(tmp,'outputs',`SHA256SUMS-${project.version}.txt`),'utf8').includes('instrument-audition.html'));
+  else{assert.equal(r.status,0,r.stderr);assert.deepEqual(result.events,['create-draft','upload','publish','delete-old']);assert.equal(result.latestCalls,2);assert.equal(result.release.assets.length,signed?11:7);
+   if(signed){
+    const manifest=JSON.parse(Buffer.from(result.payload['latest.json'],'base64').toString());
+    assert.equal(manifest.version,project.version);
+    assert.ok(manifest.platforms['darwin-aarch64'].url.endsWith('.app.tar.gz'));
+    assert.ok(manifest.platforms['windows-x86_64'].url.endsWith('.exe'));
+   }assert.ok(!result.release.assets.some(a=>a.name==='instrument-audition.html'));assert.ok(!fs.readFileSync(path.join(tmp,'outputs',`SHA256SUMS-${project.version}.txt`),'utf8').includes('instrument-audition.html'));
    const published=JSON.stringify(result.release.assets);
    // Fresh binaries differ even for the same source tag; never replace the published set.
    for(const name of Object.keys(result.payload))fs.writeFileSync(path.join(tmp,'outputs',name),'different rebuild '+name);
-   const again=task=>spawnSync(process.execPath,[path.join(tmp,'scripts/ci-release.mjs'),task],{env:{...process.env,PATH:path.join(tmp,'bin')+path.delimiter+process.env.PATH,GITHUB_REF_NAME:tag,GITHUB_REPOSITORY:'Wonwayshon/jianpu-workbench',PUBLISH_TEST_STATE:state,GITHUB_OUTPUT:path.join(tmp,'job-output')},encoding:'utf8'});
+   const again=task=>spawnSync(process.execPath,[path.join(tmp,'scripts/ci-release.mjs'),task],{env:{...process.env,JIANPU_UPDATER_PUBLIC_KEY:updaterKey,PATH:path.join(tmp,'bin')+path.delimiter+process.env.PATH,GITHUB_REF_NAME:tag,GITHUB_REPOSITORY:'Wonwayshon/jianpu-workbench',PUBLISH_TEST_STATE:state,GITHUB_OUTPUT:path.join(tmp,'job-output')},encoding:'utf8'});
    let duplicate=again('publish');assert.equal(duplicate.status,0,duplicate.stderr);let next=JSON.parse(fs.readFileSync(state));assert.equal(JSON.stringify(next.release.assets),published);assert.deepEqual(next.events,['create-draft','upload','publish','delete-old','download']);
    duplicate=again('published');assert.equal(duplicate.status,0,duplicate.stderr);assert.match(fs.readFileSync(path.join(tmp,'job-output'),'utf8'),/published=true/);
    next=JSON.parse(fs.readFileSync(state));next.corruptDownload=true;fs.writeFileSync(state,JSON.stringify(next));
@@ -51,4 +63,4 @@ if(args[0]==='api'){
  // An old local audition output must never become a Release asset or checksum entry.
  console.log('PASS: new/draft publication, delayed latest, corrupt uploads, different duplicate builds, preflight skip output and downloaded-file integrity without overwriting published assets');
 }finally{fs.rmSync(tmp,{recursive:true,force:true})}
-// Modified by AI on 2026-10-21 13:51:18
+// Modified by AI on 2026-12-04 11:34:17
