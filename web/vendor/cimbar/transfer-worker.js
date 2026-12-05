@@ -9,7 +9,7 @@ function draw() {
 }
 function animate(running) {
   clearInterval(frameTimer);
-  frameTimer = running ? setInterval(draw, 67) : 0;
+  frameTimer = running ? setInterval(draw, 100) : 0;
 }
 let cameraBuffer = 0, cameraCapacity = 0, fountainBuffer = 0, fountainCapacity = 0, metadataBuffer = 0;
 var Module = {print() {}, printErr() {}};
@@ -88,15 +88,21 @@ function decode({pixels, width, height}) {
   let progress;
   if (length > 0) {
     const result = Module._cimbard_fountain_decode(fountainBuffer, length);
-    if (result >= 0) lockedMode = true;
+
     if (result > 0) { finish(Number(BigInt.asUintN(32, BigInt(result)))); return; }
     const len = Module._cimbard_get_report(metadataBuffer, 1024);
     try {
       const report = JSON.parse(new TextDecoder().decode(Module.HEAPU8.subarray(metadataBuffer, metadataBuffer + len)));
-      if (Array.isArray(report) && report.length) progress = Math.min(99, Math.round(Math.max(...report) * 100));
+      if (result >= 0 && Array.isArray(report) && report.some(n => Number.isFinite(n) && n > 0)) {
+        lockedMode = true;
+        progress = Math.min(100, Math.max(...report.filter(Number.isFinite)) * 100);
+      }
     } catch { /* The codec also emits plain-text scan diagnostics. */ }
   }
-  postMessage({type:'frame', progress});
+  // -3 means extraction found no complete symbol. Zero means extraction succeeded
+  // but the sampled cells supplied no usable data.
+  if (length < 0 && length !== -3) throw Error('无法处理摄像头画面，请重新开启接收。');
+  postMessage({type:'frame', located:length >= 0, progress});
 }
 
 self.onmessage = async ({data}) => {
@@ -119,4 +125,4 @@ self.onmessage = async ({data}) => {
     postMessage({type:'ready'});
   } catch (error) { postMessage({type:'error', message:String(error.message || error)}); }
 };
-// Modified by AI on 2026-12-04 22:44:30
+// Modified by AI on 2026-12-05 07:35:30

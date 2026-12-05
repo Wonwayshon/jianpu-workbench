@@ -1316,12 +1316,35 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 #drillScore{max-height:50dvh;overflow:auto;padding:8px}
 .note-menu{max-width:calc(100vw - 16px);flex-wrap:wrap}
 #scorePreview .jp-n,#scoreOutput .jp-n,#viewerBody .jp-n,#transOutput .jp-n{-webkit-touch-callout:none;user-select:none}
-.send-tool{max-width:780px;display:grid;gap:10px}
-.send-tool .toolbar,.send-tool p{margin:0}
-.send-method button[aria-pressed=true]{color:var(--accent-ink);background:var(--accent-soft);box-shadow:inset 0 0 0 2px var(--accent)}
+.send-tool{max-width:1100px;display:grid;gap:12px;min-width:0}
+.send-tool .toolbar,.send-tool p,.send-tool h2{margin:0}
+.send-tool .subtle{font-size:14px}
+.send-method{justify-self:start;background:var(--fill);border-radius:12px;padding:3px;gap:2px}
+.send-method button{background:transparent;min-width:7em}
+.send-method button[aria-pressed=true]{color:var(--accent-text);background:var(--paper);box-shadow:inset 0 0 0 1px var(--line)}
+.send-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr));gap:16px 24px}
+.send-block{display:grid;align-content:start;justify-items:start;gap:8px;min-width:0;border-top:1px solid var(--line);padding-top:14px}
+#lanOnline{margin-top:16px}
+#lanOnline details{font-size:14px;color:var(--muted)}
+#lanOnline details summary{cursor:pointer;padding-block:4px}
+#lanIdentity,#lanIncoming,#sendStatus,#scanHint{overflow-wrap:anywhere}
+.send-session{padding:12px 14px;border-radius:12px;background:var(--fill);display:grid;gap:5px}
+.send-session-head{display:flex;align-items:center;gap:8px}
+#sendPercent{color:var(--accent-text);font-weight:650;font-variant-numeric:tabular-nums}
+#sendCancel,#sendExpand{margin-inline-start:auto}
+#sendExpand:not([hidden]) + #sendCancel{margin-inline-start:0}
+#sendTheater[open]{position:fixed;inset:0;box-sizing:border-box;margin:0;width:100%;height:100dvh;max-width:none;max-height:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);border:0;border-radius:0;background:var(--paper);display:grid;grid-template-rows:auto minmax(0,1fr)}
+.send-theater-bar{display:flex;align-items:center;gap:6px;padding:6px 10px;color:var(--ink)}
+#sendLargeName{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sendTheater #sendStage{height:100%;border-radius:0}
+#sendProgress{width:100%;height:7px;accent-color:var(--accent);border:0;border-radius:6px;overflow:hidden;background:var(--line)}
+#sendProgress::-webkit-progress-bar{background:var(--line)}
+#sendProgress::-webkit-progress-value{background:var(--accent)}
+#scanCount{color:var(--muted);font-variant-numeric:tabular-nums}
+.send-session :is(p,small):empty{display:none}
 #sendStage{display:grid;place-items:center;min-width:0;background:#111;border-radius:8px;overflow:hidden}
 #sendStage canvas,#sendStage video{display:block;max-width:100%;width:auto;max-height:68dvh;object-fit:contain}
-#sendStage:has(canvas){position:relative}
+#sendStage:has(canvas){position:relative;background:#eee}
 #sendStage canvas{position:absolute;inset:50% auto auto 50%;max-width:none;max-height:none;image-rendering:pixelated}
 #sendStage video{width:100%;height:auto;object-fit:contain}
 .send-config label{display:flex;align-items:center;gap:var(--control-gap);min-width:0;margin:0}
@@ -1329,4 +1352,4 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 #sendCamera{max-width:min(64vw,360px)}#sendZoom{width:7em}
 .send-tool [hidden]{display:none!important}
 #sendStatus:empty{display:none}
-/* Modified by AI on 2026-12-04 23:07:08 */
+/* Modified by AI on 2026-12-05 07:34:23 */

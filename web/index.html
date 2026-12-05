@@ -282,20 +282,30 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 </section>
 <section id="scoreSendPanel" role="tabpanel" aria-labelledby="scoreSendTab" hidden><header class="page-head"><h1>曲谱发送</h1></header>
 <div class="card send-tool">
-<div class="toolbar send-method" data-controls="compact" role="group" aria-label="传输方式"><button type="button" id="sendLan" aria-pressed="true">LocalSend · 局域网</button><button type="button" id="sendOptical" aria-pressed="false">Cimbar · 离线</button></div>
+<div id="sendMethods" hidden class="send-method toolbar" data-controls="compact" role="group" aria-label="传输方式">
+<button type="button" id="sendLan" aria-pressed="true">LocalSend 局域网</button><button type="button" id="sendOptical" aria-pressed="false">Cimbar 离线扫码</button></div>
 <p class="subtle" id="sendHelp"></p>
 <div id="lanControls" hidden>
-<div class="toolbar" data-controls="compact"><button type="button" id="lanToggle">开启局域网收发</button><button type="button" id="lanRefresh" hidden>刷新设备</button><span class="subtle" id="lanIdentity"></span></div>
-<div id="lanOnline" hidden>
+<div class="send-block"><h2>本机收发</h2><div class="toolbar" data-controls="compact"><button type="button" class="primary" id="lanToggle">开启局域网收发</button><button type="button" id="lanRefresh" hidden>刷新设备</button><span class="subtle" id="lanIdentity"></span></div></div>
+<div id="lanOnline" class="send-columns" hidden>
+<div class="send-block"><h2>发送曲谱</h2>
 <div class="toolbar send-config" data-controls="compact"><label>接收设备<select id="lanDevices"></select></label><button type="button" class="primary" id="lanSend">选文件发送</button><button type="button" id="lanCancel" hidden>取消发送</button></div>
-<details><summary>按 IP 查找设备</summary><div class="toolbar" data-controls="compact"><input id="lanIp" type="text" aria-label="对方的局域网 IP" placeholder="IP 或 IP:端口"><button type="button" id="lanFind">查找</button></div></details>
-<div class="toolbar" data-controls="compact" aria-live="polite"><span id="lanIncoming"></span><button type="button" class="primary" id="lanAccept" hidden>接收</button><button type="button" id="lanDecline" hidden>拒绝</button><button type="button" id="lanSave" hidden>保存文件</button><button type="button" id="lanDiscard" hidden>丢弃</button></div>
-<div class="subtle" id="lanProgress"></div></div></div>
-<div class="toolbar send-config" data-controls="compact" id="sendDensityRow" hidden><label>发送码点<select id="sendDensity"><option value="68">标准</option><option value="67">大</option><option value="66">特大</option></select></label></div>
-<div class="toolbar send-config" data-controls="compact" id="sendCameraRow" hidden><label>接收镜头<select id="sendCamera"></select></label><label id="sendZoomRow" hidden>变焦 <input id="sendZoom" type="range" aria-label="摄像头变焦"><output id="sendZoomValue" for="sendZoom"></output></label></div>
-<div class="toolbar" data-controls="compact"><button type="button" class="primary" id="sendPick">选择 PDF 或图片</button><button type="button" id="sendRun" class="primary" hidden>开始发送</button><button type="button" id="sendScan" hidden>摄像头接收</button><button type="button" id="sendShare" hidden>打开系统分享</button><button type="button" id="sendSave" hidden>保存文件</button><button type="button" id="sendCancel" hidden>结束</button></div>
+<details><summary>按 IP 查找设备</summary><div class="toolbar" data-controls="compact"><input id="lanIp" type="text" aria-label="对方的局域网 IP" placeholder="IP 或 IP:端口"><button type="button" id="lanFind">查找</button></div></details><div class="subtle" id="lanProgress"></div></div>
+<div class="send-block"><h2>接收曲谱</h2><span id="lanIncoming" role="status"></span><div class="toolbar" data-controls="compact"><button type="button" class="primary" id="lanAccept" hidden>接收</button><button type="button" id="lanDecline" hidden>拒绝</button><button type="button" id="lanSave" hidden>保存文件</button><button type="button" id="lanDiscard" hidden>丢弃</button></div></div>
+</div></div>
+<div id="sendActions" class="send-columns">
+<div class="send-block" id="sendFrom"><h2>发送曲谱</h2><p id="sendFromHelp" class="subtle"></p>
+<div class="toolbar send-config" data-controls="compact"><label id="sendDensityRow" hidden>码点<select id="sendDensity"><option value="66" selected>特大</option><option value="67">大</option><option value="68">标准</option></select></label><button type="button" class="primary" id="sendPick">选择 PDF 或图片</button><button type="button" id="sendRun" class="primary" hidden>开始发送</button></div></div>
+<div class="send-block" id="sendTo"><h2>接收曲谱</h2><p class="subtle">让对方屏幕上的四个定位角完整入镜。</p><div class="toolbar" data-controls="compact"><button type="button" id="sendScan">打开摄像头</button></div></div></div>
 <input type="file" accept="application/pdf,image/png,image/jpeg,image/webp,image/avif,image/heic,image/heif,image/gif,image/tiff,image/bmp" id="sendFile" hidden>
-<div id="sendStage" hidden></div><p role="status" id="sendStatus"></p>
+<div class="send-session" id="sendSession" hidden>
+<div class="send-session-head"><strong id="sendState" role="status"></strong><span id="sendPercent"></span><button id="sendExpand" type="button" hidden>放大码图</button><button type="button" id="sendCancel" hidden>结束</button></div>
+<progress id="sendProgress" max="100" value="0" aria-label="文件接收进度" hidden></progress>
+<p class="subtle" id="scanHint"></p><small id="scanCount"></small></div>
+<p role="status" id="sendStatus"></p><div id="sendStage" hidden></div>
+<div class="toolbar send-config" data-controls="compact" id="sendCameraRow" hidden><label>接收镜头<select id="sendCamera"></select></label><label id="sendZoomRow" hidden>变焦 <input id="sendZoom" type="range" aria-label="摄像头变焦"><output id="sendZoomValue" for="sendZoom"></output></label></div>
+<dialog id="sendTheater" aria-label="放大码图"><div class="send-theater-bar" data-controls="compact"><strong id="sendLargeName"></strong><button type="button" id="sendLargeRun">开始发送</button><button type="button" id="sendLargeClose">收起</button></div></dialog>
+<div class="toolbar" data-controls="compact" id="sendSaveRow" hidden><button type="button" class="primary" id="sendSave" hidden>保存文件</button></div>
 </div></section>
 <section id="metronomePanel" role="tabpanel" aria-labelledby="metronomeTab" hidden><header class="page-head"><h1>节拍器</h1><button type="button" id="metronomeFloat" hidden>打开悬浮窗</button></header><div id="metronomeTool" class="metro-tool card"></div></section>
 <section id="imagePdfPanel" role="tabpanel" aria-labelledby="imagePdfTab" hidden>
@@ -881,4 +891,4 @@ showTab(TAB_NAMES.includes(location.hash.slice(1))?location.hash.slice(1):'instr
 </script>
 </body>
 </html>
-<!-- Modified by AI on 2026-12-04 23:35:45 -->
+<!-- Modified by AI on 2026-12-05 09:55:18 -->
