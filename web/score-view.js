@@ -476,6 +476,47 @@ function applyPartMutes(mutes){
  for(const p of scoreParts())ScorePlayer.setPartMute(p.id,!!mutes[p.id]);
  save();fillPartMixer();syncTempoLabel();
 }
+function partVoiceControls(part,name,defaultLabel){
+ const stored=Object.hasOwn(settings.partTimbres,part)?settings.partTimbres[part]:'';
+ const [primary,...additional]=Array.isArray(stored)?stored:[stored];
+ const voices=[primary,...additional.filter(id=>id!==(primary||settings.timbre))];
+ const selected=voices.map(id=>id||settings.timbre);
+ const group=Object.assign(document.createElement('div'),{className:'part-voices'});
+ function update(next){
+  settings.partTimbres={...settings.partTimbres,[part]:next.length===1?next[0]:next};
+  if(!next[0]&&next.length===1)delete settings.partTimbres[part];
+  save();fillPartMixer();resumeWithSettings();
+ }
+ for(const [index,value] of voices.entries()){
+  const row=Object.assign(document.createElement('div'),{className:'part-voice'});
+  const select=document.createElement('select');
+  select.setAttribute('aria-label',`${name} · 乐器 ${index+1}`);
+  if(index===0)select.add(new Option(defaultLabel,''));
+  for(const [id,label] of ScorePlayer.TIMBRE_LIST){
+   if(!selected.includes(id)||selected[index]===id)select.add(new Option(label,id));
+  }
+  select.value=value;
+  select.onchange=()=>{
+   const next=voices.slice();next[index]=select.value;
+   update([next[0],...next.slice(1).filter(id=>id!==(next[0]||settings.timbre))]);
+  };
+  row.append(select);
+  if(index===0){
+   const add=document.createElement('select');add.className='add-part-voice';add.title='添加合奏乐器';
+   add.setAttribute('aria-label',`为${name}添加合奏乐器`);
+   add.add(new Option('＋',''));
+   for(const [id,label] of ScorePlayer.TIMBRE_LIST)if(!selected.includes(id))add.add(new Option(label,id));
+   add.disabled=selected.length>=ScorePlayer.TIMBRE_LIST.length;
+   add.onchange=()=>{if(add.value)update([...voices,add.value])};row.append(add);
+  }else{
+   const remove=Object.assign(document.createElement('button'),{type:'button',textContent:'−',title:'移除乐器'});
+   remove.setAttribute('aria-label',`从${name}移除${ScorePlayer.TIMBRE_LIST.find(([id])=>id===value)?.[1]}`);
+   remove.onclick=()=>update(voices.filter((_,i)=>i!==index));row.append(remove);
+  }
+  group.append(row);
+ }
+ return group;
+}
 function fillPartMixer(){
  const parts=scoreParts();
  const defaultLabel=ScorePlayer.TIMBRE_LIST.find(([id])=>id===settings.timbre)?.[1]||'笛子';
@@ -504,11 +545,10 @@ function fillPartMixer(){
    const mute=document.createElement('label');mute.className='part-switch';mute.title='切换声部发声';
    const cb=Object.assign(document.createElement('input'),{type:'checkbox',id:switchId,checked:!settings.partMute[p.id]});cb.setAttribute('role','switch');cb.setAttribute('aria-label',`${name}发声`);
    cb.onchange=()=>applyPartMutes({...settings.partMute,[p.id]:!cb.checked});mute.append(cb);
-   const sel=document.createElement('select');sel.setAttribute('aria-label',`${name}音色`);sel.add(new Option(inDialog?'跟随默认':`跟随默认（${defaultLabel}）`,''));for(const [tid,label] of ScorePlayer.TIMBRE_LIST)sel.add(new Option(label,tid));sel.value=settings.partTimbres[p.id]||'';
-   sel.onchange=()=>{if(sel.value)settings.partTimbres[p.id]=sel.value;else delete settings.partTimbres[p.id];save();fillPartMixer();resumeWithSettings()};
+   const voices=partVoiceControls(p.id,name,inDialog?'跟随默认':`跟随默认（${defaultLabel}）`);
    const solo=document.createElement('button');solo.type='button';solo.textContent='只听';solo.setAttribute('aria-label',`只听${name}`);
    solo.onclick=()=>applyPartMutes(Object.fromEntries(parts.map(x=>[x.id,x.id!==p.id])));
-   row.append(label,sel,mute,solo);box.append(row);
+   row.append(label,voices,mute,solo);box.append(row);
   }
  }
 }
@@ -1133,4 +1173,4 @@ window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open
 
 setView(view);syncTempoLabel();if(lastConverted)window.onScoreConverted();
 })();
-// Modified by AI on 2026-12-07 17:15:49
+// Modified by AI on 2026-12-07 17:24:43

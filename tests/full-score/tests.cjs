@@ -57,6 +57,17 @@ const drum=hits.find(h=>!h.node.buffer?.t);assert.ok(drum);P.setPartMute('打',t
 contexts[0].currentTime=1;audioPump();raf();assert.equal(contexts.length,1);assert.ok(hits.some(h=>h.node.buffer?.m===62&&h.time===1.12));
 P.setPartMute('不存在',true);P.stop();assert.ok(contexts[0].closed);P.setPartMute('琴',false);
 
+// A layered chord shares its onset and part bus; doubling must not duplicate percussion.
+hits=[];P.play(p.lines,{tempo:120,partTimbres:{琴:['piano','flute','piano'],打:['','piano']}});
+const doubles=hits.filter(h=>h.node.buffer?.m!=null&&h.node.buffer.m<60);
+assert.equal(doubles.length,6);assert.equal(new Set(doubles.map(h=>h.time)).size,1);
+for(const midi of new Set(doubles.map(h=>h.node.buffer.m))){
+ assert.deepEqual(doubles.filter(h=>h.node.buffer.m===midi).map(h=>h.node.buffer.t),['piano','flute']);
+}
+assert.equal(hits.filter(h=>!h.node.buffer?.t).length,4);
+P.setPartMute('琴',true);assert.ok(doubles.every(h=>bus(h).gain.value===0));
+P.stop();
+
 // Starting from the main note must include its preceding grace notes.
 const gracePiece=J.parse("2'/^6'//3'/ |");for(const t of gracePiece.notes)t.midi=60+[0,2,4,5,7,9,11][t.degree-1]+12*t.octave;
 hits=[];P.play(gracePiece.lines,{tempo:120,startToken:gracePiece.notes[2]},()=>{});
@@ -219,4 +230,4 @@ assert.ok(Math.abs(heldAfterTempo.offset-1.125)<1e-8,'held note keeps its beat p
 P.stop();
 assert.equal(P.setPlaybackSound({metronome:true}),false);
 console.log('PASS: live mixer switches and beat-preserving tempo changes on the second repeat.');
-// Modified by AI on 2026-12-06 16:34:57
+// Modified by AI on 2026-12-07 17:25:32

@@ -39,7 +39,13 @@ const timbreId=id=>typeof id==='string'&&Object.hasOwn(INSTRUMENTS,id)?id:'flute
 function normalizeSettings(settings){
  const s={...DEFAULTS,...(settings&&typeof settings==='object'&&!Array.isArray(settings)?settings:{})};s.timbre=timbreId(s.timbre);
  if(s.partTimbres&&typeof s.partTimbres==='object'&&!Array.isArray(s.partTimbres)){
-  s.partTimbres=Object.fromEntries(Object.entries(s.partTimbres).filter(([,id])=>typeof id==='string'&&id&&Object.hasOwn(INSTRUMENTS,id)).map(([part,id])=>[part,timbreId(id)]));
+  const entries=[];
+  for(const [part,value] of Object.entries(s.partTimbres)){
+   const voices=Array.isArray(value)?value:[value];
+   const valid=[...new Set(voices.filter((id,i)=>typeof id==='string'&&(Object.hasOwn(INSTRUMENTS,id)||i===0&&id==='')))];
+   if(valid.length>1||valid[0])entries.push([part,valid.length===1?valid[0]:valid]);
+  }
+  s.partTimbres=Object.fromEntries(entries);
  }else delete s.partTimbres;
  return s;
 }
@@ -265,13 +271,21 @@ function stop(){
  if(playing){cancelAnimationFrame(playing.raf);clearInterval(playing.timer);for(const c of playing.cells)c.classList.remove('jp-playing')}
  playing=null;partBuses.clear();if(ctx){ctx.close();ctx=null;dry=wet=melodyBus=clickBus=null}if(done)done();
 }
-function renderPlans(events,s,sr){
+function partInstruments(parts,s){
+ return new Map(parts.map(part=>{
+  const choice=Object.hasOwn(s.partTimbres||{},part)?s.partTimbres[part]:s.timbre;
+  const layers=Array.isArray(choice)?choice:[choice];
+  return [part,[...new Set(layers.map(id=>id||s.timbre))]];
+ }));
+}
+function renderPlans(events,s,sr,instruments){
  const prev=new Map(),plans=[];
  for(const e of events){const before=prev.get(e.part);prev.set(e.part,e);
-  const timbre=s.partTimbres?.[e.part] in TIMBRES?s.partTimbres[e.part]:s.timbre;
-  if(!Synth.MODELS[timbre]?.faust&&!Synth.MODELS[timbre]?.glide)continue;
   const dur=e.grace?Math.max(.002,e.beats*60/s.tempo):Math.max(.06,e.beats*60/s.tempo*(e.stacc?.45:e.legato?1:.93));
-  for(const midi of e.midis||[e.midi])if(midi!=null)plans.push({at:e.start,timbre,midi,dur,sr,fromMidi:!e.midis&&before?.legato?before.midi:null,grace:!!e.grace});
+  for(const timbre of instruments.get(e.part)){
+   if(!Synth.MODELS[timbre]?.faust&&!Synth.MODELS[timbre]?.glide)continue;
+   for(const midi of e.midis||[e.midi])if(midi!=null)plans.push({at:e.start,timbre,midi,dur,sr,fromMidi:!e.midis&&before?.legato?before.midi:null,grace:!!e.grace});
+  }
  }
  return plans;
 }
@@ -297,13 +311,13 @@ function eventsFrom(all,{offset,seek}){
 // Prepare the first sounding window in a worker, then retain the established Web Audio clock.
 async function playReady(lines,opts,onEnd){
  const s=normalizeSettings(opts);
- if(![s.timbre,...Object.values(s.partTimbres||{})].some(Synth.canRender))return play(lines,opts,onEnd);
+ if(![s.timbre,...Object.values(s.partTimbres||{}).flat()].some(Synth.canRender))return play(lines,opts,onEnd);
  stop();const mine=audioEpoch;ctx=new (window.AudioContext||window.webkitAudioContext)();const prepared=ctx;
  if(ctx.state==='suspended')ctx.resume().catch(()=>{});preparing={mine,onEnd};
  try{
   const plan=schedule(lines,{tempo:s.tempo}),point=playbackStart(plan,s);
   opts.onPreparing?.(point.offset*60/s.tempo);
-  await Synth.prewarm(renderPlans(eventsFrom(plan,point),s,ctx.sampleRate).filter(p=>p.at<point.offset+3.6*s.tempo/60));
+  await Synth.prewarm(renderPlans(eventsFrom(plan,point),s,ctx.sampleRate,partInstruments(plan.parts,s)).filter(p=>p.at<point.offset+3.6*s.tempo/60));
   if(mine!==audioEpoch||ctx!==prepared)return false;
   preparing=null;return play(lines,{...s,_preparedContext:prepared},onEnd);
  }catch(e){if(mine===audioEpoch)stop();throw e}
@@ -328,8 +342,8 @@ function play(lines,opts,onEnd){
  // Notes are rendered just ahead of time (about 1.2 s) so long scores start at once. Each part may have its own
  // timbre (s.partTimbres) or be muted (s.partMute); chords sound all their notes.
  for(const id of all.parts){const bus=ctx.createGain();bus.gain.value=s.partMute?.[id]?0:1;bus.connect(melodyBus);partBuses.set(id,bus)}
- const prevByPart=new Map(),timbreOf=p=>{const t=s.partTimbres?.[p];return t&&t in TIMBRES?t:timbreName};
- const plans=renderPlans(events,s,ctx.sampleRate);let wi=0;
+ const prevByPart=new Map(),instruments=partInstruments(all.parts,s);
+ const plans=renderPlans(events,s,ctx.sampleRate,instruments);let wi=0;
  let si=0;const ahead=()=>{if(s.muteMelody)return;
   const warm=[];while(wi<plans.length&&start+plans[wi].at*spb<ctx.currentTime+3.6){
    const plan=plans[wi++];if(start+plan.at*spb+plan.dur>ctx.currentTime)warm.push(plan);
@@ -340,8 +354,13 @@ function play(lines,opts,onEnd){
   const resumeOffset=(late?Math.max(now,when):when)-original;
   if(late&&(e.percussion||original+e.beats*spb<=now)){prevByPart.set(e.part,e.midi!=null?e:null);continue}
   if(e.percussion){percussion(when,(e.token.orns||[]).includes('accent'),e.stacc,bus);prevByPart.set(e.part,null)}
-  else if(e.midis){for(const mm of e.midis)tone(when,mm,e.beats*spb,e.legato,e.stacc,0.75,null,timbreOf(e.part),bus,resumeOffset);prevByPart.set(e.part,null)}
-  else if(e.midi!=null){tone(when,e.midi,e.beats*spb,e.legato,e.stacc,1,prev&&prev.legato?prev.midi:null,timbreOf(e.part),bus,resumeOffset,!!e.grace);prevByPart.set(e.part,e)}
+  else if(e.midis||e.midi!=null){
+   const voices=instruments.get(e.part),volume=(e.midis ? 0.75 : 1)/Math.sqrt(voices.length);
+   for(const instrument of voices){
+    for(const midi of e.midis||[e.midi])tone(when,midi,e.beats*spb,e.legato,e.stacc,volume,!e.midis&&prev?.legato?prev.midi:null,instrument,bus,resumeOffset,!!e.grace);
+   }
+   prevByPart.set(e.part,e.midis?null:e);
+  }
   else prevByPart.set(e.part,null)}};
  ahead();
  const beats=[],clicks=[];let ci=0;
@@ -537,4 +556,4 @@ function position(){
 function duration(lines,opts){const s=normalizeSettings(opts);return schedule(lines,{tempo:s.tempo}).total*60/s.tempo}
 window.ScorePlayer={refreshCursor:()=>playing?.refresh(),currentToken:()=>playing?.currentToken(),startMetronome,metronomeSoundId,previewMetronomeSound,METRONOME_SOUNDS,paintBeatDots,position,duration,normalizeSettings,metronomeGrid,timingWarnings,setPartMute,setBalance,setPlaybackSound,referenceTone,previewTimbre,PREVIEW_PHRASES,TIMBRE_LIST,play,playReady,stop,schedule,isPlaying:()=>!!playing||preparing!=null,PATTERNS,loadSettings,saveSettings,tempoName,patternIcon,fillPatternGrid,meter};
 })();
-// Modified by AI on 2026-12-07 17:15:49
+// Modified by AI on 2026-12-07 17:24:43

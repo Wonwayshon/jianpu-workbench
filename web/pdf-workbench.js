@@ -287,7 +287,7 @@
     const fresh=await ScoreLibrary.getRecord(record.id);if(!fresh||fresh.deleted)throw new Error('这份存档已被删除。');
     const source=ArchiveWorkspace.bind(fresh),text=source.text;
     const input=byId('scoreInput');if(input.value.trim()&&input.value.trim()!==text.trim()&&!await AppDialogs.confirm({title:fullscreen?'打开简谱':'加载到转谱',message:'将「'+fresh.title+'」加载到转谱？当前文字会被替换；尚未保存的修改请先存档。',accept:fullscreen?'打开':'加载'}))return;
-    scoreSource=source;window.ErhuDeveloper?.endReview();window.ErhuDeveloper?.begin(fresh);input.value=text;putSettings(fresh.settings);syncScoreSource();setLibraryView(false);showTab('score');window.scrollTo({top:0,behavior:'smooth'});
+    scoreSource=source;window.ErhuDeveloper?.endReview();window.ErhuDeveloper?.begin(fresh);input.value=text;putSettings(fresh.settings);syncScoreSource();setLibraryView(false);showTab('score');window.setScorePane?.('score');window.scrollTo({top:0,behavior:'smooth'});
     if(fullscreen)await window.openScoreViewer();
   }
   async function saveScoreArchive(asNew=false){
@@ -481,7 +481,7 @@
   };
   byId('pdfExportText').onclick=()=>{try{const record=makeRecord();exportFile(record.title+'.txt','text/plain',archiveText(record));}catch(error){report('pdfResultStatus',error.message,true);}};
   byId('pdfToScore').onclick=async()=>{const row=currentResult();if(!row?.reviewed)return;
-    try{const record=state.archiveId?await ScoreLibrary.getRecord(state.archiveId):null;if(record&&!record.deleted&&record.results.some(r=>r.page===row.page))bindScore(record,[row.page]);else window.detachScoreArchive();byId('scoreInput').value=row.text;updateScore();showTab('score');byId('scoreInput').focus()}catch(error){report('pdfResultStatus',error.message,true)}
+    try{const record=state.archiveId?await ScoreLibrary.getRecord(state.archiveId):null;if(record&&!record.deleted&&record.results.some(r=>r.page===row.page))bindScore(record,[row.page]);else window.detachScoreArchive();byId('scoreInput').value=row.text;updateScore();showTab('score');window.setScorePane?.('text');byId('scoreInput').focus()}catch(error){report('pdfResultStatus',error.message,true)}
   };
   byId('pdfRefresh').onclick=refreshArchives;
   byId('pdfBackup').onclick=async()=>{byId('pdfBackup').disabled=true;backupReport('正在打包…');try{const zip=await ScoreLibrary.exportZip();await ScoreLibrary.saveBlob(zip,`笛调之间-谱库备份-${new Date().toISOString().slice(0,10)}.zip`,'application/zip');backupReport(`备份已打包（${sizeText(zip.size)}），请选择保存位置。`);}catch(error){backupReport(error.message,true);}finally{byId('pdfBackup').disabled=false;}};
@@ -495,4 +495,4 @@
   window.PdfWorkbenchCore={parsePages,joinText,usableText,checkedRecord};
   syncControls();setLibraryView(true);
 })();
-// Modified by AI on 2026-12-07 17:10:22
+// Modified by AI on 2026-12-07 17:27:15

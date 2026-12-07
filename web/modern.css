@@ -290,7 +290,7 @@ select.chip-source{display:none}
 #syntaxHelp{font-size:12px;margin:0}
 .score-controls details{padding:12px 14px}
 .out-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}
-.notation-seg{margin:0;grid-template-columns:auto auto}
+.notation-seg{margin:0;grid-auto-flow:column;grid-template-columns:repeat(4,auto)}
 .notation-seg button{padding:0 14px;min-height:34px}
 .out-pill-k{color:var(--muted);font-weight:400}
 .output-card .score{border:0;box-shadow:inset 0 0 0 1px var(--line-soft);border-radius:8px}
@@ -298,10 +298,7 @@ select.chip-source{display:none}
 #playScore{background:var(--accent);color:var(--on-accent,#fff);min-height:44px;padding:0 18px;border-radius:999px}
 #playScore:hover{background:var(--accent-hover)}
 #fullView{background:var(--ink);color:#fff}
-.pane-switch{display:none}
 @media(max-width:899px){
- .pane-switch{display:grid;margin:0 0 12px}
- #scorePanel[data-pane=score] .score-controls,#scorePanel[data-pane=text] .output-card{display:none}
  .play-bar{bottom:calc(84px + env(safe-area-inset-bottom))}
  .sym-bar{display:flex;overflow-x:auto;margin:0 -20px;padding:0 20px;scrollbar-width:none}
  .sym-bar button{flex:0 0 52px}
@@ -533,10 +530,9 @@ select.chip-source{display:none}
  .tool-subtabs{margin:-24px -24px 18px;padding:10px 24px 0}
  .conv-grid .result{bottom:16px}
  .play-bar{bottom:16px}
- .pane-switch{display:none}
  #scorePanel:not([hidden]),#scorePanel .score-work{display:flex;flex:1;flex-direction:column}
  #scorePanel .score-work{align-items:stretch;gap:12px}
- #scorePanel[data-pane] .score-controls,#scorePanel[data-pane] .output-card{display:flex}
+ #scorePanel[data-pane] .output-card{display:flex}
  #scorePanel .output-card{order:-1;flex:1;flex-direction:column}
  #scorePanel .output-card>:is(.score,#transBox),#scorePanel #transBox>.score{flex:1 0 auto}
  #scorePanel #transBox{display:flex;flex-direction:column}
@@ -832,8 +828,7 @@ nav[aria-label="工具"] .nav-l{display:none}
 @media screen and (min-width:900px) and (min-height:560px){
  #scorePanel>.ws-head{height:auto;min-height:58px;margin:0 0 20px;padding:0;background:transparent;border:0;box-sizing:border-box;align-items:center}
  #scorePanel>.ws-head h1{font-size:26px}
- #scorePanel .score-work{gap:20px;grid-template-columns:clamp(320px,30vw,420px) minmax(0,1fr)}
- #scorePanel .score-work>.score-controls{border-radius:16px;box-shadow:0 0 0 1px var(--line-soft);border:0;padding:0;gap:0;background:var(--paper);overflow-y:auto}
+ #scorePanel .output-card>.score-controls{border-radius:16px;box-shadow:0 0 0 1px var(--line-soft);border:0;padding:0;gap:0;background:var(--paper);overflow-y:auto}
  #scorePanel .score-controls>.pane-head{height:auto;min-height:52px;flex:0 0 auto;box-sizing:border-box;padding:4px 12px 4px 16px;border-bottom:1px solid var(--line-soft);margin:0}
  #scorePanel .score-controls>.src-row{padding:12px 16px;border-bottom:1px solid var(--line-soft);margin:0}
  #scorePanel .score-controls>.src-image{margin:12px 16px}
@@ -844,7 +839,7 @@ nav[aria-label="工具"] .nav-l{display:none}
  #scorePanel .score-controls>.sym-bar::before{content:"点按插入符号";grid-column:1/-1;font-size:11px;color:var(--faint)}
  #scorePanel .score-work>.output-card{background:var(--bg);border-radius:0;padding:0;overflow:visible;z-index:2}
  #scorePanel .output-card>.out-bar{height:auto;min-height:52px;flex:none;box-sizing:border-box;padding:4px 0 12px;margin:0;border:0;background:transparent}
- #scorePanel .output-card>.score{margin:0 auto 8px;width:100%;max-width:900px;box-sizing:border-box;min-height:0!important}
+ #scorePanel .output-card>.score{margin:0 auto 8px;width:100%;box-sizing:border-box;min-height:0!important}
  #scorePanel .output-card>#transBox{margin-bottom:8px}
  #scorePanel .output-card>.play-bar{border-radius:14px;box-shadow:0 0 0 1px var(--line);margin:0;position:relative;bottom:auto}
  #scorePanel .output-card>#rangeNote,#scorePanel .output-card>#playbackWarning{margin:10px 0}
@@ -1068,7 +1063,7 @@ nav[aria-label="工具"] .nav-l{display:none}
 .archive-progress-bar i{display:block;height:100%;background:#2E9D5B;border-radius:3px}
 @media(max-width:599px){
  #scorePanel .output-card>.play-bar{position:fixed!important;left:10px;right:10px;bottom:calc(80px + env(safe-area-inset-bottom));z-index:25;margin:0}
- #scorePanel[data-pane=score]{padding-bottom:90px}
+ #scorePanel[data-pane]{padding-bottom:90px}
  #scorePanel .output-card .score{padding:14px 10px;min-height:0}
  #scorePanel .jp-full-score .jp-beam{margin-inline:.12em}
  #scorePanel .jp-full-score .jp-n:not(.jp-beam>.jp-n){margin-inline:.15em}
@@ -1286,7 +1281,7 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
  .perform-exit{
   min-height:var(--control-hit);min-width:var(--control-hit);
  }
- #scorePanel :is(#openImport,.pane-switch button){min-width:var(--control-hit);min-height:var(--control-hit)}
+ #scorePanel #openImport{min-width:var(--control-hit);min-height:var(--control-hit)}
  #pdfPanel .archive-filter-grid select{min-height:var(--control-hit)}
  .viewer-bar :is(#viewerPlay,#viewerClose){height:var(--control-hit);min-height:var(--control-hit)}
  .viewer-bar :is(#viewerPlay,#viewerClose){width:var(--control-hit);min-width:var(--control-hit)}
@@ -1356,4 +1351,26 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 #sendCamera{max-width:min(64vw,360px)}#sendZoom{width:7em}
 .send-tool [hidden]{display:none!important}
 #sendStatus:empty{display:none}
-/* Modified by AI on 2026-12-07 17:15:49 */
+/* Keep the part switch and solo button together at every mixer width. */
+.part-mixer{container-type:inline-size}
+#partMixer .part-row,.parts-menu .part-mixer .part-row{grid-template-columns:minmax(0,1fr) minmax(140px,.85fr) auto auto;align-items:start}
+.part-voices{display:grid;gap:4px;min-width:0}
+.part-voice{display:grid;grid-template-columns:minmax(0,1fr) var(--part-control-height,var(--control-compact));gap:4px}
+.part-voice select,.part-voice button{margin:0}
+#partMixer .add-part-voice,.parts-menu .part-voice .add-part-voice{appearance:none;padding:0;background-image:none;text-align:center;text-align-last:center;font-size:18px;cursor:pointer}
+.part-voice .add-part-voice option{text-align:start}
+@container (max-width:370px){
+ #partMixer .part-row,.parts-menu .part-mixer .part-row{grid-template-columns:minmax(0,1fr) auto auto;align-items:center;padding-block:4px}
+ .part-row .part-voices{grid-column:1/-1;grid-row:2}
+}
+@media screen{
+ #scorePanel .score-work{grid-template-columns:minmax(0,1fr)}
+ #scorePanel .score-work>.output-card{grid-column:1;width:100%}
+ #scorePanel .output-card>.score-controls{flex:1;min-width:0;margin-bottom:8px}
+ #scorePanel .score-controls[hidden],#scorePanel .src-image[hidden]{display:none!important}
+ #scorePanel:not([data-pane=score]) .output-card>:is(.score,#transBox,#rangeNote,#scoreError,#playbackWarning),
+ #scorePanel:not([data-pane=score]) .out-bar>:is(.menu-wrap,#viewHint),
+ #scorePanel[data-pane=img] .pane-head{display:none}
+ #scorePanel .src-image{align-items:center;justify-content:flex-start;min-height:0}
+}
+/* Modified by AI on 2026-12-07 17:27:55 */

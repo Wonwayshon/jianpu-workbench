@@ -3,6 +3,7 @@
 (() => {
 const $ = (id) => document.getElementById(id);
 const pressed = (id) => $(id) && $(id).getAttribute('aria-pressed') === 'true';
+const panel = $('scorePanel');
 let keySel = 'orig';
 
 // ---------- pop-over menus ----------
@@ -24,8 +25,8 @@ function optText(sel) { const o = sel && sel.selectedOptions[0]; return o ? o.te
 function render() {
 const { staff, key } = current();
 keySel = key;
-$('notationJp').setAttribute('aria-pressed', String(!staff));
-$('notationStaff').setAttribute('aria-pressed', String(staff));
+$('notationJp').setAttribute('aria-pressed', String(panel.dataset.pane === 'score' && !staff));
+$('notationStaff').setAttribute('aria-pressed', String(panel.dataset.pane === 'score' && staff));
 for (const b of $('keyMenu').querySelectorAll('[data-key]')) b.setAttribute('aria-checked', String(b.dataset.key === key));
 $('keyTrans').hidden = key !== 'trans';
 const label = key === 'trans' ? '转 1=' + optText($('transKey')).replace(/^1\s*=\s*/, '') : key === 'fixed' ? '音名谱 1=C' : '原调 1=' + optText($('songKey')).replace(/^1\s*=\s*/, '');
@@ -33,6 +34,7 @@ $('keyBtnLabel').textContent = label;
 $('keyBtn').classList.toggle('on', key !== 'orig');
 }
 function apply(staff, key) {
+setPane('score');
 keySel = key;
 if (key === 'trans') {
 if (window.scoreTransNotation() !== staff) window.scoreTransNotation(staff);
@@ -56,7 +58,7 @@ const openImport = () => { closeMenus(); if (!dlg.open) dlg.showModal(); };
 $('openImport').onclick = openImport;
 $('importClose').onclick = () => dlg.close();
 dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
-$('importPaste').onclick = () => { dlg.close(); $('pasteDraft').click(); $('scoreInput').focus(); };
+$('importPaste').onclick = () => { dlg.close(); setPane('text'); $('pasteDraft').click(); $('scoreInput').focus(); };
 $('importLibrary').onclick = () => { dlg.close(); if (typeof window.showTab === 'function') window.showTab('pdf'); else $('pdfTab').click(); };
 $('copyPromptAuto').onclick = () => {
 const staff = $('ocrKind').value === 'staff', full = $('ocrScope').value === 'full';
@@ -64,14 +66,18 @@ $(full ? (staff ? 'copyPromptFullStaff' : 'copyPromptFullJianpu') : (staff ? 'co
 };
 window.openScoreImport = openImport;
 
-// ---------- phone: score / text switch ----------
-const panel = $('scorePanel');
-const sw = document.createElement('div');
-sw.className = 'app-segments pane-switch no-print'; sw.setAttribute('role', 'group'); sw.setAttribute('aria-label', '视图');
-sw.innerHTML = '<button type="button" data-pane="score">谱面</button><button type="button" data-pane="text">文本</button>';
-panel.querySelector('.score-work').before(sw);
-function setPane(p) { panel.dataset.pane = p; for (const b of sw.children) b.setAttribute('aria-pressed', String(b.dataset.pane === p)); }
-for (const b of sw.children) b.onclick = () => setPane(b.dataset.pane);
+// Source and notation views share a toolbar and keep the same editor and playback session.
+const sourcePane = panel.querySelector('.score-controls');
+const sourceButtons = panel.querySelectorAll('.notation-seg [data-pane]');
+function setPane(p) {
+ panel.dataset.pane = p;
+ sourcePane.hidden = p === 'score';
+ sourcePane.dataset.src = p;
+ sourcePane.querySelector('.src-image').hidden = p !== 'img';
+ for (const button of sourceButtons) button.setAttribute('aria-pressed', String(button.dataset.pane === p));
+ render();
+}
+for (const button of sourceButtons) button.onclick = () => { closeMenus(); setPane(button.dataset.pane); };
 setPane($('scoreInput').value.trim() ? 'score' : 'text');
 window.setScorePane = setPane;
 
@@ -203,7 +209,6 @@ function jump(n, advisory = false) {
   for (let i = 0; i < n - 1; i++) start += lines[i].length + 1;
   const end = start + lines[n - 1].length;
   window.setScorePane?.('text');
-  document.querySelector('#scorePanel .src-tabs [data-src="text"]')?.click();
   ta.scrollIntoView({block:'center'});
   ta.focus({preventScroll:true}); ta.setSelectionRange(start, end);
   const lh = parseFloat(getComputedStyle(ta).lineHeight) || 28;
@@ -249,12 +254,10 @@ sync();
 
 // ---------- text pane: help pop-over, text / original image, line numbers ----------
 (() => {
-const pane = document.querySelector('.score-controls'), img = $('srcImage'), prev = $('imagePreview');
+const img = $('srcImage'), prev = $('imagePreview');
 function syncImage() { const src = prev && !prev.hidden && prev.getAttribute('src'); img.hidden = !src; if (src) img.src = src; $('srcImageHint').hidden = !!src; }
-function setSrc(v) { pane.dataset.src = v; for (const b of pane.querySelectorAll('.src-tabs [data-src]')) b.setAttribute('aria-pressed', String(b.dataset.src === v)); pane.querySelector('.src-image').hidden = v !== 'img'; if (v === 'img') syncImage(); }
-for (const b of pane.querySelectorAll('.src-tabs [data-src]')) b.onclick = () => setSrc(b.dataset.src);
 if (prev) new MutationObserver(syncImage).observe(prev, { attributes: true, attributeFilter: ['src', 'hidden'] });
-setSrc('text');
+syncImage();
 const ta = $('scoreInput'), gutter = $('lineGutter');
 let count = 0;
 function numbers() { const n = ta.value.split('\n').length; if (n !== count) { count = n; gutter.textContent = Array.from({ length: n }, (_, i) => i + 1).join('\n'); } gutter.scrollTop = ta.scrollTop; }
@@ -332,4 +335,4 @@ const ver = (document.querySelector('meta[name="app-version"]') || {}).content |
 if ($('navVersion') && /^\d+\.\d+/.test(ver)) $('navVersion').textContent = ver.match(/^\d+\.\d+/)[0];
 })();
 })();
-// Modified by AI on 2026-12-07 17:10:22
+// Modified by AI on 2026-12-07 17:27:15
