@@ -69,11 +69,15 @@ window.openScoreImport = openImport;
 // Source and notation views share a toolbar and keep the same editor and playback session.
 const sourcePane = panel.querySelector('.score-controls');
 const sourceButtons = panel.querySelectorAll('.notation-seg [data-pane]');
+let closeOriginal;
 function setPane(p) {
+ closeOriginal?.();closeOriginal=null;
  panel.dataset.pane = p;
  sourcePane.hidden = p === 'score';
  sourcePane.dataset.src = p;
- sourcePane.querySelector('.src-image').hidden = p !== 'img';
+ const original=sourcePane.querySelector('.src-image');original.hidden = p !== 'img';
+ if(p==='img')closeOriginal=window.showScoreOriginal(original,window.scoreOriginal());
+ else original.replaceChildren();
  for (const button of sourceButtons) button.setAttribute('aria-pressed', String(button.dataset.pane === p));
  render();
 }
@@ -254,10 +258,7 @@ sync();
 
 // ---------- text pane: help pop-over, text / original image, line numbers ----------
 (() => {
-const img = $('srcImage'), prev = $('imagePreview');
-function syncImage() { const src = prev && !prev.hidden && prev.getAttribute('src'); img.hidden = !src; if (src) img.src = src; $('srcImageHint').hidden = !!src; }
-if (prev) new MutationObserver(syncImage).observe(prev, { attributes: true, attributeFilter: ['src', 'hidden'] });
-syncImage();
+new MutationObserver(()=>{if(panel.dataset.pane==='img')setPane('img')}).observe($('imagePreview'),{attributes:true,attributeFilter:['src','hidden']});
 const ta = $('scoreInput'), gutter = $('lineGutter');
 let count = 0;
 function numbers() { const n = ta.value.split('\n').length; if (n !== count) { count = n; gutter.textContent = Array.from({ length: n }, (_, i) => i + 1).join('\n'); } gutter.scrollTop = ta.scrollTop; }
@@ -335,4 +336,4 @@ const ver = (document.querySelector('meta[name="app-version"]') || {}).content |
 if ($('navVersion') && /^\d+\.\d+/.test(ver)) $('navVersion').textContent = ver.match(/^\d+\.\d+/)[0];
 })();
 })();
-// Modified by AI on 2026-12-07 17:27:15
+// Modified by AI on 2026-12-07 17:58:37

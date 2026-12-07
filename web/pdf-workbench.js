@@ -144,13 +144,13 @@
     canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
     const c=canvas.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,canvas.width,canvas.height);c.drawImage(img,0,0,canvas.width,canvas.height);
   }
-  async function renderPage(page, canvas, longest) {
+  async function renderPage(page, canvas, longest, batch=true) {
     const natural=page.getViewport({scale:1});
     const scale=Math.min(longest/Math.max(natural.width,natural.height),Math.sqrt(3500000/(natural.width*natural.height)),4);
     const viewport=page.getViewport({scale});
     canvas.width=Math.max(1,Math.ceil(viewport.width));canvas.height=Math.max(1,Math.ceil(viewport.height));
     const task=page.render({canvasContext:canvas.getContext('2d'),canvas,viewport,background:'rgb(255,255,255)'});
-    state.renderTask=task;
+    if(batch)state.renderTask=task;
     try {await SecurityLimits.timed(task.promise,()=>task.cancel());} finally {if(state.renderTask===task)state.renderTask=null;}
   }
   async function previewPage(number) {
@@ -274,6 +274,65 @@
   }
   // Workbench association is independent of the PDF reader's currently open archive.
   let scoreSource=null,scoreSaving=false;
+  let original=null;
+  function recordOriginal(record,rows){
+    const previews=rows.filter(r=>typeof r.preview==='string'&&r.preview.length<=700000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(r.preview)).map(r=>({page:r.page,url:r.preview}));
+    const supported=/\.(pdf|png|jpe?g|webp)$/i.test(record.fileName||'')||['application/pdf','image/png','image/jpeg','image/webp'].includes(record.fileType);
+    return {fileId:supported?record.fileId:null,page:rows[0]?.page||1,previews};
+  }
+  window.scoreOriginal=()=>{
+    if(original)return original.file||original.fileId||original.previews?.length?original:null;
+    return selectedImage?{file:selectedImage,page:1}:null;
+  };
+  window.showScoreOriginal=(host,source)=>{
+    const controller=new AbortController(),signal=controller.signal;
+    let task,url;
+    const image=src=>Object.assign(document.createElement('img'),{src,alt:'原谱'});
+    async function showPages(numbers,draw){
+      const select=document.createElement('select');select.setAttribute('aria-label','原谱页码');
+      for(const n of numbers)select.add(new Option('第 '+n+' 页',n));
+      select.value=numbers.includes(source.page)?source.page:numbers[0];
+      const content=document.createElement('div');host.replaceChildren();
+      if(numbers.length>1)host.append(select);host.append(content);
+      const show=async()=>{
+        select.disabled=true;content.textContent='正在读取原谱…';
+        try{const page=await draw(Number(select.value));if(!signal.aborted)content.replaceChildren(page)}
+        catch(e){if(!signal.aborted)content.textContent='原谱页面读取失败：'+e.message}
+        finally{select.disabled=false}
+      };
+      select.onchange=()=>{source.page=Number(select.value);return show()};await show();
+    }
+    async function load(){
+      if(!source){host.textContent='这份曲谱没有关联原谱。';return}
+      host.textContent='正在读取原谱…';
+      try{
+        const stored=source.fileId?await ScoreLibrary.getFile(source.fileId):null;
+        if(signal.aborted)return;
+        const file=source.file||(stored&&new File([stored.blob],stored.name,{type:stored.type}));
+        if(file&&isImage(file)){url=URL.createObjectURL(file);host.replaceChildren(image(url));return}
+        if(file){
+          const {createPdfTask}=await import('./pdf-source.mjs');
+          if(signal.aborted)return;
+          task=await createPdfTask(file);
+          if(signal.aborted){await task.destroy();return}
+          const doc=await SecurityLimits.timed(task.promise,()=>task.destroy());
+          if(signal.aborted)return;
+          if(doc.numPages>2000)throw new Error('PDF 超过 2000 页');
+          await showPages(Array.from({length:doc.numPages},(_,i)=>i+1),async n=>{
+            const page=await doc.getPage(n),canvas=document.createElement('canvas');
+            canvas.setAttribute('aria-label','原谱第 '+n+' 页');
+            try{await renderPage(page,canvas,2000,false);return canvas}finally{page.cleanup()}
+          });
+          return;
+        }
+        if(!source.previews?.length)throw new Error('原文件不在本机');
+      }catch(e){if(signal.aborted)return;if(!source.previews?.length){host.textContent='无法打开原谱：'+e.message;return}}
+      const previews=source.previews;
+      await showPages(previews.map(r=>r.page),n=>image(previews.find(r=>r.page===n).url));
+    }
+    load().catch(e=>{if(!signal.aborted)host.textContent='无法打开原谱：'+e.message});
+    return ()=>{controller.abort();task?.destroy().catch(()=>{});if(url)URL.revokeObjectURL(url)};
+  };
   function syncScoreSource(){
     byId('archiveScore').textContent=scoreSource?'保存到原存档':'存入谱库';
     byId('archiveSaveOptions').hidden=!scoreSource;byId('archiveDetach').hidden=!scoreSource;
@@ -281,13 +340,13 @@
     byId('archiveScore').disabled=byId('archiveScoreAs').disabled=byId('archiveSaveOptions').disabled=scoreSaving;
   }
   function bindScore(record,pages){scoreSource=ArchiveWorkspace.bind(record,pages);window.ErhuDeveloper?.begin(record,pages);syncScoreSource()}
-  window.detachScoreArchive=()=>{scoreSource=null;window.ErhuDeveloper?.begin(null);window.ErhuDeveloper?.endReview();syncScoreSource()};
+  window.detachScoreArchive=()=>{original=null;scoreSource=null;window.ErhuDeveloper?.begin(null);window.ErhuDeveloper?.endReview();syncScoreSource()};
   byId('archiveDetach').onclick=()=>{window.detachScoreArchive();byId('copyStatus').textContent='已取消关联，当前文字保留；下次保存会新建存档。'};
   async function loadToScore(record,{fullscreen=false}={}){
     const fresh=await ScoreLibrary.getRecord(record.id);if(!fresh||fresh.deleted)throw new Error('这份存档已被删除。');
     const source=ArchiveWorkspace.bind(fresh),text=source.text;
     const input=byId('scoreInput');if(input.value.trim()&&input.value.trim()!==text.trim()&&!await AppDialogs.confirm({title:fullscreen?'打开简谱':'加载到转谱',message:'将「'+fresh.title+'」加载到转谱？当前文字会被替换；尚未保存的修改请先存档。',accept:fullscreen?'打开':'加载'}))return;
-    scoreSource=source;window.ErhuDeveloper?.endReview();window.ErhuDeveloper?.begin(fresh);input.value=text;putSettings(fresh.settings);syncScoreSource();setLibraryView(false);showTab('score');window.setScorePane?.('score');window.scrollTo({top:0,behavior:'smooth'});
+    original=recordOriginal(fresh,source.rows);scoreSource=source;window.ErhuDeveloper?.endReview();window.ErhuDeveloper?.begin(fresh);input.value=text;putSettings(fresh.settings);syncScoreSource();setLibraryView(false);showTab('score');window.setScorePane?.('score');window.scrollTo({top:0,behavior:'smooth'});
     if(fullscreen)await window.openScoreViewer();
   }
   async function saveScoreArchive(asNew=false){
@@ -481,7 +540,7 @@
   };
   byId('pdfExportText').onclick=()=>{try{const record=makeRecord();exportFile(record.title+'.txt','text/plain',archiveText(record));}catch(error){report('pdfResultStatus',error.message,true);}};
   byId('pdfToScore').onclick=async()=>{const row=currentResult();if(!row?.reviewed)return;
-    try{const record=state.archiveId?await ScoreLibrary.getRecord(state.archiveId):null;if(record&&!record.deleted&&record.results.some(r=>r.page===row.page))bindScore(record,[row.page]);else window.detachScoreArchive();byId('scoreInput').value=row.text;updateScore();showTab('score');window.setScorePane?.('text');byId('scoreInput').focus()}catch(error){report('pdfResultStatus',error.message,true)}
+    try{const record=state.archiveId?await ScoreLibrary.getRecord(state.archiveId):null;if(record&&!record.deleted&&record.results.some(r=>r.page===row.page))bindScore(record,[row.page]);else window.detachScoreArchive();original=recordOriginal(record||{},[row]);if(state.file&&(isImage(state.file)||state.doc))original.file=state.file;byId('scoreInput').value=row.text;updateScore();showTab('score');window.setScorePane?.('text');byId('scoreInput').focus()}catch(error){report('pdfResultStatus',error.message,true)}
   };
   byId('pdfRefresh').onclick=refreshArchives;
   byId('pdfBackup').onclick=async()=>{byId('pdfBackup').disabled=true;backupReport('正在打包…');try{const zip=await ScoreLibrary.exportZip();await ScoreLibrary.saveBlob(zip,`笛调之间-谱库备份-${new Date().toISOString().slice(0,10)}.zip`,'application/zip');backupReport(`备份已打包（${sizeText(zip.size)}），请选择保存位置。`);}catch(error){backupReport(error.message,true);}finally{byId('pdfBackup').disabled=false;}};
@@ -495,4 +554,4 @@
   window.PdfWorkbenchCore={parsePages,joinText,usableText,checkedRecord};
   syncControls();setLibraryView(true);
 })();
-// Modified by AI on 2026-12-07 17:27:15
+// Modified by AI on 2026-12-07 18:00:40

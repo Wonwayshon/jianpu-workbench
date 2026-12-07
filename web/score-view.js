@@ -827,8 +827,24 @@ $('printScore').onclick=openPdfDialog;
 // follows the viewer's notation × key (a staff preview is not row-aligned). Tapping a note selects its text and
 // highlights it; moving the caret highlights the note. Edits re-render the preview live; playback works as in the viewer.
 let vEdit=false,editTimer=0,editFocus=null,editorBuildId=0;
+let releaseOriginal=null;
+function setEditorOriginal(show){
+ const viewer=$('scoreViewer'),body=$('viewerBody');
+ releaseOriginal?.();releaseOriginal=null;
+ body.querySelector('.edit-original')?.remove();
+ viewer.classList.toggle('with-original',show);
+ $('editOriginalTab').setAttribute('aria-pressed',String(show));
+ $('editTextTab').setAttribute('aria-pressed',String(!show));
+ if(!show)return;
+ clearTimeout(editTimer);flushEdit();
+ const host=document.createElement('section');host.className='edit-original original-pages';host.setAttribute('aria-label','原谱');
+ body.prepend(host);
+ releaseOriginal=window.showScoreOriginal(host,window.scoreOriginal());
+}
+$('editTextTab').onclick=()=>setEditorOriginal(false);
+$('editOriginalTab').onclick=()=>setEditorOriginal(true);
 async function openEditor(){
- if(!lastConverted)return;vEdit=true;$('scoreViewer').classList.add('editing');syncFloatPlayer();
+ if(!lastConverted)return;const hasOriginal=!!window.scoreOriginal();$('editOriginalTab').disabled=!hasOriginal;$('editOriginalTab').title=hasOriginal?'查看原谱':'这份曲谱没有关联原谱';vEdit=true;$('scoreViewer').classList.add('editing');syncFloatPlayer();
  await openViewer();
 }
 const editLines=()=>$('scoreInput').value.replace(/\r\n?/g,'\n').split('\n');
@@ -871,7 +887,7 @@ function buildEditor(){
   left.classList.remove('jp-score');left.classList.add('edit-staff');
   const drawing=Staff.render(left,lines,{keyLabel:staffKey(v),partNames:scoreParts(),...scoreDisplayOptions(lines,v==='trans'?'trans':'staff')});
   buildEditorFromText(text,true,position);const restoredTop=scroll.scrollTop;
-  drawing.then(()=>{if(buildId===editorBuildId&&scroll.isConnected&&scroll.scrollTop===restoredTop)restoreEditorPosition(position,false)}).catch(error=>{left.textContent='五线谱无法显示：'+error.message});$('viewerEditStatus').textContent='五线谱预览不与文字逐行对齐；改完自动重排';$('viewerEditStatus').classList.remove('error');return;
+  drawing.then(()=>{if(buildId===editorBuildId&&scroll.isConnected&&scroll.scrollTop===restoredTop)restoreEditorPosition(position,false)}).catch(error=>{left.textContent='五线谱无法显示：'+error.message});$('viewerEditStatus').textContent='修改谱文后，五线谱会自动重排';$('viewerEditStatus').classList.remove('error');return;
  }
  Jianpu.render(left,lines,erhuOpts(lines,v,{minFont:12}));
  if(lines!==src)for(const l of lines)if(l.kind==='music')for(const t of l.tokens){for(const n of t.t==='chord'?t.notes:[t])if(n.src)n.src._editCell=n._cell}
@@ -900,7 +916,7 @@ function buildEditor(){
   inp.onkeyup=inp.onclick=()=>caretFlash(inp);
  }
  restoreEditorPosition(position);
- $('viewerEditStatus').textContent='点右边谱面上的音，左边对应的文字会选中；改完自动重排';$('viewerEditStatus').classList.remove('error','jump');
+ $('viewerEditStatus').textContent='点右侧音符，可定位到对应谱文';$('viewerEditStatus').classList.remove('error','jump');
  // A rebuild (resize, view switch) while the text has an error keeps the error visible.
  if(!$('scoreError').hidden&&$('scoreError').textContent){$('viewerEditStatus').textContent=$('scoreError').textContent;$('viewerEditStatus').classList.add('error');markEditError()}
 }
@@ -938,7 +954,7 @@ function markEditError(){
  const msg=$('scoreError').hidden?'':$('scoreError').textContent,m=msg.match(/第\s*(\d+)\s*行/),inp=m&&body.querySelector(`.edit-line[data-i="${Number(m[1])-1}"]`);
  if(inp)inp.classList.add('has-error');$('viewerEditStatus').classList.toggle('jump',!!inp);
 }
-$('viewerEditStatus').addEventListener('click',()=>{const inp=$('viewerBody').querySelector('.edit-line.has-error');if(inp){inp.focus();inp.scrollIntoView({block:'center'})}});
+$('viewerEditStatus').addEventListener('click',()=>{const inp=$('viewerBody').querySelector('.edit-line.has-error');if(inp){if(releaseOriginal)setEditorOriginal(false);inp.focus();inp.scrollIntoView({block:'center'})}});
 // When the text does not parse, still rebuild the right side so lines match what was typed.
 function buildEditorFromText(lines,force=false,position=editorPosition()){
  if(!force&&($('scoreError').hidden||!$('scoreError').textContent)){buildEditor();return}
@@ -973,7 +989,7 @@ function markEditSelection(inp,scroll=false){
  for(const cell of cells)cell.classList.add('edit-selected-note');if(scroll)cells[0]?.scrollIntoView({block:'nearest'});
 }
 function caretFlash(inp){markEditSelection(inp,true)}
-$('viewerBody').addEventListener('click',e=>{if(!vEdit)return;const t=tokenAt(e.target);if(t&&t.t!=='bar')editSelect(t)});
+$('viewerBody').addEventListener('click',e=>{if(!vEdit||releaseOriginal)return;const t=tokenAt(e.target);if(t&&t.t!=='bar')editSelect(t)});
 
 // ---------- full-screen viewer ----------
 let viewerOpen=false,vView='flute',vPages=[],vIndex=0,vHighlight=[],savedScroll=0,viewerRenderId=0;
@@ -1081,6 +1097,7 @@ async function rebuild(keep=0,follow=false){
 function syncViewerErhu(){fillErhuParts();$('viewerErhuParts').hidden||=!(vView==='source'||vView==='trans');$('viewerErhuWrap').hidden=!(vView==='source'||vView==='trans');$('viewerErhu').checked=$('erhuFinger').checked}
 $('viewerErhu').onchange=()=>{$('erhuFinger').checked=$('viewerErhu').checked;$('erhuFinger').onchange();rebuild(vIndex)};
 function setViewerView(v){
+ if(vEdit){clearTimeout(editTimer);flushEdit(false)}
  const keyChanged=(v==='trans')!==(vView==='trans');
  if(keyChanged){idleSeek=null;if(ScorePlayer.isPlaying())ScorePlayer.stop()}
  vView=v;
@@ -1095,7 +1112,7 @@ async function openViewer(){
 function closeViewer(){
  viewerRenderId++;
  if(perform)setPerform(false);
- if(vEdit){clearTimeout(editTimer);flushEdit(false);vEdit=false;editorBuildId++;$('scoreViewer').classList.remove('editing')}
+ if(vEdit){setEditorOriginal(false);clearTimeout(editTimer);flushEdit(false);vEdit=false;editorBuildId++;$('scoreViewer').classList.remove('editing')}
  window.ErhuDeveloper?.endReview();viewerOpen=false;$('scoreViewer').hidden=true;document.body.classList.remove('viewer-open');$('viewerBody').replaceChildren();clearViewerHighlight();
  syncFloatPlayer();
  // The viewer re-rendered tokens into its own cells; draw the card again so highlights land there.
@@ -1173,4 +1190,4 @@ window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open
 
 setView(view);syncTempoLabel();if(lastConverted)window.onScoreConverted();
 })();
-// Modified by AI on 2026-12-07 17:24:43
+// Modified by AI on 2026-12-07 17:59:46
