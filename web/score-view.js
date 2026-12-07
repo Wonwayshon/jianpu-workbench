@@ -290,11 +290,18 @@ function showBeat(index,count,signature){
  }
 }
 function setPlaying(on){
- $('playScore').textContent=on?'■ 停止':'▶ 试听';$('playScore').classList.toggle('playing',on);
- $('viewerPlay').textContent=on?'■':'▶';$('viewerPlay').setAttribute('aria-label',on?'停止播放':'播放乐谱');
- $('floatStop').textContent=on?'■':'▶';$('floatStop').classList.toggle('playing',on);if(on)floatAvailable=true;syncFloatPlayer();
+ setTransportAction(on);
+ if(on)floatAvailable=true;syncFloatPlayer();
  $('floatInfo').innerHTML=`<b>♩=${settings.tempo}</b> <small>${ScorePlayer.tempoName(settings.tempo)}</small>`;
  if(!on){for(const id of ['beatDots','floatBeats'])$(id).replaceChildren();clearStaffCursor()}
+}
+function setTransportAction(on,continuing=false){
+ const label=on?'暂停播放':continuing?'继续播放':'播放乐谱',icon=on?'⏸':'▶';
+ for(const id of ['playScore','viewerPlay','floatStop']){
+  const button=$(id);
+  button.textContent=id==='playScore'?icon+' '+(on?'暂停':continuing?'继续':'试听'):icon;
+  button.classList.toggle('playing',on);button.title=label;button.setAttribute('aria-label',label);
+ }
 }
 function playbackLines(){
  const all=(viewerOpen?vView:view)==='trans'&&transAllLines?transAllLines:lastConverted?.lines;
@@ -304,16 +311,26 @@ async function startPlayback(startToken,startSeconds,resume=false){
  if(!lastConverted?.hasMusic)return;
  const {all,visible}=playbackLines(),src=visible?F(all):all;
  const saved=idleSeek;idleSeek=null;pendingSeek=startSeconds??(!startToken&&saved!=null&&saved<pieceLength()?saved:undefined);pendingTempo=settings.tempo;
+ resume=resume||pendingSeek!=null;
  syncTimingWarning(src);
  followHold=false;
  const attempt=++playAttempt;
- try{const ok=await ScorePlayer.playReady(src,{...settings,startToken,startSeconds:pendingSeek,resume,countIn:!resume&&settings.countIn,followPart:partSel==='all'?undefined:visiblePartIds()[0],onBeat:showBeat,onPreparing:()=>{setPlaying(true);$('playScore').textContent='正在准备音色…'}},()=>{if(attempt===playAttempt){setPlaying(false);clearViewerHighlight()}});
+ try{const ok=await ScorePlayer.playReady(src,{...settings,startToken,startSeconds:pendingSeek,resume,countIn:!resume&&settings.countIn,followPart:partSel==='all'?undefined:visiblePartIds()[0],onBeat:showBeat,onPreparing:seconds=>{pendingSeek=seconds;setPlaying(true);$('playScore').textContent='正在准备音色…'}},()=>{if(attempt===playAttempt){setPlaying(false);clearViewerHighlight()}});
  if(attempt!==playAttempt)return;
  if(ok)setPlaying(true);else if(!ScorePlayer.isPlaying())setPlaying(false);
  }catch{if(attempt===playAttempt){setPlaying(false);$('viewHint').textContent='音色准备失败，请切换到现有音色后重试。'}}
  finally{if(attempt===playAttempt)pendingSeek=undefined}
 }
-const toggle=()=>ScorePlayer.isPlaying()?ScorePlayer.stop():startPlayback();
+function pausePlayback(){
+ if(!ScorePlayer.isPlaying())return;
+ idleSeek=ScorePlayer.position()?.elapsed??pendingSeek??0;
+ pendingSeek=undefined;
+ ScorePlayer.stop();showClock();
+}
+function stopPlayback(){
+ idleSeek=null;pendingSeek=undefined;ScorePlayer.stop();showClock();
+}
+const toggle=()=>ScorePlayer.isPlaying()?pausePlayback():startPlayback();
 $('playScore').onclick=()=>{floatDismissed=false;toggle()};$('floatStop').onclick=toggle;$('viewerPlay').onclick=toggle;
 // The slider and the audio engine use the same seconds after repeats and fermata holds.
 const mmss=t=>{t=Math.max(0,Math.round(t||0));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
@@ -335,7 +352,11 @@ function showClock(){
  if(seekDraft===null){seekControl.max=String(total);seekControl.value=String(now)}
  seekControl.setAttribute('aria-valuetext',`${mmss(now)}，总长 ${mmss(total)}`);
  seekControl.style.setProperty('--seek-value',(total?now/total*100:0)+'%');
- if(pos)$('floatInfo').innerHTML=`<b>${text}</b> <small>♩=${settings.tempo}</small>`;
+ if(!ScorePlayer.isPlaying()){
+  const continuing=idleSeek!=null&&idleSeek<total;
+  if($('playScore').title!==(continuing?'继续播放':'播放乐谱'))setTransportAction(false,continuing);
+ }
+ if(floatAvailable)$('floatInfo').innerHTML=`<b>${text}</b> <small>♩=${settings.tempo}</small>`;
 }
 seekControl.oninput=()=>{seekDraft=Number(seekControl.value);showClock()};
 seekControl.onchange=()=>{
@@ -350,17 +371,18 @@ seekControl.onpointercancel=()=>{seekDraft=null;showClock()};
 setInterval(()=>{if(!document.hidden)showClock();syncMediaSession()},300);
 // System media controls where the platform exposes them (desktop browsers; WebViews mostly ignore Web Audio).
 const media='mediaSession' in navigator?navigator.mediaSession:null;let mediaOn=null;
-if(media){try{media.setActionHandler('play',()=>{if(!ScorePlayer.isPlaying())startPlayback()});media.setActionHandler('pause',()=>ScorePlayer.stop());media.setActionHandler('stop',()=>ScorePlayer.stop())}catch{}}
+if(media){try{media.setActionHandler('play',()=>{if(!ScorePlayer.isPlaying())startPlayback()});media.setActionHandler('pause',pausePlayback);media.setActionHandler('stop',stopPlayback)}catch{}}
 function syncMediaSession(){
  if(!media)return;const on=ScorePlayer.isPlaying();
  if(on!==mediaOn){mediaOn=on;try{media.playbackState=on?'playing':'paused';if(on&&window.MediaMetadata)media.metadata=new MediaMetadata({title:sheetTitle(lastConverted?.source,'')||'乐谱',artist:'笛调之间',album:`♩=${settings.tempo}`})}catch{}}
- const pos=on&&ScorePlayer.position?.();if(pos&&pos.total>0&&media.setPositionState){try{media.setPositionState({duration:pos.total,position:Math.min(pos.elapsed,pos.total),playbackRate:1})}catch{}}
+ const pos=ScorePlayer.position(),duration=pos?.total??pieceLength();
+ if(duration>0&&media.setPositionState){try{media.setPositionState({duration,position:Math.min(pos?.elapsed??pendingSeek??idleSeek??0,duration),playbackRate:1})}catch{}}
 }
-// Floating bar: appears when playback starts and stays (▶ / ■) until closed with ✕; drag it anywhere, it snaps to
+// Floating bar: appears when playback starts and stays (▶ / ⏸) until closed with ✕; drag it anywhere, it snaps to
 // the nearest side and remembers where it was.
 let floatDismissed=false,floatAvailable=false;
 function syncFloatPlayer(){$('floatPlayer').hidden=perform||!!$('scoreViewer').classList.contains?.('editing')||floatDismissed||!floatAvailable}
-$('floatClose').onclick=()=>{floatDismissed=true;syncFloatPlayer();ScorePlayer.stop()};
+$('floatClose').onclick=()=>{floatDismissed=true;syncFloatPlayer();stopPlayback()};
 (()=>{
  const bar=$('floatPlayer'),EDGE=56,PAD=8;let drag=null,position=null;
  const save=()=>{try{localStorage.setItem('flute.floatPos',JSON.stringify(position))}catch{}};
@@ -440,7 +462,11 @@ function fillSettings(){
  $('metroOpts').classList.toggle('off',!settings.metronome);
  for(const b of $('patternGrid').children)b.setAttribute('aria-checked',String(b.dataset.id===settings.pattern));
 }
-function setTempo(v){settings.tempo=Math.round(Math.min(240,Math.max(30,Number(v)||80)));save();fillSettings();syncTempoLabel();resumeWithSettings()}
+function setTempo(v){
+ const previous=settings.tempo;settings.tempo=Math.round(Math.min(240,Math.max(30,Number(v)||80)));
+ if(idleSeek!=null)idleSeek*=previous/settings.tempo;
+ save();fillSettings();syncTempoLabel();resumeWithSettings();
+}
 ScorePlayer.fillPatternGrid($('patternGrid'),id=>{settings.pattern=id;save();fillSettings();resumeWithSettings()});
 const openSettings=()=>{fillSettings();if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','')};
 $('playSettings').onclick=openSettings;
@@ -1107,4 +1133,4 @@ window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open
 
 setView(view);syncTempoLabel();if(lastConverted)window.onScoreConverted();
 })();
-// Modified by AI on 2026-12-04 17:47:40
+// Modified by AI on 2026-12-07 17:15:49

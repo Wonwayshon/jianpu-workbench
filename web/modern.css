@@ -253,6 +253,10 @@ select.chip-source{display:none}
 .pop-menu{position:absolute;top:calc(100% + 6px);left:0;z-index:40;min-width:260px;background:#fff;border-radius:14px;box-shadow:0 12px 40px #0F111529,0 0 0 1px var(--line);padding:8px;display:flex;flex-direction:column;gap:2px}
 .pop-menu[hidden]{display:none}
 .export-menu{left:auto;right:0}
+.score-save-group{display:inline-flex;flex:none;align-items:stretch}
+.score-save-group:has(#archiveSaveOptions:not([hidden]))>#archiveScore{border-start-end-radius:0;border-end-end-radius:0}
+#archiveSaveOptions{justify-content:center;width:max(32px,var(--control-hit-floor));padding-inline:0;border-radius:0 var(--control-radius) var(--control-radius) 0;background-color:var(--accent);color:var(--on-accent,#fff);border-inline-start:1px solid color-mix(in srgb,currentColor 30%,transparent)}
+#archiveSaveMenu{min-width:max-content}
 .export-menu>button{justify-content:flex-start;background:transparent;font-weight:500;text-align:left}
 .export-menu>button:hover{background:var(--fill)}
 .export-menu details{margin:6px 0 0;box-shadow:none;background:var(--bg);padding:10px 12px}
@@ -301,7 +305,7 @@ select.chip-source{display:none}
  .play-bar{bottom:calc(84px + env(safe-area-inset-bottom))}
  .sym-bar{display:flex;overflow-x:auto;margin:0 -20px;padding:0 20px;scrollbar-width:none}
  .sym-bar button{flex:0 0 52px}
- .ws-actions{width:100%}.ws-actions>#archiveScore{margin-left:auto}
+ .ws-actions{width:100%}.ws-actions>.score-save-group{margin-left:auto}
  .key-menu,.disp-menu{position:fixed;left:12px;right:12px;top:auto;bottom:calc(92px + env(safe-area-inset-bottom));width:auto;max-height:70vh;overflow:auto}
 }
 
@@ -333,7 +337,7 @@ select.chip-source{display:none}
 @media(max-width:899px){
  .ws-actions{flex-wrap:nowrap;width:100%}
  .ws-actions>button,.ws-actions .menu-wrap>button{padding:0 12px;min-height:40px}
- .ws-actions>#archiveScore{margin-left:auto}
+ .ws-actions>.score-save-group{margin-left:auto}
  #playScore{padding:0 16px}
 }
 
@@ -716,7 +720,7 @@ nav[aria-label="工具"] .nav-l{display:none}
 .play-actions{margin-inline-start:auto;flex:none;gap:8px}
 .play-bar #playScore,.float-player #floatStop{flex:none;width:48px;height:48px;min-width:48px;min-height:48px;padding:0;border-radius:50%;font-size:0;color:transparent;background:var(--accent);box-shadow:0 4px 12px color-mix(in srgb,var(--accent) 30%,transparent);display:grid;place-items:center}
 .play-bar #playScore::before,.float-player #floatStop::before{content:"";width:18px;height:18px;background:var(--on-accent,#fff);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 5v14l11-7z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 5v14l11-7z'/%3E%3C/svg%3E") center/contain no-repeat}
-.play-bar #playScore.playing::before,.float-player #floatStop.playing::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='6' y='6' width='12' height='12' rx='2'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='6' y='6' width='12' height='12' rx='2'/%3E%3C/svg%3E")}
+.play-bar #playScore.playing::before,.float-player #floatStop.playing::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 4h5v16H5zM14 4h5v16h-5z'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 4h5v16H5zM14 4h5v16h-5z'/%3E%3C/svg%3E")}
 .play-bar #playSettings,.float-player #floatSettings{height:40px;min-height:40px;padding:0 14px;border-radius:10px;background:var(--fill);color:var(--ink);font-weight:600;flex:none}
 .play-bar #playSettings{flex:0 1 auto;max-width:50%;padding-inline:10px}
 .play-bar #playSettings::after{flex:none}
@@ -1352,4 +1356,4 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 #sendCamera{max-width:min(64vw,360px)}#sendZoom{width:7em}
 .send-tool [hidden]{display:none!important}
 #sendStatus:empty{display:none}
-/* Modified by AI on 2026-12-05 07:34:23 */
+/* Modified by AI on 2026-12-07 17:15:49 */

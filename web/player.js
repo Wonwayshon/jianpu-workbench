@@ -299,9 +299,10 @@ async function playReady(lines,opts,onEnd){
  const s=normalizeSettings(opts);
  if(![s.timbre,...Object.values(s.partTimbres||{})].some(Synth.canRender))return play(lines,opts,onEnd);
  stop();const mine=audioEpoch;ctx=new (window.AudioContext||window.webkitAudioContext)();const prepared=ctx;
- if(ctx.state==='suspended')ctx.resume().catch(()=>{});preparing={mine,onEnd};opts.onPreparing?.();
+ if(ctx.state==='suspended')ctx.resume().catch(()=>{});preparing={mine,onEnd};
  try{
   const plan=schedule(lines,{tempo:s.tempo}),point=playbackStart(plan,s);
+  opts.onPreparing?.(point.offset*60/s.tempo);
   await Synth.prewarm(renderPlans(eventsFrom(plan,point),s,ctx.sampleRate).filter(p=>p.at<point.offset+3.6*s.tempo/60));
   if(mine!==audioEpoch||ctx!==prepared)return false;
   preparing=null;return play(lines,{...s,_preparedContext:prepared},onEnd);
@@ -536,4 +537,4 @@ function position(){
 function duration(lines,opts){const s=normalizeSettings(opts);return schedule(lines,{tempo:s.tempo}).total*60/s.tempo}
 window.ScorePlayer={refreshCursor:()=>playing?.refresh(),currentToken:()=>playing?.currentToken(),startMetronome,metronomeSoundId,previewMetronomeSound,METRONOME_SOUNDS,paintBeatDots,position,duration,normalizeSettings,metronomeGrid,timingWarnings,setPartMute,setBalance,setPlaybackSound,referenceTone,previewTimbre,PREVIEW_PHRASES,TIMBRE_LIST,play,playReady,stop,schedule,isPlaying:()=>!!playing||preparing!=null,PATTERNS,loadSettings,saveSettings,tempoName,patternIcon,fillPatternGrid,meter};
 })();
-// Modified by AI on 2026-12-04 17:31:16
+// Modified by AI on 2026-12-07 17:15:49

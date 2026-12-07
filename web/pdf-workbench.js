@@ -276,9 +276,9 @@
   let scoreSource=null,scoreSaving=false;
   function syncScoreSource(){
     byId('archiveScore').textContent=scoreSource?'保存到原存档':'存入谱库';
-    byId('archiveScoreAs').hidden=!scoreSource;byId('archiveDetach').hidden=!scoreSource;
+    byId('archiveSaveOptions').hidden=!scoreSource;byId('archiveDetach').hidden=!scoreSource;
     byId('scoreArchiveSource').textContent=scoreSource?'当前关联：'+scoreSource.title+' · '+(scoreSource.rows.length===1?'第 '+scoreSource.rows[0].page+' 页':scoreSource.rows.length+' 页')+'；保存将更新这份存档。':'尚未关联存档，首次保存会新建。';
-    byId('archiveScore').disabled=byId('archiveScoreAs').disabled=scoreSaving;
+    byId('archiveScore').disabled=byId('archiveScoreAs').disabled=byId('archiveSaveOptions').disabled=scoreSaving;
   }
   function bindScore(record,pages){scoreSource=ArchiveWorkspace.bind(record,pages);window.ErhuDeveloper?.begin(record,pages);syncScoreSource()}
   window.detachScoreArchive=()=>{scoreSource=null;window.ErhuDeveloper?.begin(null);window.ErhuDeveloper?.endReview();syncScoreSource()};
@@ -495,4 +495,4 @@
   window.PdfWorkbenchCore={parsePages,joinText,usableText,checkedRecord};
   syncControls();setLibraryView(true);
 })();
-// Modified by AI on 2026-12-04 17:47:40
+// Modified by AI on 2026-12-07 17:10:22

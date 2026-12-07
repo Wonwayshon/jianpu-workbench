@@ -10,8 +10,7 @@ const closeMenus = window.AppControls.closeMenu;
 for (const [trigger, panel] of [['exportBtn','exportMenu'], ['keyBtn','keyMenu'], ['dispBtn','dispMenu'], ['helpBtn','helpMenu']]) {
   window.AppControls.bindMenu($(trigger), $(panel));
 }
-// Header keeps 导入 / 导出 / 存入谱库 (design); 另存为新存档 and 取消存档关联 live in the export menu.
-for (const id of ['archiveScoreAs', 'archiveDetach']) if ($(id) && $('exportMenu')) { $(id).classList.add('menu-item'); $('exportMenu').append($(id)); }
+window.AppControls.bindMenu($('archiveSaveOptions'), $('archiveSaveMenu'), {focusFirst:true});
 for (const id of ['copyScore', 'downloadScore', 'printScore', 'archiveScoreAs', 'archiveDetach']) if ($(id)) $(id).addEventListener('click', () => closeMenus());
 
 // ---------- notation × key ----------
@@ -333,4 +332,4 @@ const ver = (document.querySelector('meta[name="app-version"]') || {}).content |
 if ($('navVersion') && /^\d+\.\d+/.test(ver)) $('navVersion').textContent = ver.match(/^\d+\.\d+/)[0];
 })();
 })();
-// Modified by AI on 2026-12-04 23:04:28
+// Modified by AI on 2026-12-07 17:10:22
