@@ -266,6 +266,17 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 </div><div class="card erhu-memo"><h2>怎样记住这些弦法</h2><p>先记实际空弦：内 D、外 A。再看它们在当前调里是第几级。例如 1=G 时，G A B C D E F♯ 对应 1 2 3 4 5 6 7，所以 D 是 5、A 是 2，叫“52弦”。</p><p>弦法简称的前一个数字是内弦，后一个数字是外弦；不是手指序号。♭、♯ 表示把该调的对应音级降、升半音。以 6 为主音的小调仍按谱面 1= 的调号查询。</p><p>本页只记标准 D4–A4 定弦下的音级。若曲谱另写特殊定弦，或使用二泉琴等不同定弦乐器，以曲谱指定的实际空弦音为准。</p></div></div>
 <details id="erhuAll"><summary>完整十二调对照表（含升降号）</summary><div class="table-wrap"><table><thead><tr><th scope="col">乐曲调号</th><th scope="col">内弦 D4</th><th scope="col">外弦 A4</th><th scope="col">弦法简称</th></tr></thead><tbody id="erhuTable"></tbody></table></div><p class="subtle">按各调的音级关系计算。F♯ 与 G♭ 调音高相同，但音级写法不同，因此分别列出。其他含升降号的行是空弦音级描述，不代表额外调弦方案。</p></details>
 
+<details id="erhuStaffGuide"><summary>小知识 · 怎样用二胡拉五线谱？</summary>
+<p>先在高音谱表上找两根空弦。五线从下往上数，<strong>第一线正下方的间是 D4（内空弦），第二间是 A4（外空弦）</strong>。标准定弦始终是这两个音。读其他音时，先看它在线上还是间里，再结合调号和临时升降记号确定音高。</p>
+<p>如果习惯看简谱，先看谱头的调号，确定哪个音唱作 1，再到上面选这个调。用同一串五线谱音 <strong>D4、E4、F♯4、A4</strong> 试读下面两行。</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">谱头调号</th><th scope="col">选调与弦法</th><th scope="col">这四个音唱作</th></tr></thead><tbody>
+<tr><th scope="row">两个升号（F♯、C♯），D 大调</th><td>1=D，15 弦</td><td>1　2　3　5</td></tr>
+<tr><th scope="row">一个升号（F♯），G 大调</th><td>1=G，52 弦</td><td>低音 5　低音 6　低音 7　2</td></tr>
+</tbody></table></div>
+<p>两行都可以在第一把位用<strong>内空弦 → 内弦一指 → 内弦二指 → 外空弦</strong>拉出来。换调改变的是这串音的唱名，手落的位置相同。</p>
+<p>认大调调号时，无升降号选 C（26 弦），一个降号选 F（63 弦）。有升号时，从最后一个升号的音往上数半音就是大调主音。有两个或更多降号时，倒数第二个降号的音就是大调主音。若是小调，采用小调主音唱 6 的简谱习惯时，按同调号的关系大调选 1，例如 e 小调选 1=G。</p>
+</details>
+
 <p class="smallprint">定弦音高参考：<a href="https://toneandtempo.cc/tuner/erhu" target="_blank" rel="noopener">二胡标准 D4–A4 定弦</a>。各调音级由上述空弦音与调号推算。</p>
 <section id="erhuOverlay" class="card erhu-overlay" aria-labelledby="erhuOverlayTitle" hidden>
 <div class="erhu-overlay-info"><h2 id="erhuOverlayTitle">弦法悬浮窗</h2><p id="erhuOverlaySummary" class="subtle" role="status"></p></div>
@@ -319,6 +330,10 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
     <button id="imagePdfSave" type="button" class="primary" title="导出为新的图片型 PDF" disabled hidden>导出 PDF</button>
   </div>
 </header>
+<div id="imagePdfImportProgress" class="image-pdf-import-progress" role="status" hidden>
+  <span id="imagePdfImportLabel"></span>
+  <progress id="imagePdfImportBar" aria-labelledby="imagePdfImportLabel"></progress>
+</div>
 <input id="imagePdfQuickFile" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
 <input id="imagePdfPageFile" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
 <input id="imagePdfOpenFile" type="file" accept=".pdf,application/pdf" hidden>
@@ -355,6 +370,7 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
       </div>
       <strong id="imagePdfPageTitle"></strong>
       <button id="imagePdfFit" type="button" aria-label="适应页面" title="适应页面">适应</button>
+      <button id="imagePdfMagnify" type="button" aria-label="局部放大镜" aria-pressed="false" title="局部放大镜（3 倍）"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5M7 10h6m-3-3v6"/></svg></button>
       <select id="imagePdfSize" aria-label="纸张尺寸与方向"></select>
       <div id="imagePdfDirectActions" class="image-pdf-direct-actions" data-controls="compact"></div>
       <div class="menu-wrap image-pdf-more">
@@ -447,7 +463,7 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 <dialog id="imagePdfEditDialog" class="sheet image-pdf-dialog" aria-labelledby="imagePdfEditTitle">
   <div class="sheet-body">
     <div class="sheet-head"><h2 id="imagePdfEditTitle">编辑图片</h2><span id="imagePdfEditName" class="subtle"></span></div>
-    <div class="image-pdf-enhance" data-controls="compact"><label>谱面增强 <select id="imagePdfEnhance"><option value="">原图</option><optgroup label="黑白谱面"><option value="gentle">柔和去噪</option><option value="print">清晰印谱</option></optgroup><optgroup label="插值放大"><option value="nearest">最近邻</option><option value="cubic">双三次</option><option value="lanczos">Lanczos 4</option></optgroup><optgroup label="超分辨率模型"><option value="fsrcnn">FSRCNN ×2</option><option value="edsr">EDSR 基础版 ×2</option><option value="waifu2x">waifu2x 线稿去噪 ×2</option></optgroup></select></label><span id="imagePdfEnhanceStatus" class="subtle" role="status"></span></div>
+    <div class="image-pdf-enhance" data-controls="compact"><label>谱面增强 <select id="imagePdfEnhance"><option value="">原图</option><optgroup label="黑白谱面"><option value="gentle">柔和去噪</option><option value="print">清晰印谱</option></optgroup><optgroup label="插值放大"><option value="cubic">双三次</option><option value="lanczos">Lanczos 4</option></optgroup><optgroup label="超分辨率模型"><option value="fsrcnn">FSRCNN ×2</option><option value="edsr">EDSR 基础版 ×2</option><option value="waifu2x">waifu2x 线稿去噪 ×2</option></optgroup></select></label><span id="imagePdfEnhanceStatus" class="subtle" role="status"></span></div>
     <div class="image-pdf-crop-controls">
       <label id="imagePdfStrengthRow" hidden>力度 <input id="imagePdfStrength" type="range" min="0" max="100" step="1" value="100"><output for="imagePdfStrength" id="imagePdfStrengthValue">100%</output></label>
       <label>亮度 <input id="imagePdfBrightness" type="range" min="50" max="150" value="100"><output id="imagePdfBrightnessValue">100%</output></label>
@@ -930,4 +946,4 @@ showTab(TAB_NAMES.includes(location.hash.slice(1))?location.hash.slice(1):'instr
 </script>
 </body>
 </html>
-<!-- Modified by AI on 2026-12-06 16:57:43 -->
+<!-- Modified by AI on 2026-12-07 16:35:31 -->

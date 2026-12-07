@@ -56,8 +56,8 @@
 .image-pdf-insert > .pop-menu { min-width: 136px; }
 .image-pdf-toolbar .pop-menu button { text-align: start; }
 .image-pdf-history { display: flex; gap: 2px; }
-.image-pdf-toolbar .image-pdf-history button { display: grid; place-items: center; width: var(--control-compact); padding: 0; }
-.image-pdf-history svg, .image-pdf-layer-rail svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.image-pdf-toolbar .image-pdf-history button, #imagePdfMagnify { display: grid; place-items: center; width: var(--control-compact); padding: 0; }
+.image-pdf-history svg, #imagePdfMagnify svg, .image-pdf-layer-rail svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .image-pdf-layer-rail {
  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 0;
  border-inline-start: 1px solid var(--line); border-radius: 0; background: var(--paper);
@@ -72,7 +72,7 @@
 .image-pdf-zoom input { width: clamp(44px, 13cqw, 92px); }
 .image-pdf-zoom output { min-width: 38px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .image-pdf-selection { background: var(--fill); }
-.image-pdf-toolbar button[aria-expanded=true] { color: var(--accent-ink); background: var(--accent-soft); }
+.image-pdf-toolbar button[aria-expanded=true], #imagePdfMagnify[aria-pressed=true] { color: var(--accent-ink); background: var(--accent-soft); }
 .image-pdf-layers {
  position: absolute; z-index: 7; inset: 6px calc(var(--layer-rail-width) + 4px) auto auto; display: flex; flex-direction: column;
  width: min(224px, calc(100% - var(--layer-rail-width) - 10px)); max-height: calc(100% - 12px); min-width: 0;
@@ -144,7 +144,7 @@
 .image-pdf-text.empty .image-pdf-text-content { opacity: .55; }
 .image-pdf-photo-clip { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .image-pdf-photo-frame { position: absolute; top: 50%; left: 50%; }
-.image-pdf-photo img { position: absolute; max-width: none; max-height: none; object-fit: fill; }
+.image-pdf-photo img { background: white; position: absolute; max-width: none; max-height: none; object-fit: fill; }
 .image-pdf-paper .image-pdf-item { touch-action: none; user-select: none; -webkit-touch-callout: none; cursor: move; }
 .image-pdf-selection-frame { position: absolute; z-index: 3; outline: 2px solid var(--accent); outline-offset: -1px; pointer-events: none; }
 .image-pdf-selection-frame button {
@@ -159,6 +159,12 @@
 .image-pdf-guide.x { inset-block: 0; border-inline-start: 1px dashed var(--accent); box-shadow: 1px 0 #ffffffe0; }
 .image-pdf-guide.y { inset-inline: 0; border-block-start: 1px dashed var(--accent); box-shadow: 0 1px #ffffffe0; }
 .image-pdf-help { padding: 8px 12px; margin: 0; }
+.image-pdf-import-progress {
+ position: fixed; z-index: 140; left: 50%; top: 50%; transform: translate(-50%, -50%);
+ display: grid; gap: 8px; padding: 12px 16px; width: min(210px, 80vw); pointer-events: none;
+ border: 1px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink); font-size: 14px;
+}
+.image-pdf-import-progress progress { width: 100%; height: 5px; accent-color: var(--accent); }
 .image-pdf-status { min-height: 1.2em; overflow-wrap: anywhere; }
 .image-pdf-status:empty { min-height: 0; margin: 0; }
 .image-pdf-drag-label { position: fixed; pointer-events: none; z-index: 150; padding: 5px 9px; border-radius: 7px; background: var(--ink); color: var(--paper); font-size: 12px; }
@@ -292,4 +298,10 @@
  box-shadow: 0 2px 8px #0005; text-align: center; font: 12px/1.5 monospace;
 }
 .image-pdf-loupe canvas { display: block; width: 91px; height: 91px; border-radius: 3px; }
-/* Modified by AI on 2026-12-06 16:57:43 */
+.image-pdf-reading-loupe { padding: 0; overflow: hidden; border-radius: 12px; }
+.image-pdf-reading-loupe canvas { width: min(200px, 46vw); height: auto; border-radius: 0; }
+.image-pdf-reading-loupe span {
+ position: absolute; right: 5px; bottom: 5px; padding: 0 5px; border-radius: 4px;
+ background: #242830; color: white; font: 600 11px/18px system-ui, sans-serif;
+}
+/* Modified by AI on 2026-12-07 10:50:22 */

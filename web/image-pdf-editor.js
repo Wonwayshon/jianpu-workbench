@@ -285,7 +285,7 @@ function styleItem(node, item, page) {
  const image = frame.firstElementChild;
  Object.assign(image.style, {left: percent(-item.crop.x, item.crop.w), top: percent(-item.crop.y, item.crop.h),
   width: percent(1, item.crop.w), height: percent(1, item.crop.h),
-  filter: `brightness(${item.brightness}%) contrast(${item.contrast}%)`});
+  filter: item.brightness === 100 && item.contrast === 100 ? 'none' : `brightness(${item.brightness}%) contrast(${item.contrast}%)`});
 }
 
 function makeItemNode(item, page, interactive) {
@@ -299,8 +299,10 @@ function makeItemNode(item, page, interactive) {
   node.append(element('span', 'image-pdf-text-content'));
  } else {
   const clip = element('div', 'image-pdf-photo-clip');
-  const image = new Image(); image.src = item.photo.url; image.alt = ''; image.draggable = false;
+  const image = new Image(); image.alt = ''; image.draggable = false;
   if (!interactive) image.loading = 'lazy';
+  image.decoding = 'async';
+  image.src = (!interactive && item.photo.thumbnail) || item.photo.url;
   const frame = element('div', 'image-pdf-photo-frame');
   frame.append(image); clip.append(frame); node.append(clip);
  }
@@ -499,11 +501,20 @@ function placePhotos(page, photos, quick) {
  });
 }
 
+function showImportProgress(message, number = 0, total = 0) {
+ const bar = $('ImportBar');
+ if (total > 1) { bar.max = total; bar.value = number - 1; }
+ else bar.removeAttribute('value');
+ $('ImportLabel').textContent = message;
+ $('ImportProgress').hidden = false;
+}
+
 function setBusy(value) {
+ if (!value) $('ImportProgress').hidden = true;
  if (value) stopMarkTool();
  busy = value;
  syncHistory();
- for (const id of ['Fast', 'New', 'Open', 'AddPhoto', 'AddText', 'DeletePage', 'Size', 'Rotation', 'InsertContent', 'More', 'Watermark', 'WatermarkPanel']) $(id).disabled = value;
+ for (const id of ['Fast', 'New', 'Open', 'AddPhoto', 'AddText', 'DeletePage', 'Size', 'Rotation', 'Magnify', 'InsertContent', 'More', 'Watermark', 'WatermarkPanel']) $(id).disabled = value;
  for (const control of $('TextSelection').querySelectorAll('textarea, input, select, button')) control.disabled = value;
  if (current) syncLayers();
  refreshSave();
@@ -544,8 +555,8 @@ async function addPdf(file, mode) {
   const capacity = mode === 'open' ? MAX_PAGES : mode === 'content'
    ? Math.min(9, availablePhotos) : Math.min(MAX_PAGES - pages.length, availablePhotos);
   if (capacity < 1) throw new Error('已达到页面或图片数量上限');
-  status('正在打开 PDF…');
-  const imported = await readPdf(file, capacity, (number, total) => status(`正在读取 PDF 第 ${number} / ${total} 页…`));
+  showImportProgress('正在打开 PDF…');
+  const imported = await readPdf(file, capacity, (number, total) => showImportProgress(`正在读取 PDF 第 ${number} / ${total} 页…`, number, total));
   if (mode === 'content' && target) {
    rememberEdit('插入 PDF 元素');
    const items = placePhotos(target, imported.map(({photo}) => photo), false);
@@ -584,8 +595,9 @@ async function addFiles(files, mode) {
  const loaded = [], failed = [];
  setBusy(true);
  try {
-  for (const [i, file] of files.slice(0, capacity).entries()) {
-   status(`正在读取 ${i + 1} / ${Math.min(files.length, capacity)} 张图片…`);
+  const batch = files.slice(0, capacity);
+  for (const [i, file] of batch.entries()) {
+   showImportProgress(`正在导入图片 · ${i + 1} / ${batch.length}`, i + 1, batch.length);
    try { loaded.push(await readPhoto(file)); }
    catch (error) { failed.push(`${file.name}（${error.message}）`); }
   }
@@ -825,7 +837,7 @@ function updateCrop() {
  $('CropValues').textContent = edges.some(value => value > .001) ? `裁切范围 ${Math.round(w * 100)}% × ${Math.round(h * 100)}%` : '保留完整图片';
 }
 
-let enhanceJob, draftPhoto, originalDetailUrl, detailPoint;
+let enhanceJob, draftPhoto, detailPoint;
 function discardEnhancement() {
  enhanceJob?.abort();
  enhanceJob = null;
@@ -836,7 +848,7 @@ function paintDetail() {
  if (!editing || !draftPhoto?.mode) { $('Compare').hidden = true; return; }
  const source = draftPhoto.source;
  $('Compare').hidden = false;
- for (const [node, url] of [[$('Before'),originalDetailUrl],[$('After'),originalDetailUrl],[$('After').firstElementChild,draftPhoto.url]]) {
+ for (const [node, url] of [[$('Before'),source.url],[$('After'),source.url],[$('After').firstElementChild,draftPhoto.url]]) {
   const w = 2*source.width, h = 2*source.height;
   const offset = (box, size, point) => size < box ? (box-size)/2 : clamp(box/2 - size*point, box-size, 0);
   node.style.backgroundImage = 'url("' + url + '")';
@@ -857,7 +869,7 @@ async function selectEnhancement() {
  const source = editing.photo.source || editing.photo, mode = $('Enhance').value;
  const job = enhanceJob = new AbortController();
  $('ApplyEdit').disabled = true;
- $('CropImage').src = originalDetailUrl;
+ $('CropImage').src = source.url;
  $('CropEffect').hidden = true;
  $('StrengthRow').hidden = !mode;
  adjustStrength();
@@ -897,8 +909,6 @@ function openEdit(item) {
  if (editing) clearEditPreview();
  choose(item); editing = item; draftCrop = {...item.crop};
  $('EditName').textContent = item.photo.file.name;
- const source = item.photo.source || item.photo;
- originalDetailUrl = URL.createObjectURL(source.file);
  detailPoint = {x:item.crop.x + item.crop.w/2, y:item.crop.y + item.crop.h/2};
  $('Enhance').value = item.enhanceMode || item.photo.mode || '';
  $('Strength').value = item.strength ?? 100;
@@ -1216,7 +1226,6 @@ $('ApplyEdit').onclick = async () => {
 $('CancelEdit').onclick = () => $('EditDialog').close();
 function clearEditPreview() {
  discardEnhancement(); editing = null;
- URL.revokeObjectURL(originalDetailUrl);
  $('Before').style.backgroundImage = $('After').style.backgroundImage = '';
  $('After').firstElementChild.style.backgroundImage = '';
  $('CropEffect').removeAttribute('src');
@@ -1245,6 +1254,7 @@ const drawColors = {shape:'#ffffff', ink:'#20242b'};
 for (const [key,[label]] of Object.entries(shapes)) $('ShapeType').add(new Option(label,key));
 
 function syncMarkTools() {
+ $('Magnify').setAttribute('aria-pressed',String(drawTool?.mode === 'magnify'));
  const kind = drawTool?.kind || selected?.kind;
  const picking = drawTool?.mode === 'pick';
  $('MarkTools').hidden = !['shape','ink'].includes(kind);
@@ -1262,6 +1272,7 @@ function syncMarkTools() {
 function stopMarkTool() {
  if (!drawTool) return;
  const {surface,lens,canvas} = drawTool;
+ drawTool.events?.abort();
  drawTool = null;
  surface.remove(); lens?.remove();
  if (canvas) canvas.width = canvas.height = 0;
@@ -1376,6 +1387,73 @@ function setMarkColor(kind,color) {
  } else syncMarkTools();
 }
 
+function positionLoupe(lens,x,y) {
+ lens.hidden=false;
+ const h=lens.offsetHeight;
+ lens.style.left=clamp(x-lens.offsetWidth/2,2,innerWidth-lens.offsetWidth-2)+'px';
+ lens.style.top=clamp(y>=h+18 ? y-h-16 : y+18,2,innerHeight-h-2)+'px';
+}
+
+async function toggleMagnifier(event) {
+ if (drawTool?.mode==='magnify') { stopMarkTool(); return; }
+ if (!current || busy || drag) return;
+ closeMenus(); choose(null); setWatermarkOpen(false);
+ const tool=makeSurface('magnify','magnify'), {surface}=tool;
+ const lens=element('div','image-pdf-loupe image-pdf-reading-loupe');
+ const view=document.createElement('canvas'), badge=document.createElement('span');
+ badge.textContent='3×'; lens.hidden=true; lens.setAttribute('aria-hidden','true');
+ lens.append(view,badge); document.body.append(lens); tool.lens=lens;
+ const density=Math.min(3,window.devicePixelRatio || 1);
+ view.width=Math.round(200*density); view.height=Math.round(132*density);
+ const ctx=view.getContext('2d');
+ let point=null;
+ function show(x,y) {
+  point={x,y};
+  const canvas=tool.canvas;
+  if (!canvas) return;
+  const bounds=surface.getBoundingClientRect();
+  if (!bounds.width || !bounds.height) return;
+  positionLoupe(lens,x,y);
+  const px=canvas.width/bounds.width, py=canvas.height/bounds.height;
+  const w=view.clientWidth*px/3, h=view.clientHeight*py/3;
+  ctx.fillStyle='#eee'; ctx.fillRect(0,0,view.width,view.height);
+  ctx.drawImage(canvas,(x-bounds.left)*px-w/2,(y-bounds.top)*py-h/2,w,h,0,0,view.width,view.height);
+ }
+ function hide() { point=null; lens.hidden=true; }
+ surface.onpointermove=surface.onpointerdown=e=>{
+  if (e.isPrimary) show(e.clientX,e.clientY);
+ };
+ surface.onpointerleave=surface.onpointercancel=hide;
+ // Arrow keys inspect the visible portion, even when the page is zoomed or scrolled.
+ tool.moveBy=(dx,dy)=>{
+  const bounds=surface.getBoundingClientRect(), frame=$('Scroll').getBoundingClientRect();
+  const left=Math.max(bounds.left,frame.left,0), right=Math.min(bounds.right,frame.right,innerWidth);
+  const top=Math.max(bounds.top,frame.top,0), bottom=Math.min(bounds.bottom,frame.bottom,innerHeight);
+  if (right<=left || bottom<=top) return;
+  show(clamp((point?.x ?? (left+right)/2)+dx,left,right),clamp((point?.y ?? (top+bottom)/2)+dy,top,bottom));
+ };
+ const events=new AbortController();
+ tool.events=events;
+ window.addEventListener('scroll',hide,{capture:true,passive:true,signal:events.signal});
+ window.addEventListener('resize',hide,{signal:events.signal});
+ if (!event.detail) tool.moveBy(0,0);
+ try {
+  const page={...current,watermark:{...watermark},items:current.items.map(item=>({...item}))};
+  const canvas=await ImagePdf.renderPageCanvas(page,240);
+  if (tool!==drawTool) { canvas.width=canvas.height=0; return; }
+  tool.canvas=canvas;
+  if (point) show(point.x,point.y);
+ } catch (error) {
+  if (tool===drawTool) { stopMarkTool(); status('放大镜加载失败：'+(error.message||error)); }
+ }
+}
+
+$('Magnify').onclick=toggleMagnifier;
+$('Magnify').onkeydown=event=>{
+ const move={ArrowLeft:[-12,0],ArrowRight:[12,0],ArrowUp:[0,-12],ArrowDown:[0,12]}[event.key];
+ if (drawTool?.moveBy && move) { event.preventDefault(); drawTool.moveBy(...move); }
+};
+
 async function startSampling() {
  if (!current || busy || drag || drawTool?.mode==='pick') return;
  const resume = drawTool?.kind, target = selected, kind = resume || target?.kind;
@@ -1404,10 +1482,8 @@ async function startSampling() {
    detail.drawImage(canvas,x-6,y-6,13,13,0,0,91,91);
    detail.strokeStyle='#fff'; detail.strokeRect(41.5,41.5,8,8);
    detail.strokeStyle='#222'; detail.strokeRect(42.5,42.5,6,6);
-   label.textContent=color; lens.hidden=false;
-   lens.style.left=clamp(event.clientX-lens.offsetWidth/2,2,innerWidth-lens.offsetWidth-2)+'px';
-   const h=lens.offsetHeight;
-   lens.style.top=clamp(event.clientY>=h+18 ? event.clientY-h-16 : event.clientY+18,2,innerHeight-h-2)+'px';
+   label.textContent=color;
+   positionLoupe(lens,event.clientX,event.clientY);
    return color;
   }
   surface.onpointermove=event=>{ if (pointer===null || pointer===event.pointerId) sample(event); };
@@ -1456,4 +1532,4 @@ syncWatermarkControls();
 syncHistory();
 paint();
 })();
-// Modified by AI on 2026-12-06 16:57:43
+// Modified by AI on 2026-12-07 10:50:22

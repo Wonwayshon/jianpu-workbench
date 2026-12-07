@@ -236,25 +236,28 @@ async function readPhoto(file) {
  const png = [137, 80, 78, 71, 13, 10, 26, 10].every((byte, i) => byte === head[i]);
  const webp = String.fromCharCode(...head.slice(0, 4)) === 'RIFF' && String.fromCharCode(...head.slice(8)) === 'WEBP';
  if (!jpg && !png && !webp) throw new Error('请选择 JPG、PNG 或 WebP');
- const bitmap = await decode(file);
+ const url = URL.createObjectURL(file);
  try {
-  const {width, height} = bitmap;
+  const image = new Image();
+  image.src = url;
+  await image.decode();
+  const width = image.naturalWidth, height = image.naturalHeight;
   if (!width || !height || width * height > 80_000_000) throw new Error('图片的像素尺寸太大');
-  return await makePhoto(file, bitmap);
- } finally { bitmap.close?.(); }
+  return {file, width, height, url, thumbnail: photoThumbnail(image, width, height)};
+ } catch (error) { URL.revokeObjectURL(url); throw error; }
 }
 
-async function makePhoto(file, image) {
- const {width, height} = image;
- const scale = Math.min(1, 960 / Math.max(width, height));
- const preview = makeCanvas(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
+// Only the page strip uses a reduced image. The editing surface shares the original URL.
+function photoThumbnail(image, width, height) {
+ const scale = 192 / Math.max(width, height);
+ if (scale >= 1) return '';
+ const canvas = makeCanvas(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
  try {
-  const ctx = preview.getContext('2d', {alpha: false});
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, preview.width, preview.height);
-  ctx.drawImage(image, 0, 0, preview.width, preview.height);
-  return {file, width, height, url: URL.createObjectURL(await jpeg(preview, 0.91))};
- } finally { preview.width = preview.height = 0; }
+  const ctx = canvas.getContext('2d', {alpha:false});
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', .85);
+ } finally { canvas.width = canvas.height = 0; }
 }
 
 function runScaleWorker(data, signal, onProgress) {
@@ -280,7 +283,8 @@ async function scorePhoto(canvas, source, mode, signal) {
  const blob = await new Promise((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(Error('无法生成增强图片')), 'image/png'));
  if (signal?.aborted) throw new DOMException('已取消', 'AbortError');
  const file = new File([blob], source.file.name, {type:blob.type});
- return {source, mode, file, fromPdf:source.fromPdf, width:canvas.width, height:canvas.height, url:URL.createObjectURL(blob)};
+ const thumbnail = photoThumbnail(canvas, canvas.width, canvas.height);
+ return {source, mode, file, fromPdf:source.fromPdf, width:canvas.width, height:canvas.height, thumbnail, url:URL.createObjectURL(blob)};
 }
 
 async function mixScore(source, effect, strength, signal) {
@@ -306,7 +310,7 @@ async function mixScore(source, effect, strength, signal) {
 // Process luminance before enlarging so JPEG speckles are not magnified with the notation.
 async function enhanceScore(photo, mode, signal, onProgress) {
  const neural = ['fsrcnn','edsr','waifu2x'].includes(mode);
- if (!neural && !['gentle','print','nearest','cubic','lanczos'].includes(mode)) throw Error('未知的谱面增强方式');
+ if (!neural && !['gentle','print','cubic','lanczos'].includes(mode)) throw Error('未知的谱面增强方式');
  const check = () => { if (signal?.aborted) throw new DOMException('已取消', 'AbortError'); };
  const source = await decode(photo.file);
  const canvas = makeCanvas(1, 1), output = makeCanvas(1, 1);
@@ -322,10 +326,7 @@ async function enhanceScore(photo, mode, signal, onProgress) {
   ctx.imageSmoothingQuality = 'high'; ctx.drawImage(source, 0, 0, w, h);
   output.width = neural ? 2*w : Math.max(1, Math.floor(source.width * scale));
   output.height = neural ? 2*h : Math.max(1, Math.floor(source.height * scale));
-  if (mode === 'nearest') {
-   const dest = output.getContext('2d');
-   dest.imageSmoothingEnabled = false; dest.drawImage(canvas,0,0,output.width,output.height);
-  } else if (neural || mode === 'cubic' || mode === 'lanczos') {
+  if (neural || mode === 'cubic' || mode === 'lanczos') {
    const pixels = ctx.getImageData(0,0,w,h).data;
    const result = await runScaleWorker({mode,pixels,width:w,height:h,outW:output.width,outH:output.height},signal,onProgress);
    output.getContext('2d').putImageData(new ImageData(result,output.width,output.height),0,0);
@@ -408,8 +409,9 @@ async function readPdf(file, capacity, onPage) {
     bytes += blob.size;
     if (bytes > 120 * 1024 * 1024) throw new Error('页面图片超过 120 MB，请拆分 PDF 后分批导入');
     const image = new File([blob], `${file.name} · 第 ${number} 页`, {type: blob.type});
-    const photo = await makePhoto(image, canvas);
-    loaded.push({width, height, photo: {...photo, fromPdf: true}});
+    const thumbnail = photoThumbnail(canvas, canvas.width, canvas.height);
+    loaded.push({width, height, photo: {file:image, width:canvas.width, height:canvas.height,
+     thumbnail, url:URL.createObjectURL(image), fromPdf:true}});
    } finally {
     canvas.width = canvas.height = 0;
     page.cleanup();
@@ -549,4 +551,4 @@ async function writePdf(pages, rasterize) {
 window.ImagePdf = {shapes, isMark, markGeometry, renderPageCanvas, PAPER_SIZES, TEXT_LINE_HEIGHT, TEXT_MAX_SIZE, pageSize, fullCrop, clamp, fit, keepOnPage, snapRect, resize,
  applyCrop, cropDrag, colorTable, drawWatermark, textFont, layoutText, drawPageText, readPhoto, readPdf, enhanceScore, mixScore, rotatePhoto, turned, writePdf, renderPage};
 })();
-// Modified by AI on 2026-12-06 16:57:43
+// Modified by AI on 2026-12-07 10:50:22
