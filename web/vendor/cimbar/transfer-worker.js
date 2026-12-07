@@ -3,8 +3,14 @@
 const limit = 16 * 1024 * 1024;
 const modes = [68, 67, 66]; // Standard B, mini Bm and micro Bu.
 let scanIndex = 0, lockedMode = false, decodeMode = 0, frameTimer = 0;
+let previousFrame = 0, cycleFrames = 0;
 function draw() {
-  Module._cimbare_next_frame(0);
+  const frame = Module._cimbare_next_frame(0);
+  if (!cycleFrames && frame === 1 && previousFrame > 0) {
+    cycleFrames = previousFrame;
+    postMessage({type:'cycle', totalFrames:cycleFrames});
+  }
+  previousFrame = frame;
   Module._cimbare_render();
 }
 function animate(running) {
@@ -20,6 +26,30 @@ function prepareSender(canvas) {
   self.matchMedia = () => ({matches:false, addEventListener(){}, removeEventListener(){}});
   self.document = {visibilityState:'visible', hidden:false, getElementById(){return null}, addEventListener(){}, removeEventListener(){}};
   Module.canvas = canvas;
+}
+
+// libcimbar v0.6.9 exposes the compressed size in the first fountain header.
+function readCycleLength(mode) {
+  const {width, height} = Module.canvas;
+  const copy = new OffscreenCanvas(width, height).getContext('2d');
+  copy.drawImage(Module.canvas, 0, 0);
+  const pixels = copy.getImageData(0, 0, width, height).data;
+  const capacity = Module._cimbard_get_bufsize();
+  const ptr = Module._malloc(pixels.length + capacity);
+  try {
+    const header = ptr + pixels.length;
+    Module.HEAPU8.set(pixels, ptr);
+    if (Module._cimbard_scan_extract_decode(ptr, width, height, 4, header, capacity) < 6) return 0;
+    const id = new DataView(Module.HEAPU8.buffer).getUint32(header, true);
+    const size = Module._cimbard_get_filesize(id);
+    if (!size) return 0;
+    const chunks = mode === 66 ? 6 : 12;
+    const blockSize = capacity / chunks - 6;
+    const required = Math.floor(size / blockSize) + 1;
+    // next_frame restarts above 8× required blocks. Wirehair skips a short final source block.
+    const skipped = size % blockSize ? 1 : 0;
+    return Math.floor((8 * required - skipped) / chunks) + 1;
+  } finally { Module._free(ptr); }
 }
 
 async function encode(file, mode) {
@@ -42,7 +72,9 @@ async function encode(file, mode) {
     if (more && Module._cimbare_encode(ptr, 0) !== 0) throw Error('曲谱编码未完成。');
   } finally { Module._free(ptr); }
   draw();
-  postMessage({type:'show',width:Module.canvas.width,height:Module.canvas.height});
+  try { cycleFrames = readCycleLength(mode); }
+  catch { /* If canvas readback is unavailable, draw() counts the first complete loop. */ }
+  postMessage({type:'show',width:Module.canvas.width,height:Module.canvas.height,totalFrames:cycleFrames});
 
 }
 
@@ -125,4 +157,4 @@ self.onmessage = async ({data}) => {
     postMessage({type:'ready'});
   } catch (error) { postMessage({type:'error', message:String(error.message || error)}); }
 };
-// Modified by AI on 2026-12-05 07:35:30
+// Modified by AI on 2026-12-07 20:01:15

@@ -1327,12 +1327,13 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 #lanOnline details summary{cursor:pointer;padding-block:4px}
 #lanIdentity,#lanIncoming,#sendStatus,#scanHint{overflow-wrap:anywhere}
 .send-session{padding:12px 14px;border-radius:12px;background:var(--fill);display:grid;gap:5px}
-.send-session-head{display:flex;align-items:center;gap:8px}
+.send-session-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 #sendPercent{color:var(--accent-text);font-weight:650;font-variant-numeric:tabular-nums}
 #sendCancel,#sendExpand{margin-inline-start:auto}
 #sendExpand:not([hidden]) + #sendCancel{margin-inline-start:0}
-#sendTheater[open]{position:fixed;inset:0;box-sizing:border-box;margin:0;width:100%;height:100dvh;max-width:none;max-height:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);border:0;border-radius:0;background:var(--paper);display:grid;grid-template-rows:auto minmax(0,1fr)}
+#sendTheater[open]{position:fixed;inset:0;box-sizing:border-box;margin:0;width:100%;height:100dvh;max-width:none;max-height:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);border:0;border-radius:0;background:var(--paper);display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
 .send-theater-bar{display:flex;align-items:center;gap:6px;padding:6px 10px;color:var(--ink)}
+#sendLargeFrames{white-space:nowrap;font-variant-numeric:tabular-nums}
 #sendLargeName{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #sendTheater #sendStage{height:100%;border-radius:0}
 #sendProgress{width:100%;height:7px;accent-color:var(--accent);border:0;border-radius:6px;overflow:hidden;background:var(--line)}
@@ -1415,4 +1416,13 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
  .viewer.editing .viewer-middle{grid-column:1;grid-row:2}
  .viewer.editing .viewer-tools{grid-column:2;grid-row:2}
 }
-/* Modified by AI on 2026-12-07 18:00:40 */
+.beat-guide-key{display:none;color:var(--muted);font-size:.8em;font-weight:400}
+input:checked~.beat-guide-key{display:inline}
+/* Keep the beat stroke above the slur, ornaments and optional erhu fingering. */
+.jp-guided{--jp-guide-gap:.08em}
+.jp-guided.jp-decorated:not(.jp-erhu-line){--jp-guide-gap:calc(.38em + var(--jp-curve,0em))}
+.jp-guided .jp-n:not(.jp-grace,.jp-staff-bar),.jp-guided .jp-graces{margin-block-start:calc(.48em + var(--jp-guide-gap))}
+.jp-guided .jp-n:has(>.jp-beat-guide){min-width:max(.62em,var(--jp-beat-width))}
+.jp-beat-guide{position:absolute;bottom:calc(100% + var(--jp-guide-gap));left:50%;transform:translateX(-50%);width:var(--jp-beat-width);height:.4em;overflow:visible;pointer-events:none;color:var(--accent-text)}
+.jp-beat-guide path{fill:none;stroke:currentColor;stroke-width:1.4;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}
+/* Modified by AI on 2026-12-07 22:52:03 */

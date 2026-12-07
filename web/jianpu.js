@@ -249,6 +249,40 @@ function measureTimeline(tokens){
  }
  if(current.events.length)measures.push(current);return measures;
 }
+// Keep the written phase for each voice across line and page breaks. Both a bar and a new meter start a fresh beat.
+function beatGuides(lines){
+ const spans=new Map(),carry=new Map();let unit=1;
+ for(const line of lines){
+  if(line.kind==='meta'&&line.name==='time'){unit=4/(Number(line.value.split('/')[1])||4);carry.clear();continue}
+  if(line.kind!=='music')continue;
+  const part=line.part||'',measures=measureTimeline(line.tokens);
+  if(!measures.length){if(line.tokens.some(t=>t.t==='bar'))carry.delete(part);continue}
+  const first=measures[0].events[0].token;
+  let offset=line.tokens.find(t=>t===first||t.t==='bar')===first?(carry.get(part)||0):0;
+  for(const measure of measures){
+   for(const {token,start,duration} of measure.events){
+    spans.set(token,{phase:((offset+start)/unit)%1,beats:duration/unit});
+   }
+   offset=measure.bar?0:(offset+measure.duration)%unit;
+  }
+  carry.set(part,offset);
+ }
+ return spans;
+}
+// Crop the repeating down/up stroke to this note’s exact interval, leaving a gap at each new note.
+function beatGuideMark({phase,beats}){
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
+ const end=phase+beats,points=[];
+ const point=t=>{
+  const fraction=t%1;
+  points.push((points.length?'L':'M')+((t-phase)*20).toFixed(4)+' '+(1+8*(1-Math.abs(2*fraction-1))).toFixed(4));
+ };
+ point(phase);
+ for(let half=Math.floor(phase*2)+1;half/2<end-1e-8;half++)point(half/2);
+ point(end);
+ svg.setAttribute('class','jp-beat-guide');svg.setAttribute('viewBox',`0 0 ${20*beats} 10`);svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('aria-hidden','true');
+ path.setAttribute('d',points.join(' '));svg.append(path);return svg;
+}
 // Written measures count once, independently in each voice. Pages, tempo changes and repeats do not reset them.
 function numberMeasures(lines){
  const numbers=new Map(),next=new Map();
@@ -414,6 +448,7 @@ function render(host,lines,opts={}){
   }
   const row=el('div','jp-line');
   row._musicLine=line;
+  if(opts.beatGuides)row.classList.add('jp-guided');
   const pitched=line.tokens.flatMap(t=>t.t==='chord'?t.notes:[t]);
   const upper=Math.max(0,...pitched.map(t=>t.octave||0)),lower=Math.max(0,...pitched.map(t=>-(t.octave||0))),under=Math.max(0,...line.tokens.map(t=>t.under||0));
   row.style.setProperty('--jp-up',Math.max(.44,upper*.22+.06)+'em');row.style.setProperty('--jp-down',Math.max(.28,lower*.22+.04)+'em');row.style.setProperty('--jp-under',under?`max(.26em, calc(${under} * max(.07em, 1.5px) + ${Math.max(0,under-1)*.1+.06}em))`:'.26em');
@@ -435,6 +470,11 @@ function render(host,lines,opts={}){
    const isNote=t.t==='note'||t.t==='rest'||t.t==='chord'||t.t==='percussion',under=isNote&&!t.grace&&t.under>0;
    const review=t.t==='note'&&opts.annotations?.get(t);if(review&&(review.review?.length||review.finger==null)){cell.classList.add('jp-review');cell.title='指法需核对：'+(review.review?.join('；')||'没有可用的指法手型')}
    if(opts.annotations&&t.t==='note'){const lab=opts.label?.(opts.annotations.get(t));if(lab){const orns=[...cell.querySelectorAll(':scope>.jp-orn')];if(orns.length){const row=document.createElement('span');row.className='anno-orn';for(const o of orns)row.append(o);lab.prepend(row)}cell.append(lab)}}
+   const span=opts.beatGuides?.get(t);
+   if(span&&span.beats>0){
+    cell.style.setProperty('--jp-beat-width',Math.max(.18,span.beats*.86)+'em');
+    cell.append(beatGuideMark(span));
+   }
    if(t.grace){graces.push(cell);continue}
    // Keep the small notes beside their following main note, including inside a shared beam.
    // Appending grace cells directly to the row used to put them AFTER an already-open beam's next note.
@@ -571,6 +611,6 @@ function drawOverlay(host){
  for(const [row,L] of layers)row.append(L.svg);
 }
 
-window.Jianpu={parse,repairPastedLayout,tempoWarnings,serialize,render,normalize,parseKey,ORNAMENTS,redraw:drawOverlay,fitWidth,justify,alignSystems,groupSystems,filterParts,staffIdentity,measureTimeline,numberMeasures};
+window.Jianpu={parse,repairPastedLayout,tempoWarnings,serialize,render,normalize,parseKey,ORNAMENTS,redraw:drawOverlay,fitWidth,justify,alignSystems,groupSystems,filterParts,staffIdentity,measureTimeline,beatGuides,numberMeasures};
 })();
-// Modified by AI on 2026-12-06 16:34:57
+// Modified by AI on 2026-12-07 22:51:13

@@ -16,12 +16,29 @@ let selectedParts=(()=>{try{const ids=JSON.parse(localStorage.getItem('flute.vis
 const scoreParts=()=>lastConverted?.source?.parts||[];
 let measureOn=false,measureEvery=4;
 try{measureOn=localStorage.getItem('flute.measureNumbers')==='1';measureEvery=Math.max(1,Math.min(100,Math.floor(Number(localStorage.getItem('flute.measureEvery'))||4)))}catch{}
-const measureCache=new WeakMap();
+const measureCache=new WeakMap(),beatGuideCache=new WeakMap();
+let beatGuideOn=false;
+try{beatGuideOn=localStorage.getItem('flute.beatGuide')==='1'}catch{}
+for(const prefix of ['score','viewer']){
+ const beatSwitch=$(prefix+'BeatGuide');beatSwitch.checked=beatGuideOn;
+ beatSwitch.onchange=()=>{
+  beatGuideOn=beatSwitch.checked;
+  $('scoreBeatGuide').checked=$('viewerBeatGuide').checked=beatGuideOn;
+  try{localStorage.setItem('flute.beatGuide',beatGuideOn?'1':'0')}catch{}
+  renderMain();if(viewerOpen)rebuild(vIndex,true);else ScorePlayer.refreshCursor();
+ };
+}
 function scoreDisplayOptions(lines,v=view){
- if(!measureOn)return {measureEvery:0};
+ if(!measureOn&&!beatGuideOn)return {measureEvery:0};
  const whole=v==='source'?lastConverted?.source?.lines:v==='trans'?(transAllLines||lines):lastConverted?.lines;
- const source=whole||lines;let numbers=measureCache.get(source);if(!numbers){numbers=Jianpu.numberMeasures(source);measureCache.set(source,numbers)}
- return {measureEvery,measureNumbers:numbers};
+ const source=whole||lines,options={measureEvery:measureOn?measureEvery:0};
+ if(beatGuideOn&&!isStaff(v)){
+  if(!beatGuideCache.has(source))beatGuideCache.set(source,Jianpu.beatGuides(source));
+  options.beatGuides=beatGuideCache.get(source);
+ }
+ if(!measureOn)return options;
+ let numbers=measureCache.get(source);if(!numbers){numbers=Jianpu.numberMeasures(source);measureCache.set(source,numbers)}
+ return {...options,measureNumbers:numbers};
 }
 window.scoreDisplayOptions=scoreDisplayOptions;
 function syncMeasureControls(){for(const prefix of ['score','viewer']){$(prefix+'MeasureNumbers').checked=measureOn;$(prefix+'MeasureEvery').value=measureEvery;$(prefix+'MeasureEvery').disabled=!measureOn}}
@@ -209,7 +226,7 @@ function labelKeys(){
  for(const id of ['songKey','transKey'])for(const o of $(id).options){o.dataset.base??=o.text;const pc=Number(o.value);
   o.text=on&&Number.isFinite(pc)?`${o.dataset.base}（${ErhuFingering.stringsName(ErhuFingering.autoTuning(pc),pc)}）`:o.dataset.base}
 }
-function syncErhuBar(){fillErhuParts();$('fluteBar').hidden=!(view==='flute'||view==='staff');$('erhuBar').hidden=!(view==='source'||(view==='trans'&&!transStaff()));$('erhuTuning').hidden=!$('erhuFinger').checked;fillTunings()}
+function syncErhuBar(){$('scoreBeatWrap').hidden=isStaff(view);fillErhuParts();$('fluteBar').hidden=!(view==='flute'||view==='staff');$('erhuBar').hidden=!(view==='source'||(view==='trans'&&!transStaff()));$('erhuTuning').hidden=!$('erhuFinger').checked;fillTunings()}
 $('erhuFinger').onchange=$('erhuTuning').onchange=()=>{try{localStorage.setItem('flute.erhuFinger',$('erhuFinger').checked?'1':'0');localStorage.setItem('flute.erhuTuning',$('erhuTuning').value)}catch{}syncErhuBar();renderMain();if($('erhuFinger').checked&&scoreParts().length>1&&!erhuPartIds().length)chooseErhuParts()};
 
 // ---------- rendering ----------
@@ -1094,7 +1111,7 @@ async function rebuild(keep=0,follow=false){
  if(follow)ScorePlayer.refreshCursor();
 }
 // The erhu toggle in the viewer mirrors the card's switch and only shows for the numbered original / transposed views.
-function syncViewerErhu(){fillErhuParts();$('viewerErhuParts').hidden||=!(vView==='source'||vView==='trans');$('viewerErhuWrap').hidden=!(vView==='source'||vView==='trans');$('viewerErhu').checked=$('erhuFinger').checked}
+function syncViewerErhu(){$('viewerBeatWrap').hidden=isStaff(vView);fillErhuParts();$('viewerErhuParts').hidden||=!(vView==='source'||vView==='trans');$('viewerErhuWrap').hidden=!(vView==='source'||vView==='trans');$('viewerErhu').checked=$('erhuFinger').checked}
 $('viewerErhu').onchange=()=>{$('erhuFinger').checked=$('viewerErhu').checked;$('erhuFinger').onchange();rebuild(vIndex)};
 function setViewerView(v){
  if(vEdit){clearTimeout(editTimer);flushEdit(false)}
@@ -1190,4 +1207,4 @@ window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open
 
 setView(view);syncTempoLabel();if(lastConverted)window.onScoreConverted();
 })();
-// Modified by AI on 2026-12-07 17:59:46
+// Modified by AI on 2026-12-07 22:53:04

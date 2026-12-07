@@ -385,6 +385,11 @@ async function optical(file) {
     worker.onmessage = ({data}) => {
       if (active !== session) return;
       if (data.type === 'error') return fail(session, Error(data.message));
+      if (data.type === 'show' || data.type === 'cycle') {
+        const label = data.totalFrames ? `每轮共 ${data.totalFrames} 帧` : '首轮播放后显示帧数';
+        setLabel('sendPercent', label);
+        setLabel('sendLargeFrames', label);
+      }
       if (data.type === 'show') {
         fitSymbols(session, stage.querySelector('canvas'), data.width, data.height);
         $('sendRun').hidden = false;
@@ -487,4 +492,4 @@ new MutationObserver(() => { if (panel.hidden && active) { reset(); say('传输�
 window.addEventListener('pagehide', () => { closeLan(); reset(); });
 select(method);
 })();
-// Modified by AI on 2026-12-05 09:55:18
+// Modified by AI on 2026-12-07 20:01:15

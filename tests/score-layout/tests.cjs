@@ -60,6 +60,19 @@ const timed=J.measureTimeline(J.parse('3{1/2/3/} ^5//6. 0/ |').lines[0].tokens)[
 assert.ok(Math.abs(timed.duration-3)<1e-8,'tuplets, dots and non-counted grace notes share playback beat units');
 console.log('PASS: named staff grouping, per-measure silent voice compaction, beat columns, original token/cursor identities, untouched serialization, part filtering and conservative mismatch fallback.');
 
+// Beat guides follow written time in each voice, even when a page splits a beat.
+const guideScore=J.parse("@time 4/4\n[A] ^6//1. 2/ 3/\n[B] 0/\n@page 2\n[A] 4/ | 3{1/2/3/} |\n[B] 0/ | <1 3> - |\n@time 6/8\n[A] 5/ 6. |");
+const spans=J.beatGuides(guideScore.lines);
+const guideRows=Array.from(guideScore.lines.filter(l=>l.kind==='music'),line=>Array.from(line.tokens.filter(t=>spans.has(t)),t=>{
+ const {phase,beats}=spans.get(t);return [phase,beats].map(n=>Math.round(n*1000)/1000);
+}));
+assert.deepEqual(guideRows,[
+ [[0,1.5],[.5,.5],[0,.5]],[[0,.5]],
+ [[.5,.5],[0,.333],[.333,.333],[.667,.333]],[[.5,.5],[0,1],[0,1]],
+ [[0,1],[0,3]]
+]);
+assert.ok(!spans.has(guideScore.notes[0]),'grace notes occupy no written beat');
+
 // Written measure numbering survives pages, repeats, display filtering and later page subsets.
 const numbered=J.parse('@part A · 笛\n@part B · 胡\n[A] |: 1 | 0 | 2 :|\n[B] 3 | 4 | 5 |\n@page 2\n[A] 6 | 7 | 1 |\n[B] 2 | 3 | 4 |');
 const numberMap=J.numberMeasures(numbered.lines),lastSystem=J.groupSystems(numbered.lines).filter(b=>b.kind==='system').at(-1);
@@ -130,4 +143,4 @@ vm.runInContext(view.slice(view.indexOf('async function showPage('),view.indexOf
  assert.deepEqual($('viewerBody').children.map(e=>e.attrs['aria-label']),['第 3 页','第 4 页']);assert.match($('viewerPage').textContent,/3–4/);
  console.log('PASS: measured two-page available area, full-score pagination retains all 36 rows in intact systems; rapid page turns do not append stale pages.');
 })().catch(e=>{console.error(e);process.exitCode=1});
-// Modified by AI on 2026-10-11 14:34:41
+// Modified by AI on 2026-12-07 22:52:03
