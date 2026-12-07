@@ -3,6 +3,23 @@ const dir='web/',read=f=>fs.readFileSync(dir+f,'utf8');
 const c=vm.createContext({window:{},localStorage:{getItem:()=>null,setItem(){}}});
 for(const f of ['jianpu.js','score-ocr.js','player.js'])vm.runInContext(read(f),c);
 const {Jianpu:J,ScoreOCR:O,ScorePlayer:P}=c.window;
+const packedHeader='@title 测试 @key 1=F @octave 4 @time 4/4 @part 一 · 弦乐 @part 二 · 低声部';
+const packedMusic='@page 1 一 (3’ 2’) 1 - | 二 0 - - - |';
+for(const packed of [packedHeader+'\n'+packedMusic,packedHeader+'\\\n\\\n'+packedMusic,packedHeader+' '+packedMusic]){
+ const fixed=J.repairPastedLayout(packed), parsed=J.parse(fixed);
+ assert.equal(parsed.meta.title.value,'测试'); assert.equal(parsed.meta.key.value,'F');
+ assert.deepEqual(Array.from(parsed.lines.filter(l=>l.kind==='music'),l=>l.part),['一','二']);
+ assert.equal(parsed.notes.length,3); assert.equal(parsed.notes[0].octave,1);
+ for(const t of parsed.notes)assert.equal(fixed.split('\n')[t.line-1][t.col],String(t.degree));
+ assert.equal(J.repairPastedLayout(fixed),fixed);
+}
+assert.throws(()=>J.parse(packedHeader),/第 1 行.*换行/);
+assert.throws(()=>J.parse('@page 1 1 2 |'),/第 1 行.*单独/);
+assert.throws(()=>J.parse('@part 弦\n弦 1 2'),/第 2 行.*\[弦\]/);
+assert.equal(J.repairPastedLayout(packedHeader+'\n@page 1 一 ? |'),packedHeader+'\n@page 1 一 ? |');
+assert.equal(J.repairPastedLayout('@part 弦\n[弦] 0 - - - | % @tempo 中速'), '@part 弦\n[弦] 0 - - - | % @tempo 中速');
+assert.equal(J.parse('@page\n0').lines[0].value,null);
+
 const prompts=[];
 for(const kind of ['jianpu','staff'])for(const scope of ['part','full']){
  const text=O.promptFor(kind,'保留第 2 页',scope);prompts.push(text);
@@ -202,4 +219,4 @@ assert.ok(Math.abs(heldAfterTempo.offset-1.125)<1e-8,'held note keeps its beat p
 P.stop();
 assert.equal(P.setPlaybackSound({metronome:true}),false);
 console.log('PASS: live mixer switches and beat-preserving tempo changes on the second repeat.');
-// Modified by AI on 2026-12-04 17:31:51
+// Modified by AI on 2026-12-06 16:34:57

@@ -4,8 +4,13 @@ const $ = id => document.getElementById(`imagePdf${id}`);
 const paperEmpty = $('PaperEmpty');
 const {PAPER_SIZES, TEXT_LINE_HEIGHT, TEXT_MAX_SIZE, pageSize, fullCrop, clamp, fit, keepOnPage, snapRect, resize, applyCrop,
  cropDrag, readPhoto, readPdf, rotatePhoto, turned, writePdf, renderPage, drawWatermark, textFont, layoutText} = ImagePdf;
+const {isMark, markGeometry, shapes} = ImagePdf;
+const svgNS = 'http://www.w3.org/2000/svg';
+const svgNode = name => document.createElementNS(svgNS,name);
+const markName = item => item.kind === 'ink' ? '手写笔迹' : shapes[item.shape][0];
 const MAX_PAGES = 120, MAX_PHOTOS = 160;
 let pages = [], current = null, selected = null, busy = false, editing = null;
+let drawTool = null, shapeType = 'rect';
 let draftCrop, zoom = 1, drag = null, nextId = 0;
 const button = (text, action) => {
  const node = document.createElement('button');
@@ -110,7 +115,10 @@ function snapshot() {
 function prunePhotos() {
  const keep = new Set();
  for (const documentPages of [pages, ...undo.map(entry => entry.state.pages), ...redo.map(entry => entry.state.pages)]) {
-  for (const page of documentPages) for (const item of page.items) if (item.photo) keep.add(item.photo);
+  for (const page of documentPages) for (const item of page.items) if (item.photo) {
+   keep.add(item.photo);
+   if (item.photo.source) keep.add(item.photo.source);
+  }
  }
  for (const photo of ownedPhotos) if (!keep.has(photo)) {
   URL.revokeObjectURL(photo.url); ownedPhotos.delete(photo);
@@ -163,13 +171,13 @@ function restoreEdit(from, to, action) {
 
 function refreshSave() {
  $('Save').disabled = busy || !pages.length || (!watermark.text && !pages.some(page =>
-  page.items.some(item => item.photo || item.text.trim())));
+  page.items.some(item => item.kind !== 'text' || item.text.trim())));
 }
 
 function paintWatermark() {
  const paper = $('Paper'), visible = Boolean(watermark.text);
  markCanvas.hidden = !visible;
- paperEmpty.hidden = visible || current.items.length > 0;
+ paperEmpty.hidden = visible || !!drawTool || current.items.length > 0;
  if (!visible || !paper.clientWidth || !paper.clientHeight) {
   markPosition = null; markHandle.hidden = true; return;
  }
@@ -253,6 +261,12 @@ function positionItem(node, item, page) {
 function styleItem(node, item, page) {
  positionItem(node, item, page);
  if (node.dataset.item && item === selected) positionItem(selectionFrame, item, page);
+ if (isMark(item)) {
+  const svg = node.firstElementChild, geometry = markGeometry(item);
+  svg.setAttribute('viewBox',geometry.box.join(' '));
+  svg.firstChild.setAttribute('d',geometry.path); svg.firstChild.setAttribute('fill',item.color);
+  return;
+ }
  if (item.kind === 'text') {
   const content = node.firstElementChild;
   content.textContent = item.lines.join('\n');
@@ -276,8 +290,11 @@ function styleItem(node, item, page) {
 
 function makeItemNode(item, page, interactive) {
  const text = item.kind === 'text';
- const node = element('div', `image-pdf-item image-pdf-${text ? 'text' : 'photo'}`);
- if (text) {
+ const node = element('div', `image-pdf-item image-pdf-${item.kind || 'photo'}`);
+ if (isMark(item)) {
+  const svg = svgNode('svg'); svg.setAttribute('preserveAspectRatio','none');
+  svg.setAttribute('aria-hidden','true'); svg.append(svgNode('path')); node.append(svg);
+ } else if (text) {
   if (!interactive && !item.text.trim()) node.hidden = true;
   node.append(element('span', 'image-pdf-text-content'));
  } else {
@@ -289,7 +306,7 @@ function makeItemNode(item, page, interactive) {
  }
  if (interactive) {
   node.dataset.item = item.id; node.tabIndex = 0; node.setAttribute('role', 'button');
-  if (!text) node.setAttribute('aria-label', item.photo.file.name);
+  if (!text) node.setAttribute('aria-label', layerName(item));
   node.onpointerdown = event => startItemDrag(event, node, item);
   node.oncontextmenu = event => {
    event.preventDefault();
@@ -305,7 +322,7 @@ function makeItemNode(item, page, interactive) {
  return node;
 }
 
-const layerName = item => item.photo ? item.photo.file.name : item.text.trim().replace(/\s+/g, ' ') || '空白文字框';
+const layerName = item => isMark(item) ? markName(item) : item.photo ? item.photo.file.name : item.text.trim().replace(/\s+/g, ' ') || '空白文字框';
 
 function paintLayers() {
  const scrollTop = layerList.scrollTop;
@@ -318,7 +335,7 @@ function paintLayers() {
   row.className = 'image-pdf-layer-row';
   row.dataset.layer = item.id;
   const kind = element('span', 'image-pdf-layer-kind');
-  kind.textContent = item.photo?.fromPdf ? 'PDF 页' : item.photo ? '图片' : '文字';
+  kind.textContent = isMark(item) ? (item.kind === 'shape' ? '形状' : '笔迹') : item.photo?.fromPdf ? 'PDF 页' : item.photo ? '图片' : '文字';
   const label = element('span', 'image-pdf-layer-label');
   label.textContent = row.title = layerName(item);
   row.append(kind, label);
@@ -366,13 +383,14 @@ function paintPages() {
   tile.className = 'image-pdf-page'; tile.dataset.page = page.id;
   tile.setAttribute('aria-current', page === current ? 'page' : 'false');
   const photos = page.items.filter(item => item.photo).length;
+  const marks = page.items.filter(isMark).length;
   const texts = page.items.filter(item => item.kind === 'text' && item.text.trim()).length;
-  tile.setAttribute('aria-label', `第 ${index + 1} 页，${photos} 张图片${texts ? `，${texts} 处文字` : ''}`);
+  tile.setAttribute('aria-label', `第 ${index + 1} 页，${photos} 张图片${texts ? `，${texts} 处文字` : ''}${marks ? `，${marks} 处标注` : ''}`);
   const miniature = element('span', 'image-pdf-miniature');
   miniature.style.aspectRatio = `${page.width} / ${page.height}`;
   miniature.append(...page.items.map(item => makeItemNode(item, page, false)));
   const caption = element('span', 'image-pdf-page-caption');
-  caption.textContent = `${index + 1} · ${photos} 图${texts ? ` ${texts} 文` : ''}`;
+  caption.textContent = `${index + 1} · ${photos} 图${texts ? ` ${texts} 文` : ''}${marks ? ` ${marks} 标注` : ''}`;
   const grip = element('span', 'image-pdf-page-grip'); grip.setAttribute('aria-hidden', 'true'); grip.title = '拖动调整页序';
   tile.append(miniature, caption, grip);
   tile.onpointerdown = event => startPageDrag(event, tile, page);
@@ -404,6 +422,7 @@ function paintPaperSize() {
 }
 
 function choose(item, showControls = true) {
+ stopMarkTool();
  selected = item;
  $('Paper').querySelectorAll('[data-item]').forEach(node => {
   const active = Number(node.dataset.item) === item?.id;
@@ -415,9 +434,10 @@ function choose(item, showControls = true) {
  if (!showControls) return;
  if (item && !$('WatermarkPanel').hidden) setWatermarkOpen(false);
  const text = item?.kind === 'text';
- $('Selection').hidden = !item || text;
+ $('Selection').hidden = !item?.photo;
+ syncMarkTools();
  $('TextSelection').hidden = !text;
- if (!item) return;
+ if (!item || isMark(item)) return;
  if (text) {
   $('TextValue').value = item.text;
   syncTextFont(item);
@@ -445,6 +465,7 @@ function paintPaper() {
 }
 
 function paint() {
+ stopMarkTool();
  const hasPages = pages.length > 0;
  $('Empty').hidden = hasPages; $('Work').hidden = !hasPages;
  refreshSave();
@@ -479,6 +500,7 @@ function placePhotos(page, photos, quick) {
 }
 
 function setBusy(value) {
+ if (value) stopMarkTool();
  busy = value;
  syncHistory();
  for (const id of ['Fast', 'New', 'Open', 'AddPhoto', 'AddText', 'DeletePage', 'Size', 'Rotation', 'InsertContent', 'More', 'Watermark', 'WatermarkPanel']) $(id).disabled = value;
@@ -733,8 +755,8 @@ function startItemDrag(event, node, item) {
  const text = item.kind === 'text';
  const page = current, before = {x: item.x, y: item.y, w: item.w, h: item.h, size: item.size};
  const bounds = paper.getBoundingClientRect(), visual = itemNode(item);
- const longTransfer = !text && node === visual;
- const others = page.items.filter(other => other !== item && (other.photo || other.text.trim()));
+ const longTransfer = !!item.photo && node === visual;
+ const others = page.items.filter(other => other !== item && (other.kind !== 'text' || other.text.trim()));
  const sx = page.width / bounds.width, sy = page.height / bounds.height;
  choose(item, false); node.focus({preventScroll: true});
  const stateBefore = snapshot();
@@ -746,13 +768,17 @@ function startItemDrag(event, node, item) {
    if (!resizing && ((longTransfer && state.long) || target)) {
     paintGuides();
     setItemRect(item, before, before); styleItem(visual, item, page);
-    highlight(target && target !== page ? target : null); dragLabel(text ? '移动文字' : '移动图片', next); return;
+    highlight(target && target !== page ? target : null); dragLabel('移动'+layerName(item), next); return;
    }
    clearTarget();
    const x = dx * sx, y = dy * sy;
-   const ratio = before.h / before.w;
-   let rect = resizing ? resizeItem(item, before, before.w + (x + y * ratio) / (1 + ratio * ratio), page)
-    : keepOnPage({...before, x: before.x + x, y: before.y + y}, page);
+   let rect;
+   if (!resizing) rect = keepOnPage({...before, x: before.x + x, y: before.y + y}, page);
+   else if (item.kind === 'shape') rect = {...before, w:clamp(before.w+x,1,page.width-before.x), h:clamp(before.h+y,1,page.height-before.y)};
+   else {
+    const ratio = before.h / before.w;
+    rect = resizeItem(item, before, before.w + (x + y * ratio) / (1 + ratio * ratio), page);
+   }
    if (!resizing && $('Snap').checked && !next.altKey) rect = snapRect(rect, page, others, 6 * sx, 6 * sy);
    paintGuides(rect.guideX, rect.guideY);
    setItemRect(item, rect, before); styleItem(visual, item, page);
@@ -784,6 +810,7 @@ resizeHandle.onkeydown = event => {
 };
 
 function editItem(item) {
+ if (isMark(item)) { choose(item); $('Fill').focus(); return; }
  if (item.kind !== 'text') { openEdit(item); return; }
  choose(item); $('TextValue').focus();
 }
@@ -792,20 +819,93 @@ function updateCrop() {
  const {x, y, w, h} = draftCrop;
  Object.assign($('CropRect').style, {left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%`});
  for (const name of ['Brightness', 'Contrast']) $(`${name}Value`).textContent = `${$(name).value}%`;
- $('CropImage').style.filter = `brightness(${$('Brightness').value}%) contrast(${$('Contrast').value}%)`;
+ $('CropStack').style.filter = `brightness(${$('Brightness').value}%) contrast(${$('Contrast').value}%)`;
+ $('After').style.filter = $('CropStack').style.filter;
  const edges = [x, y, 1 - x - w, 1 - y - h];
  $('CropValues').textContent = edges.some(value => value > .001) ? `裁切范围 ${Math.round(w * 100)}% × ${Math.round(h * 100)}%` : '保留完整图片';
 }
 
+let enhanceJob, draftPhoto, originalDetailUrl, detailPoint;
+function discardEnhancement() {
+ enhanceJob?.abort();
+ enhanceJob = null;
+ if (draftPhoto?.mode && !ownedPhotos.has(draftPhoto)) URL.revokeObjectURL(draftPhoto.url);
+ draftPhoto = null;
+}
+function paintDetail() {
+ if (!editing || !draftPhoto?.mode) { $('Compare').hidden = true; return; }
+ const source = draftPhoto.source;
+ $('Compare').hidden = false;
+ for (const [node, url] of [[$('Before'),originalDetailUrl],[$('After'),originalDetailUrl],[$('After').firstElementChild,draftPhoto.url]]) {
+  const w = 2*source.width, h = 2*source.height;
+  const offset = (box, size, point) => size < box ? (box-size)/2 : clamp(box/2 - size*point, box-size, 0);
+  node.style.backgroundImage = 'url("' + url + '")';
+  node.style.backgroundSize = w + 'px ' + h + 'px';
+  node.style.backgroundPosition = offset(node.clientWidth, w, detailPoint.x) + 'px ' + offset(node.clientHeight, h, detailPoint.y) + 'px';
+ }
+ $('After').style.filter = $('CropStack').style.filter;
+}
+function adjustStrength() {
+ const value = $('Strength').valueAsNumber;
+ $('StrengthValue').textContent = value + '%';
+ $('CropEffect').style.opacity = $('After').firstElementChild.style.opacity = value / 100;
+}
+$('Strength').oninput = adjustStrength;
+
+async function selectEnhancement() {
+ discardEnhancement();
+ const source = editing.photo.source || editing.photo, mode = $('Enhance').value;
+ const job = enhanceJob = new AbortController();
+ $('ApplyEdit').disabled = true;
+ $('CropImage').src = originalDetailUrl;
+ $('CropEffect').hidden = true;
+ $('StrengthRow').hidden = !mode;
+ adjustStrength();
+ $('Compare').hidden = true;
+ $('EnhanceStatus').textContent = mode ? '正在处理…' : '';
+ try {
+  const result = !mode ? source : mode === editing.photo.mode && (editing.strength ?? 100) === 100 ? editing.photo :
+   await ImagePdf.enhanceScore(source, mode, job.signal, percent => {
+    if (!job.signal.aborted) $('EnhanceStatus').textContent = '正在处理 ' + percent + '%';
+   });
+  if (job.signal.aborted) {
+   if (result.mode && !ownedPhotos.has(result)) URL.revokeObjectURL(result.url);
+   return;
+  }
+  draftPhoto = result;
+  if (mode) $('CropEffect').src = result.url;
+  $('CropEffect').hidden = !mode;
+  $('EnhanceStatus').textContent = mode ? result.width + ' × ' + result.height + ' 像素' : '';
+  paintDetail();
+  $('ApplyEdit').disabled = false;
+ } catch (error) {
+  if (job.signal.aborted) return;
+  $('EnhanceStatus').textContent = '处理失败：' + (error.message || error);
+ }
+}
+$('Enhance').onchange = selectEnhancement;
+$('CropStage').addEventListener('click', event => {
+ if (!draftPhoto?.mode || event.target.closest('button')) return;
+ const box = $('CropStage').getBoundingClientRect();
+ detailPoint = {x:clamp((event.clientX-box.left)/box.width,0,1), y:clamp((event.clientY-box.top)/box.height,0,1)};
+ paintDetail();
+});
+new ResizeObserver(paintDetail).observe($('Before'));
+
 function openEdit(item) {
  if (busy || $('EditDialog').open) return;
+ if (editing) clearEditPreview();
  choose(item); editing = item; draftCrop = {...item.crop};
  $('EditName').textContent = item.photo.file.name;
- $('CropImage').src = item.photo.url;
+ const source = item.photo.source || item.photo;
+ originalDetailUrl = URL.createObjectURL(source.file);
+ detailPoint = {x:item.crop.x + item.crop.w/2, y:item.crop.y + item.crop.h/2};
+ $('Enhance').value = item.enhanceMode || item.photo.mode || '';
+ $('Strength').value = item.strength ?? 100;
  $('CropStage').style.aspectRatio = `${item.photo.width} / ${item.photo.height}`;
  $('CropStage').style.width = `min(100%, ${Math.min(500, 340 * item.photo.width / item.photo.height)}px)`;
  $('Brightness').value = item.brightness; $('Contrast').value = item.contrast;
- updateCrop(); $('EditDialog').showModal();
+ updateCrop(); $('EditDialog').showModal(); selectEnhancement();
 }
 
 function startCropDrag(event) {
@@ -952,7 +1052,7 @@ $('DeletePage').onclick = async () => {
  if (busy || drag) return;
  closeMenus();
  ($('DeletePage').parentElement === $('MoreMenu') ? $('More') : $('DeletePage')).focus({preventScroll: true});
- if (current.items.length && !await AppDialogs.confirm({title: '删除页面', message: '该页上的图片和文字会从排版中移除。', accept: '删除'})) return;
+ if (current.items.length && !await AppDialogs.confirm({title: '删除页面', message: '该页上的元素会从排版中移除。', accept: '删除'})) return;
  rememberEdit('删除页面');
  const index = pages.indexOf(current);
  pages.splice(index, 1); if (!pages.length) pages.push(makePage(current));
@@ -979,7 +1079,7 @@ $('Size').onchange = () => {
 };
 $('Zoom').oninput = () => { zoom = Number($('Zoom').value) / 100; paintPaperSize(); };
 $('Fit').onclick = () => { $('Zoom').value = 100; $('Zoom').dispatchEvent(new Event('input')); $('Scroll').scrollTo(0, 0); };
-$('Paper').onclick = event => { if (!busy && !event.target.closest('[data-item],.image-pdf-selection-frame')) choose(null); };
+paper.addEventListener('pointerdown',event => { if (!busy && event.target === paper) choose(null); });
 $('Scroll').ondragover = event => { if (!busy && event.dataTransfer.types.includes('Files')) event.preventDefault(); };
 $('Scroll').ondrop = event => { event.preventDefault(); if (!busy) addFiles([...event.dataTransfer.files], 'page'); };
 $('PhotoScale').oninput = () => {
@@ -1002,11 +1102,11 @@ $('Edit').onclick = () => { if (selected) openEdit(selected); };
 function removeSelected() {
  if (busy || !selected) return;
  const photo = selected.photo;
- rememberEdit(photo ? '移除图片' : '移除文字');
+ rememberEdit(isMark(selected) ? '移除标注' : photo ? '移除图片' : '移除文字');
  current.items.splice(current.items.indexOf(selected), 1); selected = null; paint();
  $('InsertContent').focus({preventScroll: true});
 }
-$('RemovePhoto').onclick = $('RemoveText').onclick = removeSelected;
+$('RemoveMark').onclick = $('RemovePhoto').onclick = $('RemoveText').onclick = removeSelected;
 
 function updateText(changes, reflow = false, control = null) {
  const item = selected;
@@ -1084,20 +1184,45 @@ $('TextBold').onclick = () => {
 $('CropRect').onpointerdown = startCropDrag;
 $('CropRect').onkeydown = cropKey;
 for (const name of ['Brightness', 'Contrast']) $(name).oninput = updateCrop;
-$('ResetEdit').onclick = () => { draftCrop = fullCrop(); $('Brightness').value = $('Contrast').value = 100; updateCrop(); };
-$('ApplyEdit').onclick = () => {
- if (!editing) return;
+$('ResetEdit').onclick = () => { draftCrop = fullCrop(); $('Brightness').value = $('Contrast').value = 100; $('Enhance').value = ''; $('Strength').value = 100; updateCrop(); selectEnhancement(); };
+$('ApplyEdit').onclick = async () => {
+ if (!editing || !draftPhoto || $('ApplyEdit').disabled) return;
  const brightness = Number($('Brightness').value), contrast = Number($('Contrast').value);
- if (brightness !== editing.brightness || contrast !== editing.contrast ||
-  Object.keys(draftCrop).some(key => draftCrop[key] !== editing.crop[key])) {
-  rememberEdit('编辑图片');
-  applyCrop(editing, draftCrop, current);
-  Object.assign(editing, {brightness, contrast});
- }
- $('EditDialog').close(); paint(); $('Edit').focus({preventScroll: true});
+ const mode = $('Enhance').value, strength = mode ? $('Strength').valueAsNumber : 100;
+ const effectChanged = mode !== (editing.enhanceMode || editing.photo.mode || '') || strength !== (editing.strength ?? 100);
+ const job = enhanceJob;
+ try {
+  $('ApplyEdit').disabled = true;
+  if (effectChanged || brightness !== editing.brightness || contrast !== editing.contrast ||
+   Object.keys(draftCrop).some(key => draftCrop[key] !== editing.crop[key])) {
+   let photo = editing.photo;
+   if (effectChanged) {
+    photo = mode ? await ImagePdf.mixScore(draftPhoto.source, draftPhoto, strength, job.signal) : draftPhoto;
+    if (job.signal.aborted || strength !== (mode ? $('Strength').valueAsNumber : 100)) {
+     if (photo !== draftPhoto && photo.mode && !ownedPhotos.has(photo)) URL.revokeObjectURL(photo.url);
+     return;
+    }
+   }
+   rememberEdit('编辑图片');
+   applyCrop(editing, draftCrop, current);
+   ownedPhotos.add(photo);
+   Object.assign(editing, {photo, enhanceMode:mode, strength, brightness, contrast});
+  }
+  $('EditDialog').close(); paint(); $('Edit').focus({preventScroll:true});
+ } catch (error) {
+  if (!job.signal.aborted) $('EnhanceStatus').textContent = '应用失败：' + (error.message || error);
+ } finally { if (!job.signal.aborted) $('ApplyEdit').disabled = false; }
 };
 $('CancelEdit').onclick = () => $('EditDialog').close();
-$('EditDialog').onclose = () => { editing = null; $('CropImage').removeAttribute('src'); };
+function clearEditPreview() {
+ discardEnhancement(); editing = null;
+ URL.revokeObjectURL(originalDetailUrl);
+ $('Before').style.backgroundImage = $('After').style.backgroundImage = '';
+ $('After').firstElementChild.style.backgroundImage = '';
+ $('CropEffect').removeAttribute('src');
+ $('CropImage').removeAttribute('src');
+}
+$('EditDialog').onclose = () => { if (!$('EditDialog').open && editing) clearEditPreview(); };
 
 $('Save').onclick = async () => {
  if ($('Save').disabled) return;
@@ -1116,10 +1241,219 @@ $('Save').onclick = async () => {
  } catch (error) { status(`导出失败：${error.message || error}`); }
  finally { setBusy(false); }
 };
+const drawColors = {shape:'#ffffff', ink:'#20242b'};
+for (const [key,[label]] of Object.entries(shapes)) $('ShapeType').add(new Option(label,key));
+
+function syncMarkTools() {
+ const kind = drawTool?.kind || selected?.kind;
+ const picking = drawTool?.mode === 'pick';
+ $('MarkTools').hidden = !['shape','ink'].includes(kind);
+ $('ShapeType').hidden = kind !== 'shape' || picking;
+ $('NibRow').hidden = $('FingerRow').hidden = kind !== 'ink' || !drawTool || picking;
+ $('Fill').hidden = $('Sample').hidden = picking;
+ $('RemoveMark').hidden = !!drawTool || !isMark(selected);
+ $('EndMark').hidden = !drawTool;
+ $('EndMark').textContent = picking ? '取消取色' : '完成';
+ $('DrawHint').textContent = picking ? '指向纸面，松开取色' : drawTool ? (kind === 'ink' ? '在纸面书写' : '在纸面拖出形状') : '';
+ if (kind === 'shape') $('ShapeType').value = selected?.shape || shapeType;
+ if (kind in drawColors) $('Fill').value = selected?.color || drawColors[kind];
+}
+
+function stopMarkTool() {
+ if (!drawTool) return;
+ const {surface,lens,canvas} = drawTool;
+ drawTool = null;
+ surface.remove(); lens?.remove();
+ if (canvas) canvas.width = canvas.height = 0;
+ if (current) paintWatermark();
+ syncMarkTools();
+}
+
+function makeSurface(mode,kind) {
+ const surface = element('div','image-pdf-draw-surface');
+ const tool = {mode,kind,surface};
+ drawTool = tool;
+ surface.oncontextmenu = event => event.preventDefault();
+ surface.onclick = event => event.stopPropagation();
+ paper.append(surface); paperEmpty.hidden = true;
+ syncMarkTools();
+ return tool;
+}
+
+function pointOnPage(event, bounds) {
+ return {x:clamp((event.clientX-bounds.left)/bounds.width,0,1)*current.width,
+  y:clamp((event.clientY-bounds.top)/bounds.height,0,1)*current.height};
+}
+
+function shapeRect(a,b) {
+ const w = Math.min(current.width, Math.max(1,Math.abs(b.x-a.x)));
+ const h = Math.min(current.height, Math.max(1,Math.abs(b.y-a.y)));
+ return {x:Math.min(a.x,b.x,current.width-w),y:Math.min(a.y,b.y,current.height-h),w,h};
+}
+
+// Round caps joined by tapered strips use the same filled path in SVG and PDF export.
+function inkSegment(a,b) {
+ const f = n => Number(n.toFixed(3));
+ const {x,y,r} = b;
+ let path = 'M'+f(x-r)+' '+f(y)+'a'+f(r)+' '+f(r)+' 0 1 1 '+f(2*r)+' 0a'+f(r)+' '+f(r)+' 0 1 1 '+f(-2*r)+' 0Z';
+ if (!a) return path;
+ const dx=x-a.x, dy=y-a.y, distance=Math.hypot(dx,dy);
+ if (!distance) return path;
+ const nx=-dy/distance, ny=dx/distance;
+ const edge=(p,sign)=>f(p.x+sign*nx*p.r)+' '+f(p.y+sign*ny*p.r);
+ return path+'M'+edge(a,-1)+'L'+edge(b,-1)+' '+edge(b,1)+' '+edge(a,1)+'Z';
+}
+
+function startDrawing(kind) {
+ if (!current || busy || drag) return;
+ closeMenus(); choose(null); setWatermarkOpen(false);
+ const {surface} = makeSurface('draw',kind);
+ let pointer = null, start, item, preview, last, paths, bounds, nib;
+ function addPoints(event) {
+  const events = event.getCoalescedEvents?.() || [];
+  const area = surface.getBoundingClientRect();
+  let path = '';
+  for (const sample of [...events,event]) {
+   const p = pointOnPage(sample,area);
+   if (last && Math.hypot(p.x-last.x,p.y-last.y)<.12) continue;
+   p.r = event.pointerType === 'pen' ? (sample.pressure > 0 ? nib*(.15+.85*sample.pressure) : last?.r ?? nib*.5) : nib*.5;
+   path += inkSegment(last,p); last=p;
+   bounds.left=Math.min(bounds.left,p.x-p.r); bounds.top=Math.min(bounds.top,p.y-p.r);
+   bounds.right=Math.max(bounds.right,p.x+p.r); bounds.bottom=Math.max(bounds.bottom,p.y+p.r);
+  }
+  if (!path) return;
+  paths.push(path);
+  const part = svgNode('path'); part.setAttribute('d',path); preview.append(part);
+ }
+ function update(event) {
+  if (kind === 'ink') { addPoints(event); return; }
+  Object.assign(item,shapeRect(start,pointOnPage(event,surface.getBoundingClientRect())));
+  positionItem(preview,item,current);
+ }
+ surface.onpointerdown = event => {
+  if (event.button !== 0 || pointer !== null || (kind === 'ink' && event.pointerType === 'touch' && !$('Finger').checked)) return;
+  event.preventDefault(); pointer=event.pointerId; surface.setPointerCapture(pointer);
+  start=pointOnPage(event,surface.getBoundingClientRect());
+  item={kind,color:drawColors[kind]};
+  if (kind === 'shape') {
+   Object.assign(item,shapeRect(start,start),{shape:shapeType});
+   preview=makeItemNode(item,current,false); preview.classList.add('drawing');
+  } else {
+   nib=clamp(Number($('Nib').value)||2,.5,24);
+   paths=[]; last=null; bounds={left:Infinity,top:Infinity,right:0,bottom:0};
+   preview=svgNode('svg'); preview.setAttribute('viewBox','0 0 '+current.width+' '+current.height);
+   preview.setAttribute('preserveAspectRatio','none'); preview.setAttribute('fill',item.color);
+  }
+  surface.append(preview); update(event);
+ };
+ surface.onpointermove = event => { if (event.pointerId===pointer) update(event); };
+ surface.onpointercancel = surface.onlostpointercapture = event => {
+  if (event.pointerId===pointer) { pointer=null; preview.remove(); }
+ };
+ surface.onpointerup = event => {
+  if (event.pointerId!==pointer) return;
+  pointer=null; update(event); preview.remove();
+  if (kind === 'ink') {
+   const box=shapeRect({x:Math.max(0,bounds.left),y:Math.max(0,bounds.top)},
+    {x:Math.min(current.width,bounds.right),y:Math.min(current.height,bounds.bottom)});
+   Object.assign(item,box,{box:[box.x,box.y,box.w,box.h],path:paths.join('')});
+  } else if (item.w<=1 && item.h<=1) {
+   Object.assign(item,keepOnPage({...item,w:Math.min(72,current.width),h:Math.min(18,current.height)},current));
+  }
+  rememberEdit(kind==='ink'?'书写一笔':'添加遮盖形状');
+  item.id=++nextId; current.items.push(item);
+  if (kind==='shape') { selected=item; paint(); return; }
+  // Keep pointer input active between strokes without rebuilding the full paper.
+  paper.insertBefore(makeItemNode(item,current,true),markCanvas);
+  paintPages(); paintLayers(); syncLayers(); refreshSave();
+ };
+}
+
+function setMarkColor(kind,color) {
+ drawColors[kind]=color;
+ if (isMark(selected) && selected.color!==color) {
+  rememberEdit('更改标注颜色'); selected.color=color; paint();
+ } else syncMarkTools();
+}
+
+async function startSampling() {
+ if (!current || busy || drag || drawTool?.mode==='pick') return;
+ const resume = drawTool?.kind, target = selected, kind = resume || target?.kind;
+ if (!(kind in drawColors)) return;
+ stopMarkTool();
+ const tool=makeSurface('pick',kind), {surface}=tool;
+ tool.resume=resume;
+ const page={...current,watermark:{...watermark},items:current.items.filter(item=>item!==target).map(item=>({...item}))};
+ try {
+  const canvas=await ImagePdf.renderPageCanvas(page,240);
+  if (tool!==drawTool) { canvas.width=canvas.height=0; return; }
+  tool.canvas=canvas; surface.append(canvas);
+  const ctx=canvas.getContext('2d');
+  const lens=element('div','image-pdf-loupe'), zoom=document.createElement('canvas'), label=document.createElement('span');
+  zoom.width=zoom.height=91;
+  const detail=zoom.getContext('2d'); detail.imageSmoothingEnabled=false;
+  lens.append(zoom,label); lens.hidden=true; document.body.append(lens); tool.lens=lens;
+  let pointer=null;
+  function sample(event) {
+   const p=pointOnPage(event,surface.getBoundingClientRect());
+   const x=Math.min(canvas.width-1,Math.floor(p.x/page.width*canvas.width));
+   const y=Math.min(canvas.height-1,Math.floor(p.y/page.height*canvas.height));
+   const rgb=ctx.getImageData(x,y,1,1).data;
+   const color='#'+Array.from(rgb.slice(0,3),n=>n.toString(16).padStart(2,'0')).join('');
+   detail.fillStyle='#ddd'; detail.fillRect(0,0,91,91);
+   detail.drawImage(canvas,x-6,y-6,13,13,0,0,91,91);
+   detail.strokeStyle='#fff'; detail.strokeRect(41.5,41.5,8,8);
+   detail.strokeStyle='#222'; detail.strokeRect(42.5,42.5,6,6);
+   label.textContent=color; lens.hidden=false;
+   lens.style.left=clamp(event.clientX-lens.offsetWidth/2,2,innerWidth-lens.offsetWidth-2)+'px';
+   const h=lens.offsetHeight;
+   lens.style.top=clamp(event.clientY>=h+18 ? event.clientY-h-16 : event.clientY+18,2,innerHeight-h-2)+'px';
+   return color;
+  }
+  surface.onpointermove=event=>{ if (pointer===null || pointer===event.pointerId) sample(event); };
+  surface.onpointerleave=()=>{ if (pointer===null) lens.hidden=true; };
+  surface.onpointerdown=event=>{
+   if (pointer!==null || event.button!==0) return;
+   event.preventDefault(); pointer=event.pointerId; surface.setPointerCapture(pointer); sample(event);
+  };
+  surface.onpointercancel=surface.onlostpointercapture=event=>{
+   if (event.pointerId===pointer) { pointer=null; lens.hidden=true; }
+  };
+  surface.onpointerup=event=>{
+   if (pointer!==event.pointerId) return;
+   pointer=null; const color=sample(event); stopMarkTool(); setMarkColor(kind,color);
+   if (resume) startDrawing(resume);
+  };
+ } catch (error) {
+  if (tool===drawTool) { finishTool(); status('取色失败：'+(error.message||error)); }
+ }
+}
+
+function finishTool() {
+ const resume=drawTool?.resume;
+ stopMarkTool();
+ if (resume) startDrawing(resume);
+}
+$('AddShape').onclick=()=>startDrawing('shape');
+$('AddInk').onclick=()=>startDrawing('ink');
+$('Sample').onclick=startSampling;
+$('EndMark').onclick=finishTool;
+$('Fill').onchange=event=>{ if (!busy) setMarkColor(drawTool?.kind||selected?.kind,event.target.value); };
+$('ShapeType').onchange=event=>{
+ shapeType=event.target.value;
+ if (!busy && selected?.kind==='shape' && selected.shape!==shapeType) {
+  rememberEdit('更改形状'); selected.shape=shapeType; paint();
+ }
+};
+document.addEventListener('keydown',event=>{
+ if (drawTool && event.key==='Escape') { event.preventDefault(); finishTool(); }
+});
+new MutationObserver(()=>{ if ($('Panel').hidden) stopMarkTool(); }).observe($('Panel'),{attributes:true,attributeFilter:['hidden']});
+
 new ResizeObserver(paintPaperSize).observe($('Scroll'));
 new ResizeObserver(([entry]) => updateWorkspace(entry.contentRect.width)).observe(workspace);
 syncWatermarkControls();
 syncHistory();
 paint();
 })();
-// Modified by AI on 2026-12-04 23:03:14
+// Modified by AI on 2026-12-06 16:57:43

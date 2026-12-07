@@ -167,6 +167,18 @@
 .image-pdf-dialog .sheet-body { display: grid; gap: 10px; padding: 20px; }
 .image-pdf-dialog .sheet-head { flex-wrap: wrap; row-gap: 4px; }
 .image-pdf-dialog .sheet-head span { overflow-wrap: anywhere; }
+.image-pdf-enhance,.image-pdf-enhance label { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.image-pdf-enhance label { margin:0; }
+.image-pdf-enhance .subtle,.image-pdf-compare figcaption { font-size:12px; }
+.image-pdf-compare:not([hidden]) { display:grid; grid-template-columns:1fr 1fr; gap:4px 8px; }
+.image-pdf-compare figure { margin:0; min-width:0; }
+.image-pdf-compare figure div { height:76px; margin-top:3px; background:white no-repeat; border:1px solid var(--line); border-radius:6px; }
+#imagePdfStrengthRow { grid-column:1/-1; }
+#imagePdfCropStack { position:absolute; inset:0; background:white; }
+#imagePdfCropEffect { position:absolute; inset:0; }
+#imagePdfAfter { position:relative; overflow:hidden; }
+#imagePdfAfter i { position:absolute; inset:0; background-repeat:no-repeat; }
+.image-pdf-compare small { grid-column:1/-1; }
 .image-pdf-crop-controls { display: grid; gap: 4px 18px; grid-template-columns: 1fr 1fr; }
 .image-pdf-crop-controls label { display: flex; margin: 0; align-items: center; gap: 8px; min-height: 36px; font-size: 13px; }
 .image-pdf-crop-controls input { flex: 1; min-width: 26px; }
@@ -261,4 +273,23 @@
  #imagePdfPanel .image-pdf-watermark-handle { min-width:var(--control-hit);min-height:var(--control-hit); }
  #imagePdfPanel .image-pdf-layers button { min-height:var(--control-hit);min-width:var(--control-hit); }
 }
-/* Modified by AI on 2026-12-04 23:03:14 */
+.image-pdf-shape svg, .image-pdf-ink svg, .image-pdf-draw-surface > :is(svg,canvas) {
+ display: block; width: 100%; height: 100%; pointer-events: none;
+}
+.image-pdf-draw-surface {
+ position: absolute; inset: 0; z-index: 5; overflow: hidden; touch-action: none;
+ user-select: none; -webkit-touch-callout: none; cursor: crosshair;
+}
+.image-pdf-draw-surface .drawing { outline: 1px dashed var(--accent); }
+#imagePdfNib { width: 4.5em; }
+#imagePdfMarkTools label { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
+#imagePdfMarkTools input[type=color] { width: 34px; padding: 2px; }
+#imagePdfDrawHint { font-size: 12px; }
+#imagePdfDrawHint:empty { display: none; }
+.image-pdf-loupe {
+ position: fixed; z-index: 250; pointer-events: none; padding: 3px;
+ background: #242830; color: white; border: 1px solid #fff; border-radius: 7px;
+ box-shadow: 0 2px 8px #0005; text-align: center; font: 12px/1.5 monospace;
+}
+.image-pdf-loupe canvas { display: block; width: 91px; height: 91px; border-radius: 3px; }
+/* Modified by AI on 2026-12-06 16:57:43 */

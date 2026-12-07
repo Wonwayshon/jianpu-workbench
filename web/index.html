@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-7NwJKWErieoBhc4cFn8tSesMq3gQrNvHMpwUunxKDYw=' 'sha256-pgc5W2G6vVstQYTVA2s7tdBUszpSASrT9F6KP3Bn7DE=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https: blob:; worker-src 'self' blob:; media-src 'self' blob: data:; font-src 'self' data:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-9tqmGA86EZVZkLlfY3OroO3044dyueXbsWpOb9YC/xA=' 'sha256-pgc5W2G6vVstQYTVA2s7tdBUszpSASrT9F6KP3Bn7DE=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https: blob:; worker-src 'self' blob:; media-src 'self' blob: data:; font-src 'self' data:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="app-version" content="development">
 <meta name="app-platform" content="browser">
 <meta name="app-arch" content="unknown">
@@ -348,6 +348,8 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
         <div id="imagePdfInsertContentMenu" class="pop-menu" role="group" aria-label="插入内容" hidden>
           <button id="imagePdfAddText" type="button">文字</button>
           <button id="imagePdfAddPhoto" type="button">图片</button>
+          <button id="imagePdfAddShape" type="button">遮盖形状</button>
+          <button id="imagePdfAddInk" type="button">手写批注</button>
           <button id="imagePdfAddPdfContent" type="button" title="将 9 页以内的 PDF 逐页添加为本页元素">PDF 页面</button>
         </div>
       </div>
@@ -390,6 +392,16 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
         <button id="imagePdfTextBold" type="button" aria-pressed="false">加粗</button>
         <button id="imagePdfRemoveText" type="button">移除</button>
       </div>
+    </div>
+    <div id="imagePdfMarkTools" class="image-pdf-selection" data-controls="compact" hidden>
+      <select id="imagePdfShapeType" aria-label="遮盖形状"></select>
+      <label id="imagePdfNibRow">笔宽 <input type="number" step="0.5" min="0.5" max="24" value="2" id="imagePdfNib" aria-label="笔宽（磅）"></label>
+      <label id="imagePdfFingerRow"><input id="imagePdfFinger" type="checkbox">手指书写</label>
+      <span id="imagePdfDrawHint" class="subtle"></span>
+      <input type="color" id="imagePdfFill" aria-label="标注颜色" title="标注颜色">
+      <button type="button" id="imagePdfSample">从页面取色</button>
+      <button type="button" id="imagePdfRemoveMark" hidden>移除</button>
+      <button type="button" id="imagePdfEndMark" hidden>完成</button>
     </div>
     <fieldset id="imagePdfWatermarkPanel" class="image-pdf-watermark-panel" aria-label="水印设置" hidden>
       <div class="image-pdf-watermark-text">
@@ -435,17 +447,25 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 <dialog id="imagePdfEditDialog" class="sheet image-pdf-dialog" aria-labelledby="imagePdfEditTitle">
   <div class="sheet-body">
     <div class="sheet-head"><h2 id="imagePdfEditTitle">编辑图片</h2><span id="imagePdfEditName" class="subtle"></span></div>
+    <div class="image-pdf-enhance" data-controls="compact"><label>谱面增强 <select id="imagePdfEnhance"><option value="">原图</option><optgroup label="黑白谱面"><option value="gentle">柔和去噪</option><option value="print">清晰印谱</option></optgroup><optgroup label="插值放大"><option value="nearest">最近邻</option><option value="cubic">双三次</option><option value="lanczos">Lanczos 4</option></optgroup><optgroup label="超分辨率模型"><option value="fsrcnn">FSRCNN ×2</option><option value="edsr">EDSR 基础版 ×2</option><option value="waifu2x">waifu2x 线稿去噪 ×2</option></optgroup></select></label><span id="imagePdfEnhanceStatus" class="subtle" role="status"></span></div>
     <div class="image-pdf-crop-controls">
+      <label id="imagePdfStrengthRow" hidden>力度 <input id="imagePdfStrength" type="range" min="0" max="100" step="1" value="100"><output for="imagePdfStrength" id="imagePdfStrengthValue">100%</output></label>
       <label>亮度 <input id="imagePdfBrightness" type="range" min="50" max="150" value="100"><output id="imagePdfBrightnessValue">100%</output></label>
       <label>对比度 <input id="imagePdfContrast" type="range" min="50" max="200" value="100"><output id="imagePdfContrastValue">100%</output></label>
     </div>
     <div class="image-pdf-crop-area"><div id="imagePdfCropStage" class="image-pdf-crop-stage">
-      <img id="imagePdfCropImage" alt="待裁切图片" draggable="false">
+      <div id="imagePdfCropStack"><img id="imagePdfCropImage" alt="待裁切图片" draggable="false">
+      <img id="imagePdfCropEffect" alt="" draggable="false" hidden></div>
       <div id="imagePdfCropRect" class="image-pdf-crop-rect" tabindex="0" aria-label="移动裁切框">
         <button type="button" data-crop-handle="start" aria-label="裁切左上角"></button>
         <button type="button" data-crop-handle="end" aria-label="裁切右下角"></button>
       </div>
     </div></div>
+    <div id="imagePdfCompare" class="image-pdf-compare" hidden>
+      <figure><figcaption>原图局部</figcaption><div id="imagePdfBefore" role="img" aria-label="原图局部"></div></figure>
+      <figure><figcaption>增强局部</figcaption><div id="imagePdfAfter" role="img" aria-label="增强局部"><i></i></div></figure>
+      <small class="subtle">点上方谱面可查看对应位置。</small>
+    </div>
     <p class="subtle image-pdf-crop-hint">拖动裁切框的两个角，保留框内内容。<span id="imagePdfCropValues"></span></p>
     <div class="image-pdf-edit-actions"><button id="imagePdfResetEdit" type="button">恢复原图</button><button id="imagePdfCancelEdit" type="button">取消</button><button id="imagePdfApplyEdit" class="primary" type="button">应用</button></div>
   </div>
@@ -674,7 +694,7 @@ function updateScore(){
  const key=headerPitch===null?Number($('songKey').value):headerPitch,tonicLabel=headerLabel||keyName(key),oct=Number($('tonicOctave').value),shift=Number($('shift').value),flat=$('spelling').value==='flat'||($('spelling').value==='auto'&&([1,3,5,8,10].includes(mod(key))||headerLabel?.includes('♭')));
  
  $('conversionCaption').textContent=`原谱 1=${tonicLabel}；中音 1=${tonicLabel}${oct}；${shift===0?'保持原音区':`整体${shift>0?'升高':'降低'} ${Math.abs(shift/12)} 个八度`}。数字仅改写为固定 1=C，减时线、附点、增时线与连线保持不变。${header?'已读取正文中的调号；如需换调，请同时修改或删除该行。':''}`;
- try{lastConverted=convertScore(text,key,oct,shift,flat);$('scoreError').hidden=true;$('scoreOutput').closest('.output-card').classList.remove('stale');$('letterOutput').textContent=lastConverted.letters;const notes=lastConverted.notes;const below=notes.filter(n=>n<60).length,above=notes.filter(n=>n>96).length;$('rangeNote').hidden=below+above===0;$('rangeNote').textContent=`有 ${below} 个音低于 C4、${above} 个音高于 C7，超出此处采用的常用音域。请核对原谱八度，或调整音区。B 尾管可演奏 B3。`;$('pitchSummary').textContent=`${notes.length} 个有音高音符${lastConverted.percussionCount?` · ${lastConverted.percussionCount} 个敲击`:""}`;
+ try{lastConverted=convertScore(text,key,oct,shift,flat);if(text.trim()&&!lastConverted.hasMusic)throw Error('没有读到音符、休止符或敲击音。请在指令下另起一行写谱，例如 1 2 3 4 |。总谱每行以 [声部简称] 开头。');$('scoreError').hidden=true;$('scoreOutput').closest('.output-card').classList.remove('stale');$('letterOutput').textContent=lastConverted.letters;const notes=lastConverted.notes;const below=notes.filter(n=>n<60).length,above=notes.filter(n=>n>96).length;$('rangeNote').hidden=below+above===0;$('rangeNote').textContent=`有 ${below} 个音低于 C4、${above} 个音高于 C7，超出此处采用的常用音域。请核对原谱八度，或调整音区。B 尾管可演奏 B3。`;$('pitchSummary').textContent=`${notes.length} 个有音高音符${lastConverted.percussionCount?` · ${lastConverted.percussionCount} 个敲击`:""}`;
  }catch(err){lastConverted=null;$('scoreError').hidden=false;$('scoreError').textContent=err.message;{const had=['scoreOutput','scorePreview','staffOutput','transOutput'].some(id=>$(id).childElementCount);if(had)$('scoreOutput').closest('.output-card').classList.add('stale');else{$('scoreOutput').replaceChildren('请先修正输入，再查看转换结果。');$('scorePreview').replaceChildren();$('staffOutput').replaceChildren()}}$('letterOutput').textContent='';$('pitchSummary').textContent='';$('rangeNote').hidden=true}
  for(const id of ['copyScore','downloadScore','printScore','playScore','fullView'])$(id).disabled=!lastConverted?.hasMusic;window.onScoreConverted?.();
 }
@@ -734,8 +754,27 @@ for(const [id,kind,scope,label] of [['copyPromptStaff','staff','part','分谱 ·
 $('copyRules').onclick=async()=>{$('copyRules').textContent=await copyPlain(ScoreOCR.NOTATION_RULES)?'已复制':'无法复制，请手动选择';setTimeout(()=>$('copyRules').textContent='复制规则',2000)};
 // Paste AI result: clear the score text and put the clipboard in (native clipboard on Android; WebView blocks readText).
 async function clipboardText(){return Platform.readClipboard()}
-$('pasteDraft').onclick=async()=>{try{const text=await clipboardText();if(!text.trim()){$('promptStatus').textContent='剪贴板是空的：先在 AI 应用里复制返回的全部文本';return}$('promptStatus').textContent=await loadIntoScore(ScoreOCR.cleanReply(text),true)?(!$('scoreError').hidden?'已写入，但有格式问题：'+$('scoreError').textContent:'已写入乐谱文本，右侧预览'):'已取消'}catch{$('promptStatus').textContent='无法读取剪贴板，请在下方乐谱文本框里长按粘贴';$('scoreInput').focus()}};
-$('scoreInput').addEventListener('paste',()=>setTimeout(()=>{const v=$('scoreInput').value;if(/```|<think>/.test(v)){$('scoreInput').value=ScoreOCR.cleanReply(v);updateScore()}},0));
+function prepareScorePaste(text){
+ const clean=ScoreOCR.cleanReply(text),formatted=Jianpu.repairPastedLayout(clean);
+ return {text:formatted,repaired:formatted!==clean};
+}
+function reportScorePaste(repaired){
+ const msg=!$('scoreError').hidden?'有格式问题：'+$('scoreError').textContent:
+  repaired?'已整理粘贴文本的换行和声部格式，谱面已更新。':'已写入乐谱文本。';
+ $('promptStatus').textContent=msg;
+ if(repaired)$('copyStatus').textContent=msg;
+}
+$('pasteDraft').onclick=async()=>{try{const raw=await clipboardText();if(!raw.trim()){$('promptStatus').textContent='剪贴板是空的：先在 AI 应用里复制返回的全部文本';return}
+ const pasted=prepareScorePaste(raw);if(await loadIntoScore(pasted.text,true))reportScorePaste(pasted.repaired);
+}catch{$('promptStatus').textContent='无法读取剪贴板，请在下方乐谱文本框里长按粘贴';$('scoreInput').focus()}};
+$('scoreInput').addEventListener('paste',event=>{
+ const input=event.currentTarget,raw=event.clipboardData?.getData('text/plain');
+ if(!raw)return;
+ const wrapped=/```|<think>/.test(raw),pasted=wrapped?prepareScorePaste(raw):{text:Jianpu.repairPastedLayout(raw)};
+ if(pasted.text===raw)return;
+ event.preventDefault();input.setRangeText(pasted.text,input.selectionStart,input.selectionEnd,'end');
+ input.dispatchEvent(new Event('input',{bubbles:true}));reportScorePaste(pasted.repaired??true);
+});
 function syncProviderFields(){const preset=$('llmPreset').value==='deepseek';$('apiDialog').classList.toggle('api-preset',preset);$('llmModelField').hidden=$('llmBaseField').hidden=preset;$('llmPresetNote').hidden=!preset;}
 $('llmPreset').onchange=()=>{const preset=$('llmPreset').value==='deepseek';$('llmBaseUrl').value=preset?ScoreOCR.DEEPSEEK.baseUrl:'';$('llmModel').value=preset?ScoreOCR.DEEPSEEK.model:'';$('apiName').value=preset?'DeepSeek':'';
  $('llmApiKey').value='';$('llmApiKey').dataset.stored='0';$('llmApiKey').placeholder='填写该服务商的 API Key';syncProviderFields();$('llmStatus').textContent=preset?'接口和模型已配置，填写 Key 后保存即可。':'填写接口地址、图片模型名称和该服务商的 Key。';};
@@ -891,4 +930,4 @@ showTab(TAB_NAMES.includes(location.hash.slice(1))?location.hash.slice(1):'instr
 </script>
 </body>
 </html>
-<!-- Modified by AI on 2026-12-05 09:55:18 -->
+<!-- Modified by AI on 2026-12-06 16:57:43 -->

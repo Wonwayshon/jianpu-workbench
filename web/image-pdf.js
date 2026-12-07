@@ -257,6 +257,127 @@ async function makePhoto(file, image) {
  } finally { preview.width = preview.height = 0; }
 }
 
+function runScaleWorker(data, signal, onProgress) {
+ return new Promise((resolve,reject) => {
+  const worker = new Worker('score-upscale-worker.js');
+  const finish = (fn, value) => {
+   worker.terminate(); signal?.removeEventListener('abort', cancel); fn(value);
+  };
+  const cancel = () => finish(reject, new DOMException('已取消', 'AbortError'));
+  signal?.addEventListener('abort', cancel, {once:true});
+  if (signal?.aborted) { cancel(); return; }
+  worker.onerror = () => finish(reject, Error('无法启动谱面处理组件'));
+  worker.onmessage = ({data}) => {
+   if (data.pixels) finish(resolve, data.pixels);
+   else if (data.error) finish(reject, Error(data.error));
+   else onProgress?.(data.progress);
+  };
+  worker.postMessage(data,[data.pixels.buffer]);
+ });
+}
+
+async function scorePhoto(canvas, source, mode, signal) {
+ const blob = await new Promise((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(Error('无法生成增强图片')), 'image/png'));
+ if (signal?.aborted) throw new DOMException('已取消', 'AbortError');
+ const file = new File([blob], source.file.name, {type:blob.type});
+ return {source, mode, file, fromPdf:source.fromPdf, width:canvas.width, height:canvas.height, url:URL.createObjectURL(blob)};
+}
+
+async function mixScore(source, effect, strength, signal) {
+ if (strength === 0) return source;
+ if (strength === 100) return effect;
+ const canvas = makeCanvas(effect.width,effect.height);
+ try {
+  const ctx = canvas.getContext('2d', {alpha:false});
+  ctx.fillStyle = 'white'; ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.imageSmoothingQuality = 'high';
+  for (const photo of [source,effect]) {
+   const image = await decode(photo.file);
+   try {
+    if (signal?.aborted) throw new DOMException('已取消', 'AbortError');
+    ctx.globalAlpha = photo === source ? 1 : strength/100;
+    ctx.drawImage(image,0,0,canvas.width,canvas.height);
+   } finally { image.close?.(); }
+  }
+  return await scorePhoto(canvas,source,effect.mode,signal);
+ } finally { canvas.width = canvas.height = 0; }
+}
+
+// Process luminance before enlarging so JPEG speckles are not magnified with the notation.
+async function enhanceScore(photo, mode, signal, onProgress) {
+ const neural = ['fsrcnn','edsr','waifu2x'].includes(mode);
+ if (!neural && !['gentle','print','nearest','cubic','lanczos'].includes(mode)) throw Error('未知的谱面增强方式');
+ const check = () => { if (signal?.aborted) throw new DOMException('已取消', 'AbortError'); };
+ const source = await decode(photo.file);
+ const canvas = makeCanvas(1, 1), output = makeCanvas(1, 1);
+ try {
+  check();
+  const maxScale = Math.min(4096 / Math.max(source.width, source.height), Math.sqrt(8_000_000 / (source.width * source.height)));
+  const scale = Math.min(2, maxScale);
+  const inputScale = neural ? scale/2 : Math.min(1,maxScale);
+  const w = canvas.width = Math.max(1, Math.floor(source.width * inputScale));
+  const h = canvas.height = Math.max(1, Math.floor(source.height * inputScale));
+  const ctx = canvas.getContext('2d', {alpha:false, willReadFrequently:true});
+  ctx.fillStyle = 'white'; ctx.fillRect(0, 0, w, h);
+  ctx.imageSmoothingQuality = 'high'; ctx.drawImage(source, 0, 0, w, h);
+  output.width = neural ? 2*w : Math.max(1, Math.floor(source.width * scale));
+  output.height = neural ? 2*h : Math.max(1, Math.floor(source.height * scale));
+  if (mode === 'nearest') {
+   const dest = output.getContext('2d');
+   dest.imageSmoothingEnabled = false; dest.drawImage(canvas,0,0,output.width,output.height);
+  } else if (neural || mode === 'cubic' || mode === 'lanczos') {
+   const pixels = ctx.getImageData(0,0,w,h).data;
+   const result = await runScaleWorker({mode,pixels,width:w,height:h,outW:output.width,outH:output.height},signal,onProgress);
+   output.getContext('2d').putImageData(new ImageData(result,output.width,output.height),0,0);
+  } else await cleanNotation(canvas,ctx,output,mode,check);
+  return await scorePhoto(output,photo,mode,signal);
+ } finally { source.close?.(); canvas.width = canvas.height = output.width = output.height = 0; }
+}
+
+async function cleanNotation(canvas,ctx,output,mode,check) {
+  const w = canvas.width, h = canvas.height;
+  const data = ctx.getImageData(0, 0, w, h), pixels = data.data, gray = new Uint8Array(w * h);
+  for (let i = 0; i < gray.length; i++) {
+   const j = 4 * i;
+   gray[i] = (77 * pixels[j] + 150 * pixels[j + 1] + 29 * pixels[j + 2] + 128) >> 8;
+  }
+  const weights = Float32Array.from({length:256}, (_, d) => Math.exp(-d*d / (2*22*22)));
+  const tone = Uint8ClampedArray.from({length:256}, (_, v) => {
+   if (mode === 'gentle') return (v - 10) * 255 / (245 - 10);
+   const t = clamp((v - 48) / (226 - 48), 0, 1);
+   return 255 * t * t * (3 - 2*t);
+  });
+  for (let y = 0; y < h; y++) {
+   if (y % 64 === 0) { await new Promise(resolve => setTimeout(resolve, 0)); check(); }
+   const top = Math.max(0, y - 1), bottom = Math.min(h - 1, y + 1);
+   for (let x = 0; x < w; x++) {
+    const i = y*w + x, center = gray[i];
+    let sum = 0, mass = 0;
+    for (let yy = top; yy <= bottom; yy++) {
+     for (let xx = Math.max(0, x-1); xx <= Math.min(w-1, x+1); xx++) {
+      const v = gray[yy*w + xx], weight = weights[Math.abs(v-center)] * (xx === x ? 2 : 1) * (yy === y ? 2 : 1);
+      sum += v * weight; mass += weight;
+     }
+    }
+    const clean = Math.round(sum / mass);
+    pixels[4*i] = pixels[4*i+1] = pixels[4*i+2] = mode === 'gentle' ? tone[clean] : clean;
+   }
+  }
+  ctx.putImageData(data, 0, 0);
+  const dest = output.getContext('2d', {alpha:false, willReadFrequently:mode === 'print'});
+  dest.imageSmoothingQuality = 'high'; dest.drawImage(canvas, 0, 0, output.width, output.height);
+  // Shape ink edges at output resolution so curves keep their antialiased boundary.
+  if (mode === 'print') {
+   for (let y = 0; y < output.height; y += 128) {
+    await new Promise(resolve => setTimeout(resolve, 0)); check();
+    const strip = dest.getImageData(0, y, output.width, Math.min(128, output.height - y));
+    const rgba = strip.data;
+    for (let j = 0; j < rgba.length; j += 4) rgba[j] = rgba[j+1] = rgba[j+2] = tone[rgba[j]];
+    dest.putImageData(strip, 0, y);
+   }
+  }
+}
+
 async function readPdf(file, capacity, onPage) {
  if (!file.size || file.size > 80 * 1024 * 1024) throw new Error('请选择 80 MB 以内的 PDF');
  const header = await file.slice(0, 1024).text();
@@ -305,14 +426,41 @@ function rasterScale(width, height, dpi) {
  return Math.min(dpi / 72, Math.sqrt(8_000_000 / (width * height)), 4096 / Math.max(width, height));
 }
 
+const shapes = {
+ rect: ['矩形','M0 0H100V100H0Z'],
+ rounded: ['圆角矩形','M12 0H88Q100 0 100 12V88Q100 100 88 100H12Q0 100 0 88V12Q0 0 12 0Z'],
+ ellipse: ['椭圆','M50 0A50 50 0 1 1 50 100A50 50 0 1 1 50 0Z'],
+ triangle: ['三角形','M50 0L100 100H0Z'],
+ diamond: ['菱形','M50 0L100 50 50 100 0 50Z'],
+ arrow: ['箭头','M0 32H62V0L100 50 62 100V68H0Z']
+};
+const isMark = item => item?.kind === 'shape' || item?.kind === 'ink';
+function markGeometry(item) {
+ return item.kind === 'shape' ? {path:shapes[item.shape][1], box:[0,0,100,100]} : item;
+}
+function drawMark(ctx,item) {
+ const {path,box:[x,y,w,h]} = markGeometry(item);
+ ctx.save();
+ ctx.beginPath(); ctx.rect(item.x,item.y,item.w,item.h); ctx.clip();
+ ctx.translate(item.x,item.y); ctx.scale(item.w/w,item.h/h); ctx.translate(-x,-y);
+ ctx.fillStyle = item.color; ctx.fill(new Path2D(path));
+ ctx.restore();
+}
+
 async function renderPage(page, dpi) {
  const item = page.items[0];
- if (page.items.length === 1 && item.photo?.fromPdf && !page.watermark?.text && !item.rotation &&
+ if (page.items.length === 1 && item.photo?.fromPdf && !item.photo.mode && !page.watermark?.text && !item.rotation &&
   item.brightness === 100 && item.contrast === 100 && !item.x && !item.y &&
   item.w === page.width && item.h === page.height && item.crop.w === 1 && item.crop.h === 1) {
   const {file: blob, width, height} = item.photo;
   return {blob, width, height};
  }
+ const canvas = await renderPageCanvas(page,dpi);
+ try { return {blob:await jpeg(canvas,.94),width:canvas.width,height:canvas.height}; }
+ finally { canvas.width = canvas.height = 0; }
+}
+
+async function renderPageCanvas(page,dpi) {
  const scale = rasterScale(page.width, page.height, dpi);
  const canvas = makeCanvas(Math.max(1, Math.round(page.width * scale)), Math.max(1, Math.round(page.height * scale)));
  const ctx = canvas.getContext('2d', {alpha: false});
@@ -323,6 +471,7 @@ async function renderPage(page, dpi) {
  ctx.setTransform(sx, 0, 0, sy, 0, 0);
  try {
   for (const item of page.items) {
+   if (isMark(item)) { drawMark(ctx,item); continue; }
    if (item.kind === 'text') { drawPageText(ctx, item); continue; }
    const bitmap = await decode(item.photo.file);
    ctx.save();
@@ -357,9 +506,8 @@ async function renderPage(page, dpi) {
    } finally { ctx.restore(); bitmap.close?.(); }
   }
   drawWatermark(ctx, page, page.watermark);
-  return {blob: await jpeg(canvas, 0.94), width, height};
- }
- finally { canvas.width = canvas.height = 0; }
+  return canvas;
+ } catch (error) { canvas.width = canvas.height = 0; throw error; }
 }
 
 // PDF uses byte offsets. JPEG streams stay as Blobs, so the writer never builds a base64 copy.
@@ -398,7 +546,7 @@ async function writePdf(pages, rasterize) {
  return new Blob(chunks, {type: 'application/pdf'});
 }
 
-window.ImagePdf = {PAPER_SIZES, TEXT_LINE_HEIGHT, TEXT_MAX_SIZE, pageSize, fullCrop, clamp, fit, keepOnPage, snapRect, resize,
- applyCrop, cropDrag, colorTable, drawWatermark, textFont, layoutText, drawPageText, readPhoto, readPdf, rotatePhoto, turned, writePdf, renderPage};
+window.ImagePdf = {shapes, isMark, markGeometry, renderPageCanvas, PAPER_SIZES, TEXT_LINE_HEIGHT, TEXT_MAX_SIZE, pageSize, fullCrop, clamp, fit, keepOnPage, snapRect, resize,
+ applyCrop, cropDrag, colorTable, drawWatermark, textFont, layoutText, drawPageText, readPhoto, readPdf, enhanceScore, mixScore, rotatePhoto, turned, writePdf, renderPage};
 })();
-// Modified by AI on 2026-12-02 00:24:51
+// Modified by AI on 2026-12-06 16:57:43

@@ -45,7 +45,11 @@ function parseDirective(name,value,fail){
   const text=v.replace(/[(（]?\s*[♩=≈约\s]*\d+(?:\.\d+)?\s*[)）]?/g,'').replace(/[♩=≈]/g,'').trim();
   return {kind:'meta',name,value:n,text:text||null,exact:!!num};
  }
- if(name==='page'){const n=Number(value||0);return {kind:'page',value:Number.isFinite(n)&&n>0?n:null}}
+ if(name==='page'){
+  const page=value.trim();
+  if(page&&(!/^[1-9]\d*$/.test(page)||!Number.isSafeInteger(Number(page))))fail('@page 应单独占一行，只写页码，例如 @page 1。请把音符或声部移到下一行。');
+  return {kind:'page',value:page?Number(page):null};
+ }
  // @part 简称 · 全名 (or "简称 全名" / "简称"): declares a part of a full score.
  if(name==='part'){const m=/^\s*([^\s·=:：]+)\s*[·=:：]?\s*(.*)$/.exec(value);if(!m)fail('@part 后写声部简称，如 @part 笛 · 竹笛。');return {kind:'meta',name:'part',value:{id:m[1],name:(m[2]||m[1]).trim()}}}
  fail(`不认识的指令 @${name}。可用：@title @key @octave @time @tempo @page @part。`);
@@ -122,13 +126,58 @@ function parse(text){
   const src=raw.replace(/%.*$/,'');
   if(!src.trim()){lines.push({kind:'blank'});return}
   let m;
-  if((m=src.match(/^\s*@([A-Za-z]+)\s*(.*)$/))){const d=parseDirective(m[1],m[2],fail);lines.push(d);setKey(d);if(d.kind==='meta'&&d.name==='part')addPart(d.value.id,d.value.name);else if(d.kind==='meta'&&!(d.name in meta))meta[d.name]=d;return}
+  if((m=src.match(/^\s*@([A-Za-z]+)\s*(.*)$/))){
+   const nested=/\s@(key|octave|time|part|page|tempo|title)\s+(?=\S)/i.exec(m[2]);
+   if(nested)fail(`@${m[1]} 和 @${nested[1]} 挤在同一行，请在 @${nested[1]} 前换行，每条指令单独一行。`);
+   const d=parseDirective(m[1],m[2],fail);lines.push(d);setKey(d);
+   if(d.kind==='meta'&&d.name==='part')addPart(d.value.id,d.value.name);
+   else if(d.kind==='meta'&&!(d.name in meta))meta[d.name]=d;
+   return;
+  }
   // [声部] at the start of a line assigns it to a part of a full score.
   if((m=src.match(/^\s*\[([^\]\s\d.][^\]\s]{0,11}|\d{1,2})\]\s*(.*)$/))){addPart(m[1]);lines.push({kind:'music',part:m[1],tokens:parseMusic(m[2],lineNo,notes,fail,key,src.length-m[2].length)});return}
   if((m=src.match(/^\s*1\s*=\s*([#b♯♭]?[A-Ga-g][#b♯♭]?)\s*$/))){const d=parseDirective('key',m[1],fail);lines.push(d);setKey(d);if(!meta.key)meta.key=d;return}
+  const word=src.trimStart().split(/\s+/,1)[0];
+  if(parts.some(p=>p.id===word)&&!/^[0-9A-GXb#',.]+$/i.test(word))fail(`声部「${word}」应写成 [${word}]，每个声部的音符单独一行。`);
   lines.push({kind:'music',tokens:parseMusic(src,lineNo,notes,fail,key)});
  });
  return {lines,notes,meta,parts,warnings:tempoWarnings(lines)};
+}
+
+// Only rewrite pasted layout if the whole result parses. Editor token positions then
+// refer to the actual textarea, including the new lines and part brackets.
+function repairPastedLayout(text){
+ if(!/(?:^|\s)@(title|key|time|tempo|octave|page|part)\b/im.test(text))return text;
+ const hasMusic=p=>p.lines.some(l=>l.kind==='music'&&l.tokens.some(t=>['note','rest','chord','percussion'].includes(t.t)));
+ try{if(hasMusic(parse(text)))return text}catch{}
+ const ids=new Set(),lines=[];
+ for(const raw of text.split(/\r\n?|\n/)){
+  const commentAt=raw.indexOf('%'),comment=commentAt<0?'':raw.slice(commentAt);
+  const body=(commentAt<0?raw:raw.slice(0,commentAt)).replace(/\\[ \t]*$/,'');
+  for(const segment of body.split(/[ \t]+(?=@(?:title|key|octave|time|tempo|part|page)\b)/i)){
+   const decl=/^\s*@part\s+([^\s·=:：]+)/i.exec(segment);
+   if(decl){ids.add(decl[1]);lines.push(segment);continue}
+   const page=/^(\s*@page\s+[1-9]\d*)[ \t]+(\S.*)$/i.exec(segment);
+   if(page)lines.push(page[1]);
+   const row=page?page[2]:segment;
+   if(/^\s*@/.test(row)&&!/^\s*@tempo\b/i.test(row)){lines.push(row);continue}
+   let start=0,part='';
+   for(const m of row.matchAll(/\S+/g)){
+    const word=m[0],bracketed=word.startsWith('[')&&word.endsWith(']'),id=bracketed?word.slice(1,-1):word;
+    if(!ids.has(id)||(!bracketed&&/^[0-9A-GXb#',.]+$/i.test(id)))continue;
+    const before=row.slice(start,m.index).trimEnd();
+    if(before.trim()&&!/[|｜]:?$/.test(before)&&!(/^\s*@tempo\s+/i.test(before)&&/[|｜]/.test(row.slice(m.index))))continue;
+    if(!/^\s+[([|:0-7A-Ga-gXx#♯♭♮b^<\-]/.test(row.slice(m.index+word.length)))continue;
+    if(part||before.trim())lines.push(part?part+before.trimStart():before);
+    part='['+id+'] ';start=m.index+word.length;
+   }
+   lines.push(part?part+row.slice(start).trimStart():row);
+  }
+  if(comment)lines[lines.length-1]+=(body.trim()?' ':'')+comment;
+ }
+ const result=lines.join('\n');
+ if(result!==text){try{if(hasMusic(parse(result)))return result}catch{}}
+ return text;
 }
 
 // Advisory only: arbitrary tempo expressions remain importable and never invent a BPM.
@@ -522,6 +571,6 @@ function drawOverlay(host){
  for(const [row,L] of layers)row.append(L.svg);
 }
 
-window.Jianpu={parse,tempoWarnings,serialize,render,normalize,parseKey,ORNAMENTS,redraw:drawOverlay,fitWidth,justify,alignSystems,groupSystems,filterParts,staffIdentity,measureTimeline,numberMeasures};
+window.Jianpu={parse,repairPastedLayout,tempoWarnings,serialize,render,normalize,parseKey,ORNAMENTS,redraw:drawOverlay,fitWidth,justify,alignSystems,groupSystems,filterParts,staffIdentity,measureTimeline,numberMeasures};
 })();
-// Modified by AI on 2026-12-04 14:22:38
+// Modified by AI on 2026-12-06 16:34:57

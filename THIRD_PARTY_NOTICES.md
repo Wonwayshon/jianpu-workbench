@@ -22,3 +22,16 @@ Node 与 Rust 依赖由 `package-lock.json` 和 `desktop/src-tauri/Cargo.lock` �
 ### libcimbar
 
 曲谱发送使用 [libcimbar v0.6.9](https://github.com/sz3/libcimbar/tree/v0.6.9) 的 WebAssembly 编解码器（MPL-2.0）。运行文件来自官方 cimbar.wasm.tar.gz，压缩包 SHA-256 为 `f847edd99779583dcca75b37d39cfe1f557f4fadb68638c5e8b6d6f0ef14ada0`。许可证随附于 `web/vendor/cimbar/LICENSES.txt`。Android 和桌面版内置 [LocalSend v1.19.0 Rust 核心](https://github.com/localsend/localsend/tree/v1.19.0/packages/core)，启用局域网发现与 HTTP(S) 收发。上游源码和 Apache-2.0 许可证位于 `android/localsend/upstream`。
+
+### 谱面增强
+
+三个模型和 ONNX Runtime Web 1.18.0 随应用离线分发。模型在本地以 ONNX 运算图执行，卷积权重以半精度保存，推理使用单精度。
+
+| 组件 | 来源 | 许可证 |
+| --- | --- | --- |
+| FSRCNN ×2 | [Saafke/FSRCNN_Tensorflow](https://github.com/Saafke/FSRCNN_Tensorflow) 的 FSRCNN_x2.pb | Apache-2.0 |
+| EDSR 基础版 ×2 | [eugenesiow/edsr-base](https://huggingface.co/eugenesiow/edsr-base) 的 pytorch_model_2x.pt，16 个残差块、64 个特征通道 | Apache-2.0 |
+| waifu2x 去噪 ×2 | [waifu2x-caffe](https://github.com/lltcggie/waifu2x-caffe/tree/master/bin/models/upconv_7_anime_style_art_rgb) 的 noise1_scale2.0x_model.json | MIT |
+| ONNX Runtime Web | [Microsoft ONNX Runtime](https://onnxruntime.ai/) 的 WebAssembly SIMD 后端 | MIT，第三方组件见随附声明 |
+
+许可证和运行时的第三方声明位于 `web/vendor/score-sr`。
