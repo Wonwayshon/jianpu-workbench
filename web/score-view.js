@@ -95,7 +95,7 @@ function buildTransposed(){
  let shift=((X-orig)%12+12)%12;if(shift>6)shift-=12;
  let firstKey=true,curKey=lastConverted.keyLabel;
  return lastConverted.lines.map(line=>{
-  if(line.kind==='meta'&&line.name==='origKey'){curKey=line.value;const v=firstKey?`原谱 1=${line.value} → 1=${KEY_NAMES[X]}`:`原谱转为 1=${line.value}`;firstKey=false;return {kind:'meta',name:'note',value:mode==='move'?v+'（整曲移调）':v}}
+  if(line.kind==='meta'&&line.name==='origKey'){curKey=line.value;const displayKeyPc=firstKey?X:undefined;const v=firstKey?`原谱 1=${line.value} → 1=${KEY_NAMES[X]}`:`原谱转为 1=${line.value}`;firstKey=false;return {kind:'meta',name:'note',displayKeyPc,value:mode==='move'?v+'（整曲移调）':v}}
   if(line.kind!=='music')return line;
   const mapNote=t=>{
    if(mode==='move'){const src=t.src||t;return {...t,label:undefined,degree:src.degree,acc:src.acc,natural:src.natural,octave:src.octave,midi:t.midi+shift}}
@@ -125,7 +125,7 @@ function refreshTransLines(){
  const key=$('transKey').value,mode=$('transMode').value,choice=key+'|'+mode;
  if(transSource!==lastConverted||transChoice!==choice){
   transSource=lastConverted;transChoice=choice;transAllLines=buildTransposed();
-  if(!transAllLines.some(l=>l.kind==='meta'&&l.name==='note'))transAllLines.unshift({kind:'meta',name:'note',value:`原谱 1=${lastConverted.keyLabel} → 1=${KEY_NAMES[Number(key)]}${mode==='move'?'（整曲移调）':''}`});
+  if(!transAllLines.some(l=>l.kind==='meta'&&l.name==='note'))transAllLines.unshift({kind:'meta',name:'note',displayKeyPc:Number(key),value:`原谱 1=${lastConverted.keyLabel} → 1=${KEY_NAMES[Number(key)]}${mode==='move'?'（整曲移调）':''}`});
  }
  transLines=F(transAllLines);
 }
@@ -164,8 +164,8 @@ function fillTunings(){
  const sel=$('erhuTuning'),keep=sel.value||(()=>{try{return localStorage.getItem('flute.erhuTuning')||'auto'}catch{return 'auto'}})(),key=currentKeyPc();
  sel.replaceChildren(new Option(`自动 · ${ErhuFingering.tuningLabel(ErhuFingering.autoTuning(key),key)}`,'auto'));
  for(const [label,value] of ErhuFingering.TUNINGS)sel.add(new Option(`${ErhuFingering.stringsName(value,key)} · ${label}`,value.join(',')));
- labelKeys();
  sel.value=[...sel.options].some(o=>o.value===keep)?keep:'auto';
+ labelKeys();
 }
 try{$('erhuFinger').checked=localStorage.getItem('flute.erhuFinger')==='1'}catch{}
 fillTunings();
@@ -180,7 +180,7 @@ function erhuFor(lines,v){
  if(!$('erhuFinger').checked||!(v==='source'||v==='trans')||!lines)return null;
  const X=Number($('transKey').value),song=Number($('songKey').value);
  const tuning=$('erhuTuning').value==='auto'?ErhuFingering.autoTuning(v==='trans'?X:song):$('erhuTuning').value.split(',').map(Number);
- const ids=erhuPartIds(),res={map:new Map(),shifts:0,unplayable:0,trillUnavailable:0};
+ const ids=erhuPartIds(),res={tuning,map:new Map(),shifts:0,unplayable:0,trillUnavailable:0};
  // Each instrument has its own hand/bow history. Use the whole part so page breaks do not reset fingering.
  const whole=v==='trans'?(transAllLines||lines):(lastConverted?.source?.lines||lines);
  for(const id of ids){
@@ -197,7 +197,18 @@ function erhuFor(lines,v){
  if(v==='source'){res.map=ErhuFingering.applyOverrides(whole,res.map);lastErhuMap=res.map}
  return res.map.size?res:null;
 }
-function erhuOpts(lines,v,base={}){base={...base,partNames:scoreParts(),...scoreDisplayOptions(lines,v),developerChanges:v==='source'?window.ErhuDeveloper?.reviewMap(lastConverted?.source?.lines||lines):null};const res=erhuFor(lines,v);if(!res)return base;return {...base,annotations:res.map,label:ErhuFingering.label,summary:res}}
+function erhuOpts(lines,v,base={}){
+ const options={...base,partNames:scoreParts(),...scoreDisplayOptions(lines,v),developerChanges:v==='source'?window.ErhuDeveloper?.reviewMap(lastConverted?.source?.lines||lines):null};
+ const res=erhuFor(lines,v);if(!res)return options;
+ if(v==='source'){
+  const whole=F(lastConverted.source.lines),first=whole.findIndex(l=>l.kind==='music');
+  if(first>=0&&!whole.slice(0,first).some(l=>l.kind==='meta'&&l.name==='key')){
+   const pc=Number($('songKey').value);
+   options.implicitKey={before:whole[first],line:{kind:'meta',name:'key',pc,value:KEY_NAMES[pc]}};
+  }
+ }
+ return {...options,erhuKey:key=>'（'+ErhuFingering.stringDegrees(res.tuning,key).join('，')+'）',annotations:res.map,label:ErhuFingering.label,summary:res};
+}
 function fillErhuParts(){
  const parts=scoreParts(),button=$('erhuPart'),ids=erhuPartIds();button.hidden=parts.length<2||!$('erhuFinger').checked;
  button.textContent=ids.length?`二胡声部 · 已选 ${ids.length} 个`:'选择二胡声部（未选择）';
@@ -224,7 +235,7 @@ $('erhuApplyParts').onclick=()=>{
 function labelKeys(){
  const on=$('erhuFinger').checked;
  for(const id of ['songKey','transKey'])for(const o of $(id).options){o.dataset.base??=o.text;const pc=Number(o.value);
-  o.text=on&&Number.isFinite(pc)?`${o.dataset.base}（${ErhuFingering.stringsName(ErhuFingering.autoTuning(pc),pc)}）`:o.dataset.base}
+  o.text=on&&Number.isFinite(pc)?`${o.dataset.base}（${ErhuFingering.stringDegrees($('erhuTuning').value==='auto'?ErhuFingering.autoTuning(pc):$('erhuTuning').value.split(',').map(Number),pc).join('，')}）`:o.dataset.base}
 }
 function syncErhuBar(){$('scoreBeatWrap').hidden=isStaff(view);fillErhuParts();$('fluteBar').hidden=!(view==='flute'||view==='staff');$('erhuBar').hidden=!(view==='source'||(view==='trans'&&!transStaff()));$('erhuTuning').hidden=!$('erhuFinger').checked;fillTunings()}
 $('erhuFinger').onchange=$('erhuTuning').onchange=()=>{try{localStorage.setItem('flute.erhuFinger',$('erhuFinger').checked?'1':'0');localStorage.setItem('flute.erhuTuning',$('erhuTuning').value)}catch{}syncErhuBar();renderMain();if($('erhuFinger').checked&&scoreParts().length>1&&!erhuPartIds().length)chooseErhuParts()};
@@ -794,7 +805,7 @@ function pdfDialog(){
   +'<label class="pdf-switch"><input type="checkbox" role="switch" id="pdfMeasures">小节号</label>'
   +'<label class="pdf-switch"><input type="checkbox" role="switch" id="pdfErhu">二胡指法与弓法</label>'
   +'<p class="subtle pdf-erhu-note">二胡标记只用于简谱的原调或转调。</p>'
-  +'<div class="dialog-actions"><button type="button" class="primary" data-go>保存 PDF</button></div></div>';
+  +'<div class="dialog-actions"><button type="button" class="primary" data-go>预览排版</button></div></div>';
  document.body.append(d);
  d.querySelector('[data-close]').onclick=()=>d.close();d.addEventListener('click',e=>{if(e.target===d)d.close()});
  for(const b of d.querySelectorAll('[data-n]'))b.onclick=()=>{d.dataset.n=b.dataset.n;syncPdf()};
@@ -819,13 +830,14 @@ function openPdfDialog(){
 function exportPdf(){
  const d=pdfDlg,staff=d.dataset.n==='staff',key=d.querySelector('#pdfKey').value,name=sheetTitle(lastConverted.source,'');
  const printable=lines=>d.querySelector('#pdfReflow').checked?reflowLines(lines):lines;
+ const keepAll=transAllLines,keepMap=lastErhuMap;
  const keepMeasure=measureOn,keepErhu=$('erhuFinger').checked;measureOn=d.querySelector('#pdfMeasures').checked;$('erhuFinger').checked=d.querySelector('#pdfErhu').checked;
  try{
   if(key==='trans'){
    const all=buildTransposed(),lines=F(all),k=KEY_NAMES[Number($('transKey').value)];
-   if(!lines.some(l=>l.kind==='meta'&&l.name==='note'))lines.unshift({kind:'meta',name:'note',value:`原谱 1=${lastConverted.keyLabel} → 1=${k}${$('transMode').value==='move'?'（整曲移调）':''}`});
-   const keepAll=transAllLines;transAllLines=all;
-   const extra=staff?{partNames:scoreParts(),...scoreDisplayOptions(lines,'trans')}:erhuOpts(lines,'trans');transAllLines=keepAll;
+   if(!lines.some(l=>l.kind==='meta'&&l.name==='note'))lines.unshift({kind:'meta',name:'note',displayKeyPc:Number($('transKey').value),value:`原谱 1=${lastConverted.keyLabel} → 1=${k}${$('transMode').value==='move'?'（整曲移调）':''}`});
+   transAllLines=all;
+   const extra=staff?{partNames:scoreParts(),...scoreDisplayOptions(lines,'trans')}:erhuOpts(lines,'trans');
    printScoreSheet(printable(lines),`${name||'转调谱'} 1=${k}${staff?' 五线谱':''}`,$('transMode').value==='move'?`整曲移到 1=${k}`:`保持原音高，按 1=${k} 记谱`,staff?'staff':'jianpu',k,extra);
   }else if(staff){
    const lines=F(lastConverted.lines);
@@ -835,7 +847,7 @@ function exportPdf(){
   }else{
    const lines=F(lastConverted.source.lines);printScoreSheet(printable(lines),`${name||'简谱'}`,'','jianpu',undefined,erhuOpts(lines,'source'));
   }
- }finally{measureOn=keepMeasure;$('erhuFinger').checked=keepErhu}
+ }finally{transAllLines=keepAll;lastErhuMap=keepMap;measureOn=keepMeasure;$('erhuFinger').checked=keepErhu}
 }
 $('printScore').onclick=openPdfDialog;
 
@@ -1207,4 +1219,4 @@ window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open
 
 setView(view);syncTempoLabel();if(lastConverted)window.onScoreConverted();
 })();
-// Modified by AI on 2026-12-07 22:53:04
+// Modified by AI on 2026-12-08 21:15:30

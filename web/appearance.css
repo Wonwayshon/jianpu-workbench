@@ -43,7 +43,7 @@
 :root[data-theme=dark] .practice-staff .pr-cursor{fill:var(--accent-soft-2);opacity:.7}
 :root[data-theme=dark] :is(.jp-dev-change,.edit-flash-note){background:#59471B!important;color:var(--ink);box-shadow:inset 0 0 0 1px #BB9340}
 :root[data-theme=dark] :is(.edit-line.edit-flash,.edit-line.edit-flash:focus){background:#59471B;border-color:#BB9340}
-:root[data-theme=dark] :is(.erhu-bar,.finger-tip,.erhu-special .pill,#scoreError,.play-bar .play-btn.playing){background:var(--warn-bg);color:var(--warn)}
+:root[data-theme=dark] :is(.finger-tip,.erhu-special .pill,#scoreError,.play-bar .play-btn.playing){background:var(--warn-bg);color:var(--warn)}
 :root[data-theme=dark] :is(.edit-line.has-error,.edit-line.has-error:focus,.viewer.editing .edit-status.error,.editor-wrap>.err-band,#scoreInput.has-error){background:var(--danger-bg);color:var(--danger)}
 :root[data-theme=dark] .type-pdf{background:var(--danger-bg);color:var(--danger)}
 :root[data-theme=dark] :is(.pdf-preview,.pdf-result-image){background:#292E38}
@@ -72,4 +72,4 @@
 /* Printed scores remain legible regardless of the on-screen selection and accent colour. */
 #printArea{--ink:#0F1115;--muted:#5B616E;--faint:#6B7180;--line:#D9DCE2;--line-soft:#E7E9EE;--paper:#fff;--bg:#fff;--accent-ink:#47328B;color:#000;background:#fff;color-scheme:light}
 @media print{html{color-scheme:light!important}body{color:#000!important}#printArea .jp-system{background:#fff}#printArea .jp-part-label{color:#333}}
-/* Modified by AI on 2026-12-04 23:03:14 */
+/* Modified by AI on 2026-12-07 23:42:49 */

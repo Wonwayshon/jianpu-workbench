@@ -37,6 +37,7 @@
 <script src="staff.js?v=1.20.0"></script>
 <script src="erhu-fingering.js?v=1.20.0"></script>
 <script src="score-drills.js" defer></script>
+<script src="score-print-preview.js" defer></script>
 <script src="score-view.js?v=1.20.0" defer></script>
 <script src="developer-decoder.js?v=1.20.0"></script>
 <script src="erhu-developer.js?v=1.20.0" defer></script>
@@ -508,12 +509,12 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 <section id="settingsPanel" role="tabpanel" aria-labelledby="settingsTab" hidden><div class="settings-page">
 <h1>设置</h1>
 <section class="settings-group" aria-labelledby="setLook"><h2 id="setLook">外观</h2><div class="settings-card"><div class="settings-row appearance-row" data-controls="standard"><div><label for="themeMode"><strong>显示模式</strong></label><p id="themeModeStatus" class="subtle" role="status"></p></div><select id="themeMode" aria-describedby="themeModeStatus"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></div><div class="settings-row" data-controls="standard"><div><strong>主题色</strong><p id="themeCurrent" class="subtle"></p></div></div><div id="themeSwatches" class="theme-swatches" role="radiogroup" aria-label="主题色"></div><div class="settings-row theme-custom" data-controls="standard"><label for="themeCustom">自定义颜色</label><input id="themeCustom" type="color" value="#4f46e5"><span class="grow"></span><button id="themeReset" type="button" class="small-btn">恢复默认</button></div></div></section>
-<section class="settings-group" aria-labelledby="setApp"><h2 id="setApp">应用</h2><div class="settings-card"><div class="settings-row" data-controls="standard"><div class="settings-app-brand"><span class="app-logo" aria-hidden="true"></span><div><strong>笛调之间</strong><p id="appVersion" class="subtle"></p></div></div><button id="appUpdate" type="button" class="primary">检查更新</button></div><button id="appReleases" type="button" class="settings-link"><span>打开 GitHub 发布页<small>查看更新说明和手动安装包</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div></section>
+<section class="settings-group" aria-labelledby="setApp"><h2 id="setApp">应用</h2><div class="settings-card"><div class="settings-row" data-controls="standard"><div class="settings-app-brand"><span class="app-logo" aria-hidden="true"></span><div><strong>笛调之间</strong><p id="appVersion" class="subtle"></p></div></div><button id="appUpdate" type="button" class="primary" hidden>检查更新</button></div><button id="appReleases" type="button" class="settings-link"><span>打开 GitHub 发布页<small>查看更新说明和手动安装包</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div></section>
 <section class="settings-group" aria-labelledby="setOcr"><h2 id="setOcr">识谱模型</h2><div class="settings-card"><button id="settingsModels" type="button" class="settings-link"><span>管理模型配置<small>DeepSeek 官方服务，或其他支持图片的兼容接口</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div></section>
 <section class="settings-group" aria-labelledby="setPlay"><h2 id="setPlay">播放</h2><div class="settings-card"><div class="settings-row settings-col" data-controls="standard"><strong>默认音色</strong><div id="settingsTimbres" class="timbre-chips" role="radiogroup" aria-label="默认音色"></div></div></div></section>
 <section class="settings-group" aria-labelledby="setLib"><h2 id="setLib">谱库与同步</h2><div class="settings-card"><button id="settingsDav" type="button" class="settings-link"><span>WebDAV 同步<small>填写自己的 WebDAV 服务器</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><button id="settingsBackup" type="button" class="settings-link"><span>备份与恢复<small>zip，含原文件</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><button id="settingsRecovery" type="button" class="settings-link"><span>回收站与历史版本<small>每份保留最近 3 个</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div></section>
 <section class="settings-group"><h2>开发者</h2><div class="settings-card"><button id="settingsDeveloper" type="button" class="settings-link"><span>开发者选项<small>导出指法改善资料、解析修改前后并高亮预览</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div></section>
-<section class="settings-group settings-privacy" aria-labelledby="setPriv"><h2 id="setPriv">数据与隐私</h2><div class="settings-card settings-text"><p>乐谱处理与谱库保存在本机。图片识谱会把所选图片和提示文字发给你配置的服务商；WebDAV 同步会把谱库发往你的网盘；检查更新会访问本项目的 GitHub 发布接口。</p><p>API Key 和网盘密码不包含在谱库备份、二维码中。导出的曲谱、二维码和备份本身不加密；换设备、卸载或清除数据前请导出备份。</p></div></section>
+<section class="settings-group settings-privacy" aria-labelledby="setPriv"><h2 id="setPriv">数据与隐私</h2><div class="settings-card settings-text"><p>乐谱处理与谱库保存在本机。图片识谱会把所选图片和提示文字发给你配置的服务商；WebDAV 同步会把谱库发往你的网盘。<span id="updatePrivacy" hidden>检查更新会访问本项目的 GitHub 发布接口。</span></p><p>API Key 和网盘密码不包含在谱库备份、二维码中。导出的曲谱、二维码和备份本身不加密；换设备、卸载或清除数据前请导出备份。</p></div></section>
 </div></section>
 
 <dialog id="updateDialog" class="sheet update-sheet" aria-labelledby="updateHeading"><div class="sheet-body"><div class="sheet-head"><h2 id="updateHeading">应用更新</h2><button id="updateClose" type="button" class="small-btn">关闭</button></div><p id="updateCurrent" class="subtle"></p><p id="updateStatus" role="status"></p><div id="updateTransfer" class="update-transfer" hidden><progress id="updateProgress" max="100" aria-label="更新进度"></progress><span id="updatePercent" aria-hidden="true"></span></div><div id="updateNotes" class="update-notes" role="region" aria-label="更新说明" tabindex="0"></div><div class="toolbar"><button id="updateRetry" type="button">重新检查</button><button id="updateManual" type="button" hidden>手动下载</button><button id="updateDownload" type="button" class="primary" hidden>下载新版安装包</button></div></div></dialog>
@@ -722,17 +723,6 @@ $('fExample').onclick=()=>{window.detachScoreArchive?.();$('songKey').value='5';
 function exportText(){return `音名谱（固定 1=C，中音1=C4）\n${$('conversionCaption').textContent}\n撇号 ' 表示高八度，逗号 , 表示低八度；升降号仅作用于单个音。X 为无固定音高的敲击，不随转调改变。/ 为一条减时线（// 两条），写在一起的音共用减时线；. 为附点；- 为增时线；( ) 为连线。\n\n${lastConverted.plain}\n\n音名：\n${lastConverted.letters}`}
 $('copyScore').onclick=async()=>{if(!lastConverted)return;const text=exportText();try{await navigator.clipboard.writeText(text);$('copyStatus').textContent='已复制'}catch{const area=document.createElement('textarea');area.value=text;area.style.position='fixed';area.style.opacity='0';document.body.append(area);area.select();const ok=document.execCommand('copy');area.remove();$('copyStatus').textContent=ok?'已复制':'浏览器不允许复制，请使用“下载文本”。'}};
 $('downloadScore').onclick=async()=>{if(!lastConverted)return;try{await Platform.saveBlob(new Blob([exportText()],{type:'text/plain;charset=utf-8'}),'音名谱.txt')}catch(e){alert(e.message)}};
-// Prints (or saves as PDF through the system print dialog) just one rendered score, laid out at A4 width.
-// kind 'staff' draws staff notation; keyLabel is the key for the staff signature.
-async function printScoreSheet(lines,heading,caption,kind='jianpu',keyLabel,extra=null){
- let area=document.getElementById('printArea');if(!area){area=document.createElement('div');area.id='printArea';document.body.append(area)}
- // Same look as the preview: no extra heading; the heading only names the PDF file.
- area.replaceChildren();const sheet=document.createElement('div');sheet.className='print-sheet';area.append(sheet);
- const display=extra||window.scoreDisplayOptions?.(lines)||{};
- if(kind==='staff')await Staff.render(sheet,lines,{width:700,keyLabel,responsive:false,...display});else{Jianpu.render(sheet,lines,{...display,fit:true,minFont:9});Jianpu.fitWidth(sheet);Jianpu.justify(sheet);Jianpu.redraw(sheet)}
- document.body.classList.add('print-one');
- requestAnimationFrame(()=>requestAnimationFrame(()=>Platform.printScore(heading).catch(e=>alert(e.message))));
-}
 function sheetTitle(parsed,fallback){return parsed?.meta?.title?.value||fallback}
 let imageURL=null,selectedImage=null,ocrBusy=false,ocrScriptPromise=null;
 $('imageClear').onclick=()=>{$('imageFile').value='';$('imageFile').onchange()};
@@ -949,4 +939,4 @@ showTab(TAB_NAMES.includes(location.hash.slice(1))?location.hash.slice(1):'instr
 </script>
 </body>
 </html>
-<!-- Modified by AI on 2026-12-07 22:52:03 -->
+<!-- Modified by AI on 2026-12-08 21:08:46 -->

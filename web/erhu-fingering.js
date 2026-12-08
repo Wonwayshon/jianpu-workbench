@@ -351,7 +351,8 @@ function autoTuning(key){
  return Math.abs(one-62)<=Math.abs(five-62)?[one,one+7]:[five,five+7];
 }
 // "15 弦（D4–A4）": the open strings named by scale degree in the key (inner first), as erhu players say.
-function stringsName(t,key){return `${degreeName(t[0]%12,key)}${degreeName(t[1]%12,key)} 弦`}
+function stringDegrees(t,key){return t.map(m=>degreeName(m%12,key))}
+function stringsName(t,key){return stringDegrees(t,key).join('')+' 弦'}
 function tuningLabel(t,key){const n=m=>NAMES[m%12]+(Math.floor(m/12)-1);return `${stringsName(t,key)}（${n(t[0])}–${n(t[1])}）`}
 // Hand-edited markings: ⊓ / V bow, 内 / 外 string, 〇 一 二 三 四 finger, ↓ / ↑ shift (as drawn), 滑, 伸,
 // 无弓 / 无换 to drop a mark, and "-" to hide the note's markings. Only what is written replaces the automatic result.
@@ -394,6 +395,6 @@ function applyOverrides(lines,map){
  }
  return out;
 }
-window.ErhuFingering={annotate,label,parseOverride,applyOverride,applyOverrides,autoTuning,tuningLabel,stringsName,TUNINGS:[['D–A（标准定弦）',[62,69]],['C–G',[60,67]],['E♭–B♭',[63,70]],['E–B',[64,71]],['F–C',[65,72]],['G–D（二泉调 / 中胡）',[55,62]]]};
+window.ErhuFingering={annotate,label,parseOverride,applyOverride,applyOverrides,autoTuning,tuningLabel,stringsName,stringDegrees,TUNINGS:[['D–A（标准定弦）',[62,69]],['C–G',[60,67]],['E♭–B♭',[63,70]],['E–B',[64,71]],['F–C',[65,72]],['G–D（二泉调 / 中胡）',[55,62]]]};
 })();
-// Modified by AI on 2026-10-11 21:19:12
+// Modified by AI on 2026-12-08 21:08:46

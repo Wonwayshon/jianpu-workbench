@@ -53,7 +53,8 @@ function renderNotes(source,page){
  }
  return markdown.render(source,{page});
 }
-window.AppUpdates={version,newer,release,check,renderNotes,REPO};
+const browser=window.Platform?.kind==='browser';
+if(!browser)window.AppUpdates={version,newer,release,check,renderNotes,REPO};
 if(typeof document==='undefined')return;
 function mount(){
  const $=id=>document.getElementById(id),button=$('appUpdate'),dialog=$('updateDialog');
@@ -64,9 +65,12 @@ function mount(){
  const transfer=$('updateTransfer'),bar=$('updateProgress'),percent=$('updatePercent');
  let busy=false,target=null,inApp=false;
  $('appVersion').textContent='v'+(version(current)?current:'开发版');
- $('updateCurrent').textContent='当前版本：'+(version(current)?current:'开发版');
  const open=url=>Platform.openExternal(url).catch(()=>{status.textContent='无法打开浏览器，请手动访问项目发布页。'});
  $('appReleases').onclick=()=>open(ROOT+'/releases');
+ if(browser)return;
+ button.hidden=false;
+ $('updatePrivacy').hidden=false;
+ $('updateCurrent').textContent='当前版本：'+(version(current)?current:'开发版');
  function lock(on){
   busy=on;
   for(const control of [retry,download,manual])control.disabled=on;
@@ -125,4 +129,4 @@ function mount(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
 })();
-// Modified by AI on 2026-12-04 16:18:52
+// Modified by AI on 2026-12-08 09:42:04

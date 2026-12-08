@@ -135,7 +135,10 @@ async function render(host,lines,opts={}){
  // abcjs rewrites the size styles of the element it draws into; keep the host (a scroll box) untouched.
  host.replaceChildren();const target=document.createElement('div');target.className='staff-inner';host.append(target);
  const width=Math.max(320,(opts.width||host.clientWidth||700)-10);
- const [tune]=ABCJS.renderAbc(target,abc,{add_classes:true,responsive:opts.responsive===false?undefined:'resize',staffwidth:width,paddingtop:opts.measureEvery?24:8,paddingbottom:8,paddingleft:4,paddingright:4,scale:opts.scale||1,format:{titlefont:'"PingFang SC",sans-serif 16',gchordfont:'sans-serif 12',vocalfont:'sans-serif 12'}});
+ const layout=opts.printLayout,scale=opts.scale||1;
+ const printOptions=layout?{oneSvgPerLine:true,lineThickness:(layout.ink-100)/100}: {};
+ const fonts=layout?{titlefont:`"PingFang SC",sans-serif ${layout.title*18/layout.size}`,tempofont:`serif ${layout.rhythm*18/layout.size} bold`}:{};
+ const [tune]=ABCJS.renderAbc(target,abc,{add_classes:true,responsive:opts.responsive===false?undefined:'resize',staffwidth:width,paddingtop:opts.measureEvery?24:8,paddingbottom:8,paddingleft:4,paddingright:4,scale,...printOptions,format:{titlefont:'"PingFang SC",sans-serif 16',gchordfont:'sans-serif 12',vocalfont:'sans-serif 12',...fonts}});
  for(const r of ranges){r.token._staffEls=[];r.token._measureStaffEls=[];if(r.measureToken)r.measureToken._measureStaffEls=[]}
  for(const line of tune?.lines||[])for(const staff of line.staff||[])for(const voice of staff.voices||[])for(const el of voice){
   if(el.el_type!=='note'||el.startChar==null)continue;
@@ -161,4 +164,4 @@ async function render(host,lines,opts={}){
 
 window.Staff={toABC,render,loadAbcjs,abcKey,spell};
 })();
-// Modified by AI on 2026-10-08 20:47:18
+// Modified by AI on 2026-12-08 21:12:56

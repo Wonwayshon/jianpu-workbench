@@ -92,6 +92,11 @@
   min-height: var(--row-height, var(--control-height));
   cursor: pointer;
 }
+.pop-menu:is(.disp-menu, .viewer-disp-menu) label.ui-switch {
+  margin: 0;
+  font-size: 14px;
+  gap: var(--control-gap);
+}
 :root body input[type=checkbox][role=switch] {
   appearance: none;
   flex: none;
@@ -113,4 +118,4 @@ input[role=switch]:focus-visible, .ui-switch:focus-within {outline:2px solid var
   :root body input[type=checkbox][role=switch] {appearance:auto}
   :root body select:not([multiple],[size],.chip-source) {appearance:auto}
 }
-/* Modified by AI on 2026-12-04 23:09:28 */
+/* Modified by AI on 2026-12-07 23:42:49 */

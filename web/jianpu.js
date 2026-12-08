@@ -427,6 +427,10 @@ function noteCell(t){
 // tuplet numbers, grace notes, ornaments, meta rows (title / key / time / tempo) and page separators.
 function render(host,lines,opts={}){
  host.replaceChildren();host.classList.add('jp-score');host.classList.toggle('jp-annotated',!!opts.annotations);host._fit=opts.fit!==false;host._minFont=opts.minFont||11;
+ if(opts.implicitKey){
+  const index=lines.indexOf(opts.implicitKey.before);
+  if(index>=0&&!lines.slice(0,index).some(l=>l.kind==='meta'&&l.name==='key'))lines=[...lines.slice(0,index),opts.implicitKey.line,...lines.slice(index)];
+ }
  const arcs=[],tuplets=[];
  let first=0,last=lines.length-1;while(first<=last&&lines[first].kind==='blank')first++;while(last>=first&&lines[last].kind==='blank')last--;
  let metaRow=null,system=null;const partNames=new Map();for(const l of lines)if(l.kind==='meta'&&l.name==='part')partNames.set(l.value.id,l.value.name||l.value.id);
@@ -444,7 +448,9 @@ function render(host,lines,opts={}){
    if(line.name==='title'){add(el('div','jp-title',line.value));continue}
    if(!metaRow){metaRow=add(el('div','jp-meta'))}else metaRow._src.push(line)
    const text=line.name==='key'?`1=${line.value}`:line.name==='origKey'?`原谱 1=${line.value}`:line.name==='note'?String(line.value):line.name==='time'?line.value:line.name==='tempo'?(line.value==null?line.text:`${line.text?line.text+' ':''}♩${line.exact||!line.text?'=':'≈'}${line.value}`):line.name==='octave'?`中音 1 在第 ${line.value} 组`:String(line.value);
-   metaRow.append(el('span','jp-meta-item',text));continue;
+   const pc=line.name==='key'?line.pc:line.displayKeyPc;
+   const strings=opts.erhuKey&&Number.isFinite(pc)?opts.erhuKey(pc):'';
+   metaRow.append(el('span','jp-meta-item'+(['time','tempo'].includes(line.name)?' jp-rhythm':['key','origKey'].includes(line.name)||Number.isFinite(line.displayKeyPc)?' jp-key':''),text+strings));continue;
   }
   const row=el('div','jp-line');
   row._musicLine=line;
@@ -613,4 +619,4 @@ function drawOverlay(host){
 
 window.Jianpu={parse,repairPastedLayout,tempoWarnings,serialize,render,normalize,parseKey,ORNAMENTS,redraw:drawOverlay,fitWidth,justify,alignSystems,groupSystems,filterParts,staffIdentity,measureTimeline,beatGuides,numberMeasures};
 })();
-// Modified by AI on 2026-12-07 22:51:13
+// Modified by AI on 2026-12-08 21:13:42

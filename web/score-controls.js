@@ -130,10 +130,10 @@ if (!opts) return;
 const wrap = document.createElement('div'); wrap.className = 'menu-wrap viewer-disp';
 const btn = document.createElement('button'); btn.type = 'button'; btn.id = 'viewerDispBtn'; btn.setAttribute('aria-haspopup', 'true'); btn.setAttribute('aria-expanded', 'false');
 const menu = document.createElement('div'); menu.id = 'viewerDispMenu'; menu.className = 'pop-menu viewer-disp-menu'; menu.hidden = true;
-for (const el of [opts.querySelector('.viewer-layout-controls'), document.querySelector('.viewer-measures'), $('viewerErhuWrap'), $('viewerErhuParts'), $('viewerParts')]) if (el) menu.append(el);
+for (const el of [opts.querySelector('.viewer-layout-controls'), document.querySelector('.viewer-measures'), $('viewerErhuWrap'), $('viewerBeatWrap'), $('viewerErhuParts'), $('viewerParts')]) if (el) menu.append(el);
 wrap.append(btn, menu); opts.append(wrap);
 function label() {
-const on = [$('viewerReflow') && $('viewerReflow').checked && '连续排版', $('viewerMeasureNumbers') && $('viewerMeasureNumbers').checked && '小节号', $('viewerErhu') && $('viewerErhu').checked && !$('viewerErhuWrap').hidden && '二胡'].filter(Boolean);
+const on = [$('viewerReflow') && $('viewerReflow').checked && '连续排版', $('viewerMeasureNumbers') && $('viewerMeasureNumbers').checked && '小节号', $('viewerErhu') && $('viewerErhu').checked && !$('viewerErhuWrap').hidden && '二胡', $('viewerBeatGuide').checked && !$('viewerBeatWrap').hidden && '节拍线'].filter(Boolean);
 btn.textContent = '显示';
 btn.classList.toggle('on', on.length > 0);
 btn.title = on.length ? '已开启：' + on.join('、') : '谱面显示选项';
@@ -141,7 +141,9 @@ btn.setAttribute('aria-label', '显示，' + btn.title);
 }
 window.AppControls.bindMenu(btn, menu);
 menu.addEventListener('change', label);
-new MutationObserver(label).observe($('viewerErhuWrap'), { attributes: true, attributeFilter: ['hidden'] });
+btn.addEventListener('click', label);
+const observer = new MutationObserver(label);
+for (const id of ['viewerErhuWrap','viewerBeatWrap']) observer.observe($(id), { attributes: true, attributeFilter: ['hidden'] });
 label();
 })();
 
@@ -336,4 +338,4 @@ const ver = (document.querySelector('meta[name="app-version"]') || {}).content |
 if ($('navVersion') && /^\d+\.\d+/.test(ver)) $('navVersion').textContent = ver.match(/^\d+\.\d+/)[0];
 })();
 })();
-// Modified by AI on 2026-12-07 17:58:37
+// Modified by AI on 2026-12-07 23:42:49

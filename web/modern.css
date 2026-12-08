@@ -1038,7 +1038,7 @@ nav[aria-label="工具"] .nav-l{display:none}
  #scorePanel .play-bar #beatDots{display:none}
  #scorePanel .play-bar #playSettings{flex:1;max-width:none;justify-content:flex-start;background:transparent;color:#fff;font-size:15px;padding:0 4px;min-width:0}
  #scorePanel .play-bar #editView{display:none}
- #scorePanel .play-bar #fullView{margin:0;width:44px;min-width:44px;padding:0;font-size:0;background:#1C1F26;display:grid;place-items:center}
+ #scorePanel .play-bar #fullView{margin:0;width:44px;min-width:44px;padding:0;font-size:0;background:#1C1F26;display:inline-flex;align-items:center;justify-content:center;gap:0}
  #scorePanel .play-bar #fullView::before{content:"";position:static;width:18px;height:18px;background:#fff;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'/%3E%3C/svg%3E") center/contain no-repeat}
 }
 #playSettings::after{content:"";width:12px;height:12px;margin-left:6px;background:currentColor;opacity:.6;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E") center/contain no-repeat}
@@ -1425,4 +1425,48 @@ input:checked~.beat-guide-key{display:inline}
 .jp-guided .jp-n:has(>.jp-beat-guide){min-width:max(.62em,var(--jp-beat-width))}
 .jp-beat-guide{position:absolute;bottom:calc(100% + var(--jp-guide-gap));left:50%;transform:translateX(-50%);width:var(--jp-beat-width);height:.4em;overflow:visible;pointer-events:none;color:var(--accent-text)}
 .jp-beat-guide path{fill:none;stroke:currentColor;stroke-width:1.4;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}
-/* Modified by AI on 2026-12-07 22:52:03 */
+/* Score export uses one logical paper width for typesetting, preview and print. */
+dialog.score-print-dialog{width:min(980px,calc(100vw - 24px));max-width:100%;padding:0;background:var(--paper);color:var(--ink)}
+.score-print-dialog[open]{display:flex;flex-direction:column;height:min(840px,90dvh);overflow:hidden}
+.score-print-head,.score-print-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;flex:none}
+.score-print-head h2{margin:0;font-size:20px}
+.score-print-foot span{color:var(--muted);font-size:13px}
+.score-print-work{display:grid;grid-template-columns:minmax(160px,200px) minmax(0,1fr);flex:1;min-height:0;border-block:1px solid var(--line)}
+.score-print-controls{padding:16px;overflow:auto}
+.score-print-slider{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px;margin:0 0 14px;font-size:14px}
+.print-font-options{grid-column:1/-1;margin:0;padding:0;border:0;background:none;box-shadow:none}
+.print-font-options>summary{font-size:14px;font-weight:600;cursor:pointer}
+.print-font-options[open]>summary{margin-bottom:8px}
+.print-font-options .ui-switch{font-size:13px;margin:0 0 8px}
+.print-font-options .score-print-slider:has(input:disabled){color:var(--muted)}
+.score-print-slider output{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.score-print-slider input{grid-column:1/-1;width:100%;min-width:0;margin:0;accent-color:var(--accent)}
+.score-print-view{position:relative;overflow:auto;overflow-x:hidden;background:var(--fill-2);min-height:0}
+.score-print-view::before{content:"";display:block;height:calc(var(--preview-height,0px) + 20px)}
+.score-print-paper{position:absolute;top:10px;width:210mm;transform-origin:top left;pointer-events:none}
+.score-print-page{width:210mm;min-height:297mm;box-sizing:border-box;padding:12mm 0;background:white;margin:0 0 12px;box-shadow:0 1px 4px #0002}
+.score-print-measure{position:fixed;left:-20000px;top:0;width:700px;visibility:hidden;pointer-events:none}
+.score-print-page,.score-print-measure{--ink:#101010;--paper:white;--bg:white;--muted:#525252;--faint:#666;--line:#ccc;color:#101010;color-scheme:light}
+.print-sheet{width:700px;margin:0 auto;font-size:var(--print-size,24px)}
+.print-sheet .jp-title{font-size:var(--print-title,20px)}
+.print-sheet .jp-key{font-size:var(--print-key,15px)}
+.print-sheet .jp-rhythm{font-size:var(--print-rhythm,15px)}
+.print-sheet .jp-main{-webkit-text-stroke:var(--print-ink,0px) var(--print-stroke,currentColor)}
+.print-row{position:relative;display:flow-root}
+.print-sheet .jp-meta{flex-wrap:wrap}
+.score-print-page .jp-anno{color:#74400e}.score-print-page .anno-string{color:#244b65}
+@media(max-width:640px){
+ dialog.score-print-dialog{width:100%;height:92dvh}
+ .score-print-work{display:flex;flex-direction:column}
+ .score-print-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 16px;padding:8px 16px;max-height:34dvh}
+ .score-print-slider{margin:0}.score-print-view{flex:1}
+ .print-font-options[open]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 16px}
+ .print-font-options>summary,.print-font-options>.ui-switch{grid-column:1/-1}
+}
+@page scoreExport{size:A4;margin:12mm}
+@media print{
+ body.print-one #printArea{page:scoreExport}
+ #printArea>.print-sheet+.print-sheet{break-before:page;page-break-before:always}
+ #printArea .print-block{break-inside:avoid}
+}
+/* Modified by AI on 2026-12-08 21:13:42 */
