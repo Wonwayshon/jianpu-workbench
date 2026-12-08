@@ -28,11 +28,11 @@ for(const prefix of ['score','viewer']){
   renderMain();if(viewerOpen)rebuild(vIndex,true);else ScorePlayer.refreshCursor();
  };
 }
-function scoreDisplayOptions(lines,v=view){
+function scoreDisplayOptions(lines,v=view,staff=isStaff(v)){
  if(!measureOn&&!beatGuideOn)return {measureEvery:0};
  const whole=v==='source'?lastConverted?.source?.lines:v==='trans'?(transAllLines||lines):lastConverted?.lines;
  const source=whole||lines,options={measureEvery:measureOn?measureEvery:0};
- if(beatGuideOn&&!isStaff(v)){
+ if(beatGuideOn&&!staff){
   if(!beatGuideCache.has(source))beatGuideCache.set(source,Jianpu.beatGuides(source));
   options.beatGuides=beatGuideCache.get(source);
  }
@@ -176,11 +176,11 @@ function erhuPartIds(){
 }
 const erhuCache=new WeakMap();
 const erhuAuto=new WeakMap();let lastErhuMap=null;
-function erhuFor(lines,v){
+function erhuFor(lines,v,selectedParts){
  if(!$('erhuFinger').checked||!(v==='source'||v==='trans')||!lines)return null;
  const X=Number($('transKey').value),song=Number($('songKey').value);
  const tuning=$('erhuTuning').value==='auto'?ErhuFingering.autoTuning(v==='trans'?X:song):$('erhuTuning').value.split(',').map(Number);
- const ids=erhuPartIds(),res={tuning,map:new Map(),shifts:0,unplayable:0,trillUnavailable:0};
+ const ids=selectedParts||erhuPartIds(),res={tuning,map:new Map(),shifts:0,unplayable:0,trillUnavailable:0};
  // Each instrument has its own hand/bow history. Use the whole part so page breaks do not reset fingering.
  const whole=v==='trans'?(transAllLines||lines):(lastConverted?.source?.lines||lines);
  for(const id of ids){
@@ -197,9 +197,9 @@ function erhuFor(lines,v){
  if(v==='source'){res.map=ErhuFingering.applyOverrides(whole,res.map);lastErhuMap=res.map}
  return res.map.size?res:null;
 }
-function erhuOpts(lines,v,base={}){
- const options={...base,partNames:scoreParts(),...scoreDisplayOptions(lines,v),developerChanges:v==='source'?window.ErhuDeveloper?.reviewMap(lastConverted?.source?.lines||lines):null};
- const res=erhuFor(lines,v);if(!res)return options;
+function erhuOpts(lines,v,base={},selectedParts){
+ const options={...base,partNames:scoreParts(),...scoreDisplayOptions(lines,v,false),developerChanges:v==='source'?window.ErhuDeveloper?.reviewMap(lastConverted?.source?.lines||lines):null};
+ const res=erhuFor(lines,v,selectedParts);if(!res)return options;
  if(v==='source'){
   const whole=F(lastConverted.source.lines),first=whole.findIndex(l=>l.kind==='music');
   if(first>=0&&!whole.slice(0,first).some(l=>l.kind==='meta'&&l.name==='key')){
@@ -310,7 +310,7 @@ function setView(v){
 $('viewTrans').onclick=()=>setView('trans');$('viewFlute').onclick=()=>setView('flute');$('viewSource').onclick=()=>setView('source');$('viewStaff').onclick=()=>setView('staff');
 
 // ---------- playback ----------
-function syncTempoLabel(){$('playTempoLabel').textContent='♩='+settings.tempo}
+function syncTempoLabel(){$('playTempoLabel').textContent='='+settings.tempo;$('playSettings').setAttribute('aria-label','播放设置，每分钟 '+settings.tempo+' 拍')}
 function showBeat(index,count,signature){
  for(const id of ['beatDots','floatBeats']){
   const box=$(id);if(signature)box.title=`节拍器 ${signature}${settings.time==='auto'?' · 跟随谱面':' · 手动拍号'}`;
@@ -413,12 +413,17 @@ function syncFloatPlayer(){$('floatPlayer').hidden=perform||!!$('scoreViewer').c
 $('floatClose').onclick=()=>{floatDismissed=true;syncFloatPlayer();stopPlayback()};
 (()=>{
  const bar=$('floatPlayer'),EDGE=56,PAD=8;let drag=null,position=null;
+ const updateClearance=()=>{
+  if(bar.hidden||!bar.getClientRects().length)return;
+  const abovePlayer=Math.max(0,innerHeight-bar.getBoundingClientRect().top);
+  document.documentElement.style.setProperty('--player-clearance',Math.ceil(abovePlayer)+'px');
+ };
  const save=()=>{try{localStorage.setItem('flute.floatPos',JSON.stringify(position))}catch{}};
  try{const p=JSON.parse(localStorage.getItem('flute.floatPos')||'null');if(p&&['free','dock'].includes(p.mode)&&Number.isFinite(p.y))position=p}catch{}
  const place=(x,y)=>{
   const maxX=Math.max(PAD,innerWidth-bar.offsetWidth-PAD),maxY=Math.max(PAD,innerHeight-bar.offsetHeight-PAD);
   x=Math.min(maxX,Math.max(PAD,Number.isFinite(x)?x:maxX));y=Math.min(maxY,Math.max(PAD,Number.isFinite(y)?y:maxY));
-  bar.style.left=x+'px';bar.style.top=y+'px';bar.style.right='auto';bar.style.bottom='auto';return {x,y,maxX,maxY};
+  bar.style.left=x+'px';bar.style.top=y+'px';bar.style.right='auto';bar.style.bottom='auto';updateClearance();return {x,y,maxX,maxY};
  };
  const remember=(mode,side,placed)=>{position={version:2,mode,...(side?{side}:{}),x:(placed.x-PAD)/Math.max(1,placed.maxX-PAD),y:(placed.y-PAD)/Math.max(1,placed.maxY-PAD)};save()};
  const restore=()=>{
@@ -792,62 +797,76 @@ $('drillSave').onclick=async()=>{
 };
 
 // ---------- PDF export: choose notation, key, bar numbers and erhu markings ----------
-let pdfDlg=null;
-function pdfDialog(){
- if(pdfDlg)return pdfDlg;
- const d=document.createElement('dialog');d.className='sheet pdf-sheet';d.setAttribute('aria-label','另存为 PDF');
- d.innerHTML='<div class="sheet-body"><div class="sheet-head"><h2>另存为 PDF</h2><button type="button" class="small-btn" data-close>关闭</button></div>'
+let printReflow=false;
+function openPdfDialog(){
+ if(!lastConverted)return;
+ const options=document.createElement('details');options.className='print-score-options';options.open=window.matchMedia('(min-width:641px)').matches;
+ options.innerHTML='<summary>谱面显示</summary><div class="print-option-fields">'
   +'<div class="pdf-field"><span>记谱法</span><div class="app-segments" role="group" aria-label="记谱法"><button type="button" data-n="jp">简谱</button><button type="button" data-n="staff">五线谱</button></div></div>'
   +'<div class="pdf-field"><label for="pdfKey">调</label><select id="pdfKey"><option value="orig">原调</option><option value="fixed">音名谱（固定 1=C）</option><option value="trans">转调</option></select></div>'
   +'<p class="subtle pdf-trans-note"></p>'
-  +'<label class="pdf-switch"><input type="checkbox" role="switch" id="pdfReflow">重新排版</label>'
-  +'<p class="subtle compact">忽略原谱分页，按纸张连续排版；总谱谱组保持完整。</p>'
-  +'<label class="pdf-switch"><input type="checkbox" role="switch" id="pdfMeasures">小节号</label>'
-  +'<label class="pdf-switch"><input type="checkbox" role="switch" id="pdfErhu">二胡指法与弓法</label>'
-  +'<p class="subtle pdf-erhu-note">二胡标记只用于简谱的原调或转调。</p>'
-  +'<div class="dialog-actions"><button type="button" class="primary" data-go>预览排版</button></div></div>';
- document.body.append(d);
- d.querySelector('[data-close]').onclick=()=>d.close();d.addEventListener('click',e=>{if(e.target===d)d.close()});
- for(const b of d.querySelectorAll('[data-n]'))b.onclick=()=>{d.dataset.n=b.dataset.n;syncPdf()};
- d.querySelector('#pdfKey').onchange=syncPdf;
- d.querySelector('[data-go]').onclick=()=>{d.close();exportPdf()};
- return pdfDlg=d;
+  +'<label class="pdf-switch">连续分页<input type="checkbox" role="switch" id="pdfReflow"></label>'
+  +'<label class="pdf-switch">小节号<input type="checkbox" role="switch" id="pdfMeasures"></label>'
+  +'<label class="pdf-field pdf-interval">每几小节标一次<input id="pdfInterval" type="number" min="1" max="100" step="1"></label>'
+  +'<label class="pdf-switch">节拍线<input type="checkbox" role="switch" id="pdfBeats"></label>'
+  +'<label class="pdf-switch">二胡指法与弓法<input type="checkbox" role="switch" id="pdfErhu"></label></div>';
+ const field=id=>options.querySelector('#'+id);
+ const parts=scoreParts(),partList=document.createElement('fieldset');
+ if(parts.length>1){
+  const legend=document.createElement('legend');legend.textContent='二胡声部';partList.append(legend);
+  const selected=erhuPartIds();
+  for(const part of parts){
+   const label=document.createElement('label'),cb=document.createElement('input');
+   cb.type='checkbox';cb.value=part.id;cb.checked=selected.includes(part.id);
+   label.append(cb,part.name||part.id);partList.append(label);
+  }
+  options.querySelector('.print-option-fields').append(partList);
+ }
+ options.dataset.n=isStaff(view)?'staff':'jp';
+ field('pdfKey').value=view==='trans'?'trans':view==='flute'?'fixed':'orig';
+ field('pdfReflow').checked=printReflow;field('pdfMeasures').checked=measureOn;field('pdfInterval').value=measureEvery;
+ field('pdfBeats').checked=beatGuideOn;field('pdfErhu').checked=$('erhuFinger').checked;
+ function sync(){
+  const staff=options.dataset.n==='staff',key=field('pdfKey').value;
+  for(const button of options.querySelectorAll('[data-n]'))button.setAttribute('aria-pressed',String(options.dataset.n===button.dataset.n));
+  field('pdfBeats').disabled=staff;field('pdfErhu').disabled=staff||key==='fixed';
+  field('pdfInterval').parentElement.hidden=!field('pdfMeasures').checked;
+  field('pdfInterval').value=Math.min(100,Math.max(1,Math.round(Number(field('pdfInterval').value)||measureEvery)));
+  partList.hidden=field('pdfErhu').disabled||!field('pdfErhu').checked;
+  options.querySelector('.pdf-trans-note').textContent=key==='trans'?`1=${KEY_NAMES[Number($('transKey').value)]} · ${$('transMode').value==='move'?'整曲移调':'保持原音高'}`:'';
+  printReflow=field('pdfReflow').checked;
+ }
+ for(const button of options.querySelectorAll('[data-n]'))button.onclick=()=>{
+  if(options.dataset.n===button.dataset.n)return;
+  options.dataset.n=button.dataset.n;options.dispatchEvent(new Event('change'));
+ };
+ sync();options.addEventListener('change',sync);
+ openScorePrintPreview(()=>exportPdf(options),options);
 }
-function syncPdf(){
- const d=pdfDlg,staff=d.dataset.n==='staff',key=d.querySelector('#pdfKey').value;
- for(const b of d.querySelectorAll('[data-n]'))b.setAttribute('aria-pressed',String(b.dataset.n===d.dataset.n));
- d.querySelector('.pdf-trans-note').textContent=key==='trans'?`转到 1=${KEY_NAMES[Number($('transKey').value)]}（${$('transMode').value==='move'?'整曲移调':'保持原音高'}），在「调」菜单里可改。`:'';
- const erhuOk=!staff&&key!=='fixed',e=d.querySelector('#pdfErhu');e.disabled=!erhuOk;if(!erhuOk)e.checked=false;
- d.querySelector('.pdf-erhu-note').hidden=erhuOk;
-}
-function openPdfDialog(){
- if(!lastConverted)return;const d=pdfDialog();
- d.dataset.n=view==='staff'||(view==='trans'&&transStaff())?'staff':'jp';
- d.querySelector('#pdfKey').value=view==='trans'?'trans':view==='flute'?'fixed':'orig';
- d.querySelector('#pdfMeasures').checked=measureOn;d.querySelector('#pdfErhu').checked=$('erhuFinger').checked;
- syncPdf();d.showModal();
-}
-function exportPdf(){
- const d=pdfDlg,staff=d.dataset.n==='staff',key=d.querySelector('#pdfKey').value,name=sheetTitle(lastConverted.source,'');
+function exportPdf(d){
+ const staff=d.dataset.n==='staff',key=d.querySelector('#pdfKey').value,name=sheetTitle(lastConverted.source,'');
  const printable=lines=>d.querySelector('#pdfReflow').checked?reflowLines(lines):lines;
+ const parts=d.querySelector('fieldset')?[...d.querySelectorAll('fieldset input:checked')].map(cb=>cb.value):undefined;
  const keepAll=transAllLines,keepMap=lastErhuMap;
- const keepMeasure=measureOn,keepErhu=$('erhuFinger').checked;measureOn=d.querySelector('#pdfMeasures').checked;$('erhuFinger').checked=d.querySelector('#pdfErhu').checked;
+ const keepEvery=measureEvery;measureEvery=Number(d.querySelector('#pdfInterval').value);
+ const keepBeats=beatGuideOn;beatGuideOn=!staff&&d.querySelector('#pdfBeats').checked;
+ const keepMeasure=measureOn,keepErhu=$('erhuFinger').checked;measureOn=d.querySelector('#pdfMeasures').checked;$('erhuFinger').checked=!staff&&key!=='fixed'&&d.querySelector('#pdfErhu').checked;
  try{
   if(key==='trans'){
    const all=buildTransposed(),lines=F(all),k=KEY_NAMES[Number($('transKey').value)];
    if(!lines.some(l=>l.kind==='meta'&&l.name==='note'))lines.unshift({kind:'meta',name:'note',displayKeyPc:Number($('transKey').value),value:`原谱 1=${lastConverted.keyLabel} → 1=${k}${$('transMode').value==='move'?'（整曲移调）':''}`});
    transAllLines=all;
-   const extra=staff?{partNames:scoreParts(),...scoreDisplayOptions(lines,'trans')}:erhuOpts(lines,'trans');
-   printScoreSheet(printable(lines),`${name||'转调谱'} 1=${k}${staff?' 五线谱':''}`,$('transMode').value==='move'?`整曲移到 1=${k}`:`保持原音高，按 1=${k} 记谱`,staff?'staff':'jianpu',k,extra);
+   const extra=staff?{partNames:scoreParts(),...scoreDisplayOptions(lines,'trans')}:erhuOpts(lines,'trans',{},parts);
+   return {lines:printable(lines),heading:`${name||'转调谱'} 1=${k}${staff?' 五线谱':''}`,kind:staff?'staff':'jianpu',keyLabel:k,options:extra};
   }else if(staff){
    const lines=F(lastConverted.lines);
-   printScoreSheet(printable(lines),`${name||'乐谱'} 五线谱`,$('conversionCaption').textContent,'staff',key==='fixed'?'C':lastConverted.keyLabel,{partNames:scoreParts(),...scoreDisplayOptions(lines,'staff')});
+   return {lines:printable(lines),heading:`${name||'乐谱'} 五线谱`,kind:'staff',keyLabel:key==='fixed'?'C':lastConverted.keyLabel,options:{partNames:scoreParts(),...scoreDisplayOptions(lines,'staff')}};
   }else if(key==='fixed'){
-   const lines=F(lastConverted.lines);printScoreSheet(printable(lines),`${name||'乐谱'} 音名谱`,$('conversionCaption').textContent,'jianpu',undefined,{partNames:scoreParts(),...scoreDisplayOptions(lines,'flute')});
+   const lines=F(lastConverted.lines);return {lines:printable(lines),heading:`${name||'乐谱'} 音名谱`,kind:'jianpu',options:{partNames:scoreParts(),...scoreDisplayOptions(lines,'flute')}};
   }else{
-   const lines=F(lastConverted.source.lines);printScoreSheet(printable(lines),`${name||'简谱'}`,'','jianpu',undefined,erhuOpts(lines,'source'));
+   const lines=F(lastConverted.source.lines);return {lines:printable(lines),heading:`${name||'简谱'}`,kind:'jianpu',options:erhuOpts(lines,'source',{},parts)};
   }
- }finally{transAllLines=keepAll;lastErhuMap=keepMap;measureOn=keepMeasure;$('erhuFinger').checked=keepErhu}
+ }finally{measureEvery=keepEvery;beatGuideOn=keepBeats;transAllLines=keepAll;lastErhuMap=keepMap;measureOn=keepMeasure;$('erhuFinger').checked=keepErhu}
 }
 $('printScore').onclick=openPdfDialog;
 
@@ -1219,4 +1238,4 @@ window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open
 
 setView(view);syncTempoLabel();if(lastConverted)window.onScoreConverted();
 })();
-// Modified by AI on 2026-12-08 21:15:30
+// Modified by AI on 2026-12-08 22:42:51

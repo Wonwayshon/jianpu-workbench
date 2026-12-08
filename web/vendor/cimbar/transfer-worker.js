@@ -1,6 +1,7 @@
 'use strict';
 // The v0.6.9 WebAssembly codec uses GLFW for the sender and OpenCV for the receiver.
 const limit = 16 * 1024 * 1024;
+const compressionLevel = 1; // Fast Zstandard. Incompressible blocks are stored raw within the standard frame.
 const modes = [68, 67, 66]; // Standard B, mini Bm and micro Bu.
 let scanIndex = 0, lockedMode = false, decodeMode = 0, frameTimer = 0;
 let previousFrame = 0, cycleFrames = 0;
@@ -54,7 +55,7 @@ function readCycleLength(mode) {
 
 async function encode(file, mode) {
   if (file.size < 1 || file.size > limit) throw Error('请选择 16 MiB 以内的曲谱。');
-  if (!modes.includes(mode) || Module._cimbare_configure(mode, -1) < 0) throw Error('无法设置点阵。');
+  if (!modes.includes(mode) || Module._cimbare_configure(mode, compressionLevel) < 0) throw Error('无法设置点阵。');
   if (Module._cimbare_init_window(0, 0) < 0) throw Error('设备无法绘制动态图，请检查 WebGL 支持。');
   const chunk = Module._cimbare_encode_bufsize() * 16;
   const ptr = Module._malloc(chunk);
@@ -157,4 +158,4 @@ self.onmessage = async ({data}) => {
     postMessage({type:'ready'});
   } catch (error) { postMessage({type:'error', message:String(error.message || error)}); }
 };
-// Modified by AI on 2026-12-07 20:01:15
+// Modified by AI on 2026-12-08 22:43:41

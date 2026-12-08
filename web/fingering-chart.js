@@ -33,26 +33,48 @@ listenHon.onchange=()=>{
 const legend=document.querySelector('#shinoChartView .chart-legend');if(legend)bar.append(legend);host.append(bar);
 const guide=document.querySelector('#shinoChartView .chart-guide');if(guide){const h=guide.querySelector('h2');if(h)h.textContent='关于这张表';split.after(guide)}
 const smallScreen=window.matchMedia('(max-width:999px)');
+const sheets=new Map();
+function sheetFor(card){
+ let dialog=sheets.get(card);
+ if(dialog)return dialog;
+ dialog=document.createElement('dialog');
+ dialog.className='sheet fingering-sheet';
+ dialog.setAttribute('aria-label',card.getAttribute('aria-label')||'指法详情');
+ card.before(dialog);dialog.append(card);sheets.set(card,dialog);
+ dialog.addEventListener('close',()=>{
+  if(dialog.open)return;
+  FingeringAudio.stopIn(card);
+  card.classList.remove('open');
+ });
+ return dialog;
+}
 function closeDetail(card,focus=true){
  FingeringAudio.stopIn(card);
+ const dialog=sheets.get(card);
+ if(dialog?.open)dialog.close();
  card.classList.remove('open');
  if(focus&&smallScreen.matches)card._trigger?.focus({preventScroll:true});
 }
+smallScreen.addEventListener('change',()=>{
+ if(smallScreen.matches)return;
+ for(const [card,dialog] of sheets){
+  closeDetail(card,false);dialog.before(card);dialog.remove();
+ }
+ sheets.clear();
+});
 window.FingeringDetails={
  show(card,button,open=true){
-  card._trigger=button;card.classList.toggle('open',open);
-  if(open&&smallScreen.matches)card.querySelector('.fingering-detail-close')?.focus({preventScroll:true});
+  card._trigger=button;
+  if(!open){closeDetail(card,false);return}
+  if(smallScreen.matches){
+   const dialog=sheetFor(card);
+   if(!dialog.open){button.focus({preventScroll:true});dialog.showModal()}
+  }
+  card.classList.add('open');
  },
  close:closeDetail,
  closeAll(){for(const card of document.querySelectorAll('.fingering-detail-card.open'))closeDetail(card,false)}
 };
-function closeVisible(){
- if(!smallScreen.matches||document.querySelector('dialog[open]'))return false;
- const card=[...document.querySelectorAll('.fingering-detail-card.open')].find(card=>!card.closest('[hidden]'));
- if(!card)return false;closeDetail(card);return true;
-}
-document.addEventListener('keydown',event=>{if(event.key==='Escape'&&closeVisible())event.preventDefault()});
-const back=window.handleAppBack;window.handleAppBack=()=>closeVisible()||back?.()||false;
 const sections=[];let current=null;
 function select(button,info,open=true){
  if(current)current.classList.remove('selected');current=button;button.classList.add('selected');
@@ -91,4 +113,4 @@ groups.forEach(([heading,japanese,rows],gi)=>{
  t.onclick=()=>{sections.forEach((s,i)=>s.hidden=i!==gi);for(const b of tabs.children)b.setAttribute('aria-pressed',String(b===t))};tabs.append(t);
 });
 })();
-// Modified by AI on 2026-12-04 17:27:52
+// Modified by AI on 2026-12-08 22:42:51

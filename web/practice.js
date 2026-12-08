@@ -1,11 +1,5 @@
 'use strict';
-// Staff-reading practice. Snippets come from four sources: random notes, a tonal melody generator (chord tones on
-// strong beats, stepwise connections, cadence to the tonic), etude-style figures (scales, broken thirds, arpeggios,
-// turns, Alberti) sequenced over I–IV–V–I, and a small library of public-domain tunes (moved to a key from the chosen
-// key-signature pool and an octave that fits). Ranges come from an instrument list or generic staff / ledger ranges.
-// The player names each note (pitch name, fixed-do digit or movable-do degree, octave included) on a piano keyboard; wrong
-// answers explain why (key signature, accidental, accidental carried through the bar, natural sign). Rounds of N
-// snippets end with a summary. Stats stay in localStorage.
+// Staff-reading exercises use written instrument ranges and keep results on this device.
 (() => {
 const $=id=>document.getElementById(id);
 const LETTERS='CDEFGAB',PC=[0,2,4,5,7,9,11];
@@ -58,43 +52,12 @@ const RANGES=[
  {group:'人声',id:'baritone',label:'男中音 A2–F4',r:{bass:[D('A2'),D('F4')]}},
  {group:'人声',id:'bass-voice',label:'男低音 E2–E4',r:{bass:[D('E2'),D('E4')]}},
 ];
-// Public-domain tunes in the score text format (1 = tonic); no rests, so every symbol is a note to name.
-const TUNES=[
- {title:'欢乐颂',by:'贝多芬',time:'4/4',text:"3 3 4 5 | 5 4 3 2 | 1 1 2 3 | 3. 2/ 2 - | 3 3 4 5 | 5 4 3 2 | 1 1 2 3 | 2. 1/ 1 - ||"},
- {title:'小星星',by:'法国民歌',time:'4/4',text:"1 1 5 5 | 6 6 5 - | 4 4 3 3 | 2 2 1 - | 5 5 4 4 | 3 3 2 - | 5 5 4 4 | 3 3 2 - ||"},
- {title:'两只老虎',by:'法国民歌',time:'4/4',text:"1 2 3 1 | 1 2 3 1 | 3 4 5 - | 3 4 5 - | 5/6/5/4/ 3 1 | 5/6/5/4/ 3 1 | 1 5, 1 - | 1 5, 1 - ||"},
- {title:'小步舞曲',by:'佩措尔德（旧传巴赫）',time:'3/4',text:"5 1/2/3/4/ | 5 1 1 | 6 4/5/6/7/ | 1' 1 1 | 4 5/4/3/2/ | 3 4/3/2/1/ | 7, 1/2/3/1/ | 2 - - ||"},
- {title:'念故乡（新世界交响曲）',by:'德沃夏克',time:'4/4',text:"3. 5/ 5 - | 3. 2/ 1 - | 2 3 5 3 | 2 - - - | 3. 5/ 5 - | 3. 2/ 1 - | 2 3 2 1 | 1 - - - ||"},
- {title:'铃儿响叮当',by:'皮尔庞特',time:'4/4',text:"3 3 3 - | 3 3 3 - | 3 5 1. 2/ | 3 - - - | 4 4 4. 4/ | 4 3 3 3/3/ | 3 2 2 3 | 2 - 5 - ||"},
- {title:'茉莉花',by:'江苏民歌',time:'2/4',text:"3 3/5/ | 6/1'/ 1'/6/ | 5 5/6/ | 5 - | 3 3/5/ | 6/1'/ 1'/6/ | 5 5/6/ | 5 - | 5 5 | 5 3/5/ | 6 6 | 5 - | 3 2/3/ | 5 3/2/ | 1 1/2/ | 1 - ||"},
- {title:'送别',by:'奥德威',time:'4/4',text:"5 3/5/ 1' - | 6 1' 5 - | 5 1/2/ 3 2/1/ | 2 - - - | 5 3/5/ 1'. 7/ | 6 1' 5 - | 5 2/3/ 4. 7,/ | 1 - - - ||"},
- {title:'友谊地久天长',by:'苏格兰民歌',time:'4/4',text:"5, | 1. 1/ 1 3 | 2. 1/ 2 3/2/ | 1. 1/ 3 5 | 6 - - 6 | 5. 3/ 3 1 | 2. 1/ 2 3/2/ | 1. 6,/ 6, 5, | 1 - - ||"},
- {title:'摇篮曲',by:'勃拉姆斯',time:'3/4',text:"3/3/ | 5 - 3/3/ | 5 - 3/5/ | 1' 7. 6/ | 6 5 2/3/ | 4 2 2/3/ | 4 - 2/4/ | 7/6/ 5 7 | 1' - ||"},
- {title:'生日快乐',by:'希尔姐妹',time:'3/4',text:"5/.5// | 6 5 1' | 7 - 5/.5// | 6 5 2' | 1' - 5/.5// | 5' 3' 1' | 7 6 4'/.4'// | 3' 1' 2' | 1' - ||"},
- {title:'奇异恩典',by:'英国民谣',time:'3/4',text:"5, | 1 - 3/1/ | 3 - 2 | 1 - 6, | 5, - 5, | 1 - 3/1/ | 3 - 2 | 5 - - | 5 - ||"},
- {title:'晨景（培尔·金特）',by:'格里格',time:'6/8',text:"5/3/2/ 1/2/3/ | 5/3/2/ 1/2/3/ | 2/3/5/ 3/5/6/ | 3/6/5/ 3/2/1/ ||"},
- {title:'伦敦桥',by:'英国童谣',time:'4/4',text:"5. 6/ 5 4 | 3 4 5 - | 2 3 4 - | 3 4 5 - | 5. 6/ 5 4 | 3 4 5 - | 2 - 5 - | 3 1 - - ||"},
- {title:'玛丽有只小羊羔',by:'美国童谣',time:'4/4',text:"3 2 1 2 | 3 3 3 - | 2 2 2 - | 3 5 5 - | 3 2 1 2 | 3 3 3 3 | 2 2 3 2 | 1 - - - ||"},
- {title:'小蜜蜂',by:'德国民歌',time:'4/4',text:"5 3 3 - | 4 2 2 - | 1 2 3 4 | 5 5 5 - | 5 3 3 - | 4 2 2 - | 1 3 5 5 | 3 - - - ||"},
- {title:'扬基歌',by:'美国民歌',time:'4/4',text:"1 1 2 3 | 1 3 2 5, | 1 1 2 3 | 1 - 7, - | 1 1 2 3 | 4 3 2 1 | 7, 5, 6, 7, | 1 - 1 - ||"},
- {title:'哦，苏珊娜',by:'福斯特',time:'4/4',text:"1/2/ | 3 5 5. 6/ | 5 3 1. 2/ | 3 3 2 1 | 2 - - 1/2/ | 3 5 5. 6/ | 5 3 1. 2/ | 3 3 2 2 | 1 - - ||"},
- {title:'卡农',by:'帕赫贝尔',time:'4/4',text:"3' - 2' - | 1' - 7 - | 6 - 5 - | 6 - 7 - ||"},
- {title:'东方红',by:'陕北民歌',time:'2/4',text:"5 5/6/ | 2 - | 1 1/6,/ | 2 - | 5 5 | 6/1'/ 6/5/ | 1 1/6,/ | 2 - ||"},
- {title:'普世欢腾',by:'亨德尔（梅森改编）',time:'2/4',text:"1' 7/.6// | 5. 4/ | 3 2 | 1. 5/ | 6 - | 6. 7/ | 7 - | 7. 1'/ | 1' - ||"},
- {title:'平安夜',by:'格鲁伯',time:'6/8',text:"5/.6//5/ 3. | 5/.6//5/ 3. | 2' 2'/ 7. | 1' 1'/ 5. | 6 6/ 1'/.7//6/ | 5/.6//5/ 3. | 6 6/ 1'/.7//6/ | 5/.6//5/ 3. ||"},
- {title:'雪绒花',by:'罗杰斯',time:'3/4',text:"3 - 5 | 2' - - | 1' - 5 | 4 - - | 3 - 3 | 3 4 5 | 6 - - | 5 - - ||"},
- {title:'天空之城',by:'久石让',time:'4/4',text:"6/7/ | 1'. 7/ 1' 3' | 7 - - 3/3/ | 6. 5/ 6 1' | 5 - - 3 | 4. 3/ 4 1' | 3 - - - ||"},
- {title:'梁祝（化蝶主题）',by:'何占豪、陈钢',time:'4/4',text:"3 - 5. 6/ | 1'. 2'/ 6/1'/ 5 | 5. 1'/ 6/5/3/5/ | 2 - - - ||"},
- {title:'新年好（克莱门汀）',by:'美国民歌',time:'3/4',text:"1/1/ 1 5, | 3/3/ 3 1 | 1/3/ 5 5 | 4/3/ 2 - | 2/3/ 4 4 | 3/2/ 3 1 | 1/3/ 2 5, | 7,/2/ 1 - ||"},
- {title:'小毛驴',by:'儿歌',time:'2/4',text:"1/1/ 1/3/ | 5/5/ 5/5/ | 6/6/ 6/1'/ | 5 - | 4/4/ 4/6/ | 3/3/ 3/3/ | 2/2/ 2/2/ | 5 - | 1/1/ 1/3/ | 5/5/ 5/5/ | 6/6/ 6/1'/ | 5 - | 4/4/ 4/6/ | 3/3/ 3/3/ | 2/2/ 2/3/ | 1 - ||"},
- {title:'粉刷匠',by:'波兰儿歌',time:'2/4',text:"5/3/ 5/3/ | 5/3/ 1 | 2/4/ 3/2/ | 5 - | 5/3/ 5/3/ | 5/3/ 1 | 2/4/ 3/2/ | 1 - ||"},
- {title:'老麦克唐纳有块地',by:'美国童谣',time:'4/4',text:"1 1 1 5, | 6, 6, 5, - | 3 3 2 2 | 1 - - 5, | 1 1 1 5, | 6, 6, 5, - | 3 3 2 2 | 1 - - - ||"},
-];
 const STORE='flute.practice.v1';
 const DEFAULTS={clef:'treble',keys:'2',range:'ledger2',source:'tonal',acc:'some',rhythm:'mixed',answer:'letter',length:'8',rounds:'5',sound:true};
 let cfg=load('cfg',DEFAULTS),stats=load('stats',{total:0,correct:0,time:0,notes:{}});
 function load(k,def){try{return {...def,...JSON.parse(localStorage.getItem(STORE+'.'+k)||'{}')}}catch{return {...def}}}
 function save(k,v){try{localStorage.setItem(STORE+'.'+k,JSON.stringify(v))}catch{}}
+if(cfg.source==='tunes')cfg.source='tonal';
 if(!RANGES.some(r=>r.id===cfg.range))cfg.range='ledger2';
 
 const rnd=n=>Math.floor(Math.random()*n),pick=a=>a[rnd(a.length)];
@@ -113,10 +76,9 @@ function keyPool(){const m=Number(cfg.keys),out=[];for(let f=-m;f<=m;f++)out.pus
 function makeExercise(){
  if(cfg.source==='library')return fromLibrary();
  const clef=pick(clefsNow()),[lo,hi]=rangeDef().r[clef];
- pendingTune=null;
  for(let tries=0;tries<16;tries++){
   const k=keyInfo(pick(keyPool()));
-  const g=cfg.source==='tunes'?fromTune(k,lo,hi):cfg.source==='etude'?fromEtude(k,lo,hi):cfg.source==='tonal'?fromTonal(k,lo,hi):fromRandom(k,lo,hi);
+  const g=cfg.source==='etude'?fromEtude(k,lo,hi):cfg.source==='tonal'?fromTonal(k,lo,hi):fromRandom(k,lo,hi);
   if(g)return {...k,clef,lo,hi,...g};
  }
  return null;
@@ -167,35 +129,80 @@ function fromRandom(k,lo,hi){
  return {notes,time:'4/4',title:'随机音'};
 }
 
-// Tonal melody: chord tones on strong beats, steps / passing tones between, cadence (2 or 7) → 1.
+// Write a period in two phrases (two periods for longer exercises). The answer recalls
+// the question's rhythm and contour, but changes the harmony and closes on the tonic.
 const CHORDS={I:[0,2,4],ii:[1,3,5],IV:[3,5,0],V:[4,6,1],vi:[5,0,2]};
-const RHY={
- '4/4':{quarter:[[4,4,4,4]],mixed:[[4,4,4,4],[2,2,4,4,4],[4,2,2,4,4],[8,4,4],[4,4,8],[2,2,2,2,4,4],[6,2,4,4],[4,4,2,2,4],[4,2,2,2,2,4]],end:[[8,8],[4,4,8],[16]]},
- '3/4':{quarter:[[4,4,4]],mixed:[[4,4,4],[8,4],[2,2,4,4],[6,2,4],[4,2,2,4],[4,4,2,2]],end:[[12],[4,8]]},
+const rhythms={
+ 2:[[4,4],[2,2,4],[4,2,2],[8]],
+ 3:[[4,4,4],[2,2,4,4],[4,2,2,4],[4,8],[6,2,4]],
+ 4:[[4,4,4,4],[2,2,4,4,4],[4,2,2,4,4],[8,4,4],[4,4,8],[6,2,4,4]]
 };
 function fromTonal(k,lo,hi){
- const time=Math.random()<0.7?'4/4':'3/4',bars=Math.max(2,Math.round(Number(cfg.length)/(time==='4/4'?4.5:3.5)));
- const prog=[];for(let b=0;b<bars;b++)prog.push(b===bars-1?'I':b===bars-2?'V':b===0?'I':pick(['IV','ii','vi','I','V']));
- const d0=tonicNear(k,lo,hi,-3,9)??tonicNear(k,lo,hi,0,4)??tonicNear(k,lo,hi,0,0);if(d0==null)return null;
- const fit=p=>{while(d0+p>hi)p-=7;while(d0+p<lo)p+=7;return p};
- const nearestIn=(set,p,spread=1)=>{const c=[];for(let o=-21;o<=21;o+=7)for(const t of set){const q=t+o;if(d0+q>=lo&&d0+q<=hi)c.push(q)}
-  c.sort((a,b)=>Math.abs(a-p)-Math.abs(b-p));return c.length?c[Math.min(c.length-1,rnd(spread))]:fit(p)};
- const raw=[];let p=nearestIn(CHORDS.I,rnd(5));
- prog.forEach((ch,b)=>{
-  const last=b===bars-1,pat=pick(last?RHY[time].end:RHY[time][cfg.rhythm==='quarter'?'quarter':'mixed']);let pos=0;
-  pat.forEach((dur,i)=>{
-   const strong=pos===0||(time==='4/4'&&pos===8),penult=b===bars-2&&i===pat.length-1;
-   if(last&&i===pat.length-1)p=nearestIn([0],p);
-   else if(penult)p=nearestIn([1,6],p);
-   else if(strong)p=nearestIn(CHORDS[ch],p,2);
-   else{const s=Math.random()<0.75?pick([-1,1]):pick([-2,2,-3,3]);p=fit(p+s)}
-   raw.push({d:d0+p,dur,bar:b});pos+=dur;
-  });
- });
- // Chromatic colour: a note raised a semitone to lead into the next step up (♯4→5, ♯1→2 …).
- if(cfg.acc==='some')for(let i=0;i<raw.length-1;i++){const a=raw[i],b=raw[i+1];if(b.d-a.d!==1||a.bar!==b.bar||Math.random()>0.3)continue;
-  const pc=d=>PC[mod7(d)]+(k.sig[LETTERS[mod7(d)]]||0);if(((pc(b.d)-pc(a.d))%12+12)%12===2&&raisable(k,a.d))a.chrom=1}
- return {notes:engrave(k,raw),time,title:'调性旋律'};
+ const length=Number(cfg.length),phrases=length>=24?4:2,perPhrase=length/phrases;
+ const beats=pick([2,3,4].filter(n=>perPhrase%n===0 && perPhrase/n>=2));
+ const bars=perPhrase/beats;
+ const roots=pick([['I','vi','ii'],['I','IV','ii'],['I','vi','IV']]);
+ const shape=Array.from({length:beats+2},()=>pick([-2,-1,-1,1,1,2]));
+ // Balance short and held notes across each phrase to stay near the requested note count.
+ const plan=[];let left=perPhrase;
+ for(let b=0;b<bars;b++){
+  const remaining=bars-b-1,quarter=Array(beats).fill(4);
+  const patterns=cfg.rhythm==='quarter'?[quarter]:rhythms[beats];
+  const choices=patterns.filter(p=>p.length>=left-remaining*(beats+1)&&p.length<=left-remaining*(beats-1));
+  const pat=pick(choices.length?choices:patterns);plan.push(pat);left-=pat.length;
+ }
+ const pitches=Array.from({length:hi-lo+1},(_,i)=>lo+i);
+ const degree=d=>mod7(d-k.tonic);
+ const home=pick(pitches.filter(d=>degree(d)===0));
+ const raw=[];
+ for(let f=0;f<phrases;f++){
+  const answer=f%2===1, phrase=[];
+  const lift=pick([-2,0,2]),direction=f<2?1:-1;
+  for(let b=0;b<bars;b++){
+   const lastBar=b===bars-1;
+   const chord=lastBar?'V':roots[b%roots.length];
+   let pos=0,target=home+lift+(lastBar?0:Math.min(3,b+1));
+   for(const [i,dur] of plan[b].entries()){
+    const last=lastBar && i===plan[b].length-1;
+    const strong=pos===0 || (beats===4 && pos===8);
+    target+=direction*shape[i];
+    phrase.push({bar:f*bars+b,dur,strong,goal:Math.max(lo,Math.min(hi,target)),
+     tones:last?(answer?[0]:[1,4]):strong?CHORDS[chord]:null});
+    pos+=dur;
+   }
+  }
+  // Choose the whole contour together so a cadence is reachable even in a narrow register.
+  // Each layer stores the cheapest preceding pitch; strong beats are chord tones.
+  const path=[];let costs=new Map([[raw.at(-1)?.d??home,0]]);
+  for(const [i,note] of phrase.entries()){
+   const next=new Map(),prev=new Map(),closing=answer&&i===phrase.length-1;
+   for(const d of pitches){
+    if(note.tones&&!note.tones.includes(degree(d)))continue;
+    let best=Infinity,via;
+    for(const [prior,cost] of costs){
+     const interval=Math.abs(d-prior);
+     const movement=interval===0?2:Math.max(0,interval-2)**2;
+     const total=cost+movement+(closing&&interval!==1?14:0);
+     if(total<best){best=total;via=prior}
+    }
+    next.set(d,best+Math.abs(d-note.goal)*.85+Math.random()*2);
+    prev.set(d,via);
+   }
+   path.push(prev);costs=next;
+  }
+  let d=[...costs.keys()].reduce((a,b)=>costs.get(a)<costs.get(b)?a:b);
+  for(let i=phrase.length-1;i>=0;i--){phrase[i].d=d;d=path[i].get(d)}
+  raw.push(...phrase);
+ }
+ if(cfg.acc==='some'){
+  for(let i=1;i<raw.length-1;i++){
+   const a=raw[i],b=raw[i+1];
+   if(a.strong||a.bar!==b.bar||b.d-a.d!==1||Math.random()>.24)continue;
+   const pc=d=>PC[mod7(d)]+(k.sig[LETTERS[mod7(d)]]||0);
+   if((pc(b.d)-pc(a.d)+12)%12===2&&raisable(k,a.d))a.chrom=1;
+  }
+ }
+ return {notes:engrave(k,raw),time:beats+'/4',title:'调性旋律'};
 }
 
 // Etude figures over a I–IV–V… sequence; one figure per snippet (as in studies), eighths, final whole note.
@@ -218,25 +225,6 @@ function fromEtude(k,lo,hi){
  // Chromatic colour in scale figures: raised 4th in every other bar (a passing ♯4 towards 5).
  if(cfg.acc==='some'&&name.includes('音阶')&&Math.random()<0.5)for(const r of raw)if(mod7(r.d-d0)===3&&r.bar%2===1&&raisable(k,r.d))r.chrom=1;
  return {notes:engrave(k,raw),time:'4/4',title:`练习曲型 · ${name}`};
-}
-
-// Library tunes: parsed from the score text, moved to the drawn key and to an octave inside the range.
-const nextTune=deck(TUNES);let pendingTune=null;
-function fromTune(k,lo,hi){
- const tune=pendingTune??=nextTune(),parsed=Jianpu.parse(tune.text),raw=[];let bar=0,started=false,last=null;
- for(const line of parsed.lines)if(line.kind==='music')for(const t of line.tokens){
-  if(t.t==='bar'){if(started)bar++;continue}
-  if(t.t==='dash'&&last){last.dur+=4;continue}
-  if(t.t!=='note')continue;
-  const beats=Math.pow(0.5,t.under||0)*(t.dot===1?1.5:t.dot===2?1.75:1);
-  last={off:t.degree-1+7*t.octave,chrom:t.acc||0,dur:Math.round(beats*4),bar};raw.push(last);started=true;
- }
- // Long tunes are cut at the first bar end after the requested length.
- const want=Number(cfg.length);let cut=raw.length;for(let i=want;i<raw.length;i++)if(raw[i].bar!==raw[i-1].bar){cut=i;break}
- const use=raw.slice(0,cut);
- const mn=Math.min(...use.map(r=>r.off)),mx=Math.max(...use.map(r=>r.off)),d0=tonicNear(k,lo,hi,mn,mx);if(d0==null)return null;
- for(const r of use)if(Math.abs((k.sig[LETTERS[mod7(d0+r.off)]]||0)+r.chrom)>1)return null;
- return {notes:engrave(k,use.map(r=>({d:d0+r.off,dur:r.dur,bar:r.bar,chrom:r.chrom}))),time:tune.time,title:`《${tune.title}》· ${tune.by}`};
 }
 
 // ---------- 我的谱库: snippets from the user's own score texts (original key, rhythm, rests and tuplets) ----------
@@ -472,7 +460,7 @@ function syncMods(){const hint=$('practiceKeyboardHint');if(hint)hint.textConten
 function showStats(){
  const pct=(a,b)=>b?Math.round(a/b*100)+'%':'—';
  $('practiceSession').textContent=`本次 ${session.n} 个音 · 正确率 ${pct(session.ok,session.n)} · 平均 ${session.n?(session.time/session.n/1000).toFixed(1)+' 秒':'—'}`;
- $('practiceTotal').textContent=`累计 ${stats.total} 个音 · 正确率 ${pct(stats.correct,stats.total)}`;$('practiceSession').title=$('practiceTotal').textContent;
+ $('practiceTotal').textContent=`累计 ${stats.total} 个音 · 正确率 ${pct(stats.correct,stats.total)}`;$('practiceSession').setAttribute('aria-label',$('practiceSession').textContent+'，查看累计成绩');
  const weak=Object.entries(stats.notes).filter(([,v])=>v[1]>0&&v[0]>=2).sort((a,b)=>b[1][1]/b[1][0]-a[1][1]/a[1][0]||b[1][1]-a[1][1]).slice(0,6);
  $('practiceWeak').textContent=weak.length?'常错：'+weak.map(([k,v])=>{const [c,n]=k.split('|');return `${c==='treble'?'高':'低'}音谱号 ${n}（错 ${v[1]}/${v[0]}）`}).join('，'):'';
 }
@@ -503,6 +491,8 @@ function syncSettings(){
  const lib=cfg.source==='library';$('pr_keys').disabled=lib;$('pr_range').disabled=lib;$('pr_clef').disabled=lib||rangeDef().group!=='通用';if(lib)$('pr_clefNote').textContent='谱库片段按原调、原节奏出题，谱号按音高自动选择。';
 }
 function bind(){
+ $('practiceOptionsOpen').onclick=()=>$('practiceOptionsDialog').showModal();
+ $('practiceOptionsDone').onclick=()=>$('practiceOptionsDialog').close();
  const sel=$('pr_range');sel.replaceChildren();
  for(const g of [...new Set(RANGES.map(r=>r.group))]){const og=document.createElement('optgroup');og.label=g==='通用'?'通用音域':g;for(const r of RANGES.filter(r=>r.group===g))og.append(new Option(r.label,r.id));sel.append(og)}
  // Changing how answers are given only swaps the key pad: the snippet on the staff (and the progress) stays.
@@ -513,7 +503,7 @@ function bind(){
  $('practiceNext').onclick=newExercise;$('practicePlay').onclick=playAll;
  $('practiceReset').onclick=()=>{if(!confirm('清空累计成绩和常错记录？'))return;stats={total:0,correct:0,time:0,notes:{}};save('stats',stats);showStats()};
  // Computer keyboard: letters / digits (octave not checked), - for flat, + or = for sharp, Enter for the next snippet.
- document.addEventListener('keydown',e=>{if($('practicePanel').hidden||e.target.closest('input,select,textarea'))return;const k=e.key.toUpperCase();
+ document.addEventListener('keydown',e=>{if(e.defaultPrevented||$('practicePanel').hidden||document.querySelector('dialog[open]')||e.target.closest('input,select,textarea,button,summary'))return;const k=e.key.toUpperCase();
   if(e.key==='-'){mod=mod===-1?0:-1;syncMods()}else if(e.key==='+'||e.key==='='){mod=mod===1?0:1;syncMods()}
   else if(e.key==='Enter'&&ex&&idx>=ex.notes.length)newExercise();
   else if(cfg.answer==='letter'&&LETTERS.includes(k))answer(k,mod);else if(cfg.answer!=='letter'&&/^[1-7]$/.test(k))answer(k,mod)});
@@ -521,6 +511,6 @@ function bind(){
  syncSettings();syncMods();showStats();
 }
 bind();
-window.Practice={keyboardAnswer,buildPad,padOctaves,pressedMidi,cfg,makeExercise,toAbc,expected,reason,newExercise,answer,midiOf,RANGES,TUNES,engrave,keyInfo,get current(){return ex}};
+window.Practice={keyboardAnswer,buildPad,padOctaves,pressedMidi,cfg,makeExercise,toAbc,expected,reason,newExercise,answer,midiOf,RANGES,engrave,keyInfo,get current(){return ex}};
 })();
-// Modified by AI on 2026-10-11 12:29:53
+// Modified by AI on 2026-12-08 22:42:51

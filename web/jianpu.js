@@ -508,6 +508,7 @@ function render(host,lines,opts={}){
  compactStaves(host,partNames);
  prepareMeasureLabels(host,lines,opts);
  spaceAnnotations(host);
+ opts.wrapMeasures?.(host);
  host._arcs=arcs;host._tuplets=tuplets;fitWidth(host);justify(host);drawOverlay(host);
  if(!host._observer&&'ResizeObserver' in window){let lastWidth=0;host._observer=new ResizeObserver(()=>{if(host.clientWidth!==lastWidth){lastWidth=host.clientWidth;fitWidth(host);justify(host)}drawOverlay(host)});host._observer.observe(host)}
 }
@@ -608,7 +609,14 @@ function drawOverlay(host){
   const ra=rowOf(a),rb=rowOf(b),A=layer(ra),B=layer(rb);
   const xa=A.X(a.querySelector('.jp-main').getBoundingClientRect()),xb=B.X(b.querySelector('.jp-main').getBoundingClientRect());
   if(sameRow(a,b))arc(A,xa,xb,spanTop(a,b,A));
-  else{arc(A,xa,ra.clientWidth-4,A.top(a));arc(B,4,xb,B.top(b))}
+  else{
+   arc(A,xa,ra.clientWidth-4,A.top(a));arc(B,4,xb,B.top(b));
+   const rows=ra._printLines;
+   if(rows&&rows===rb._printLines)for(const row of rows.slice(rows.indexOf(ra)+1,rows.indexOf(rb))){
+    const cells=row.querySelectorAll('.jp-n');if(!cells.length)continue;
+    const middle=layer(row);arc(middle,4,row.clientWidth-4,Math.min(...Array.from(cells,middle.top)));
+   }
+  }
  }
  for(const [a,b,n] of tuplets){
   const L=layer(rowOf(a)),xa=L.X(a.getBoundingClientRect()),xb=L.X(b.getBoundingClientRect()),y=spanTop(a,b,L)-(arcs.some(p=>p[0]===a||p[1]===b)?0.55*L.em:0.05*L.em);
@@ -619,4 +627,4 @@ function drawOverlay(host){
 
 window.Jianpu={parse,repairPastedLayout,tempoWarnings,serialize,render,normalize,parseKey,ORNAMENTS,redraw:drawOverlay,fitWidth,justify,alignSystems,groupSystems,filterParts,staffIdentity,measureTimeline,beatGuides,numberMeasures};
 })();
-// Modified by AI on 2026-12-08 21:13:42
+// Modified by AI on 2026-12-08 22:42:51

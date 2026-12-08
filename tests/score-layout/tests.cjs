@@ -33,6 +33,13 @@ J.render(host,systems[1].lines,{fit:false,partNames:p.parts});assert.equal(host.
 const abc=S.toABC(subset,{keyLabel:'C',partNames:p.parts}).abc;assert.ok(!abc.includes('name="钢琴"'));assert.match(abc,/%%systemsep 50/);assert.match(abc,/snm="竹笛"/);
 const ABC=require('../../web/vendor/abcjs/abcjs-basic-min.js');assert.ok(!ABC.parseOnly(abc)[0].warnings?.length);
 assert.match(S.toABC(systems[1].lines,{partNames:p.parts}).abc,/name="竹笛"/);
+for(const names of [true,false])for(const rules of [true,false]){
+ const printed=S.toABC(subset,{keyLabel:'C',partNames:p.parts,printLayout:{names,rules}}).abc;
+ assert.equal(printed.includes('name="竹笛"'),names);assert.equal(printed.includes('snm="竹笛"'),names);
+ assert.equal(printed.includes('%%score [1 2]'),rules);
+ const tune=ABC.parseOnly(printed)[0];assert.ok(!tune.warnings?.length);
+ assert.ok(tune.lines.some(line=>line.staff?.length===2),'hiding labels or rules preserves both staves');
+}
 // Single-part, non-total notation remains ordinary rows without system chrome.
 J.render(host,J.parse('1 2 |\n3 4 |').lines,{fit:false});assert.equal(host.querySelectorAll('.jp-system').length,0);assert.ok(!host.classList.contains('jp-full-score'));
 console.log('PASS: automatic/explicit system boundaries, aligned measures, full names on later pages, multi-part filtering without merging groups, continuous layout, staff system-atomic pagination and valid ABC, single-part reset.');
@@ -143,4 +150,4 @@ vm.runInContext(view.slice(view.indexOf('async function showPage('),view.indexOf
  assert.deepEqual($('viewerBody').children.map(e=>e.attrs['aria-label']),['第 3 页','第 4 页']);assert.match($('viewerPage').textContent,/3–4/);
  console.log('PASS: measured two-page available area, full-score pagination retains all 36 rows in intact systems; rapid page turns do not append stale pages.');
 })().catch(e=>{console.error(e);process.exitCode=1});
-// Modified by AI on 2026-12-07 22:52:03
+// Modified by AI on 2026-12-08 22:42:51

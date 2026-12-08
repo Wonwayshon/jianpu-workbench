@@ -158,7 +158,7 @@ function updateScan(session) {
 const theater = $('sendTheater');
 function restoreStage() {
   if (stage.parentElement !== theater || theater.open) return;
-  $('sendStatus').after(stage);
+  $('sendCameraRow').after(stage);
   active?.fit?.();
 }
 theater.addEventListener('close', restoreStage);
@@ -492,4 +492,4 @@ new MutationObserver(() => { if (panel.hidden && active) { reset(); say('传输�
 window.addEventListener('pagehide', () => { closeLan(); reset(); });
 select(method);
 })();
-// Modified by AI on 2026-12-07 20:01:15
+// Modified by AI on 2026-12-08 22:42:51

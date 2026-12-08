@@ -12,5 +12,20 @@ window.setExercise(make('D',-1,4));p.keyboardAnswer(60);assert.equal(window.test
 window.setExercise(make('C',-1,4));p.buildPad();let octaves=document.getElementById('practicePad').children;assert.ok(octaves.some(o=>o.children[0].textContent==='C3–B3'),'Cb4 must have B3 key');
 for(const o of octaves){const keys=o.children[1].children;assert.equal(keys.length,12);assert.equal(keys.filter(k=>k.className.endsWith('white')).length,7);assert.equal(keys.filter(k=>k.className.endsWith('black')).length,5);assert.equal(new Set(keys.map(k=>k.dataset.midi)).size,12);assert.ok(keys.every(k=>k.attrs['aria-label']))}
 window.setExercise(make('D',-1,4));p.buildPad();const black=document.getElementById('practicePad').children.flatMap(o=>o.children[1].children).find(k=>k.dataset.midi==='61');black.onclick();assert.equal(window.testState().results[0],true,'Black-key click answers Db directly');
+// Check written ranges, complete bars, cadences and rhythm restrictions across instruments.
+p.cfg.source='tonal';p.cfg.keys='7';p.cfg.clef='mixed';
+for(const range of p.RANGES)for(const length of [8,12,16,24])for(const rhythm of ['quarter','mixed']){
+ Object.assign(p.cfg,{range:range.id,length:String(length),rhythm});
+ const ex=p.makeExercise(),beats=Number(ex.time.split('/')[0]),bars=new Map();
+ assert.equal(ex.notes.length,length);
+ for(const n of ex.notes){
+  assert(n.d>=ex.lo&&n.d<=ex.hi);
+  assert(Math.abs(n.acc)<=1);
+  if(rhythm==='quarter')assert.equal(n.dur,4);
+  bars.set(n.bar,(bars.get(n.bar)||0)+n.dur);
+ }
+ assert([...bars.values()].every(dur=>dur===beats*4));
+ assert.equal(ex.notes.at(-1).d%7,ex.tonic);
+}
 console.log('PASS: piano keys, enharmonic notes, octave checking, movable/fixed labels and direct black-key answers');
-// Modified by AI on 2026-10-10 16:02:39
+// Modified by AI on 2026-12-08 22:42:51

@@ -1,13 +1,18 @@
 'use strict';
 (() => {
 const width=700, pageHeight=1024; // CSS pixels inside A4 with 12 mm margins (273 mm high).
+// Spacing is in engraving units for abcjs and CSS pixels between printed systems.
+const editions={
+ classic:{name:'出版刻谱',gap:3,systemSep:52,staffSep:26,staffScale:1,minSpacing:1.15,stroke:0},
+ compact:{name:'紧凑合奏',gap:0,systemSep:36,staffSep:15,staffScale:.88,minSpacing:1,stroke:-.08},
+ reading:{name:'舒展视奏',gap:8,systemSep:68,staffSep:32,staffScale:1.18,minSpacing:1.55,stroke:.12}
+};
 const fields=[
- ['size','谱面字号',14,36,24,'px'],
+ ['size','正文字号',14,48,24,'px'],
  ['gap','谱行间距',0,32,4,'px'],
- ['ink','谱面粗细',70,180,100,'%'],
+ ['ink','谱面粗细',50,320,100,'%'],
  ['title','标题字号',12,48,20,'px'],
- ['key','定调字号',9,32,15,'px'],
- ['rhythm','拍号与速度字号',9,32,15,'px']
+ ['meta','定调信息行字号',9,40,15,'px']
 ];
 const make=(tag,cls)=>{const el=document.createElement(tag);el.className=cls;return el};
 
@@ -44,20 +49,85 @@ function sections(lines,staff){
  return result;
 }
 
+// Work with engraved cells so beams, grace groups and compact ensemble staves stay intact.
+function wrapMeasures(sheet){
+ const sizeOf=node=>{
+  const style=getComputedStyle(node);
+  return node.getBoundingClientRect().width+(parseFloat(style.marginLeft)||0)+(parseFloat(style.marginRight)||0);
+ };
+ Jianpu.alignSystems(sheet);
+ for(const block of [...sheet.children]){
+  const ensemble=block.matches('.jp-system');
+  if(!ensemble&&!block.matches('.jp-line'))continue;
+  const rows=ensemble?[...block.children]:[block];
+  const voices=rows.map(row=>{
+   const prefix=[],measures=[];
+   if(ensemble){
+    for(const node of row.children){
+     if(node.matches('.jp-measure'))measures.push({nodes:[node],width:parseFloat(node.style.flexBasis)||sizeOf(node)});
+     else prefix.push(node);
+    }
+   }else{
+    let nodes=[],hasNote=false,extent=0;
+    const finish=()=>{measures.push({nodes,width:extent});nodes=[];hasNote=false;extent=0};
+    for(const node of row.children){
+     const bar=node.matches('.jp-bar-cell');
+     if(bar&&node._token?.text==='|:'&&hasNote)finish();
+     nodes.push(node);extent+=sizeOf(node);
+     if(!bar)hasNote=true;
+     if(bar&&hasNote)finish();
+    }
+    if(nodes.length)finish();
+   }
+   return {row,prefix,measures,continuations:[]};
+  });
+  const count=Math.max(...voices.map(v=>v.measures.length));
+  if(count<2)continue;
+  const inset=node=>{const css=getComputedStyle(node);return ['paddingLeft','paddingRight','borderLeftWidth','borderRightWidth'].reduce((n,key)=>n+(parseFloat(css[key])||0),0)};
+  const available=sheet.clientWidth-(ensemble?inset(block):0)-Math.max(...voices.map(v=>inset(v.row)+v.prefix.reduce((n,item)=>n+sizeOf(item),0)));
+  const breaks=[0];let used=0;
+  for(let i=0;i<count;i++){
+   const column=Math.max(...voices.map(v=>v.measures[i]?.width||0));
+   if(i>breaks.at(-1)&&used+column>available){breaks.push(i);used=0}
+   used+=column;
+  }
+  if(breaks.length===1)continue;
+  breaks.push(count);
+  const replacement=document.createDocumentFragment();
+  for(let i=0;i<breaks.length-1;i++){
+   const system=ensemble?block.cloneNode(false):null;
+   for(const {row,prefix,measures,continuations} of voices){
+    const part=row.cloneNode(false);
+    part._musicLine=row._musicLine;part._printLines=continuations;continuations.push(part);
+    for(const item of prefix)if(!i||item.matches('.jp-part-label'))part.append(item.cloneNode(true));
+    for(const m of measures.slice(breaks[i],breaks[i+1]))part.append(...m.nodes);
+    (system||replacement).append(part);
+   }
+   if(system)replacement.append(system);
+  }
+  block.replaceWith(replacement);
+ }
+ for(const label of sheet._measureLabels)label.row=label.anchor.closest('.jp-line')||label.row;
+}
+
 async function layoutPages(source,kind,keyLabel,values,stage){
- const pages=[];
+ const pages=[],edition=editions[values.edition];
  for(const group of sections(source.lines,kind==='staff')){
-  const sheet=make('div','print-sheet');stage.replaceChildren(sheet);
-  if(values.key)sheet.style.setProperty('--print-key',values.key+'px');
+  const sheet=make('div','print-sheet');sheet.dataset.edition=values.edition;
+  sheet.classList.toggle('print-hide-names',!values.names);
+  sheet.classList.toggle('print-hide-rules',!values.rules);
+  stage.replaceChildren(sheet);
+  sheet.style.setProperty('--print-meta',values.meta+'px');
   sheet.style.setProperty('--print-size',values.size+'px');sheet.style.setProperty('--print-title',values.title+'px');
-  sheet.style.setProperty('--print-rhythm',values.rhythm+'px');sheet.style.setProperty('--print-ink',Math.abs(values.ink-100)/100+'px');
+  sheet.style.setProperty('--print-ink',Math.abs(values.ink-100)/100+'px');
   sheet.style.setProperty('--print-stroke',values.ink<100?'white':'currentColor');
   let rows;
   if(kind==='staff'){
-   await Staff.render(sheet,group,{...source.opts,keyLabel,width:width*24/values.size,responsive:false,printLayout:values});
+   const size=values.size*edition.staffScale;
+   await Staff.render(sheet,group,{...source.opts,keyLabel,width:width*24/size,responsive:false,printLayout:{...values,...edition,size}});
    rows=[...sheet.querySelector('.staff-inner').children];
   }else{
-   Jianpu.render(sheet,group,{...source.opts,fit:false});
+   Jianpu.render(sheet,group,{...source.opts,fit:false,wrapMeasures});
    sheet._observer?.disconnect();rows=[...sheet.children];
   }
   // Pack headings with the next music row and keep each ensemble system intact.
@@ -79,7 +149,7 @@ async function layoutPages(source,kind,keyLabel,values,stage){
    const rowWidth=svg?Number(svg.getAttribute('width'))||width:Math.max(width,box.width,row.scrollWidth);
    const scale=width/rowWidth,frame=make('div','print-row'),copy=row.cloneNode(true);
    const css=getComputedStyle(row),height=(box.height+(parseFloat(css.marginTop)||0)+(parseFloat(css.marginBottom)||0))*scale;
-   frame.style.height=(height+(isMusic?values.gap:0))+'px';copy.style.width=rowWidth+'px';
+   frame.style.height=(height+(isMusic?values.gap+edition.gap:0))+'px';copy.style.width=rowWidth+'px';
    if(scale!==1){copy.style.transformOrigin='top left';copy.style.transform='scale('+scale+')'}
    frame.append(copy);pending.push({copy:frame,height:parseFloat(frame.style.height)});
    if(isMusic)push();
@@ -89,27 +159,31 @@ async function layoutPages(source,kind,keyLabel,values,stage){
  return pages;
 }
 
-window.printScoreSheet=function(lines,heading,caption,kind='jianpu',keyLabel,extra=null){
- const source=printCopy(lines,extra||window.scoreDisplayOptions?.(lines)||{});
+window.printScoreSheet=function(lines,heading,caption,kind='jianpu',keyLabel,options=null){
+ openScorePrintPreview(()=>({lines,heading,kind,keyLabel,options:options||window.scoreDisplayOptions?.(lines)||{}}));
+};
+window.openScorePrintPreview=function(readScore,optionsPanel){
  const d=make('dialog','sheet score-print-dialog');
  d.setAttribute('aria-label','PDF 排版预览');
  d.innerHTML='<div class="score-print-head"><h2>PDF 排版预览</h2><button type="button" data-close>关闭</button></div>'
   +'<div class="score-print-work"><div class="score-print-controls"></div><div class="score-print-view" aria-label="A4 页面预览"><div class="score-print-paper"></div></div></div>'
   +'<div class="score-print-foot"><span role="status"></span><button type="button" class="primary" data-save disabled>保存 PDF</button></div>';
  const controls=d.querySelector('.score-print-controls'),viewport=d.querySelector('.score-print-view'),paper=d.querySelector('.score-print-paper');
- const save=d.querySelector('[data-save]'),status=d.querySelector('[role=status]'),values={};
- let generation=0,timer,pages=[];
+ const save=d.querySelector('[data-save]'),status=d.querySelector('[role=status]'),values={edition:'classic',names:true,rules:true};
+ const editionField=make('label','pdf-field print-edition'),editionSelect=document.createElement('select');
+ for(const [id,edition] of Object.entries(editions))editionSelect.add(new Option(edition.name,id));
+ editionField.append('谱面样式',editionSelect);controls.append(editionField);
+ editionSelect.onchange=()=>{values.edition=editionSelect.value;queue()};
+ let frame=0,rendering=false,revision=0,pages=[],score=null,source=null;
  const details=make('details','print-font-options'),lock=document.createElement('input'),lockLabel=make('label','ui-switch switch-row');
- const summary=document.createElement('summary');summary.textContent=kind==='staff'?'标题与速度标记':'标题、定调与速度标记';
+ const summary=document.createElement('summary');summary.textContent='字号比例';
  lock.type='checkbox';lock.setAttribute('role','switch');lock.checked=true;
  lockLabel.append(lock,'锁定字号比例');details.append(summary,lockLabel);
  const linked=new Map();
  for(const [key,label,min,max,initial,unit] of fields){
-  if(key==='key'&&kind==='staff')continue;
   const field=make('label','score-print-slider'),input=document.createElement('input'),out=document.createElement('output');
-  const caption=key==='rhythm'&&kind==='staff'?'速度标记字号':label;
-  field.append(document.createTextNode(caption),out,input);input.type='range';input.min=min;input.max=max;input.setAttribute('aria-label',caption);
-  const advanced=['title','key','rhythm'].includes(key);
+  field.append(document.createTextNode(label),out,input);input.type='range';input.min=min;input.max=max;input.setAttribute('aria-label',label);
+  const advanced=['title','meta'].includes(key);
   (advanced?details:controls).append(field);
   function set(value){
    values[key]=value;
@@ -131,6 +205,25 @@ window.printScoreSheet=function(lines,heading,caption,kind='jianpu',keyLabel,ext
   }
  };
  controls.append(details);
+ if(!optionsPanel){
+  optionsPanel=make('details','print-score-options');
+  optionsPanel.innerHTML='<summary>谱面显示</summary><div class="print-option-fields"></div>';
+ }
+ controls.append(optionsPanel);
+ const switches=make('div','print-system-switches');
+ const nameSwitch=make('label','pdf-switch');
+ function displaySwitch(label,key,text){
+  const input=document.createElement('input');input.type='checkbox';input.checked=true;input.setAttribute('role','switch');
+  label.append(text,input);switches.append(label);
+  input.onchange=()=>{values[key]=input.checked};
+ }
+ displaySwitch(nameSwitch,'names','乐器名称');
+ displaySwitch(make('label','pdf-switch'),'rules','段落线');
+ optionsPanel.querySelector('.print-option-fields').append(switches);
+ optionsPanel.addEventListener('change',e=>{
+  if(!switches.contains(e.target))source=null;
+  queue();
+ });
  const stage=make('div','score-print-measure');document.body.append(d,stage);
  const fit=()=>{
   const scale=Math.min(1,Math.max(1,viewport.clientWidth-20)/(210*96/25.4));
@@ -138,31 +231,40 @@ window.printScoreSheet=function(lines,heading,caption,kind='jianpu',keyLabel,ext
  };
  const resize=new ResizeObserver(fit);resize.observe(viewport);
  function queue(){
-  const id=++generation;clearTimeout(timer);save.disabled=true;
-  timer=setTimeout(async()=>{
-   if(!d.open)return;
-   const scratch=make('div','');stage.replaceChildren(scratch);
-   try{
-    const result=await layoutPages(source,kind,keyLabel,{...values},scratch);
-    if(id!==generation||!d.open)return;
-    pages=result;
-    paper.replaceChildren(...pages.map((sheet,i)=>{const page=make('div','score-print-page');page.setAttribute('aria-label','第 '+(i+1)+' 页');page.append(sheet);return page}));
-    status.textContent='A4 · 共 '+pages.length+' 页';fit();save.disabled=!pages.length;
-   }catch(error){if(id===generation)status.textContent='预览失败：'+error.message}
-   finally{scratch.remove()}
-  },60);
+  revision++;save.disabled=true;
+  if(!frame&&!rendering)frame=requestAnimationFrame(render);
+ }
+ async function render(){
+  frame=0;if(!d.open)return;
+  const id=revision;
+  rendering=true;
+  try{
+   if(!source){
+    score=readScore();source=printCopy(score.lines,score.options);
+    nameSwitch.hidden=!source.lines.some(l=>l.kind==='music'&&l.part);
+   }
+   const result=await layoutPages(source,score.kind,score.keyLabel,{...values},stage);
+   if(!d.open||id!==revision)return;
+   pages=result;
+   paper.replaceChildren(...pages.map((sheet,i)=>{const page=make('div','score-print-page');page.setAttribute('aria-label','第 '+(i+1)+' 页');page.append(sheet);return page}));
+   status.textContent='A4 · 共 '+pages.length+' 页';fit();save.disabled=!pages.length;
+  }catch(error){if(id===revision)status.textContent='预览失败：'+error.message}
+  finally{
+   stage.replaceChildren();rendering=false;
+   if(d.open&&id!==revision)frame=requestAnimationFrame(render);
+  }
  }
  save.onclick=async()=>{
   if(save.disabled)return;
   let area=document.getElementById('printArea');if(!area){area=make('div','');area.id='printArea';document.body.append(area)}
   area.replaceChildren(...pages);document.body.classList.add('print-one');close();
-  try{await Platform.printScore(heading)}catch(error){alert(error.message)}
+  try{await Platform.printScore(score.heading)}catch(error){alert(error.message)}
  };
- function dispose(){generation++;clearTimeout(timer);resize.disconnect();stage.remove();d.remove()}
+ function dispose(){cancelAnimationFrame(frame);resize.disconnect();stage.remove();d.remove()}
  function close(){d.removeEventListener('close',dispose);d.close();dispose()}
  d.querySelector('[data-close]').onclick=close;
  d.addEventListener('close',dispose,{once:true});
  d.showModal();status.textContent='正在排版…';queue();
 };
 })();
-// Modified by AI on 2026-12-08 21:13:42
+// Modified by AI on 2026-12-08 22:42:51

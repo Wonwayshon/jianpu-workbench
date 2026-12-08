@@ -58,16 +58,16 @@ tr.selected{background:var(--accent-soft)}
 /* Dialogs: centred cards on wide screens, bottom sheets on phones */
 dialog.sheet{border:0;border-radius:22px;box-shadow:0 24px 60px #0000004d;padding:0;color:var(--ink)}
 .sheet::backdrop{background:#0F111566}
-@media(max-width:599px){dialog.sheet{margin:auto 0 0;width:100%;max-width:100%;max-height:92vh;border-radius:22px 22px 0 0}dialog.sheet::before{content:"";display:block;width:36px;height:5px;border-radius:3px;background:#D9DCE2;margin:10px auto 0}}
+@media(max-width:599px){dialog.sheet{margin:auto 0 0;width:100%;max-width:100%;max-height:92vh;border-radius:22px 22px 0 0}}
 
-/* Navigation: phone bottom bar (5 entries) */
-body nav[aria-label="工具"]{grid-template-columns:repeat(5,minmax(0,1fr));background:#fff;border-top:1px solid var(--line);box-shadow:none}
+/* Navigation: phone bottom bar (4 entries) */
+body nav[aria-label="工具"]{grid-template-columns:repeat(4,minmax(0,1fr));background:#fff;border-top:1px solid var(--line);box-shadow:none}
 body nav[aria-label="工具"] button{color:var(--muted);background:transparent;font-weight:500}
 body nav[aria-label="工具"] button[aria-selected=true]{color:var(--accent-text);font-weight:600;background:transparent}
 body nav[aria-label="工具"] button[aria-selected=true] .app-nav-icon{background:transparent}
 body nav[aria-label="工具"] button[aria-selected=true] svg{stroke:var(--accent)}
 nav[aria-label="工具"] .nav-brand,nav[aria-label="工具"] .nav-group,nav[aria-label="工具"] .nav-spacer{display:none}
-#instrumentTab,#fingeringTab,#metronomeTab,#tunerTab,#scoreSendTab,#erhuTab,#imagePdfTab{display:none}
+#instrumentTab,#practiceTab,#fingeringTab,#metronomeTab,#tunerTab,#scoreSendTab,#erhuTab,#imagePdfTab{display:none}
 .tool-subtabs{position:sticky;top:0;z-index:12;display:flex;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;gap:clamp(12px,2.4vw,22px);margin:-22px -16px 18px;padding:10px 20px 0;background:#fff;border-bottom:1px solid var(--line)}
 .tool-subtabs[hidden]{display:none}
 .tool-subtabs button{flex:none;white-space:nowrap;background:transparent;border-radius:0;min-height:42px;padding:0;color:var(--muted);font-weight:500;font-size:15px}
@@ -79,7 +79,7 @@ nav[aria-label="工具"] .nav-brand,nav[aria-label="工具"] .nav-group,nav[aria
  nav[aria-label="工具"] .nav-brand{display:block;font-size:16px;font-weight:700;letter-spacing:.5px;padding:4px 10px 18px;color:var(--ink)}
  nav[aria-label="工具"] .nav-group{display:block;font-size:11px;font-weight:600;letter-spacing:.5px;color:var(--faint);padding:18px 10px 6px}
  nav[aria-label="工具"] .nav-spacer{display:block;flex:1}
- #instrumentTab,#fingeringTab,#metronomeTab,#tunerTab,#scoreSendTab,#erhuTab,#imagePdfTab{display:flex}
+ #instrumentTab,#practiceTab,#fingeringTab,#metronomeTab,#tunerTab,#scoreSendTab,#erhuTab,#imagePdfTab{display:flex}
  #toolsTab{display:none}
  body nav[aria-label="工具"] button{flex-direction:row;justify-content:flex-start;gap:10px;min-height:40px;height:40px;padding:0 10px;border-radius:10px;font-size:14px;color:#3F4450}
  body nav[aria-label="工具"] button:hover{background:var(--fill)}
@@ -965,7 +965,7 @@ nav[aria-label="工具"] .nav-l{display:none}
 .erhu-board{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:stretch;margin:12px 0 16px}
 .erhu-keys,.erhu-memo{padding:18px 20px;display:flex;flex-direction:column;gap:12px}
 .erhu-keys h2,.erhu-memo h2{margin:0;font-size:15px}
-.erhu-keys-head{display:flex;justify-content:space-between;align-items:baseline}
+.erhu-keys-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--control-gap) 12px}
 .erhu-keys-head .subtle{font-size:12px}
 .erhu-keys .erhu-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px;margin:0}
 .erhu-keys .erhu-card{min-height:58px;padding:6px 4px;border-radius:12px;background:var(--fill);box-shadow:none;border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
@@ -1043,12 +1043,12 @@ nav[aria-label="工具"] .nav-l{display:none}
 }
 #playSettings::after{content:"";width:12px;height:12px;margin-left:6px;background:currentColor;opacity:.6;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E") center/contain no-repeat}
 #playSettings{display:inline-flex;align-items:center}
-/* Collapsed sidebar (toggle next to 设置): the 72px icon rail of the design — 转谱 / 谱库 / 练习 / 工具 / 设置. */
+/* Collapsed sidebar (toggle next to 设置): the 72px icon rail of the design — 转谱 / 谱库 / 工具 / 设置. */
 @media screen and (min-width:900px){
  body.nav-collapsed{--rail-width:72px}
  body.nav-collapsed nav[aria-label="工具"]{padding:16px 6px;align-items:center;gap:4px}
  body.nav-collapsed nav[aria-label="工具"] .nav-brand,body.nav-collapsed nav[aria-label="工具"] .nav-group{display:none}
- body.nav-collapsed #instrumentTab,body.nav-collapsed #fingeringTab,body.nav-collapsed #metronomeTab,body.nav-collapsed #tunerTab,body.nav-collapsed #scoreSendTab,body.nav-collapsed #erhuTab,body.nav-collapsed #imagePdfTab{display:none}
+ body.nav-collapsed #instrumentTab,body.nav-collapsed #practiceTab,body.nav-collapsed #fingeringTab,body.nav-collapsed #metronomeTab,body.nav-collapsed #tunerTab,body.nav-collapsed #scoreSendTab,body.nav-collapsed #erhuTab,body.nav-collapsed #imagePdfTab{display:none}
  body.nav-collapsed #toolsTab{display:flex}
  body.nav-collapsed .tool-subtabs:not([hidden]){display:flex;margin:-28px -36px 18px;padding:10px 36px 0}
  body.nav-collapsed nav[aria-label="工具"] button{flex-direction:column;justify-content:center;width:58px;height:56px;min-height:56px;padding:0;gap:2px;font-size:11px;border-radius:12px}
@@ -1120,16 +1120,16 @@ main header.page-head{position:static;background:transparent;border:0;z-index:au
 .jp-erhu-line .jp-n{min-width:.62em}
 .jp-erhu-line .jp-n>.jp-anno{width:0;overflow:visible}
 /* 存为 PDF dialog */
-.pdf-sheet{width:min(460px,calc(100vw - 32px))}
+.print-option-fields{display:grid;gap:8px}
 .pdf-field{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .pdf-field>span,.pdf-field>label{font-weight:600;margin:0}
 .pdf-field .app-segments{margin:0;display:inline-grid;grid-auto-flow:column;grid-template-columns:none}
-.pdf-field .app-segments button{min-height:34px;padding:0 16px}
-.pdf-field select{width:auto;min-width:200px}
-.pdf-switch{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;font-weight:500;flex-direction:row-reverse}
+.pdf-field .app-segments button{min-height:34px;padding:0 8px}
+.pdf-field select{width:auto;min-width:0;max-width:80%}
+.pdf-switch{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;font-weight:500}
+.pdf-interval{margin:0;font-size:13px}.pdf-interval input{width:5em;min-width:0}
 .pdf-switch input:disabled{opacity:.4}
-.pdf-sheet .subtle:empty{display:none}
-.pdf-sheet .dialog-actions{display:flex;justify-content:flex-end}
+.print-score-options .subtle:empty{display:none}
 /* PDF: each @page of the score starts a new printed page; rows and systems never split. */
 @media print{.print-sheet .jp-page~.jp-page{break-before:page}.print-sheet .jp-line,.print-sheet .jp-system{break-inside:avoid}}
 /* 写法速查 stays inside the 420px text pane (the pane clips overflow), with even inner margins. */
@@ -1210,13 +1210,9 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 }
 /* The desktop-only collapse control must not create a second phone navigation row. */
 @media screen and (max-width:899px){body nav[aria-label="工具"] #navCollapse{display:none!important}}
-.erhu-overlay{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:16px 0;padding:14px 16px}
-.erhu-overlay-info{flex:1 1 160px;min-width:0}
-.erhu-overlay-info h2,.erhu-overlay p{margin:0}
 .erhu-overlay-actions{display:flex;flex-wrap:wrap;gap:var(--control-gap)}
 .erhu-overlay-actions button{white-space:nowrap}
-.erhu-overlay>p{flex-basis:100%}
-.erhu-overlay>p:empty{position:absolute}
+#erhuOverlayStatus:empty{display:none}
 .erhu-overlay-dialog{width:min(450px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}
 .erhu-overlay-keys{display:flex;flex-wrap:wrap;gap:8px}
 .erhu-overlay-keys label{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:6px 10px;margin:0;border:1px solid var(--line);border-radius:10px;font-size:14px;white-space:nowrap;cursor:pointer}
@@ -1225,7 +1221,6 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 .erhu-overlay-keys input{margin:0;width:16px;height:16px;accent-color:var(--accent)}
 .erhu-overlay-dialog .dialog-actions{margin:0;align-items:center;flex-wrap:wrap}
 .erhu-overlay-dialog .dialog-actions span{margin-inline-end:auto;font-size:13px}
-@media(any-pointer:coarse){.erhu-overlay-actions button{min-height:44px}}
 
 .settings-row :is(button,select){min-height:var(--control-height)}
 
@@ -1431,12 +1426,17 @@ dialog.score-print-dialog{width:min(980px,calc(100vw - 24px));max-width:100%;pad
 .score-print-head,.score-print-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;flex:none}
 .score-print-head h2{margin:0;font-size:20px}
 .score-print-foot span{color:var(--muted);font-size:13px}
-.score-print-work{display:grid;grid-template-columns:minmax(160px,200px) minmax(0,1fr);flex:1;min-height:0;border-block:1px solid var(--line)}
+.score-print-work{display:grid;grid-template-columns:minmax(200px,232px) minmax(0,1fr);flex:1;min-height:0;border-block:1px solid var(--line)}
 .score-print-controls{padding:16px;overflow:auto}
+.print-edition{grid-column:1/-1;margin:0 0 14px;font-size:14px}
+.print-system-switches{display:grid;gap:8px}
 .score-print-slider{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px;margin:0 0 14px;font-size:14px}
-.print-font-options{grid-column:1/-1;margin:0;padding:0;border:0;background:none;box-shadow:none}
-.print-font-options>summary{font-size:14px;font-weight:600;cursor:pointer}
-.print-font-options[open]>summary{margin-bottom:8px}
+.print-score-options,.print-font-options{grid-column:1/-1;margin:0;padding:0;border:0;background:none;box-shadow:none}
+.print-score-options>summary,.print-font-options>summary{font-size:14px;font-weight:600;cursor:pointer}
+.print-score-options[open]>summary,.print-font-options[open]>summary{margin-bottom:8px}
+.print-score-options{margin-top:8px}
+.print-option-fields fieldset{min-width:0;margin:0;border:1px solid var(--line);border-radius:var(--control-radius,10px);padding:4px 8px}
+.print-option-fields fieldset label{display:flex;align-items:center;gap:6px;margin:0;padding:3px 0}
 .print-font-options .ui-switch{font-size:13px;margin:0 0 8px}
 .print-font-options .score-print-slider:has(input:disabled){color:var(--muted)}
 .score-print-slider output{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
@@ -1449,17 +1449,36 @@ dialog.score-print-dialog{width:min(980px,calc(100vw - 24px));max-width:100%;pad
 .score-print-page,.score-print-measure{--ink:#101010;--paper:white;--bg:white;--muted:#525252;--faint:#666;--line:#ccc;color:#101010;color-scheme:light}
 .print-sheet{width:700px;margin:0 auto;font-size:var(--print-size,24px)}
 .print-sheet .jp-title{font-size:var(--print-title,20px)}
-.print-sheet .jp-key{font-size:var(--print-key,15px)}
-.print-sheet .jp-rhythm{font-size:var(--print-rhythm,15px)}
-.print-sheet .jp-main{-webkit-text-stroke:var(--print-ink,0px) var(--print-stroke,currentColor)}
+.print-sheet.jp-score .jp-meta{font-size:var(--print-meta,15px)}
+.print-sheet.jp-score .jp-line:not(.jp-part-line){min-width:100%!important}
+.print-sheet :is(.jp-main,.jp-title,.jp-meta){-webkit-text-stroke:var(--print-ink,0px) var(--print-stroke,currentColor)}
 .print-row{position:relative;display:flow-root}
 .print-sheet .jp-meta{flex-wrap:wrap}
 .score-print-page .jp-anno{color:#74400e}.score-print-page .anno-string{color:#244b65}
+/* Engraving styles use black ink. Measure widths are taken with these rules already applied. */
+.print-sheet[data-edition]{--note-face:"Times New Roman",serif;--note-weight:500;--note-space:.19em;--beam-space:.12em;--under-stroke:.07em;--dot-size:.15em;--arc-stroke:1.4}
+.print-sheet[data-edition="compact"]{--note-face:"Arial Narrow","Helvetica Neue",Arial,sans-serif;--note-weight:450;--note-space:.09em;--beam-space:.07em;--under-stroke:.055em;--dot-size:.135em;--arc-stroke:1.15}
+.print-sheet[data-edition="reading"]{--note-face:"Helvetica Neue",Arial,sans-serif;--note-weight:650;--note-space:.32em;--beam-space:.21em;--under-stroke:.095em;--dot-size:.18em;--arc-stroke:1.8}
+.print-sheet[data-edition] .jp-digit{font-family:var(--note-face);font-weight:var(--note-weight);font-variant-numeric:lining-nums tabular-nums}
+.print-sheet[data-edition] .jp-line>:is(.jp-n,.jp-beam,.jp-grace-group),.print-sheet[data-edition] .jp-measure>:is(.jp-n,.jp-beam,.jp-grace-group){margin-inline:var(--note-space)}
+.print-sheet[data-edition] .jp-beam:not(.jp-beat-beam)>.jp-n{padding-inline:var(--beam-space)}
+.print-sheet[data-edition] .jp-beam:not(.jp-beat-beam)>.jp-n>.jp-lines{width:calc(100% + 2 * var(--beam-space))}
+.print-sheet[data-edition] .jp-lines i{height:var(--under-stroke);min-height:1px}
+.print-sheet[data-edition] :is(.jp-up,.jp-down) i{width:var(--dot-size);height:var(--dot-size)}
+.print-sheet[data-edition] .jp-slurs path{stroke-width:var(--arc-stroke)}
+.print-sheet[data-edition="reading"] .jp-n:not(.jp-grace):not(:has(.jp-beat-guide)){min-width:.78em}
+.print-sheet[data-edition] .jp-system{background:white;border:0;border-left:1px solid currentColor;border-radius:0}
+.print-sheet[data-edition] .jp-system>.jp-line{background:white!important;border:0!important}
+.print-sheet[data-edition] :is(.jp-part-label,.jp-measure-number){color:var(--ink)}
+.print-sheet[data-edition="compact"] .jp-part-label{flex-basis:4.6em;width:4.6em;min-width:4.6em}
+.print-sheet.print-hide-names .jp-part-label{display:none}
+.print-sheet.print-hide-rules :is(.jp-system,.jp-title,.jp-system>.jp-line){border:0!important}
+.print-sheet.print-hide-rules .jp-system>.jp-line{background:transparent!important}
 @media(max-width:640px){
  dialog.score-print-dialog{width:100%;height:92dvh}
  .score-print-work{display:flex;flex-direction:column}
  .score-print-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 16px;padding:8px 16px;max-height:34dvh}
- .score-print-slider{margin:0}.score-print-view{flex:1}
+ .print-edition,.score-print-slider{margin:0}.score-print-view{flex:1}
  .print-font-options[open]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 16px}
  .print-font-options>summary,.print-font-options>.ui-switch{grid-column:1/-1}
 }
@@ -1469,4 +1488,75 @@ dialog.score-print-dialog{width:min(980px,calc(100vw - 24px));max-width:100%;pad
  #printArea>.print-sheet+.print-sheet{break-before:page;page-break-before:always}
  #printArea .print-block{break-inside:avoid}
 }
-/* Modified by AI on 2026-12-08 21:13:42 */
+
+/* Practice uses the same compound fields in the toolbar and in the options sheet. */
+.practice-settings {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.practice-settings .fields.practice-quick {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex:0 1 440px;
+  min-width:0;width:100%;margin:0;padding:0;gap:8px;
+}
+.practice-settings .practice-fields .field {display:flex;flex-direction:row;align-items:center;min-width:0}
+.practice-settings .practice-fields label {flex:none}
+#practicePanel .practice-settings .practice-fields select {
+  flex:1 1 0%;width:0;min-width:0;max-width:none;field-sizing:fixed;
+  padding-inline:6px 25px;white-space:nowrap;text-overflow:ellipsis;
+}
+dialog.practice-options {margin:auto;width:min(460px,calc(100% - 32px));background:var(--paper);padding:0}
+#practiceOptionsDialog .practice-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0;padding:0;overflow:visible}
+#practiceOptionsDialog .sheet-body {display:grid;gap:12px}
+#practiceOptionsDialog .sheet-head {margin:0}
+#practiceOptionsDialog .check-row {margin:0}
+.practice-top details.practice-stats {display:block;border:0;margin:0;box-shadow:none;padding:0;background:transparent;justify-self:end;max-width:100%}
+.practice-top summary#practiceSession {display:flex;align-items:center;gap:8px;min-height:38px;height:auto;padding:6px 10px;margin:0;background:var(--fill);color:var(--ink);border-radius:10px;box-shadow:none;font-size:13px;font-weight:550;white-space:nowrap;font-variant-numeric:tabular-nums}
+.practice-stat-details {display:grid;justify-items:start;gap:4px;margin:6px 0 0;padding:8px 10px;background:var(--paper);border-radius:10px}
+.practice-top .practice-stat-details :is(#practiceWeak,#practiceTotal) {display:block;height:auto;text-align:start;padding:0;background:none;box-shadow:none;white-space:normal}
+.practice-top .practice-stat-details #practiceWeak:empty {display:none}
+.practice-top .practice-stat-details #practiceReset {padding:0;justify-self:start}
+dialog.fingering-sheet {background:var(--paper)}
+dialog.fingering-sheet .fingering-detail-card {
+  display:flex;position:static;visibility:visible;flex-direction:column;gap:10px;
+  width:auto;max-width:none;max-height:none;inset:auto;margin:0;
+  padding:6px 18px 18px;border:0;border-radius:0;box-shadow:none;overflow:visible;
+}
+#playSettings .tempo-note {width:14px;height:19px;flex:none}
+@media(max-width:599px){
+  .practice-top {grid-template-columns:minmax(0,1fr);gap:6px}
+  .practice-top details.practice-stats {justify-self:start}
+  .practice-top summary#practiceSession {width:auto;justify-content:flex-start}
+  .practice-settings .fields.practice-quick {flex-basis:100%;margin:0}
+  dialog.practice-options,dialog.fingering-sheet {inset:auto 0 0;width:100%;max-width:100%;margin:0;padding-bottom:env(safe-area-inset-bottom)}
+  #practiceOptionsDialog .practice-fields {grid-template-columns:minmax(0,1fr)}
+  #scorePanel #playSettings .tempo-note {width:20px;height:24px}
+}
+@media(max-width:899px){
+  body[data-tab=instrument]:has(#floatPlayer:not([hidden])) .conv-grid .result {
+    bottom:calc(var(--player-clearance,0px) + 8px);
+  }
+}
+@media screen and (min-width:900px){
+  body[data-tab=instrument]:has(#floatPlayer:not([hidden])) .conv-grid .result {
+    max-height:calc(100dvh - 86px - var(--player-clearance,0px) - 8px);overflow:auto;
+  }
+}
+
+@media screen and (max-width:599px) {
+  body nav[aria-label="工具"] button[role=tab] {border-radius:16px;background:transparent;gap:2px}
+  body nav[aria-label="工具"] .app-nav-icon {width:52px;height:29px;border-radius:999px}
+  body nav[aria-label="工具"] button[aria-selected=true] {background:transparent;color:var(--accent-text);font-weight:650}
+  body nav[aria-label="工具"] button[aria-selected=true] .app-nav-icon {background:var(--accent-soft);color:var(--accent-ink)}
+  body nav[aria-label="工具"] button[aria-selected=true] svg {stroke:currentColor}
+  @media(prefers-reduced-motion:no-preference) {body nav[aria-label="工具"] .app-nav-icon {transition:background-color .15s}}
+}
+
+#pdfPanel details.pdf-password {
+  background:transparent;box-shadow:none;border:0;padding:0;margin:0;min-width:0;
+}
+#pdfPanel .pdf-password>summary {
+  display:flex;align-items:center;justify-content:space-between;
+  gap:12px;min-height:44px;padding:0 4px;background:transparent;color:var(--muted);
+}
+#pdfPanel .pdf-password>summary::after {position:static;margin:0 3px 0 0}
+#pdfPanel .pdf-password .field {margin:2px 0 0;min-width:0}
+#pdfPanel .pdf-password input {width:100%;box-sizing:border-box}
+#pdfPanel .pdf-password button {margin:8px 0 4px}
+/* Modified by AI on 2026-12-08 22:42:51 */

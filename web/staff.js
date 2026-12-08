@@ -51,11 +51,13 @@ function toABC(lines,opts={}){
  const percussionOnly=!partIds.length&&percussionPart('');
  let voices='';
  if(partIds.length){
-  voices=`%%score [${partIds.map(voiceOf).join(' ')}]\n%%systemsep 50\n%%sysstaffsep 22\n`;
+  const ids=partIds.map(voiceOf).join(' '),layout=opts.printLayout;
+  voices=`%%score ${layout?.rules===false?ids:'['+ids+']'}\n%%systemsep ${layout?.systemSep??50}\n%%sysstaffsep ${layout?.staffSep??22}\n`;
   for(const id of partIds){
    const ms=lines.filter(l=>l.kind==='music'&&l.part===id).flatMap(l=>l.tokens).flatMap(t=>t.t==='note'?[t.midi]:t.t==='chord'?t.notes.map(n=>n.midi):[]).filter(m=>m!=null).sort((a,b)=>a-b);
    const median=ms.length?ms[ms.length>>1]:67;
-   voices+=`V:${voiceOf(id)} name="${partName(id).replace(/"/g,'')}" snm="${partName(id).replace(/"/g,'')}"${percussionPart(id)?' clef=perc':median<57?' clef=bass':''}\n`;
+   const name=partName(id).replace(/"/g,''),label=layout?.names===false?'':` name="${name}" snm="${name}"`;
+   voices+=`V:${voiceOf(id)}${label}${percussionPart(id)?' clef=perc':median<57?' clef=bass':''}\n`;
   }
  }
  let head=`X:1\n${title?`T:${title.replace(/\n/g,' ')}\n`:''}M:${time||'none'}\nL:1/32\n${tempo?`Q:${abcTempo(tempo)}\n`:''}${voices}K:${percussionOnly?'C clef=perc':key}\n`;
@@ -136,9 +138,19 @@ async function render(host,lines,opts={}){
  host.replaceChildren();const target=document.createElement('div');target.className='staff-inner';host.append(target);
  const width=Math.max(320,(opts.width||host.clientWidth||700)-10);
  const layout=opts.printLayout,scale=opts.scale||1;
- const printOptions=layout?{oneSvgPerLine:true,lineThickness:(layout.ink-100)/100}: {};
- const fonts=layout?{titlefont:`"PingFang SC",sans-serif ${layout.title*18/layout.size}`,tempofont:`serif ${layout.rhythm*18/layout.size} bold`}:{};
+ const printOptions=layout?{oneSvgPerLine:true,wrap:{minSpacing:layout.minSpacing??1.1},lineThickness:(layout.ink-100)/100+(layout.stroke??0)}: {};
+ const fonts=layout?{titlefont:`"PingFang SC",sans-serif ${layout.title*18/layout.size}`,tempofont:`serif ${layout.meta*18/layout.size} bold`}:{};
  const [tune]=ABCJS.renderAbc(target,abc,{add_classes:true,responsive:opts.responsive===false?undefined:'resize',staffwidth:width,paddingtop:opts.measureEvery?24:8,paddingbottom:8,paddingleft:4,paddingright:4,scale,...printOptions,format:{titlefont:'"PingFang SC",sans-serif 16',gchordfont:'sans-serif 12',vocalfont:'sans-serif 12',...fonts}});
+ // abcjs draws an unlabelled system-start line even with an unbracketed %%score.
+ if(layout?.rules===false)for(const system of target.querySelectorAll('.abcjs-staff-wrapper')){
+  const staves=system.querySelectorAll(':scope > .abcjs-staff');
+  if(staves.length<2)continue;
+  const top=staves[0].getBBox(),bottom=staves[staves.length-1].getBBox();
+  for(const path of system.querySelectorAll(':scope > path:not([class])')){
+   const box=path.getBBox();
+   if(Math.abs(box.x-top.x)<2&&box.width<3&&box.y<=top.y+top.height/2&&box.y+box.height>=bottom.y+bottom.height/2)path.remove();
+  }
+ }
  for(const r of ranges){r.token._staffEls=[];r.token._measureStaffEls=[];if(r.measureToken)r.measureToken._measureStaffEls=[]}
  for(const line of tune?.lines||[])for(const staff of line.staff||[])for(const voice of staff.voices||[])for(const el of voice){
   if(el.el_type!=='note'||el.startChar==null)continue;
@@ -164,4 +176,4 @@ async function render(host,lines,opts={}){
 
 window.Staff={toABC,render,loadAbcjs,abcKey,spell};
 })();
-// Modified by AI on 2026-12-08 21:12:56
+// Modified by AI on 2026-12-08 22:42:51
