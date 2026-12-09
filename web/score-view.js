@@ -301,7 +301,7 @@ function setView(v){
  const keyChanged=(v==='trans')!==(view==='trans');
  view=v;if(keyChanged)idleSeek=null;try{localStorage.setItem('flute.scoreView',v)}catch{}
  for(const [k,id] of Object.entries(VIEWS)){$(id).hidden=k!==v;$(TAB_BUTTONS[k]).setAttribute('aria-pressed',String(k===v))}
- $('viewHint').textContent=HINTS[v];$('printScore').textContent='另存为 PDF';if(keyChanged&&ScorePlayer.isPlaying()&&!viewerOpen)ScorePlayer.stop();
+ $('viewHint').textContent=HINTS[v];if(keyChanged&&ScorePlayer.isPlaying()&&!viewerOpen)ScorePlayer.stop();
  if(v==='staff')showStaff().then(()=>{if(!viewerOpen&&view===v)ScorePlayer.refreshCursor()});
  syncErhuBar();
  if(v==='trans'||v==='source')renderMain();
@@ -800,8 +800,8 @@ $('drillSave').onclick=async()=>{
 let printReflow=false;
 function openPdfDialog(){
  if(!lastConverted)return;
- const options=document.createElement('details');options.className='print-score-options';options.open=window.matchMedia('(min-width:641px)').matches;
- options.innerHTML='<summary>谱面显示</summary><div class="print-option-fields">'
+ const options=document.createElement('div');options.className='print-score-options';
+ options.innerHTML='<div class="print-option-fields">'
   +'<div class="pdf-field"><span>记谱法</span><div class="app-segments" role="group" aria-label="记谱法"><button type="button" data-n="jp">简谱</button><button type="button" data-n="staff">五线谱</button></div></div>'
   +'<div class="pdf-field"><label for="pdfKey">调</label><select id="pdfKey"><option value="orig">原调</option><option value="fixed">音名谱（固定 1=C）</option><option value="trans">转调</option></select></div>'
   +'<p class="subtle pdf-trans-note"></p>'
@@ -1238,4 +1238,4 @@ window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open
 
 setView(view);syncTempoLabel();if(lastConverted)window.onScoreConverted();
 })();
-// Modified by AI on 2026-12-08 22:42:51
+// Modified by AI on 2026-12-08 23:17:05

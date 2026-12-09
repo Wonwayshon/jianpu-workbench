@@ -21,4 +21,14 @@ const full=J.parse('@part A · 笛\n@part B · 胡\n@part C · 琴\n[A] 1 - |\n[
 const flowing=c.reflowLines(full.lines);assert.ok(!flowing.some(l=>l.kind==='page'));
 assert.equal(J.groupSystems(flowing).filter(b=>b.kind==='system').length,2,'page removal must not merge adjacent full-score systems');
 console.log('PASS: PDF reflow toggle reaches all notation/key export routes; keeps notes, headings, fingering and source intact; full-score boundaries retained');
-// Modified by AI on 2026-12-08 22:42:51
+const preview=fs.readFileSync('web/score-print-preview.js','utf8');
+vm.runInContext(preview.slice(preview.indexOf('function flowSolo('),preview.indexOf('// Work with engraved cells')),c);
+assert.deepEqual(Array.from(c.measureBreaks([25,25,25,25,25,25,25],100)),[0,3,7]);
+assert.deepEqual(Array.from(c.measureBreaks([20,150,20],100)),[0,1,2,3]);
+const solo=J.parse('@part A · 胡\n[A] 1 2 |\n\n[A] 3 4 |\n@tempo rit.\n[A] 5 6 :|\n[A] |: 1 2 |');
+const sourceText=J.serialize(solo.lines),flows=c.flowSolo(solo.lines).filter(l=>l.kind==='music');
+assert.equal(flows.length,3,'regular bars can share a system across source rows, while tempo and repeat boundaries stay separate');
+assert.equal(flows[0].tokens.filter(t=>t.t==='bar').length,2);
+assert.equal(J.serialize(solo.lines),sourceText);
+assert.equal(c.flowSolo(full.lines),full.lines,'never pool measures across ensemble voices');
+// Modified by AI on 2026-12-08 23:18:30

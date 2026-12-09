@@ -1426,14 +1426,20 @@ dialog.score-print-dialog{width:min(980px,calc(100vw - 24px));max-width:100%;pad
 .score-print-head,.score-print-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;flex:none}
 .score-print-head h2{margin:0;font-size:20px}
 .score-print-foot span{color:var(--muted);font-size:13px}
-.score-print-work{display:grid;grid-template-columns:minmax(200px,232px) minmax(0,1fr);flex:1;min-height:0;border-block:1px solid var(--line)}
-.score-print-controls{padding:16px;overflow:auto}
+.score-print-work{display:grid;grid-template-columns:clamp(220px,25vw,268px) minmax(0,1fr);flex:1;min-height:0;border-block:1px solid var(--line)}
+.score-print-work .print-settings{min-width:0;min-height:0;overflow:auto;margin:0;padding:14px;border:0;border-radius:0;background:var(--paper);box-shadow:none}
+.print-settings>.print-tabs{margin:0 0 16px}
+.print-settings>.print-score-options{margin:0}
+.print-actions{display:flex;gap:8px;align-items:center}
+.score-print-foot .print-actions button{margin:0;white-space:nowrap}
+@media(min-width:641px){.print-settings>summary{display:none}}
+.score-print-dialog [hidden]{display:none!important}
 .print-edition{grid-column:1/-1;margin:0 0 14px;font-size:14px}
 .print-system-switches{display:grid;gap:8px}
 .score-print-slider{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px;margin:0 0 14px;font-size:14px}
 .print-score-options,.print-font-options{grid-column:1/-1;margin:0;padding:0;border:0;background:none;box-shadow:none}
-.print-score-options>summary,.print-font-options>summary{font-size:14px;font-weight:600;cursor:pointer}
-.print-score-options[open]>summary,.print-font-options[open]>summary{margin-bottom:8px}
+.print-font-options>summary{font-size:14px;font-weight:600;cursor:pointer}
+.print-font-options[open]>summary{margin-bottom:8px}
 .print-score-options{margin-top:8px}
 .print-option-fields fieldset{min-width:0;margin:0;border:1px solid var(--line);border-radius:var(--control-radius,10px);padding:4px 8px}
 .print-option-fields fieldset label{display:flex;align-items:center;gap:6px;margin:0;padding:3px 0}
@@ -1467,7 +1473,9 @@ dialog.score-print-dialog{width:min(980px,calc(100vw - 24px));max-width:100%;pad
 .print-sheet[data-edition] :is(.jp-up,.jp-down) i{width:var(--dot-size);height:var(--dot-size)}
 .print-sheet[data-edition] .jp-slurs path{stroke-width:var(--arc-stroke)}
 .print-sheet[data-edition="reading"] .jp-n:not(.jp-grace):not(:has(.jp-beat-guide)){min-width:.78em}
-.print-sheet[data-edition] .jp-system{background:white;border:0;border-left:1px solid currentColor;border-radius:0}
+.print-sheet .print-single-measure .jp-measure{flex-grow:0!important}
+.print-sheet.jp-score .jp-line.print-single-measure{justify-content:flex-start}
+.print-sheet[data-edition] .jp-system{margin-block:0;background:white;border:0;border-left:1px solid currentColor;border-radius:0}
 .print-sheet[data-edition] .jp-system>.jp-line{background:white!important;border:0!important}
 .print-sheet[data-edition] :is(.jp-part-label,.jp-measure-number){color:var(--ink)}
 .print-sheet[data-edition="compact"] .jp-part-label{flex-basis:4.6em;width:4.6em;min-width:4.6em}
@@ -1477,7 +1485,13 @@ dialog.score-print-dialog{width:min(980px,calc(100vw - 24px));max-width:100%;pad
 @media(max-width:640px){
  dialog.score-print-dialog{width:100%;height:92dvh}
  .score-print-work{display:flex;flex-direction:column}
- .score-print-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 16px;padding:8px 16px;max-height:34dvh}
+ .score-print-work .print-settings{max-height:40dvh;box-sizing:border-box;padding:8px 16px}
+ .print-settings>summary{cursor:pointer;font-weight:600}
+ .print-settings[open]>summary{margin-bottom:8px}
+ .print-settings>.print-tabs{margin-bottom:10px}
+ .score-print-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px}
+ .score-print-foot{padding:8px 12px max(8px,env(safe-area-inset-bottom))}
+ .score-print-head{padding:10px 14px}
  .print-edition,.score-print-slider{margin:0}.score-print-view{flex:1}
  .print-font-options[open]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 16px}
  .print-font-options>summary,.print-font-options>.ui-switch{grid-column:1/-1}
@@ -1559,4 +1573,4 @@ dialog.fingering-sheet .fingering-detail-card {
 #pdfPanel .pdf-password .field {margin:2px 0 0;min-width:0}
 #pdfPanel .pdf-password input {width:100%;box-sizing:border-box}
 #pdfPanel .pdf-password button {margin:8px 0 4px}
-/* Modified by AI on 2026-12-08 22:42:51 */
+/* Modified by AI on 2026-12-08 23:17:05 */
