@@ -215,12 +215,16 @@ public final class ErhuOverlayService extends Service {
         header.addView(close);
         card.addView(header);
 
+        int muted = dark ? 0xFFB4B9C8 : 0xFF535B6A;
+        LinearLayout columns = row("调号", "内弦", "外弦", muted, false);
+        columns.setVisibility(collapsed ? View.GONE : View.VISIBLE);
+        card.addView(columns);
         table = new LinearLayout(windowContext);
         table.setOrientation(LinearLayout.VERTICAL);
         renderRows(rows);
         scroll = new ScrollView(windowContext) {
             @Override protected void onMeasure(int width, int height) {
-                int limit = Math.min(dp(208), screen().y / 2);
+                int limit = Math.max(dp(34), Math.min(dp(208), screen().y / 2) - dp(24));
                 if (MeasureSpec.getMode(height) != MeasureSpec.UNSPECIFIED) limit = Math.min(limit, MeasureSpec.getSize(height));
                 super.onMeasure(width, MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST));
             }
@@ -262,6 +266,7 @@ public final class ErhuOverlayService extends Service {
         });
         fold.setOnClickListener(v -> {
             collapsed = !collapsed;
+            columns.setVisibility(collapsed ? View.GONE : View.VISIBLE);
             scroll.setVisibility(collapsed ? View.GONE : View.VISIBLE);
             fold.setText(collapsed ? "展开" : "收起");
             title.setText(collapsed ? "弦法" : "二胡弦法");
@@ -276,7 +281,6 @@ public final class ErhuOverlayService extends Service {
         int muted = dark ? 0xFFB4B9C8 : 0xFF535B6A;
         int stripe = dark ? 0xFF292B37 : 0xFFF1F2F8;
         table.removeAllViews();
-        table.addView(row("调号", "内弦", "外弦", muted, false));
         for (int i = 0; i < rows.length(); i++) {
             JSONArray values = rows.getJSONArray(i);
             String key = values.getString(0);
@@ -361,4 +365,4 @@ public final class ErhuOverlayService extends Service {
         super.onDestroy();
     }
 }
-// Modified by AI on 2026-12-01 09:42:11
+// Modified by AI on 2026-12-09 22:27:56

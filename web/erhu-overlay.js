@@ -29,9 +29,9 @@ document.querySelector('thead').addEventListener('mousedown', (event) => {
   }
 });
 document.addEventListener('keydown', (event) => {
-  if (document.documentElement.hasAttribute('data-compact') && event.key === 'Escape') overlayAction('close');
+  if (event.key === 'Escape') overlayAction('close');
 });
 
 window.addEventListener('erhu-tuning', renderTuning);
 renderTuning();
-// Modified by AI on 2026-12-01 09:35:50
+// Modified by AI on 2026-12-09 22:27:56

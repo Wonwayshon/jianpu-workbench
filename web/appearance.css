@@ -18,7 +18,7 @@
 :root[data-theme=dark] :is(.practice-fields,.archive-filter-grid) select{background-color:transparent}
 :root[data-theme=dark] input::placeholder,:root[data-theme=dark] textarea::placeholder{color:var(--faint);opacity:1}
 :root[data-theme=dark] :is(.app-segments button[aria-pressed=true],.app-segments button[aria-selected=true],.chips-seg .chip[aria-checked=true],.compact-octs button[aria-pressed=true]){background:var(--accent-soft);color:var(--accent-ink);box-shadow:inset 0 0 0 1px var(--accent-line)}
-:root[data-theme=dark] :is(.practice-top #practiceSession,.practice-top #practiceTotal,.parts-menu .part-mixer .part-row){background:var(--paper)}
+:root[data-theme=dark] .parts-menu .part-mixer .part-row{background:var(--paper)}
 :root[data-theme=dark] #scorePanel .score-work>.score-controls{background:var(--paper)}
 :root[data-theme=dark] #scorePanel .editor-wrap,:root[data-theme=dark] .viewer.editing .edit-right{background:var(--bg)}
 :root[data-theme=dark] .viewer.editing .viewer-sym{background:var(--paper);border-color:var(--line)}
@@ -72,4 +72,4 @@
 /* Printed scores remain legible regardless of the on-screen selection and accent colour. */
 #printArea{--ink:#0F1115;--muted:#5B616E;--faint:#6B7180;--line:#D9DCE2;--line-soft:#E7E9EE;--paper:#fff;--bg:#fff;--accent-ink:#47328B;color:#000;background:#fff;color-scheme:light}
 @media print{html{color-scheme:light!important}body{color:#000!important}#printArea .jp-system{background:#fff}#printArea .jp-part-label{color:#333}}
-/* Modified by AI on 2026-12-07 23:42:49 */
+/* Modified by AI on 2026-12-09 22:19:45 */

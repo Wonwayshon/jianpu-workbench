@@ -400,6 +400,31 @@
   const recoveryTabs=[byId('recoveryTrash'),byId('recoveryHistory')];
   let recoveryGroups=[[],[]], recoveryTab=0, recoveryRequest=0;
   const restoredCopies=new Set(), pendingCopies=new Set();
+  const previewDialog=byId('recoveryPreview'), previewScore=byId('recoveryPreviewScore'), previewOriginal=byId('recoveryPreviewOriginal');
+  let disposeOriginal;
+  function openRecoveryPreview(item){
+    const record=item.record, rows=record.results||[], text=ArchiveWorkspace.textFor(rows.filter(r=>typeof r.text==='string'&&r.text.trim()));
+    byId('recoveryPreviewTitle').textContent=record.title;
+    byId('recoveryPreviewVersion').textContent=item.reason+' · '+new Date(item.at).toLocaleString();
+    previewDialog.showModal();
+    previewScore.hidden=!text;previewOriginal.hidden=!!text;
+    if(text){
+      const raw=()=>{const pre=document.createElement('pre');pre.textContent=text;previewScore.replaceChildren(pre)};
+      try{
+        const parsed=Jianpu.parse(text);
+        if(parsed.lines.some(line=>line.kind==='music'))Jianpu.render(previewScore,parsed.lines,{partNames:parsed.parts});
+        else raw();
+      }catch{raw()}
+    }else{
+      const source=recordOriginal(record,rows);
+      disposeOriginal=window.showScoreOriginal(previewOriginal,source.fileId||source.previews.length?source:null);
+    }
+  }
+  byId('recoveryPreviewClose').onclick=()=>previewDialog.close();
+  previewDialog.addEventListener('close',()=>{
+    disposeOriginal?.();disposeOriginal=null;
+    previewScore.replaceChildren();previewScore.classList.remove('jp-score','jp-full-score','jp-annotated');previewOriginal.replaceChildren();
+  });
   function renderRecovery(){
     recoveryTabs.forEach((button,index)=>{
       button.setAttribute('aria-pressed',String(index===recoveryTab));
@@ -431,7 +456,10 @@
         finally{pendingCopies.delete(item.id)}
         renderRecovery();recoveryStatus.textContent=message;
       };
-      info.append(title,meta);row.append(info,restore);recoveryList.append(row);
+      const preview=document.createElement('md-outlined-button');preview.type='button';preview.textContent='预览';
+      preview.setAttribute('aria-label','预览 · '+item.record.title);preview.onclick=()=>openRecoveryPreview(item);
+      const actions=document.createElement('div');actions.className='recovery-row-actions';actions.append(preview,restore);
+      info.append(title,meta);row.append(info,actions);recoveryList.append(row);
     }
   }
   async function refreshRecovery(){
@@ -544,8 +572,13 @@
     }catch(error){backupReport(`导入失败：${error.message}`,true);}finally{byId('pdfImport').value='';}
   }
   // ---------- WebDAV ----------
+  byId('davHelp').onclick=()=>AppDialogs.notice([
+    '所有设备请使用同一 HTTPS 地址和远端文件夹。坚果云需在「安全选项」中生成第三方应用密码。',
+    '同步保留较新的存档，覆盖前在本机保留历史版本，删除也会同步。原文件只在变化时传输。',
+    'Android 和桌面使用系统凭据保护，网页版密码仅在本次会话保留。'
+  ].join('\n\n'),'同步与凭据说明');
   function davForm(){return {...ScoreLibrary.davConfig(),url:byId('davUrl').value.trim(),user:byId('davUser').value.trim(),pass:byId('davPass').value||(byId('davPass').dataset.stored==='1'?SecureCredentials.TOKEN:''),folder:byId('davFolder').value.trim()||'笛调之间'};}
-  function showDavConfig(){const c=ScoreLibrary.davConfig();byId('davUrl').value=c.url;byId('davUser').value=c.user;byId('davPass').dataset.stored=c.pass===SecureCredentials.TOKEN?'1':'0';byId('davPass').value=c.pass===SecureCredentials.TOKEN?'':c.pass;byId('davPass').placeholder=c.pass===SecureCredentials.TOKEN?'已安全保存；留空保持':'密码 / 应用密码';byId('davFolder').value=c.folder;byId('davLast').textContent=c.lastSync?`上次同步：${new Date(c.lastSync).toLocaleString()}`:'尚未同步';}
+  function showDavConfig(){const c=ScoreLibrary.davConfig();byId('davForget').hidden=!c.pass;byId('davUrl').value=c.url;byId('davUser').value=c.user;byId('davPass').dataset.stored=c.pass===SecureCredentials.TOKEN?'1':'0';byId('davPass').value=c.pass===SecureCredentials.TOKEN?'':c.pass;byId('davPass').placeholder=c.pass===SecureCredentials.TOKEN?'已安全保存；留空保持':'密码 / 应用密码';byId('davFolder').value=c.folder;byId('davConnection').open=!c.url||!c.pass;byId('davLast').textContent=c.lastSync?`上次同步：${new Date(c.lastSync).toLocaleString()}`:'尚未同步';}
   if(byId('davPreset'))byId('davPreset').onchange=()=>{if(byId('davPreset').value)byId('davUrl').value=byId('davPreset').value;report('davStatus','已填入地址，请填写账号和密码后保存。');};
   byId('davForget').onclick=async()=>{try{await SecureCredentials.removeAsync('webdav');if(!await ScoreLibrary.saveDavConfigAsync({...ScoreLibrary.davConfig(),pass:''}))throw new Error('清除设置失败');showDavConfig();report('davStatus','已清除保存的密码，需要重新填写后才能同步。')}catch(error){report('davStatus',error.message,true)}};
   byId('davSave').onclick=async()=>{const ok=await ScoreLibrary.saveDavConfigAsync(davForm());if(ok)showDavConfig();report('davStatus',ok?'已安全保存':'保存失败：修改服务地址或账号后请重新填写密码。',!ok)};
@@ -613,4 +646,4 @@
   window.PdfWorkbenchCore={parsePages,joinText,usableText,checkedRecord};
   syncControls();setLibraryView(true);
 })();
-// Modified by AI on 2026-12-09 16:07:42
+// Modified by AI on 2026-12-09 22:47:36

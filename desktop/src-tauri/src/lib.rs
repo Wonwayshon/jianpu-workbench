@@ -163,6 +163,28 @@ fn valid_tuning_rows(rows: &[[String; 3]]) -> bool {
     })
 }
 
+// macOS manages other apps' full-screen Spaces separately from ordinary desktops.
+fn configure_overlay_spaces(window: &WebviewWindow) -> tauri::Result<()> {
+    #[cfg(target_os = "macos")]
+    {
+        use objc2_app_kit::{NSWindow, NSWindowCollectionBehavior as Behavior};
+        let overlay = window.clone();
+        window.run_on_main_thread(move || {
+            if let Ok(ptr) = overlay.ns_window() {
+                // Tauri owns this live NSWindow; AppKit access stays on the main thread.
+                let native = unsafe { &*ptr.cast::<NSWindow>() };
+                let mut flags = native.collectionBehavior();
+                flags.remove(Behavior::FullScreenPrimary | Behavior::FullScreenNone
+                    | Behavior::Primary | Behavior::Auxiliary);
+                native.setCollectionBehavior(flags | Behavior::FullScreenAuxiliary | Behavior::CanJoinAllApplications);
+            }
+        })?;
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = window;
+    Ok(())
+}
+
 #[tauri::command]
 async fn show_erhu_overlay(main: WebviewWindow, rows: Vec<[String; 3]>, dark: bool, only_if_open: Option<bool>) -> Result<&'static str, String> {
     let failed = |_| "无法显示弦法悬浮窗".to_string();
@@ -189,7 +211,7 @@ async fn show_erhu_overlay(main: WebviewWindow, rows: Vec<[String; 3]>, dark: bo
         overlay.show().map_err(failed)?;
     } else {
         if only_if_open { return Ok("closed"); }
-        tauri::WebviewWindowBuilder::new(app, ERHU_OVERLAY, tauri::WebviewUrl::App(page.into()))
+        let window = tauri::WebviewWindowBuilder::new(app, ERHU_OVERLAY, tauri::WebviewUrl::App(page.into()))
             .title("二胡弦法")
             .inner_size(width, height)
             .decorations(!compact)
@@ -203,6 +225,7 @@ async fn show_erhu_overlay(main: WebviewWindow, rows: Vec<[String; 3]>, dark: bo
             .initialization_script(format!("window.erhuTuning ??= {data};"))
             .on_navigation(move |target| *target == url)
             .build().map_err(failed)?;
+        configure_overlay_spaces(&window).map_err(failed)?;
     }
     Ok("shown")
 }
@@ -251,7 +274,8 @@ async fn show_metronome_overlay(
             let scale = monitor.scale_factor();
             builder = builder.position(monitor.position().x as f64 / scale + 24.0, monitor.position().y as f64 / scale + 96.0);
         }
-        builder.build().map_err(failed)?;
+        let window = builder.build().map_err(failed)?;
+        configure_overlay_spaces(&window).map_err(failed)?;
     }
     Ok("shown")
 }

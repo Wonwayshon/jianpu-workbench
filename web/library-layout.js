@@ -60,7 +60,9 @@ const head = document.createElement('div'); head.className = 'sheet-head';
 const h = document.createElement('h2'); h.textContent = title;
 const close = document.createElement('md-text-button'); close.type = 'button'; close.textContent = '关闭';
 close.onclick = () => dlg.close();
-head.append(h, close); body.append(head);
+head.append(h);
+if (id === 'davPanel') head.append($('davHelp'));
+head.append(close); body.append(head);
 document.body.append(dlg); body.append(panel); dlg.append(body);
 dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
 return () => { if (!panel.open) panel.open = true; if (!dlg.open) { dlg.showModal(); panel.dispatchEvent(new Event('sheetopen')); } };
@@ -88,4 +90,4 @@ $('davPanel').closest('dialog').addEventListener('close', davState);
 davState();
 }
 })();
-// Modified by AI on 2026-12-09 15:00:40
+// Modified by AI on 2026-12-09 22:47:36

@@ -1340,13 +1340,14 @@ dependencies = [
 
 [[package]]
 name = "flute-key-lab-desktop"
-version = "1.23.37"
+version = "1.23.38"
 dependencies = [
  "anyhow",
  "arboard",
  "base64 0.22.1",
  "jianpu-lan",
  "keyring",
+ "objc2-app-kit",
  "reqwest 0.12.28",
  "rfd",
  "serde",

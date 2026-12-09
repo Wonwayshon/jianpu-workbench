@@ -24,7 +24,15 @@ function positionReference(x,y){
 function bindReference(){
  reference=document.getElementById('erhuReference');
  const header=reference.querySelector('header');
- header.querySelector('button').onclick=()=>{reference.hidden=true};
+ header.querySelector('[data-close]').onclick=()=>{reference.hidden=true};
+ const pin=header.querySelector('[data-pin]');
+ pin.hidden=!window.documentPictureInPicture;
+ pin.onclick=async()=>{
+  pin.disabled=true;
+  try{await pinReference(reference.querySelector('tbody').rows.length)}
+  catch{reference.querySelector('[role=status]').textContent='浏览器未允许画中画置顶。'}
+  finally{pin.disabled=false}
+ };
  header.onpointerdown=event=>{
   if(event.button!==0||event.target.closest('button'))return;
   const box=reference.getBoundingClientRect(),dx=event.clientX-box.left,dy=event.clientY-box.top;
@@ -38,20 +46,23 @@ function bindReference(){
   positionReference(box.x,box.y);
  });
 }
+async function pinReference(rowCount){
+ const win=await window.documentPictureInPicture.requestWindow({width:220,height:40+rowCount*32});
+ const doc=win.document,style=doc.createElement('link');
+ style.rel='stylesheet';style.href=new URL('erhu-reference.css',document.baseURI).href;
+ doc.head.append(style);doc.title='二胡弦法';doc.documentElement.dataset.erhuPip='';
+ doc.documentElement.dataset.theme=document.documentElement.dataset.theme;
+ reference.querySelector('[role=status]').textContent='';
+ pipWindow=win;doc.body.append(reference);
+ win.addEventListener('pagehide',()=>{
+  reference.hidden=true;document.body.append(reference);pipWindow=null;
+ },{once:true});
+}
 async function showErhuOverlay(rows,dark,onlyIfOpen=false){
  if(onlyIfOpen&&(!reference||reference.hidden))return 'closed';
  if(!reference)bindReference();
  if(reference.hidden&&!onlyIfOpen&&window.documentPictureInPicture){
-  try{
-   pipWindow=await window.documentPictureInPicture.requestWindow({width:220,height:40+rows.length*32});
-   const doc=pipWindow.document,style=doc.createElement('link');
-   style.rel='stylesheet';style.href=new URL('erhu-reference.css',document.baseURI).href;
-   doc.head.append(style);doc.title='二胡弦法';doc.documentElement.dataset.erhuPip='';
-   doc.body.append(reference);
-   pipWindow.addEventListener('pagehide',()=>{
-    reference.hidden=true;document.body.append(reference);pipWindow=null;
-   },{once:true});
-  }catch{pipWindow=null}
+  try{await pinReference(rows.length)}catch{/* Keep the reference available on the page. */}
  }
  if(pipWindow)pipWindow.document.documentElement.dataset.theme=dark?'dark':'light';
  const body=reference.querySelector('tbody');
@@ -68,4 +79,4 @@ async function showErhuOverlay(rows,dark,onlyIfOpen=false){
 }
 registry.browser={kind:'browser',showErhuOverlay,available:()=>true,ready:Promise.resolve(),request,copyText,readClipboard:()=>navigator.clipboard.readText(),saveBlob,printScore:async title=>withTitle(title,()=>window.print()),setImmersive:async()=>{},openExternal:async url=>window.open(url,'_blank','noopener')};
 })();
-// Modified by AI on 2026-12-09 16:57:27
+// Modified by AI on 2026-12-09 22:29:02

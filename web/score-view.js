@@ -5,8 +5,9 @@
 const $=id=>document.getElementById(id);
 const VIEWS={flute:'scoreOutput',source:'scorePreview',staff:'staffOutput',trans:'transBox'};
 const TAB_BUTTONS={flute:'viewFlute',source:'viewSource',staff:'viewStaff',trans:'viewTrans'},VIEWER_BUTTONS={flute:'viewerFlute',source:'viewerSource',staff:'viewerStaff',trans:'viewerTrans'};
-const HINTS={trans:'选一个调重新记谱：「保持音高」按新调改写数字（原音高演奏）；「移到新调」数字不变、整曲升降到新调，试听也跟着变。',flute:'音名谱：固定 1=C（C=1、D=2…），中音 1 = C4，长笛等 C 调乐器直接照读；每个升降号只管当前一个音。',source:'',staff:'按实际音高记的五线谱（总谱低声部自动用低音谱号），调号沿用原谱；试听时同步高亮。'};
+const HINTS={trans:'选一个调重新记谱：「保持音高」按新调改写数字（原音高演奏）；「移到新调」数字不变、整曲升降到新调，试听也跟着变。',flute:'音名谱：固定 1=C（C=1、D=2…），中音 1 = C4，长笛等 C 调乐器直接照读；每个升降号只管当前一个音。',source:'简谱沿用原谱的调号和音级。点「调」可以切换到音名谱或转调。',staff:'按实际音高记的五线谱（总谱低声部自动用低音谱号），调号沿用原谱；试听时同步高亮。'};
 let view='source';
+$('scoreViewHelp').onclick=()=>AppDialogs.notice(HINTS[view],'谱面说明');
 let settings=ScorePlayer.loadSettings(),tempoFromScore=null,staffDirty=true;
 const save=()=>ScorePlayer.saveSettings(settings);
 
@@ -339,7 +340,7 @@ function setView(v){
  const keyChanged=(v==='trans')!==(view==='trans');
  view=v;if(keyChanged)idleSeek=null;try{localStorage.setItem('flute.scoreView',v)}catch{}
  for(const [k,id] of Object.entries(VIEWS)){$(id).hidden=k!==v;$(TAB_BUTTONS[k]).setAttribute('aria-pressed',String(k===v))}
- $('viewHint').textContent=HINTS[v];if(keyChanged&&ScorePlayer.isPlaying()&&!viewerOpen)ScorePlayer.stop();
+ if(keyChanged&&ScorePlayer.isPlaying()&&!viewerOpen)ScorePlayer.stop();
  if(v==='staff')showStaff().then(()=>{if(!viewerOpen&&view===v)ScorePlayer.refreshCursor()});
  syncErhuBar();
  if(v==='trans'||v==='source')renderMain();
@@ -355,17 +356,19 @@ function showBeat(index,count,signature){
   ScorePlayer.paintBeatDots(box,index,count);
  }
 }
-function setPlaying(on){
+function setPlaying(on,preparing=false){
  setTransportAction(on);
+ const seek=$('playSeek');
+ seek.classList.toggle('playing',on&&!preparing);
+ if(on&&!preparing)seek.classList.add('played');
  if(on)floatAvailable=true;syncFloatPlayer();
 
  if(!on){for(const id of ['beatDots','floatBeats'])$(id).replaceChildren();clearStaffCursor()}
 }
 function setTransportAction(on,continuing=false){
- const label=on?'暂停播放':continuing?'继续播放':'播放乐谱',icon=on?'⏸':'▶';
+ const label=on?'暂停播放':continuing?'继续播放':'播放乐谱';
  for(const id of ['playScore','viewerPlay','floatStop']){
   const button=$(id);
-  if(id==='viewerPlay')button.textContent=icon;
   button.classList.toggle('playing',on);button.title=label;button.setAttribute('aria-label',label);
  }
 }
@@ -381,10 +384,10 @@ async function startPlayback(startToken,startSeconds,resume=false){
  syncTimingWarning(src);
  followHold=false;
  const attempt=++playAttempt;
- try{const ok=await ScorePlayer.playReady(src,{...settings,startToken,startSeconds:pendingSeek,resume,countIn:!resume&&settings.countIn,followPart:partSel==='all'?undefined:visiblePartIds()[0],onBeat:showBeat,onPreparing:seconds=>{pendingSeek=seconds;setPlaying(true);$('playScore').title='正在准备音色…'}},()=>{if(attempt===playAttempt){setPlaying(false);clearViewerHighlight()}});
+ try{const ok=await ScorePlayer.playReady(src,{...settings,startToken,startSeconds:pendingSeek,resume,countIn:!resume&&settings.countIn,followPart:partSel==='all'?undefined:visiblePartIds()[0],onBeat:showBeat,onPreparing:seconds=>{pendingSeek=seconds;setPlaying(true,true);$('playScore').title='正在准备音色…'}},()=>{if(attempt===playAttempt){setPlaying(false);clearViewerHighlight()}});
  if(attempt!==playAttempt)return;
  if(ok)setPlaying(true);else if(!ScorePlayer.isPlaying())setPlaying(false);
- }catch{if(attempt===playAttempt){setPlaying(false);$('viewHint').textContent='音色准备失败，请切换到现有音色后重试。'}}
+ }catch{if(attempt===playAttempt){setPlaying(false);$('copyStatus').textContent='音色准备失败，请切换到现有音色后重试。'}}
  finally{if(attempt===playAttempt)pendingSeek=undefined}
 }
 function pausePlayback(){
@@ -1293,4 +1296,4 @@ window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open
 
 setView(view);syncTempoLabel();if(lastConverted)window.onScoreConverted();
 })();
-// Modified by AI on 2026-12-09 16:57:01
+// Modified by AI on 2026-12-09 22:55:57

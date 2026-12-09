@@ -14,10 +14,10 @@
   --md-sys-color-outline-variant:var(--line,#d6d7df);
   --md-ref-typeface-plain:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;
   --md-ref-typeface-brand:var(--md-ref-typeface-plain);
-  --md-filled-button-container-height:40px;
-  --md-filled-tonal-button-container-height:40px;
-  --md-outlined-button-container-height:36px;
-  --md-text-button-container-height:36px;
+  --md-filled-button-container-height:var(--app-hit);
+  --md-filled-tonal-button-container-height:var(--app-hit);
+  --md-outlined-button-container-height:var(--app-hit);
+  --md-text-button-container-height:var(--app-hit);
   --md-outlined-button-leading-space:14px;
   --md-outlined-button-trailing-space:14px;
   --md-outlined-button-outline-color:var(--line);
@@ -40,20 +40,29 @@
   --md-switch-selected-handle-height:20px;
 }
 #scorePanel .ws-actions {align-items:center;gap:6px;row-gap:8px}
-#scorePanel .ws-actions md-outlined-button {--md-outlined-button-container-height:40px}
+#scorePanel :is(.ws-actions,.out-bar,.play-bar) {
+  --md-outlined-button-leading-space:14px;--md-outlined-button-trailing-space:14px;
+  --md-filled-button-leading-space:14px;--md-filled-button-trailing-space:14px;
+  --md-filled-tonal-button-leading-space:14px;--md-filled-tonal-button-trailing-space:14px
+}
+.score-view-actions {display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px 8px;margin-inline-start:auto;max-width:100%}
+#scoreViewHelp,#davHelp {flex:none;width:var(--app-hit);height:var(--app-hit);--md-icon-button-icon-size:20px;--md-icon-button-icon-color:var(--muted)}
+
 #scorePanel .ws-actions md-filled-tonal-button {white-space:nowrap}
-#scorePanel #archiveScore {padding-inline:16px;font-size:14px}
+#scorePanel #archiveScore {font-size:14px}
 #scorePanel #archiveScore::after {content:none}
 .score-save-group:has(#archiveSaveOptions:not([hidden])) {
   --md-filled-button-container-shape-start-end:0;
   --md-filled-button-container-shape-end-end:0;
 }
-#scorePanel #archiveSaveOptions {height:40px;border-radius:0 20px 20px 0}
-#scorePanel #openImport svg {height:18px;width:18px}
-#scoreNotationTabs {
-  flex:0 1 312px;min-width:0;max-width:100%;margin-inline-end:auto;
-
+#scorePanel .score-save-group {align-items:center;gap:0}
+#scorePanel #archiveSaveOptions {
+ box-sizing:border-box;width:var(--app-hit);height:var(--app-hit);padding:0;border-radius:0 999px 999px 0;
+ --md-icon-button-state-layer-height:var(--app-hit);--md-icon-button-state-layer-width:var(--app-hit);
+ --md-icon-button-icon-size:18px;--md-icon-button-icon-color:var(--on-accent);color:var(--on-accent);background:var(--accent)
 }
+#scorePanel #openImport svg {height:18px;width:18px}
+#scoreNotationTabs {min-width:0;max-width:100%}
 
 #scorePanel .out-bar {align-items:center;gap:6px 8px}
 #scorePanel :is(#keyBtn,#partsBtn) .out-pill-k {margin-inline-end:5px}
@@ -65,15 +74,31 @@ md-outlined-select {min-width:0;max-width:100%;--md-outlined-field-top-space:8px
 @media(max-width:359px){:root {--transport-key-width:54px}}
 #scorePanel .play-bar #playScore {
   display:inline-flex;align-items:stretch;justify-content:center;flex:none;background:transparent;padding:0;
-  width:var(--transport-key-width);height:44px;--md-filled-icon-button-container-width:var(--transport-key-width);--md-filled-icon-button-container-height:44px;
-  --md-filled-icon-button-icon-size:26px;--md-filled-icon-button-container-shape:999px;
+  width:var(--transport-key-width);height:var(--app-hit);--md-filled-icon-button-container-width:var(--transport-key-width);--md-filled-icon-button-container-height:var(--app-hit);
+  --md-filled-icon-button-icon-size:26px;
 }
-#playScore svg {fill:currentColor}
-#playScore.playing .play-symbol,#playScore:not(.playing) .pause-symbol {display:none}
+@property --transport-radius {
+  syntax:"<length>";inherits:true;initial-value:24px;
+}
+:is(#playScore,#floatStop,#viewerPlay) {
+  --transport-radius:24px;--md-filled-icon-button-container-shape:var(--transport-radius);
+  transition:--transport-radius 240ms cubic-bezier(.2,0,0,1),scale 130ms ease-out;
+}
+:is(#playScore,#floatStop,#viewerPlay).playing {--transport-radius:10px}
+.viewer-bar #viewerPlay {background:transparent}
+:is(#playScore,#floatStop,#viewerPlay) svg {fill:currentColor}
+:is(#playScore,#floatStop,#viewerPlay) svg path {
+  transform-origin:center;transition:opacity 150ms ease-out,transform 210ms cubic-bezier(.2,0,0,1);
+}
+:is(#playScore,#floatStop,#viewerPlay):not(.playing) .pause-symbol,
+:is(#playScore,#floatStop,#viewerPlay).playing .play-symbol {opacity:0;transform:scale(.7)}
+@media(prefers-reduced-motion:reduce){
+  :is(#playScore,#floatStop,#viewerPlay),:is(#playScore,#floatStop,#viewerPlay) svg path {transition:none}
+}
 #scorePanel .play-actions md-filled-tonal-button {white-space:nowrap}
 #scorePanel .compact-transport :is(#editView,#fullView) {
-  min-width:40px;width:40px;height:40px;padding:0;justify-content:center;
-  --md-filled-tonal-button-container-shape:12px;
+  min-width:var(--app-hit);width:var(--app-hit);height:var(--app-hit);padding:0;justify-content:center;
+  --md-filled-tonal-button-container-shape:999px;
 }
 .compact-transport .play-actions md-filled-tonal-button>span {display:none}
 .compact-transport .play-actions md-filled-tonal-button svg[slot=icon] {margin:0}
@@ -88,9 +113,9 @@ md-outlined-select {min-width:0;max-width:100%;--md-outlined-field-top-space:8px
 #scorePanel .play-bar.compact-transport .play-transport {gap:4px}
 #scorePanel .play-bar.compact-transport .play-pos {gap:0}
 #scorePanel .play-bar.compact-transport #playSeek {margin-block-start:-5px}
-#scorePanel .output-card>.play-bar.compact-transport {padding:4px 6px;column-gap:4px}
+#scorePanel .output-card>.play-bar.compact-transport {padding:8px 10px;column-gap:4px}
 @media(min-width:600px) {
- #scorePanel .output-card>.play-bar {width:100%;max-width:none;margin-inline:0;padding:4px 8px;column-gap:8px}
+ #scorePanel .output-card>.play-bar {width:100%;max-width:none;margin-inline:0;padding:8px 12px;column-gap:8px}
  #scorePanel .play-bar:not(.compact-transport) .play-pos {flex-direction:row;align-items:center}
  #scorePanel .play-bar:not(.compact-transport) .play-pos-top {flex:none;flex-direction:column;align-items:flex-start}
  #scorePanel .play-bar:not(.compact-transport) #beatDots:empty {display:none}
@@ -110,7 +135,7 @@ md-outlined-select {min-width:0;max-width:100%;--md-outlined-field-top-space:8px
   #scorePanel #openScoreDrills {padding-inline:6px}
   #scorePanel .ws-actions:has(#archiveSaveOptions:not([hidden])) #openScoreDrills>span {display:none}
   #scorePanel #archiveScore {--md-filled-button-leading-space:12px;--md-filled-button-trailing-space:12px}
-  #scoreNotationTabs {flex:1 0 100%}
+  .score-view-actions {gap:6px;--md-outlined-button-with-trailing-icon-leading-space:12px;--md-outlined-button-with-trailing-icon-trailing-space:8px}
   #scorePanel .out-bar .menu-wrap {max-width:100%}
 }
 
@@ -129,12 +154,8 @@ md-slider {min-width:0;vertical-align:middle}
 :is(.image-pdf-crop-controls,.image-pdf-watermark-controls,.balance-row) md-slider {flex:1;min-width:26px}
 md-icon-button svg {width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 [data-controls=compact],.image-pdf-editor,.print-settings {
-  --md-filled-button-container-height:36px;--md-outlined-button-container-height:36px;
   --md-filled-button-leading-space:12px;--md-filled-button-trailing-space:12px;
   --md-outlined-button-leading-space:10px;--md-outlined-button-trailing-space:10px;
-}
-@media (pointer:coarse) {
- [data-controls] {--md-outlined-button-container-height:40px;--md-filled-button-container-height:40px}
 }
 
 md-tabs.tool-subtabs {
@@ -252,7 +273,7 @@ app-option-select {min-width:0;max-width:100%}
 .conv-inputs .chips-digits {max-width:28rem}
 .conv-inputs .chips-keys {max-width:42rem}
 .conv-shino>.card-head {align-items:center;gap:4px 10px}
-#shinoCalibrate {white-space:nowrap;min-height:40px;--md-outlined-button-container-height:36px}
+#shinoCalibrate {white-space:nowrap;min-height:var(--app-hit);--md-outlined-button-container-height:var(--app-hit)}
 @media(any-pointer:coarse){#shinoCalibrate {min-height:48px}}
 
 #archiveFilterPanel {width:100%}
@@ -265,7 +286,7 @@ app-option-select {min-width:0;max-width:100%}
 
 md-outlined-segmented-button-set {
  min-width:0;max-width:100%;align-items:center;
- --md-outlined-segmented-button-container-height:38px;
+ --md-outlined-segmented-button-container-height:var(--app-hit);
  --md-outlined-segmented-button-outline-color:var(--line);
  --md-outlined-segmented-button-selected-container-color:var(--accent-soft);
  --md-outlined-segmented-button-selected-label-text-color:var(--accent-ink);
@@ -290,7 +311,6 @@ md-outlined-segmented-button[label]::after {
  #fingeringPanel>.finger-instruments {width:100%}
 }
 
-#scorePanel #archiveSaveOptions {padding:0;--md-icon-button-icon-size:18px;color:var(--on-accent);background:var(--accent)}
 #drillTempo,#pdfPage,#pdfInterval,#scoreMeasureEvery,#viewerMeasureEvery,#imagePdfNib,#imagePdfTextSize,.tempo-steps [data-field=tempo] {width:5.5em;min-width:0}
 #pdfPassword,#pdfPages,#archiveNote,#llmExtra,#imagePdfTextValue {width:100%}
 .metro-tempo md-filled-text-field {width:64px;min-width:0}
@@ -342,16 +362,14 @@ md-outlined-segmented-button-set.compact-octs {display:flex;background:transpare
 #dispMenu .measure-controls .switch-row {margin-inline-end:auto}
 #dispMenu #fluteBar:not([hidden]) {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px}
 #dispMenu #fluteBar md-outlined-select {width:100%}
-.app-popup.disp-menu {padding:12px}
 #floatPlayer {position:fixed;right:16px;bottom:16px;display:flex;align-items:center;gap:4px;padding:4px 6px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:var(--app-panel-radius);box-shadow:0 5px 20px #10182820;overflow:visible}
 #floatPlayer[hidden]{display:none}
 #floatPlayer #floatInfo {display:grid;grid-template-columns:auto auto;justify-content:start;gap:1px 3px;padding:0 4px;line-height:1.15;font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap;text-align:start}
 #floatPlayer #floatTotal,#floatPlayer #floatTempo {color:var(--muted)}
 #floatPlayer #floatTempo {display:block;grid-column:1/-1;font-size:11px;opacity:1}
 #floatPlayer :is(md-icon-button,md-filled-icon-button) {flex:none;width:var(--app-hit);height:var(--app-hit);padding:0;--md-filled-icon-button-container-width:var(--app-hit);--md-filled-icon-button-container-height:var(--app-hit);--md-icon-button-icon-size:19px;--md-icon-button-icon-color:var(--muted)}
-#floatPlayer #floatStop {width:var(--transport-key-width);--md-filled-icon-button-container-width:var(--transport-key-width);--md-filled-icon-button-container-shape:999px}
+#floatPlayer #floatStop {width:var(--transport-key-width);--md-filled-icon-button-container-width:var(--transport-key-width)}
 #floatStop svg {width:24px;height:24px;fill:currentColor}
-#floatStop.playing .play-symbol,#floatStop:not(.playing) .pause-symbol {display:none}
 #floatBeats {display:none}
 @media(max-width:599px){#floatPlayer{bottom:calc(80px + env(safe-area-inset-bottom));right:10px}}
 body:has(md-dialog[open]) #floatPlayer {visibility:hidden}
@@ -387,7 +405,6 @@ body:has(md-dialog[open]) #floatPlayer {visibility:hidden}
  .conv-inputs .chips-keys,.conv-inputs .chips-keys6,.conv-inputs .chips-digits {display:grid;grid-template-columns:repeat(auto-fit,minmax(48px,1fr));gap:6px;margin:0;padding:0;overflow:visible}
  .conv-inputs .chips-keys {max-width:44rem}
  .conv-inputs .chips-digits {max-width:28rem}
- md-outlined-segmented-button-set {--md-outlined-segmented-button-container-height:48px}
  .app-popup {--md-list-item-one-line-container-height:48px}
  #importDialog summary {display:flex;align-items:center;min-height:44px}
 }
@@ -423,7 +440,6 @@ body:has(md-dialog[open]) #floatPlayer {visibility:hidden}
  body nav[aria-label="工具"] {padding-bottom:env(safe-area-inset-bottom)}
 }
 @media(any-pointer:coarse) {
- [data-controls] {--md-filled-button-container-height:48px;--md-outlined-button-container-height:48px;--md-filled-tonal-button-container-height:48px;--md-text-button-container-height:48px}
  md-tabs.tool-subtabs {--md-secondary-tab-container-height:48px}
 }
 @media(any-pointer:coarse) and (max-width:400px) {
@@ -441,13 +457,22 @@ body:has(md-dialog[open]) #floatPlayer {visibility:hidden}
 .tool-page .tool-help {color:var(--muted);font-size:14px}
 .tool-help summary {cursor:pointer;color:var(--ink);font-weight:550;padding-block:8px}
 .tool-page :is(.metro-pattern-heading,.send-session-head) {background:transparent;position:static;border:0;box-shadow:none}
-.tool-page :is(.tuner-side-card,.send-block,.erhu-keys,.practice-main,.metro-tool) {border-radius:var(--app-panel-radius)}
+.tool-page :is(.tuner-side-card,.erhu-keys,.practice-main,.metro-tool) {border-radius:var(--app-panel-radius)}
 #instrumentPanel .page-head {align-items:start;flex-direction:column;gap:10px}
 #instrumentPanel .page-head .intro {margin-bottom:0}
 #instrumentPanel .conv-inputs {gap:var(--tool-gap)}
 #instrumentPanel .conv-inputs>.card {margin:0}
 #practicePanel .practice-settings {align-items:center;gap:8px;padding-bottom:4px}
+#practicePanel .practice-top {grid-template-columns:minmax(0,1fr) auto;align-items:start}
 #practicePanel .practice-actions {align-items:center;gap:8px}
+#practicePanel .practice-actions .chips-seg {margin:0;padding:0;align-self:center;height:var(--app-hit);min-height:var(--app-hit)}
+.practice-quick md-outlined-select {height:var(--app-hit);min-width:0;--md-outlined-field-leading-space:12px;--md-outlined-field-trailing-space:8px;--md-outlined-select-text-field-leading-space:12px;--md-outlined-select-text-field-trailing-space:8px;--md-outlined-field-top-space:calc((var(--app-hit) - 24px)/2);--md-outlined-field-bottom-space:calc((var(--app-hit) - 24px)/2)}
+.practice-metrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:0 0 16px;font-variant-numeric:tabular-nums}
+.practice-metrics dt {font-size:13px;color:var(--muted)}
+.practice-metrics dd {margin:4px 0 0;font-size:20px;font-weight:600}
+#practiceStatsDialog [slot=content] p {margin:8px 0 0}
+#practiceStatsDialog #practiceWeak:empty {display:none}
+#practiceStatsDialog #practiceReset {margin-inline-end:auto}
 #practicePanel .practice-actions #practiceNext {margin-inline-start:auto}
 #fingeringPanel>.finger-instruments {margin-block-end:var(--tool-gap)}
 #fingeringPanel :is(.dizi-controls,.flute-chart-config,.finger-bar) {row-gap:8px;align-items:center}
@@ -555,9 +580,11 @@ body:has(md-dialog[open]) #floatPlayer {visibility:hidden}
 @media(any-pointer:coarse) {#fingeringPanel .chart-reading summary {min-height:48px;box-sizing:border-box;padding-block:12px}}
 @media(max-width:599px) {#fingeringPanel .chart-page-head {align-items:stretch;flex-direction:column}}
 
-:is(#dispMenu,#viewerDispMenu) {width:min(320px,calc(100vw - 24px));max-width:100%;box-sizing:border-box}
-:is(#dispMenu,#viewerDispMenu) .switch-row {display:flex;align-items:center;justify-content:flex-start;width:100%;min-height:var(--app-hit);margin:0;padding:0 4px;color:var(--ink);text-align:start}
-:is(#dispMenu,#viewerDispMenu) .switch-row md-switch {order:2;margin-inline-start:auto}
+:is(#dispMenu,#viewerDispMenu) {width:min(320px,calc(100vw - 24px));max-width:100%;box-sizing:border-box;padding:12px 16px;gap:8px}
+.score-menu-sheet :is(#dispMenu,#viewerDispMenu) {width:100%}
+#dispMenu #fluteBar {padding:0;margin:0}
+:is(#dispMenu,#viewerDispMenu) .switch-row {display:flex;align-items:center;justify-content:flex-start;width:100%;min-height:var(--app-hit);margin:0;padding:0;color:var(--ink);text-align:start}
+:is(#dispMenu,#viewerDispMenu) .switch-row md-switch {order:2;margin:0 0 0 auto}
 :is(#dispMenu,#viewerDispMenu) .switch-row small {color:var(--muted)}
 #dispMenu .measure-controls,#viewerDispMenu .measure-controls {display:grid;width:100%;gap:0}
 .measure-step:not([hidden]) {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 6px 6px 12px;margin:0 0 4px;border-radius:12px;background:var(--fill)}
@@ -576,4 +603,25 @@ body:has(md-dialog[open]) #floatPlayer {visibility:hidden}
 .syntax-content details {border:0;border-top:1px solid var(--line);border-radius:0;padding:0;margin:0;background:transparent}
 .syntax-content summary {padding:10px 0;color:var(--ink);font-weight:550;cursor:pointer}
 .syntax-content pre {max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
-/* Modified by AI on 2026-12-09 16:58:55 */
+
+.recovery-row-actions {display:flex;align-items:center;gap:4px}
+.recovery-preview {width:min(860px,calc(100vw - 24px));max-height:85dvh}
+.recovery-preview .sheet-head h2 {overflow-wrap:anywhere}
+#recoveryPreviewVersion {margin:0}
+#recoveryPreviewScore {min-width:0;overflow:auto;white-space:pre-wrap}
+#recoveryPreviewScore.jp-score {white-space:normal;font-size:24px}
+@media(max-width:480px){.recovery-row {grid-template-columns:1fr;gap:4px}.recovery-row-actions {justify-content:flex-end}}
+.lib-sheet:has(#davPanel) {width:min(560px,calc(100vw - 24px))}
+.lib-sheet #davPanel {display:grid;gap:14px}
+#davPanel .dav-sync-row {padding:14px 16px;margin:0;border:0;border-radius:var(--app-panel-radius);background:var(--fill)}
+#davPanel .dav-sync-row p {margin-top:3px}
+#davPanel .dav-connection {margin:0;padding:0 2px;border:0}
+#davPanel .dav-connection>summary {display:flex;align-items:center;justify-content:space-between;min-height:var(--app-hit);padding:2px 0;cursor:pointer}
+#davPanel .dav-connection[open] .dav-form {margin:8px 0}
+#davPanel .dav-form .field {margin:0}
+#davPanel .dav-actions {margin:12px 0 0}
+#davForget {margin-inline-end:auto}
+.lib-sheet .sheet-head:has(#davHelp) {justify-content:flex-start;gap:4px}
+.lib-sheet #davHelp {margin-inline-end:auto}
+#davPanel #davStatus {margin:0}
+/* Modified by AI on 2026-12-09 22:59:59 */

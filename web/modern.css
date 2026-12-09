@@ -330,8 +330,6 @@ select.chip-source{display:none}
 .practice-fields .field label{margin:0;font-size:12px;color:var(--faint);white-space:nowrap}
 .practice-fields .field select{background-color:transparent;min-height:38px;font-weight:600;padding:0 30px 0 6px;width:auto;max-width:240px}
 .practice-settings .check-row{margin:0;font-size:13px}
-.practice-stats{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;margin-left:auto}
-.practice-stats p{margin:0;font-size:13px}
 #pr_clefNote:empty{display:none}
 .practice-main{padding:22px 26px}
 .practice-head{display:flex;justify-content:space-between;align-items:center}
@@ -663,13 +661,6 @@ nav[aria-label="工具"] .nav-l{display:none}
 }
 /* 练习 header (design): title + one-line hint on the left, score pill + reset on the right; settings sit on the page. */
 .practice-top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;margin-bottom:16px}
-.practice-top .practice-stats{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
-.practice-top #practiceSession,.practice-top #practiceTotal{height:40px;display:flex;align-items:center;padding:0 14px;border-radius:12px;background:#fff;box-shadow:0 0 0 1px var(--line);white-space:nowrap;font-size:14px;color:var(--ink)}
-.practice-top #practiceTotal{color:var(--muted);font-size:13px}
-.practice-top #practiceTotal:empty{display:none}
-.practice-top #practiceWeak{flex-basis:100%;text-align:right;font-size:12px}
-.practice-top #practiceWeak:empty{display:none}
-.practice-top #practiceReset{height:40px;min-height:40px;background:transparent;box-shadow:none;color:var(--muted)}
 .practice-settings{padding:0;background:transparent;box-shadow:none;border-radius:0}
 /* 谱库 (design): title + view switch + actions on one row; list card with compact filters; sheets for backup / WebDAV / recovery. */
 .library-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
@@ -778,17 +769,11 @@ nav[aria-label="工具"] .nav-l{display:none}
 }
 @media(max-width:599px){
  .practice-top{position:static;background:transparent;margin-bottom:10px;align-items:center}
- .practice-top .practice-stats{margin:0;flex-wrap:nowrap}
- .practice-top #practiceSession{height:auto;padding:0;background:none;box-shadow:none;font-size:13px;color:var(--muted);white-space:normal}
- .practice-top #practiceTotal,.practice-top #practiceWeak{display:none}
- .practice-top #practiceReset{height:32px;min-height:32px;padding:0 8px;font-size:13px}
  .practice-fields{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px 2px}
  .practice-fields::-webkit-scrollbar{display:none}
  .practice-fields .field{flex:none}
  .practice-settings .check-row{font-size:12px}
 }
-.practice-top .practice-stats{margin-top:0;padding-top:0;border-top:0}
-.practice-top #practiceTotal{display:none}
 /* 练习 card order (design): staff, feedback, then listen / speed / next, keyboard last. */
 .practice-main{display:flex;flex-direction:column}
 .practice-main>.practice-actions{order:1;margin:8px 0 12px}
@@ -823,9 +808,6 @@ nav[aria-label="工具"] .nav-l{display:none}
  #scorePanel .output-card>#rangeNote,#scorePanel .output-card>#playbackWarning{margin:10px 0}
 }
 .ws-meta{font-size:12px;color:var(--faint);white-space:nowrap}
-.out-bar #viewHint{margin:0 0 0 auto;font-size:12px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
-.out-bar #viewHint:empty{display:none}
-@media(max-width:899px){.out-bar #viewHint{display:none}}
 /* Keep secondary display settings together beside the score. */
 .viewer-bar .viewer-layout-controls{display:grid;gap:8px}
 .viewer-bar .viewer-layout-controls .chips-seg{width:100%;margin:0}
@@ -1120,9 +1102,6 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 /* Keep the session summary beside the practice title even when the mistake list is long. */
 .practice-top{display:grid;grid-template-columns:minmax(180px,1fr) minmax(0,2fr);align-items:start;gap:12px 24px}
 .practice-top>div{min-width:0}
-.practice-top .practice-stats{margin:0;min-width:0;max-width:100%;justify-content:flex-end;align-items:center}
-.practice-top #practiceWeak{order:1;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.5}
-.practice-top #practiceReset{flex:none;min-height:36px}
 .backup-sheet{width:min(720px,calc(100vw - 32px))}
 .backup-sheet .sheet-body{gap:18px;padding:26px}
 .backup-sheet .sheet-head button{height:36px;min-height:36px;padding:0 12px;border-radius:10px}
@@ -1174,9 +1153,6 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 @media(max-width:599px){
  .practice-top{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center}
  .practice-top .intro{display:none}
- .practice-top .practice-stats{flex-wrap:wrap;gap:4px 8px}
- .practice-top #practiceSession{width:100%;font-size:12px;text-align:right;justify-content:flex-end}
- .practice-top #practiceReset{min-height:30px;height:30px}
  .backup-sheet .sheet-body{padding:20px;gap:14px}
  .backup-grid{grid-template-columns:1fr;gap:12px}
  .backup-card{padding:16px}
@@ -1288,7 +1264,7 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 .send-method button{background:transparent;min-width:7em}
 .send-method button[aria-pressed=true]{color:var(--accent-text);background:var(--paper);box-shadow:inset 0 0 0 1px var(--line)}
 .send-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr));gap:16px 24px}
-.send-block{display:grid;align-content:start;justify-items:start;gap:8px;min-width:0;border-top:1px solid var(--line);padding-top:14px}
+.send-block{display:grid;align-content:start;justify-items:start;gap:8px;min-width:0}
 #lanOnline{margin-top:16px}
 #lanOnline details{font-size:14px;color:var(--muted)}
 #lanOnline details summary{cursor:pointer;padding-block:4px}
@@ -1336,7 +1312,7 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
  #scorePanel .output-card>.score-controls{flex:1;min-width:0;margin-bottom:8px}
  #scorePanel .score-controls[hidden],#scorePanel .src-image[hidden]{display:none!important}
  #scorePanel:not([data-pane=score]) .output-card>:is(.score,#transBox,#rangeNote,#scoreError,#playbackWarning),
- #scorePanel:not([data-pane=score]) .out-bar>:is(.menu-wrap,#viewHint),
+ #scorePanel:not([data-pane=score]) .out-bar>.score-view-actions,
  #scorePanel[data-pane=img] .pane-head{display:none}
  #scorePanel .src-image{align-items:center;justify-content:flex-start;min-height:0}
 }
@@ -1527,12 +1503,6 @@ dialog.practice-options {margin:auto;width:min(460px,calc(100% - 32px));backgrou
 #practiceOptionsDialog .sheet-body {display:grid;gap:12px}
 #practiceOptionsDialog .sheet-head {margin:0}
 #practiceOptionsDialog .check-row {margin:0}
-.practice-top details.practice-stats {display:block;border:0;margin:0;box-shadow:none;padding:0;background:transparent;justify-self:end;max-width:100%}
-.practice-top summary#practiceSession {display:flex;align-items:center;gap:8px;min-height:38px;height:auto;padding:6px 10px;margin:0;background:var(--fill);color:var(--ink);border-radius:10px;box-shadow:none;font-size:13px;font-weight:550;white-space:nowrap;font-variant-numeric:tabular-nums}
-.practice-stat-details {display:grid;justify-items:start;gap:4px;margin:6px 0 0;padding:8px 10px;background:var(--paper);border-radius:10px}
-.practice-top .practice-stat-details :is(#practiceWeak,#practiceTotal) {display:block;height:auto;text-align:start;padding:0;background:none;box-shadow:none;white-space:normal}
-.practice-top .practice-stat-details #practiceWeak:empty {display:none}
-.practice-top .practice-stat-details #practiceReset {padding:0;justify-self:start}
 dialog.fingering-sheet {background:var(--paper)}
 dialog.fingering-sheet .fingering-detail-card {
   display:flex;position:static;visibility:visible;flex-direction:column;gap:10px;
@@ -1541,8 +1511,6 @@ dialog.fingering-sheet .fingering-detail-card {
 }
 @media(max-width:599px){
   .practice-top {grid-template-columns:minmax(0,1fr);gap:6px}
-  .practice-top details.practice-stats {justify-self:start}
-  .practice-top summary#practiceSession {width:auto;justify-content:flex-start}
   .practice-settings .fields.practice-quick {flex-basis:100%;margin:0}
   dialog.practice-options,dialog.fingering-sheet {inset:auto 0 0;width:100%;max-width:100%;margin:0;padding-bottom:env(safe-area-inset-bottom)}
   #practiceOptionsDialog .practice-fields {grid-template-columns:minmax(0,1fr)}
@@ -1578,4 +1546,4 @@ dialog.fingering-sheet .fingering-detail-card {
 #pdfPanel .pdf-password .field {margin:2px 0 0;min-width:0}
 #pdfPanel .pdf-password input {width:100%;box-sizing:border-box}
 #pdfPanel .pdf-password button {margin:8px 0 4px}
-/* Modified by AI on 2026-12-09 16:52:47 */
+/* Modified by AI on 2026-12-09 22:47:36 */

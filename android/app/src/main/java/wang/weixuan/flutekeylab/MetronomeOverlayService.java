@@ -43,6 +43,7 @@ public final class MetronomeOverlayService extends Service {
     private WindowManager.LayoutParams position;
     private WebView page;
     private int dragX, dragY;
+    private int requestedHeightDp = 118;
 
     private static void resolve(PluginCall call, String value) {
         JSObject result = new JSObject();
@@ -182,6 +183,7 @@ public final class MetronomeOverlayService extends Service {
         android.graphics.Point size = new android.graphics.Point();
         windows.getDefaultDisplay().getSize(size);
         position.width = Math.min(dp(232), size.x);
+        position.height = Math.min(dp(requestedHeightDp), size.y);
         position.x = Math.max(0, Math.min(size.x - position.width, position.x));
         position.y = Math.max(0, Math.min(size.y - position.height, position.y));
     }
@@ -196,7 +198,7 @@ public final class MetronomeOverlayService extends Service {
         @JavascriptInterface public void resize(int height) {
             new Handler(Looper.getMainLooper()).post(() -> {
                 if (page == null) return;
-                position.height = dp(Math.max(80, Math.min(600, height)));
+                requestedHeightDp = Math.max(80, Math.min(600, height));
                 clamp();
                 windows.updateViewLayout(page, position);
             });
@@ -225,4 +227,4 @@ public final class MetronomeOverlayService extends Service {
         super.onDestroy();
     }
 }
-// Modified by AI on 2026-12-09 15:05:09
+// Modified by AI on 2026-12-09 22:32:34

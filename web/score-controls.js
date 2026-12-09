@@ -352,12 +352,11 @@ setInterval(() => { if (!document.hidden) title(); }, 1500);
 title(); status();
 // Header meta: 1=F · 4/4 · ♩=80 · N 个音.
 const meta = document.createElement('span'); meta.className = 'ws-meta'; chip.after(meta);
-const hint = $('viewHint'), pitch = $('pitchSummary');
+const pitch = $('pitchSummary');
 function info() {
 const key = (optText($('songKey')).match(/^[^（(\s]+/) || [''])[0];
 const time = (ta.value.match(/^@time[ \t]+(\S+)/m) || [])[1], tempo = (ta.value.match(/^@tempo[ \t]+(?:\S+[ \t]+)?(\d+)/m) || [])[1];
 const notes = ((pitch && pitch.textContent) || '').match(/\d+/);
-if (hint) hint.title = hint.textContent;
 meta.textContent = [key && '1=' + key, time, tempo && '♩=' + tempo, notes && notes[0] + ' 个音'].filter(Boolean).join(' · ');
 }
 for (const id of ['scorePreview', 'scoreOutput']) if ($(id)) new MutationObserver(info).observe($(id), { childList: true });
@@ -404,4 +403,4 @@ const ver = (document.querySelector('meta[name="app-version"]') || {}).content |
 if ($('navVersion') && /^\d+\.\d+/.test(ver)) $('navVersion').textContent = ver.match(/^\d+\.\d+/)[0];
 })();
 })();
-// Modified by AI on 2026-12-09 15:54:51
+// Modified by AI on 2026-12-09 22:16:19

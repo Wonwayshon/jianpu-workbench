@@ -60,9 +60,11 @@
   const below=innerHeight-box.bottom-pad,above=box.top-pad;
   const up=below<Math.min(360,panel.scrollHeight)&&above>below;
   panel.style.maxHeight=Math.max(48,(up?above:below)-gap)+'px';
-  panel.style.left=Math.max(pad,Math.min(innerWidth-panel.offsetWidth-pad,box.left))+'px';
+  const width=panel.offsetWidth;
+  const left=box.left+width<=innerWidth-pad?box.left:box.right-width;
+  panel.style.left=Math.max(pad,Math.min(innerWidth-width-pad,left))+'px';
   panel.style.top=Math.max(pad,up?box.top-panel.offsetHeight-gap:box.bottom+gap)+'px';
  }
  window.AppSheets={placeBeside};
 })();
-// Modified by AI on 2026-12-09 15:16:00
+// Modified by AI on 2026-12-09 22:19:45

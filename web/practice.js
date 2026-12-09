@@ -459,8 +459,10 @@ function buildCompact(){
 function syncMods(){const hint=$('practiceKeyboardHint');if(hint)hint.textContent='点击琴键回答，黑键可直接输入升降音。电脑也可用音名 / 数字键，− / + 切换升降号。'+(mod?' 当前电脑输入：'+(mod>0?'升半音':'降半音'):'')}
 function showStats(){
  const pct=(a,b)=>b?Math.round(a/b*100)+'%':'—';
- $('practiceSession').textContent=`本次 ${session.n} 个音 · 正确率 ${pct(session.ok,session.n)} · 平均 ${session.n?(session.time/session.n/1000).toFixed(1)+' 秒':'—'}`;
- $('practiceTotal').textContent=`累计 ${stats.total} 个音 · 正确率 ${pct(stats.correct,stats.total)}`;$('practiceSession').setAttribute('aria-label',$('practiceSession').textContent+'，查看累计成绩');
+ $('practiceSession').textContent=session.n+' 个音';
+ $('practiceAccuracy').textContent=pct(session.ok,session.n);
+ $('practiceAverage').textContent=session.n?(session.time/session.n/1000).toFixed(1)+' 秒':'—';
+ $('practiceTotal').textContent=`累计 ${stats.total} 个音 · 正确率 ${pct(stats.correct,stats.total)}`;
  const weak=Object.entries(stats.notes).filter(([,v])=>v[1]>0&&v[0]>=2).sort((a,b)=>b[1][1]/b[1][0]-a[1][1]/a[1][0]||b[1][1]-a[1][1]).slice(0,6);
  $('practiceWeak').textContent=weak.length?'常错：'+weak.map(([k,v])=>{const [c,n]=k.split('|');return `${c==='treble'?'高':'低'}音谱号 ${n}（错 ${v[1]}/${v[0]}）`}).join('，'):'';
 }
@@ -491,6 +493,8 @@ function syncSettings(){
  const lib=cfg.source==='library';$('pr_keys').disabled=lib;$('pr_range').disabled=lib;$('pr_clef').disabled=lib||rangeDef().group!=='通用';if(lib)$('pr_clefNote').textContent='谱库片段按原调、原节奏出题，谱号按音高自动选择。';
 }
 function bind(){
+ $('practiceStatsOpen').onclick=()=>$('practiceStatsDialog').show();
+ $('practiceStatsDone').onclick=()=>$('practiceStatsDialog').close();
  $('practiceOptionsOpen').onclick=()=>$('practiceOptionsDialog').showModal();
  $('practiceOptionsDone').onclick=()=>$('practiceOptionsDialog').close();
  const sel=$('pr_range');cfg.range=rangeDef().id;sel.replaceChildren();
@@ -513,4 +517,4 @@ function bind(){
 bind();
 window.Practice={keyboardAnswer,buildPad,padOctaves,pressedMidi,cfg,makeExercise,toAbc,expected,reason,newExercise,answer,midiOf,RANGES,engrave,keyInfo,get current(){return ex}};
 })();
-// Modified by AI on 2026-12-09 16:10:39
+// Modified by AI on 2026-12-09 22:19:45
