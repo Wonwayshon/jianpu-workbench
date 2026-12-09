@@ -84,4 +84,21 @@ class MaterialOptions extends HTMLElement {
  }
 }
 customElements.define('app-option-select', MaterialOptions);
-// Modified by AI on 2026-12-09 16:10:39
+
+// Keep the action label and existing status messages while an indeterminate request runs.
+window.withNetworkProgress = async (button, operation) => {
+ if (button.getAttribute('aria-busy') === 'true') return;
+ const indicator = document.createElement('md-circular-progress');
+ indicator.className = 'wave-progress';
+ indicator.indeterminate = true;
+ indicator.slot = 'icon';
+ indicator.setAttribute('aria-hidden', 'true');
+ button.setAttribute('aria-busy', 'true');
+ button.prepend(indicator);
+ try { return await operation(); }
+ finally {
+  indicator.remove();
+  button.removeAttribute('aria-busy');
+ }
+};
+// Modified by AI on 2026-12-10 01:25:59

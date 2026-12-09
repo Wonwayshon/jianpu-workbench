@@ -1268,16 +1268,17 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 #sendStage{display:grid;place-items:center;min-width:0;background:#111;border-radius:8px;overflow:hidden}
 [data-camera-state]{position:relative}
 [data-camera-state]:not([data-camera-state=ready]) video,[data-camera-state]:not([data-camera-state=ready]) .scan-frame{opacity:0}
-[data-camera-state] .camera-loading{display:none}
+[data-camera-state] .wave-progress{display:none}
 [data-camera-state=loading]{background:var(--fill)}
 #sendStage[data-camera-state=loading]{min-height:min(180px,36dvh);background:var(--fill)}
-[data-camera-state=loading] .camera-loading{
- display:inline-flex;position:absolute;inset:0;margin:auto;z-index:1;
+[data-camera-state=loading] .wave-progress{display:inline-flex;position:absolute;inset:0;margin:auto;z-index:1}
+.wave-progress{
  --md-circular-progress-active-indicator-width:26;--md-circular-progress-active-indicator-color:var(--accent-text);
- mask:url("icons/camera-wave.svg") center/contain no-repeat;
- -webkit-mask:url("icons/camera-wave.svg") center/contain no-repeat
+ mask:url("icons/progress-wave.svg") center/contain no-repeat;
+ -webkit-mask:url("icons/progress-wave.svg") center/contain no-repeat
 }
-@media(prefers-reduced-motion:reduce){[data-camera-state=loading] .camera-loading{background:var(--accent-text)}}
+.wave-progress[slot=icon]{--md-circular-progress-size:24px;flex:none}
+@media(prefers-reduced-motion:reduce){.wave-progress{background:var(--accent-text)}}
 #sendStage canvas,#sendStage video{display:block;max-width:100%;width:auto;max-height:68dvh;object-fit:contain}
 #sendStage:has(canvas){position:relative;background:#eee}
 #sendStage canvas{position:absolute;inset:50% auto auto 50%;max-width:none;max-height:none;image-rendering:pixelated}
@@ -1552,4 +1553,4 @@ dialog.fingering-sheet .fingering-detail-card {
 #pdfPanel .pdf-password .field {margin:2px 0 0;min-width:0}
 #pdfPanel .pdf-password input {width:100%;box-sizing:border-box}
 #pdfPanel .pdf-password button {margin:8px 0 4px}
-/* Modified by AI on 2026-12-10 01:12:15 */
+/* Modified by AI on 2026-12-10 01:25:59 */

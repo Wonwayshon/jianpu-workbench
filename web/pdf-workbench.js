@@ -581,12 +581,14 @@
   if(byId('davPreset'))byId('davPreset').onchange=()=>{if(byId('davPreset').value)byId('davUrl').value=byId('davPreset').value;report('davStatus','已填入地址，请填写账号和密码后保存。');};
   byId('davForget').onclick=async()=>{try{await SecureCredentials.removeAsync('webdav');if(!await ScoreLibrary.saveDavConfigAsync({...ScoreLibrary.davConfig(),pass:''}))throw new Error('清除设置失败');showDavConfig();report('davStatus','已清除保存的密码，需要重新填写后才能同步。')}catch(error){report('davStatus',error.message,true)}};
   byId('davSave').onclick=async()=>{const ok=await ScoreLibrary.saveDavConfigAsync(davForm());if(ok)showDavConfig();report('davStatus',ok?'已安全保存':'保存失败：修改服务地址或账号后请重新填写密码。',!ok)};
-  byId('davTest').onclick=async()=>{byId('davTest').disabled=true;report('davStatus','正在连接…');try{await ScoreLibrary.testDav(davForm());report('davStatus','连接成功，远端文件夹已就绪。记得点「保存设置」。');}catch(error){report('davStatus',`连接失败：${error.message}`,true);}finally{byId('davTest').disabled=false;}};
+  byId('davTest').onclick=()=>withNetworkProgress(byId('davTest'),async()=>{byId('davTest').disabled=true;report('davStatus','正在连接…');try{await ScoreLibrary.testDav(davForm());report('davStatus','连接成功，远端文件夹已就绪。记得点「保存设置」。');}catch(error){report('davStatus',`连接失败：${error.message}`,true);}finally{byId('davTest').disabled=false;}});
   byId('davSync').onclick=async()=>{
     if(state.dirty&&!await AppDialogs.confirm({message:'当前识别结果还没保存，同步不会包含它们。继续同步吗？'}))return;
+    return withNetworkProgress(byId('davSync'),async()=>{
     byId('davSync').disabled=true;
     try{if(!await ScoreLibrary.saveDavConfigAsync(davForm()))throw new Error('凭据保存失败，修改地址或账号后请重新填写密码');const r=await ScoreLibrary.sync(step=>report('davStatus',`${step}…`));report('davStatus',`同步完成：上传 ${r.up} 份、下载 ${r.down} 份、删除 ${r.removed} 份。`);showDavConfig();await refreshArchives();}
     catch(error){report('davStatus',`同步失败：${error.message}`,true);}finally{byId('davSync').disabled=false;}
+    });
   };
   showDavConfig();
   function setLibraryView(library) {
@@ -645,4 +647,4 @@
   window.PdfWorkbenchCore={parsePages,joinText,usableText,checkedRecord};
   syncControls();setLibraryView(true);
 })();
-// Modified by AI on 2026-12-09 23:48:26
+// Modified by AI on 2026-12-10 01:25:59

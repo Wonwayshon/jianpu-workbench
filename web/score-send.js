@@ -54,7 +54,7 @@ function closeLan() {
   stopping = session.ready.catch(() => {}).then(() => transfer('stop')).catch(e => say(String(e.message || e)));
 }
 
-$('lanToggle').onclick = async () => {
+$('lanToggle').onclick = () => withNetworkProgress($('lanToggle'), async () => {
   if (lan) { closeLan(); say(''); return; }
   const session = lan = {};
   $('lanToggle').disabled = true;
@@ -69,7 +69,7 @@ $('lanToggle').onclick = async () => {
     say('');
     pollLan(session);
   } catch (e) { if (session === lan) { closeLan(); say(String(e.message || e)); } }
-};
+});
 
 async function lanAction(action, id = '') {
   const session = lan;
@@ -87,8 +87,8 @@ async function lanAction(action, id = '') {
   }
 }
 $('lanSend').onclick = () => lanAction('send', $('lanDevices').value);
-$('lanFind').onclick = () => lanAction('find', $('lanIp').value.trim());
-$('lanRefresh').onclick = () => lanAction('refresh');
+$('lanFind').onclick = () => withNetworkProgress($('lanFind'), () => lanAction('find', $('lanIp').value.trim()));
+$('lanRefresh').onclick = () => withNetworkProgress($('lanRefresh'), () => lanAction('refresh'));
 $('lanCancel').onclick = () => lanAction('cancel');
 for (const [button, action] of [['lanAccept','accept'],['lanDecline','decline'],['lanSave','save'],['lanDiscard','discard']]) {
   $(button).onclick = () => lanAction(action, (lan?.state.offer || lan?.state.received)?.id);
@@ -358,7 +358,7 @@ async function optical(file) {
       video = session.video = document.createElement('video');
       video.autoplay = video.muted = video.playsInline = true;
       const loading = document.createElement('md-circular-progress');
-      loading.className = 'camera-loading';loading.indeterminate = true;loading.setAttribute('aria-label','正在打开摄像头');
+      loading.className = 'wave-progress';loading.indeterminate = true;loading.setAttribute('aria-label','正在打开摄像头');
       stage.replaceChildren(video, loading);
       stage.hidden = false;
       await useCamera(session, video, preferredCamera(), '');
@@ -497,4 +497,4 @@ new MutationObserver(() => { if (panel.hidden && active) { reset(); say('传输�
 window.addEventListener('pagehide', () => { closeLan(); reset(); });
 select(method);
 })();
-// Modified by AI on 2026-12-10 01:12:15
+// Modified by AI on 2026-12-10 01:25:59

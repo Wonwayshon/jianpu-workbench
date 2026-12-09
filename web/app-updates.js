@@ -77,6 +77,7 @@ function mount(){
  }
  async function run(){
   if(busy)return;
+  return withNetworkProgress(retry, async()=>{
   lock(true);download.hidden=manual.hidden=transfer.hidden=true;target=null;notes.textContent='';
   status.textContent='正在检查 GitHub 最新版本…';
   try{
@@ -91,6 +92,7 @@ function mount(){
    download.textContent=inApp?'下载并安装':result.hasInstaller?'下载新版安装包':'查看新版发布';
    download.hidden=false;manual.hidden=!inApp;
   }catch(error){status.textContent=error.message||'检查更新失败，请稍后重试。'}finally{lock(false)}
+  });
  }
  function showProgress({stage,received=0,total=0}){
   transfer.hidden=false;
@@ -129,4 +131,4 @@ function mount(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
 })();
-// Modified by AI on 2026-12-08 09:42:04
+// Modified by AI on 2026-12-10 01:25:59
