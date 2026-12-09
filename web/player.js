@@ -444,7 +444,7 @@ function play(lines,opts,onEnd){
  const end=Math.max(start+total*spb,s.metronome&&!seek?start+all.warpBeat(Math.max(all.writtenTotal,writtenOffset+barBeats))*spb:0);
  playing={raf:0,timer:0,cells,onEnd,start,offset:offset*spb,dur:total*spb,spb};const session=playing;
  // The audio clock runs independently of visual animation, which WebViews pause when hidden/occluded.
- const audioPulse=()=>{if(playing!==session||ctx!==audioContext)return;if(ctx.currentTime>=end+0.05){stop();return}ahead();aheadClicks()};
+ const audioPulse=()=>{if(playing!==session||ctx!==audioContext)return;if(ctx.currentTime>=end+0.05){stop();return}ahead();aheadClicks();if(!session.raf)tick()};
  session.sound=({muteMelody=s.muteMelody,metronome=s.metronome,balance=s.balance})=>{
   Object.assign(s,{muteMelody,metronome,balance});
   const volumes=mix(balance),now=ctx.currentTime;
@@ -457,21 +457,42 @@ function play(lines,opts,onEnd){
  let idx=0,bi=0;const current=new Map(),active=new Map(),leadPart=all.parts.includes(s.followPart)?s.followPart:(all.parts[0]??'');
  const paint=(latest,refresh=false)=>{
   for(const [part,ev] of latest){const els=visibleTargets(ev.token);
-   for(const c of current.get(part)||[])c.classList.remove('jp-playing');current.set(part,els);
+   for(const c of current.get(part)||[]){c.classList.remove('jp-playing');cells.delete(c)}current.set(part,els);
    for(const c of els){c.classList.add('jp-playing');cells.add(c)}
    if((refresh||!ev.grace)&&part===leadPart)document.dispatchEvent(new CustomEvent('scoreplay',{detail:{token:ev.token,el:els[0]||null,refresh}}));
   }
  };
  session.refresh=()=>paint(active,true);
  session.currentToken=()=>active.get(leadPart)?.token;
+ let wasVisible=true,lastFrameTime,lastAudioTime,displayTime=session.offset;
+ // Android may deliver one audio-clock update across several display frames.
+ // Interpolate only the slider. Notes and clicks stay on the audio clock.
+ function reportPosition(now){
+  if(!s.onPosition)return;
+  const frameTime=performance.now(),elapsed=Math.max(session.offset,now-session.start);
+  if(lastFrameTime===undefined||!wasVisible||elapsed===session.offset||Math.abs(elapsed-displayTime)>.15)displayTime=elapsed;
+  else{
+   const next=displayTime+(frameTime-lastFrameTime)/1000;
+   const correction=now===lastAudioTime?0:(elapsed-next)*.25;
+   displayTime=Math.max(displayTime,Math.min(elapsed+.08,next+correction));
+  }
+  lastFrameTime=frameTime;lastAudioTime=now;
+  s.onPosition(Math.min(session.dur,displayTime),session.dur);
+ }
  const tick=()=>{
-  if(playing!==session||ctx!==audioContext)return;const now=ctx.currentTime,latest=new Map();
+  session.raf=0;
+  if(playing!==session||ctx!==audioContext)return;
+  const now=ctx.currentTime,visible=s.isScoreVisible?.()??true,latest=visible?new Map():null;
   // When returning to the foreground, render only each part's current note, not every missed frame.
-  while(idx<events.length&&Math.max(musicStart,start+events[idx].start*spb)<=now){const ev=events[idx++];latest.set(ev.part,ev);active.set(ev.part,ev)}
-  paint(latest);
+  while(idx<events.length&&Math.max(musicStart,start+events[idx].start*spb)<=now){const ev=events[idx++];latest?.set(ev.part,ev);active.set(ev.part,ev)}
+  if(visible){
+   paint(wasVisible?latest:active);
+   reportPosition(now);
+  }
+  wasVisible=visible;
   let beat=null;while(bi<beats.length&&beats[bi].time<=now)beat=beats[bi++];if(beat&&s.metronome)s.onBeat?.(beat.index,beat.count,beat.signature);
   if(now>=end+0.05){stop();return}
-  session.raf=requestAnimationFrame(tick);
+  if(visible)session.raf=requestAnimationFrame(tick);
  };
  session.raf=requestAnimationFrame(tick);
  return true;
@@ -614,4 +635,4 @@ function position(){
 function duration(lines,opts){const s=normalizeSettings(opts);return schedule(lines,s).total*60/s.tempo}
 window.ScorePlayer={refreshCursor:()=>playing?.refresh(),currentToken:()=>playing?.currentToken(),startMetronome,metronomeSoundId,previewMetronomeSound,METRONOME_SOUNDS,paintBeatDots,position,duration,normalizeSettings,metronomeGrid,timingWarnings,setPartMute,setBalance,setPlaybackSound,referenceTone,previewTimbre,PREVIEW_PHRASES,TIMBRE_LIST,play,playReady,stop,schedule,isPlaying:()=>!!playing||preparing!=null,PATTERNS,loadSettings,saveSettings,tempoName,patternIcon,fillPatternGrid,meter};
 })();
-// Modified by AI on 2026-12-09 11:23:02
+// Modified by AI on 2026-12-09 23:43:06

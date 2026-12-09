@@ -42,15 +42,16 @@
    if(previous?.isConnected)previous.focus({preventScroll:true});
   }
  }
- function askName(value){
+ function askName(value,{title='保存到谱库',label='存档名称',accept='保存',validate,maxLength=120}={}){
   const input=document.createElement('md-filled-text-field');
-  input.id='nameDialogInput';input.label='存档名称';input.maxLength=120;
-  input.required=true;input.value=String(value||'').slice(0,120);
+  input.id='nameDialogInput';input.label=label;input.maxLength=maxLength;
+  input.required=true;input.value=String(value||'').slice(0,maxLength);
   input.oninput=()=>input.setCustomValidity('');
-  return promptDialog({title:'保存到谱库',content:input,accept:'保存',className:'name-sheet',cancelValue:null,acceptValue:()=>{
+  return promptDialog({title,content:input,accept,className:'name-sheet',cancelValue:null,acceptValue:()=>{
    const name=input.value.trim();
-   if(name)return name;
-   input.setCustomValidity('请输入存档名称');input.reportValidity();input.focus();
+   const error=name?validate?.(name):'请输入'+label;
+   if(!error)return name;
+   input.setCustomValidity(error);input.reportValidity();input.focus();
   }});
  }
  function confirm({title='确认操作',message,accept='确定'}={}){
@@ -68,4 +69,4 @@
  }
  window.AppDialogs={askName,confirm,notice,pasteCode};
 })();
-// Modified by AI on 2026-12-09 16:07:42
+// Modified by AI on 2026-12-09 23:40:44

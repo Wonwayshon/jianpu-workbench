@@ -4,7 +4,7 @@ function setup(){
  const listeners={},document={body,activeElement:null,addEventListener(type,fn){listeners[type]=fn}},elements={},sub={hidden:true};
  const compact=()=>!media.matches||classes.has('nav-collapsed');
  function button(id,tool){
-  const b={id,dataset:tool?{tool}:{},attrs:{},tabIndex:-1,setAttribute(k,v){this.attrs[k]=v},
+  const b={id,dataset:tool?{tool}:{},attrs:{},tabIndex:-1,getAttribute(k){return this.attrs[k]??null},setAttribute(k,v){this.attrs[k]=v},
    getClientRects(){return (tool?!sub.hidden:id==='navCollapse'?media.matches:id==='toolsTab'||id.startsWith('compact')?compact():!compact())?[{}]:[]},
    closest(){return this},focus(){if(this.getClientRects().length){document.activeElement=this;listeners.focusin?.({target:this})}},click(){this.onclick?.()}};
   elements[id]=b;return b;
@@ -70,4 +70,4 @@ assert.equal(strip.scrollLeft,178);
 stripCase.window.showTab('instrument');
 assert.equal(strip.scrollLeft,0);
 console.log('PASS: expanded/collapsed/phone/tablet tool access, visible keyboard order, remembered tool, selected panels, focus recovery and resize transitions.');
-// Modified by AI on 2026-12-09 15:37:12
+// Modified by AI on 2026-12-09 23:40:44

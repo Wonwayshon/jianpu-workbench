@@ -340,7 +340,24 @@ numbers();
 (() => {
 const piece = $('scorePieceTitle'), src = $('scoreArchiveSource'), ta = $('scoreInput');
 const chip = document.createElement('span'); chip.id = 'wsStatus'; chip.className = 'ws-status'; src.after(chip);
-function title() { const m = ta.value.match(/^@title[ \t]+(.+)$/m); piece.textContent = m ? m[1].trim() : '编辑文字，预览、试听与转调'; piece.title = piece.textContent; }
+const rename=$('renameScore');
+function title(){
+ const name=ArchiveWorkspace.titleField(ta.value)?.name||'未命名乐谱';
+ if(piece.textContent!==name)piece.textContent=name;
+ rename.title='修改曲名 · '+name;rename.setAttribute('aria-label',rename.title);
+}
+rename.onclick=async()=>{
+ const field=ArchiveWorkspace.titleField(ta.value);
+ const name=await AppDialogs.askName(field?.name,{title:'修改曲名',label:'曲名',accept:'确定',maxLength:Math.max(120,field?.name.length||0),validate:value=>{
+   if(/[%％]/.test(value))return '谱文用百分号标记注释，请换一个写法';
+   try{Jianpu.parse('@title '+value)}catch{return '请勿在曲名中插入谱文指令'}
+ }});
+ if(!name||name===field?.name)return;
+ const current=ArchiveWorkspace.titleField(ta.value),end=current?.end??0;
+ const suffix=current?(/^[%％]/.test(ta.value.slice(end))?' ':''):(ta.value?'\n':'');
+ ta.setRangeText('@title '+name+suffix,current?.start??0,end,'preserve');
+ ta.dispatchEvent(new Event('input',{bubbles:true}));title();
+};
 function status() {
 const t = src.textContent.trim(); chip.title = t;
 const linked = /关联|已保存/.test(t) && !/尚未/.test(t);
@@ -348,7 +365,7 @@ chip.textContent = linked ? '已存档' : '未存档'; chip.classList.toggle('sa
 }
 let timer; ta.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(title, 200); });
 new MutationObserver(status).observe(src, { childList: true, characterData: true, subtree: true });
-setInterval(() => { if (!document.hidden) title(); }, 1500);
+
 title(); status();
 // Header meta: 1=F · 4/4 · ♩=80 · N 个音.
 const meta = document.createElement('span'); meta.className = 'ws-meta'; chip.after(meta);
@@ -359,7 +376,7 @@ const time = (ta.value.match(/^@time[ \t]+(\S+)/m) || [])[1], tempo = (ta.value.
 const notes = ((pitch && pitch.textContent) || '').match(/\d+/);
 meta.textContent = [key && '1=' + key, time, tempo && '♩=' + tempo, notes && notes[0] + ' 个音'].filter(Boolean).join(' · ');
 }
-for (const id of ['scorePreview', 'scoreOutput']) if ($(id)) new MutationObserver(info).observe($(id), { childList: true });
+for (const id of ['scorePreview', 'scoreOutput']) if ($(id)) new MutationObserver(()=>{title();info()}).observe($(id), { childList: true });
 info();
 // 设置 → 播放: default timbre as chips over the player's own select.
 const tsel = $('timbreSelect'), tbox = $('settingsTimbres');
@@ -403,4 +420,4 @@ const ver = (document.querySelector('meta[name="app-version"]') || {}).content |
 if ($('navVersion') && /^\d+\.\d+/.test(ver)) $('navVersion').textContent = ver.match(/^\d+\.\d+/)[0];
 })();
 })();
-// Modified by AI on 2026-12-09 22:16:19
+// Modified by AI on 2026-12-09 23:40:44

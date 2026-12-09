@@ -49,6 +49,9 @@
 #scoreViewHelp,#davHelp {flex:none;width:var(--app-hit);height:var(--app-hit);--md-icon-button-icon-size:20px;--md-icon-button-icon-color:var(--muted)}
 
 #scorePanel .ws-actions md-filled-tonal-button {white-space:nowrap}
+#scorePanel #renameScore {min-width:0;max-width:100%;justify-content:flex-start;height:var(--app-hit);--md-text-button-container-height:var(--app-hit);--md-text-button-leading-space:2px;--md-text-button-with-trailing-icon-leading-space:2px;--md-text-button-trailing-space:6px;--md-text-button-label-text-size:clamp(17px,2vw,21px);--md-text-button-label-text-weight:650;--md-text-button-label-text-color:var(--ink)}
+#renameScore .ws-piece {display:block;max-width:min(46vw,30ch)}
+#renameScore svg {width:15px;height:15px;color:var(--muted)}
 #scorePanel #archiveScore {font-size:14px}
 #scorePanel #archiveScore::after {content:none}
 .score-save-group:has(#archiveSaveOptions:not([hidden])) {
@@ -371,7 +374,14 @@ md-outlined-segmented-button-set.compact-octs {display:flex;background:transpare
 #floatPlayer #floatStop {width:var(--transport-key-width);--md-filled-icon-button-container-width:var(--transport-key-width)}
 #floatStop svg {width:24px;height:24px;fill:currentColor}
 #floatBeats {display:none}
-@media(max-width:599px){#floatPlayer{bottom:calc(80px + env(safe-area-inset-bottom));right:10px}}
+@media(max-width:599px){
+ #floatPlayer{inset:auto 16px calc(69px + env(safe-area-inset-bottom));width:auto;cursor:auto;touch-action:auto}
+ #floatPlayer #floatInfo{flex:1}
+}
+@media(max-width:359px){
+ #scorePanel .compact-transport #playSettings{width:var(--app-hit);padding:0;justify-content:center}
+ #scorePanel .compact-transport #playSettings .tempo-note{display:none}
+}
 body:has(md-dialog[open]) #floatPlayer {visibility:hidden}
 #importDialog {width:min(540px,calc(100% - 24px));max-width:100%;background:var(--paper)}
 #importDialog .sheet-body {display:grid;padding:clamp(16px,3vw,24px);gap:16px}
@@ -429,7 +439,7 @@ body:has(md-dialog[open]) #floatPlayer {visibility:hidden}
 }
 @media screen and (min-width:600px) {
  body.nav-collapsed nav[aria-label="工具"] {padding:0;gap:0;align-items:stretch}
- #compactNavigation {flex:1;min-height:0;writing-mode:vertical-lr;--md-navigation-bar-container-height:100%}
+ #compactNavigation {flex:1;min-height:0;padding-top:clamp(14px,2vh,22px);writing-mode:vertical-lr;--md-navigation-bar-container-height:100%}
  #compactNavigation md-navigation-tab {writing-mode:horizontal-tb;height:60px;width:100%;flex:none}
  #compactNavigation #compactSettingsTab {position:absolute;bottom:6px;left:0;margin:0}
  nav:has(#mainDrawer[hidden]) .rail-head:has(#navCollapse[hidden]) {display:none}
@@ -624,4 +634,4 @@ body:has(md-dialog[open]) #floatPlayer {visibility:hidden}
 .lib-sheet .sheet-head:has(#davHelp) {justify-content:flex-start;gap:4px}
 .lib-sheet #davHelp {margin-inline-end:auto}
 #davPanel #davStatus {margin:0}
-/* Modified by AI on 2026-12-09 22:59:59 */
+/* Modified by AI on 2026-12-09 23:40:44 */

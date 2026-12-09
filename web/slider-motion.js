@@ -17,38 +17,54 @@
      clip-path:inset(0 calc(var(--_end-fraction)*100%) 0 0);
    }`);
  const maxHeight=2.5,stepsPerPixel=8;
- const masks=Array.from({length:maxHeight*stepsPerPixel+1},(_,step)=>{
-   const height=step/stepsPerPixel;
-   const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="40" height="12"><path d="M0 6 Q10 ${6-2*height} 20 6 T40 6" fill="none" stroke="black" stroke-width="3"/></svg>`;
+ function waveMask(step,cycles){
+   const width=40*cycles,height=step/stepsPerPixel;
+   // Continue the stroke beyond both edges so a tile never ends on a line cap.
+   const path='M-40 6 q10 '+(-2*height)+' 20 0'+' t20 0'.repeat(2*cycles+3);
+   const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="12"><path d="${path}" fill="none" stroke="black" stroke-width="3"/></svg>`;
    return 'url("data:image/svg+xml,'+encodeURIComponent(svg)+'")';
- });
- // The score's elapsed track travels one wavelength per cycle. Material still
- // clips it at the real thumb position and owns pointer and keyboard seeking.
+ }
+ const masks=Array.from({length:maxHeight*stepsPerPixel+1},(_,i)=>waveMask(i,1));
  const seek=document.getElementById('playSeek');
+ let seekMasks=masks;
  if(seek)customElements.whenDefined('md-slider').then(()=>{
-   const sheet=new CSSStyleSheet();
-   const ramp=[0,3,6,9,12,15];
-   const keyframes=steps=>steps.map((step,i)=>
-     `${i*20}%{--score-wave-image:${masks[step]}}`).join('');
+   const sheet=new CSSStyleSheet(),ramp=[0,3,6,9,12,15];
+   const keyframes=steps=>steps.map((step,i)=>`${i*20}%{--score-wave-image:var(--score-wave-${step})}`).join('');
+   // The thumb and its played track share the same audio-clock fraction.
    sheet.replaceSync(`
-     @keyframes score-wave-travel {from{mask-position:0px center}to{mask-position:40px center}}
+     :host(.playing:not([data-scrubbing])) :is(.track,.handleContainer){--_end-fraction:var(--score-progress,0)}
+     @keyframes score-wave-travel {from{mask-position:-40px center}to{mask-position:0 center}}
      @keyframes score-wave-rise {${keyframes(ramp)}}
      @keyframes score-wave-settle {${keyframes(ramp.slice().reverse())}}
      @media (prefers-reduced-motion:no-preference) and (forced-colors:none){
+       :host(#playSeek[data-wave]) .track::after,:host(.played:not([disabled])) .track::after{
+         block-size:12px;border-radius:0;mask-repeat:no-repeat;mask-size:var(--score-wave-width) 12px;
+       }
        :host(.played:not([disabled])) .track::after{
-         block-size:12px;border-radius:0;mask-image:var(--score-wave-image);mask-repeat:repeat-x;mask-size:40px 12px;
+         mask-image:var(--score-wave-image);
          animation:score-wave-travel 1.4s linear infinite paused,score-wave-settle 180ms linear both;
        }
        :host(.played.playing:not([disabled])) .track::after{
          animation:score-wave-travel 1.4s linear infinite,score-wave-rise 180ms linear both;
        }
-       :host(.played[data-wave]:not([disabled])) .track::after{
+       :host(#playSeek[data-wave]) .track::after,:host(.played[data-wave]:not([disabled])) .track::after{
          mask-image:var(--drag-wave);animation-play-state:paused,running;
        }
        :host(.played:not([disabled])) .track::before{clip-path:inset(0 0 0 calc(var(--_end-fraction)*100%))}
        :host(.played:not([disabled])) .track:dir(rtl)::before{clip-path:inset(0 calc(var(--_end-fraction)*100%) 0 0)}
      }`);
-   if(seek.shadowRoot)seek.shadowRoot.adoptedStyleSheets=[...seek.shadowRoot.adoptedStyleSheets,sheet];
+   if(!seek.shadowRoot)return;
+   seek.shadowRoot.adoptedStyleSheets=[...seek.shadowRoot.adoptedStyleSheets,sheet];
+   // A single continuous path travels under the thumb. No raster tile joins
+   // are exposed at fractional device scales or between animation frames.
+   let cycles=0;
+   new ResizeObserver(([entry])=>{
+     const width=entry.contentRect.width,next=Math.ceil(width/40)+1;
+     if(!width||cycles===next)return;
+     cycles=next;seekMasks=masks.map((_,i)=>waveMask(i,cycles));
+     seek.style.setProperty('--score-wave-width',40*cycles+'px');
+     for(const i of ramp)seek.style.setProperty('--score-wave-'+i,seekMasks[i]);
+   }).observe(seek);
  });
  let drag,frame=0;
  function clear(){
@@ -71,7 +87,7 @@
      return;
    }
    if(step!==drag.step||!drag.el.hasAttribute('data-wave')){
-     drag.el.style.setProperty('--drag-wave',masks[step]);
+     drag.el.style.setProperty('--drag-wave',(drag.el===seek?seekMasks:masks)[step]);
      drag.el.setAttribute('data-wave','');
      drag.step=step;
    }
@@ -103,4 +119,4 @@
  window.addEventListener('blur',clear);
  reduced.addEventListener('change',clear);
 })();
-// Modified by AI on 2026-12-09 22:57:21
+// Modified by AI on 2026-12-09 23:38:59

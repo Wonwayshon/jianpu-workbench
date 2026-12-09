@@ -139,7 +139,7 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 <div class="smallprint"><p>适用范围：常见六孔竹笛，以及七孔唄用／ドレミ调篠笛。古典调、囃子用的音阶不一定符合本表，不能直接据此选笛。点孔只记录全按或全开；半孔和吹奏力度请用实测校准。自定义校准仅修正所选主音，不能把非平均律音阶整体校正。</p><p>上三孔指法以八本篠笛的 F 音位置为基准。部分制作者的准确 F 需要加按笛尾小指孔或使用叉指；请以厂家指法表、调音器为准。本数对应的是标准「一」音，与你另选指法作 1 的乐曲调名是两回事。</p></div>
 </section>
 <section id="scorePanel" role="tabpanel" aria-labelledby="scoreTab" hidden>
-<header class="page-head ws-head no-print"><div class="ws-title"><h1>转谱</h1><p class="ws-context"><span id="scorePieceTitle" class="ws-piece">编辑文字，预览、试听与转调</span><span id="scoreArchiveSource" class="subtle" role="status"></span></p></div>
+<header class="page-head ws-head no-print"><div class="ws-title"><h1>转谱</h1><p class="ws-context"><md-text-button id="renameScore" type="button" trailing-icon aria-haspopup="dialog"><span id="scorePieceTitle" class="ws-piece">未命名乐谱</span><svg slot="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m4 16-1 5 5-1L20 8l-4-4zM13.5 6.5l4 4"/></svg></md-text-button><span id="scoreArchiveSource" class="subtle" role="status"></span></p></div>
 <div class="ws-actions" data-controls="compact"><md-filled-tonal-button type="button" id="openImport" aria-label="导入或识别乐谱" title="导入或识别乐谱"><svg slot="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3M12 4v12m-5-5 5 5 5-5"/></svg><span>导入 / 识别</span></md-filled-tonal-button>
 <div class="menu-wrap"><md-outlined-button type="button" id="exportBtn" aria-haspopup="true" aria-expanded="false" trailing-icon><svg slot="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>导出</md-outlined-button><div id="exportMenu" class="pop-menu export-menu" hidden><md-list-item id="copyScore" type="button"><span slot="headline">复制数字谱</span></md-list-item><md-list-item id="downloadScore" type="button"><span slot="headline">下载文本</span></md-list-item><md-list-item id="printScore" type="button"><span slot="headline">导出 PDF / 打印</span></md-list-item><md-list-item id="archiveDetach" hidden type="button"><span slot="headline">取消存档关联</span></md-list-item><details class="export-text"><summary>数字谱与音名文本</summary><p class="subtle" id="conversionCaption"></p><p id="letterOutput" class="monospace"></p></details></div></div>
 <md-outlined-button type="button" id="openScoreDrills" aria-label="单抽练习">单抽<span>练习</span></md-outlined-button><div class="menu-wrap score-save-group">
@@ -1038,4 +1038,4 @@ showTab(TAB_NAMES.includes(location.hash.slice(1))?location.hash.slice(1):'instr
 </script>
 </body>
 </html>
-<!-- Modified by AI on 2026-12-09 22:55:57 -->
+<!-- Modified by AI on 2026-12-09 23:34:17 -->

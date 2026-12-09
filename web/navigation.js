@@ -28,12 +28,12 @@ function sync(){
  if(bar.activeIndex!==compactIndex)bar.activeIndex=compactIndex;
  const selected=compact?compactTabs[compactIndex]:$(name+'Tab');
  for(const b of mainTabs()){
-  const on=b===selected;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;
+  const on=b===selected;if(b.getAttribute('aria-selected')!==String(on))b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;
  }
  $('toolsTab').setAttribute('aria-controls',lastTool+'Panel');
  const sub=document.querySelector('.tool-subtabs');sub.hidden=!(compact&&tool);
  for(const b of toolTabs()){
-  const on=b.dataset.tool===name;b.setAttribute('aria-selected',String(on));b.tabIndex=on&&!sub.hidden?0:-1;
+  const on=b.dataset.tool===name;if(b.getAttribute('aria-selected')!==String(on))b.setAttribute('aria-selected',String(on));b.tabIndex=on&&!sub.hidden?0:-1;
  }
  revealTool(sub);
  // Collapsing or resizing can hide the focused navigation item. Keep focus on a usable tab.
@@ -44,7 +44,7 @@ function sync(){
 function showTab(name){
  if(!names.includes(name))return;
  if(document.body.dataset.tab!==name)window.AppControls?.closeMenu();
- for(const n of names)$(n+'Panel').hidden=n!==name;
+ for(const n of names){const panel=$(n+'Panel');if(panel.hidden!==(n!==name))panel.hidden=n!==name}
  if(tools.includes(name))lastTool=name;
  document.body.dataset.tab=name;sync();window.scrollTo(0,0);
 }
@@ -81,4 +81,4 @@ function init(){
 }
 window.AppNavigation={names,init,sync};window.showTab=showTab;
 })();
-// Modified by AI on 2026-12-09 15:45:31
+// Modified by AI on 2026-12-09 23:38:59

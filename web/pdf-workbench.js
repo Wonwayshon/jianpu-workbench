@@ -372,7 +372,7 @@
       record=checkedRecord(window.ErhuDeveloper?.attach(record,text)||record);
       await ScoreLibrary.putRecord(record);
       // Update only the affected PDF pages; leave other unsaved page drafts in place.
-      if(source&&!asNew&&state.archiveId===source.id){const ids=new Set(source.rows.map(r=>r.page));state.results=state.results.map(row=>ids.has(row.page)?{...record.results.find(r=>r.page===row.page)}:row);state.dirty=JSON.stringify(state.results)!==JSON.stringify(record.results)||byId('pdfTitle').value.trim()!==record.title;renderResults()}
+      if(source&&!asNew&&state.archiveId===source.id){const ids=new Set(source.rows.map(r=>r.page));state.results=state.results.map(row=>ids.has(row.page)?{...record.results.find(r=>r.page===row.page)}:row);if(byId('pdfTitle').value===source.title)byId('pdfTitle').value=record.title;state.dirty=JSON.stringify(state.results)!==JSON.stringify(record.results)||byId('pdfTitle').value.trim()!==record.title;renderResults()}
       if(scoreSource===source)bindScore(record,source&&!asNew?source.rows.map(r=>r.page):[1]);
       byId('copyStatus').textContent=(source&&!asNew?'已更新原存档「':'已保存「')+record.title+'」。';await refreshArchives();return true;
     }catch(error){byId('copyStatus').textContent='保存失败：'+error.message}
@@ -646,4 +646,4 @@
   window.PdfWorkbenchCore={parsePages,joinText,usableText,checkedRecord};
   syncControls();setLibraryView(true);
 })();
-// Modified by AI on 2026-12-09 22:47:36
+// Modified by AI on 2026-12-09 23:38:59

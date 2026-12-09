@@ -478,7 +478,8 @@ select.chip-source{display:none}
 /* 转谱: parse errors and stale preview, parts pop-over */
 #playbackWarning{display:flex;align-items:start;gap:6px;min-width:0;border-radius:12px;padding:4px;background:var(--danger-bg);color:var(--danger)}
 #playbackWarning[hidden],#playbackWarning [hidden],#viewerPlaybackWarning[hidden]{display:none}
-#playbackWarningList{flex:1;min-width:0;max-height:min(11rem,33dvh);overflow:auto;overscroll-behavior:contain}
+#playbackWarningList{flex:1;min-width:0;overflow:visible}
+#playbackWarningList:not(.collapsed):has(>.playback-warning-row:nth-child(2)){max-height:min(11rem,33dvh);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
 .playback-warning-row{display:block;width:100%;min-height:40px;padding:8px;text-align:left;white-space:normal;overflow-wrap:anywhere;background:transparent;color:inherit;border:0;font-size:13px;font-weight:500}
 .playback-warning-row + .playback-warning-row{border-top:1px solid color-mix(in srgb,var(--danger) 20%,transparent)}
 #playbackWarningList.collapsed .playback-warning-row{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1010,7 +1011,7 @@ nav[aria-label="工具"] .nav-l{display:none}
 .archive-progress-bar{height:6px;border-radius:3px;background:var(--fill-2);overflow:hidden}
 .archive-progress-bar i{display:block;height:100%;background:#2E9D5B;border-radius:3px}
 @media(max-width:599px){
- #scorePanel .output-card>.play-bar{position:fixed!important;left:10px;right:10px;bottom:calc(80px + env(safe-area-inset-bottom));z-index:25;margin:0}
+ #scorePanel .output-card>.play-bar{position:fixed!important;left:10px;right:10px;bottom:calc(69px + env(safe-area-inset-bottom));z-index:25;margin:0}
  #scorePanel[data-pane]{padding-bottom:90px}
  #scorePanel .output-card .score{padding:14px 10px;min-height:0}
  #scorePanel .jp-full-score .jp-beam{margin-inline:.12em}
@@ -1328,9 +1329,7 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 @media screen and (max-width:899px){
  body[data-tab=score]:has(#scorePanel[data-pane=text]) main{min-height:100dvh;display:flex;flex-direction:column}
  #scorePanel[data-pane=text]:not([hidden]),#scorePanel[data-pane=text] :is(.score-work,.output-card){display:flex;flex:1 0 auto;flex-direction:column}
- #scorePanel[data-pane=text]{padding-bottom:0}
  #scorePanel[data-pane=text] .score-controls{flex:1 0 auto}
- #scorePanel[data-pane=text] .output-card>.play-bar{position:static!important;flex:none;margin:0}
 }
 @media screen and (max-width:650px){
  .score-controls .pane-head{display:grid;grid-template-columns:minmax(0,1fr) auto}
@@ -1546,4 +1545,4 @@ dialog.fingering-sheet .fingering-detail-card {
 #pdfPanel .pdf-password .field {margin:2px 0 0;min-width:0}
 #pdfPanel .pdf-password input {width:100%;box-sizing:border-box}
 #pdfPanel .pdf-password button {margin:8px 0 4px}
-/* Modified by AI on 2026-12-09 22:47:36 */
+/* Modified by AI on 2026-12-09 23:38:59 */

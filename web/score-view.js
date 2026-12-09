@@ -351,10 +351,10 @@ $('viewTrans').onclick=()=>setView('trans');$('viewFlute').onclick=()=>setView('
 // ---------- playback ----------
 function syncTempoLabel(){$('playTempoLabel').textContent='='+settings.tempo;$('playSettings').setAttribute('aria-label','播放设置，每分钟 '+settings.tempo+' 拍')}
 function showBeat(index,count,signature){
- for(const id of ['beatDots','floatBeats']){
-  const box=$(id);if(signature)box.title=`节拍器 ${signature}${settings.time==='auto'?' · 跟随谱面':' · 手动拍号'}`;
-  ScorePlayer.paintBeatDots(box,index,count);
- }
+ if(document.hidden)return;
+ const box=$(!$('scorePanel').hidden?'beatDots':'floatBeats');
+ if(signature)box.title=`节拍器 ${signature}${settings.time==='auto'?' · 跟随谱面':' · 手动拍号'}`;
+ ScorePlayer.paintBeatDots(box,index,count);
 }
 function setPlaying(on,preparing=false){
  setTransportAction(on);
@@ -384,7 +384,7 @@ async function startPlayback(startToken,startSeconds,resume=false){
  syncTimingWarning(src);
  followHold=false;
  const attempt=++playAttempt;
- try{const ok=await ScorePlayer.playReady(src,{...settings,startToken,startSeconds:pendingSeek,resume,countIn:!resume&&settings.countIn,followPart:partSel==='all'?undefined:visiblePartIds()[0],onBeat:showBeat,onPreparing:seconds=>{pendingSeek=seconds;setPlaying(true,true);$('playScore').title='正在准备音色…'}},()=>{if(attempt===playAttempt){setPlaying(false);clearViewerHighlight()}});
+ try{const ok=await ScorePlayer.playReady(src,{...settings,startToken,startSeconds:pendingSeek,resume,countIn:!resume&&settings.countIn,followPart:partSel==='all'?undefined:visiblePartIds()[0],onBeat:showBeat,isScoreVisible:()=>!document.hidden&&(viewerOpen||!$('scorePanel').hidden),onPosition:(time,total)=>paintSeek(time,total),onPreparing:seconds=>{pendingSeek=seconds;setPlaying(true,true);$('playScore').title='正在准备音色…'}},()=>{if(attempt===playAttempt){setPlaying(false);clearViewerHighlight()}});
  if(attempt!==playAttempt)return;
  if(ok)setPlaying(true);else if(!ScorePlayer.isPlaying())setPlaying(false);
  }catch{if(attempt===playAttempt){setPlaying(false);$('copyStatus').textContent='音色准备失败，请切换到现有音色后重试。'}}
@@ -405,6 +405,10 @@ $('playScore').onclick=()=>{floatDismissed=false;toggle()};$('floatStop').onclic
 const mmss=t=>{t=Math.max(0,Math.round(t||0));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
 let idleTotal={},idleSeek=null,seekDraft=null,pendingSeek,pendingTempo,playAttempt=0;
 const seekControl=$('playSeek');
+function paintSeek(elapsed,total){
+ if(!total||seekDraft!==null||seekControl.hasAttribute('data-scrubbing')||document.hidden||viewerOpen||$('scorePanel').hidden)return;
+ seekControl.style.setProperty('--score-progress',String(elapsed/total));
+}
 function pieceLength(){
  if(!lastConverted?.hasMusic)return 0;
  const {all,visible}=playbackLines(),parts=visible?visiblePartIds().join('\u0000'):'';
@@ -415,22 +419,29 @@ function pieceLength(){
 }
 function showClock(){
  const pos=ScorePlayer.position(),total=pos?.total??pieceLength(),now=Math.min(total,seekDraft??pos?.elapsed??pendingSeek??idleSeek??0);
- const text=mmss(now)+' / '+mmss(total);
- if($('playTime').textContent!==text)$('playTime').textContent=text;
- seekControl.disabled=total<=0;
- if(seekDraft===null){seekControl.max=Math.max(1,Math.ceil(total*10)/10);seekControl.value=now}
- seekControl.setAttribute('aria-valuetext',`${mmss(now)}，总长 ${mmss(total)}`);
- seekControl.valueLabel=mmss(now);
- if(!ScorePlayer.isPlaying()){
-  const continuing=idleSeek!=null&&idleSeek<total;
-  if($('playScore').title!==(continuing?'继续播放':'播放乐谱'))setTransportAction(false,continuing);
+ if(!$('scorePanel').hidden){
+  const text=mmss(now)+' / '+mmss(total);
+  if($('playTime').textContent!==text)$('playTime').textContent=text;
+  seekControl.disabled=total<=0;
+  if(seekDraft===null&&!seekControl.hasAttribute('data-scrubbing')){seekControl.max=Math.max(1,Math.ceil(total*10)/10);seekControl.value=now}
+  seekControl.setAttribute('aria-valuetext',`${mmss(now)}，总长 ${mmss(total)}`);
+  seekControl.valueLabel=mmss(now);
+  if(!ScorePlayer.isPlaying()){
+   const continuing=idleSeek!=null&&idleSeek<total;
+   if($('playScore').title!==(continuing?'继续播放':'播放乐谱'))setTransportAction(false,continuing);
+  }
  }
- if(floatAvailable){
-  $('floatElapsed').textContent=mmss(now);
-  $('floatTotal').textContent=' / '+mmss(total);
-  $('floatTempo').textContent='♩ '+settings.tempo;
+ if(floatAvailable&&$('scorePanel').hidden&&!$('floatPlayer').hidden){
+  for(const [id,value] of [['floatElapsed',mmss(now)],['floatTotal',' / '+mmss(total)],['floatTempo','♩ '+settings.tempo]]){
+   const label=$(id);if(label.textContent!==value)label.textContent=value;
+  }
  }
 }
+seekControl.addEventListener('pointerdown',()=>{seekControl.dataset.scrubbing=''},true);
+const releaseScrub=()=>seekControl.removeAttribute('data-scrubbing');
+window.addEventListener('pointerup',releaseScrub,true);
+window.addEventListener('pointercancel',releaseScrub,true);
+window.addEventListener('blur',releaseScrub);
 seekControl.oninput=()=>{seekDraft=Number(seekControl.value);showClock()};
 seekControl.onchange=()=>{
  const total=ScorePlayer.position()?.total??pieceLength(),time=Math.min(total,Number(seekControl.value));
@@ -457,7 +468,7 @@ let floatDismissed=false,floatAvailable=false;
 function syncFloatPlayer(){$('floatPlayer').hidden=perform||!!$('scoreViewer').classList.contains?.('editing')||floatDismissed||!floatAvailable}
 $('floatClose').onclick=()=>{floatDismissed=true;syncFloatPlayer();stopPlayback()};
 (()=>{
- const bar=$('floatPlayer'),EDGE=56,PAD=8;let drag=null,position=null;
+ const bar=$('floatPlayer'),phone=matchMedia('(max-width:599px)'),EDGE=56,PAD=8;let drag=null,position=null;
  const updateClearance=()=>{
   if(bar.hidden||!bar.getClientRects().length)return;
   const abovePlayer=Math.max(0,innerHeight-bar.getBoundingClientRect().top);
@@ -472,7 +483,8 @@ $('floatClose').onclick=()=>{floatDismissed=true;syncFloatPlayer();stopPlayback(
  };
  const remember=(mode,side,placed)=>{position={version:2,mode,...(side?{side}:{}),x:(placed.x-PAD)/Math.max(1,placed.maxX-PAD),y:(placed.y-PAD)/Math.max(1,placed.maxY-PAD)};save()};
  const restore=()=>{
-  if(bar.hidden||drag)return;
+  if(bar.hidden||drag||!bar.getClientRects().length)return;
+  if(phone.matches){for(const prop of ['left','right','top','bottom'])bar.style.removeProperty(prop);updateClearance();return}
   if(!position){const r=bar.getBoundingClientRect();const p=place(r.left,r.top);remember('free',null,p);return}
   const maxX=Math.max(PAD,innerWidth-bar.offsetWidth-PAD),maxY=Math.max(PAD,innerHeight-bar.offsetHeight-PAD),modern=position.version===2;
   const x=position.mode==='dock'?(position.side==='left'?PAD:maxX):modern?PAD+position.x*(maxX-PAD):position.x*innerWidth;
@@ -485,7 +497,7 @@ $('floatClose').onclick=()=>{floatDismissed=true;syncFloatPlayer();stopPlayback(
  };
  new MutationObserver(()=>{if(!bar.hidden)requestAnimationFrame(restore)}).observe(bar,{attributes:true,attributeFilter:['hidden']});
  bar.addEventListener('pointerdown',e=>{
-  if(e.target.closest('md-icon-button,md-filled-icon-button'))return;const r=bar.getBoundingClientRect();drag={pointer:e.pointerId,x:e.clientX,y:e.clientY,dx:e.clientX-r.left,dy:e.clientY-r.top,moved:false};bar.setPointerCapture(e.pointerId);bar.classList.add('dragging');
+  if(phone.matches||e.target.closest('md-icon-button,md-filled-icon-button'))return;const r=bar.getBoundingClientRect();drag={pointer:e.pointerId,x:e.clientX,y:e.clientY,dx:e.clientX-r.left,dy:e.clientY-r.top,moved:false};bar.setPointerCapture(e.pointerId);bar.classList.add('dragging');
  });
  bar.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.pointer)return;if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;drag.moved=true;place(e.clientX-drag.dx,e.clientY-drag.dy)});
  const end=(e,cancelled=false)=>{if(!drag||e.pointerId!==drag.pointer)return;const moved=drag.moved;drag=null;bar.classList.remove('dragging');if(bar.hasPointerCapture(e.pointerId))bar.releasePointerCapture(e.pointerId);if(cancelled)restore();else if(moved)snap({x:e.clientX,y:e.clientY})};
@@ -631,7 +643,7 @@ function fillPartMixer(){
 }
 $('playPartScope').onchange=()=>{settings.partScope=$('playPartScope').value;save();fillPartMixer();resumeWithSettings()};
 for(const [id,label] of ScorePlayer.TIMBRE_LIST)$('timbreSelect').add(new Option(label,id));
-$('timbreSelect').onchange=()=>{settings.timbre=$('timbreSelect').value;save();fillPartMixer();syncTempoLabel();if(ScorePlayer.isPlaying())resumeWithSettings();else ScorePlayer.previewTimbre(settings.timbre)};
+$('timbreSelect').onchange=()=>{settings.timbre=$('timbreSelect').value;save();fillPartMixer();syncTempoLabel();if(ScorePlayer.isPlaying())resumeWithSettings()};
 document.addEventListener('score-timbre-choice',({detail})=>{if(!ScorePlayer.TIMBRE_LIST.some(([id])=>id===detail.id))return;ScorePlayer.stop();settings.timbre=detail.id;save();fillSettings();syncTempoLabel();});
 $('timbrePreview').onclick=()=>{if(ScorePlayer.isPlaying())ScorePlayer.stop();ScorePlayer.previewTimbre($('timbreSelect').value)};$('floatSettings').onclick=openSettings;
 $('tempoRange').oninput=()=>{$('tempoName').textContent=ScorePlayer.tempoName(Number($('tempoRange').value));$('playTempo').value=$('tempoRange').value};
@@ -1296,4 +1308,4 @@ window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open
 
 setView(view);syncTempoLabel();if(lastConverted)window.onScoreConverted();
 })();
-// Modified by AI on 2026-12-09 22:55:57
+// Modified by AI on 2026-12-09 23:43:06
