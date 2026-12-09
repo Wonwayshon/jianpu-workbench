@@ -72,7 +72,7 @@ function toABC(lines,opts={}){
   }
   if(line.kind!=='music')return;
   if(body)emit('\n');if(line.part){emit(`[V:${voiceOf(line.part)}] `);emit(pendingVoice[line.part]||'');pendingVoice[line.part]='';}emit(pending);pending='';if(percussionOnly||(line.part&&percussionPart(line.part)))emit('[K:C]');barAlt={};
-  const toks=line.tokens;let lastNote=null,lastWasBar=false,slurDepth=0;
+  const toks=line.tokens;let lastNote=null,lastWasBar=false;
   const noteOut=(t,dur,tieFrom,orig,measureToken)=>{
    if(opts.erhuKey&&key!==markedKey&&(!partIds.length||line.part===partIds[0])){
     emit('"^1='+key+opts.erhuKey(Jianpu.parseKey(key).pc)+'"');markedKey=key;
@@ -116,8 +116,8 @@ function toABC(lines,opts={}){
     if(t.t==='space')emit(' ');
     else if(t.t==='bar'){emit(t.text===':||:'?'::':t.text);barAlt={}}
     else if(t.t==='volta')emit(`[${t.text.replace('.','')} `);
-    else if(t.t==='open'){emit('(');slurDepth++}
-    else if(t.t==='close'){emit(')');slurDepth--}
+    else if(t.t==='open')emit('(');
+    else if(t.t==='close')emit(')');
     else if(t.t==='tupOpen'){let n=0,depth=0;for(let j=i+1;j<items.length;j++){const x=items[j];if(x.kind==='x'&&x.t.t==='tupOpen')depth++;if(x.kind==='x'&&x.t.t==='tupClose'){if(!depth)break;depth--}if(x.kind==='n'&&!x.cont)n++}
      let q=1;while(q*2<t.n)q*=2;emit(t.n===3&&n===3?'(3':`(${t.n}:${q}:${n}`)}
     continue;
@@ -210,4 +210,4 @@ async function render(host,lines,opts={}){
 
 window.Staff={toABC,render,loadAbcjs,abcKey,spell};
 })();
-// Modified by AI on 2026-12-09 14:29:13
+// Modified by AI on 2026-12-09 23:48:26

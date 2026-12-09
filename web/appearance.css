@@ -5,15 +5,15 @@
 @media screen{
 :root[data-theme=dark]{--ink:#E8EAF0;--muted:#A7ADBA;--faint:#969DAD;--line:#383E4B;--line-soft:#2E3440;--bg:#13151A;--fill:#292E38;--fill-2:#333947;--paper:#1C1F26;--ok:#7DD8A1;--ok-bg:#18382B;--warn:#F5C17A;--warn-bg:#3D2E1C;--danger:#FFAAA4;--danger-bg:#41262A}
 /* Surfaces and controls, including the wide workbench and editing columns. */
-:root[data-theme=dark] :is(header:not(.page-head),body nav[aria-label="工具"],.tool-subtabs,.settings-card,.settings-link,.pop-menu,.play-bar,.viewer,.viewer-bar,.viewer-page,.archive-entry,.archive-detail,.archive-split-list,.finger-detail,.practice-fields .field,.archive-filter-grid>div,.library-actions button,.practice-staff,.edit-left,.pattern-btn,.file-btn,.viewer-bar .viewer-nav,.api-side>button,.api-item:not(.on)){background-color:var(--paper);color:var(--ink)}
+:root[data-theme=dark] :is(header:not(.page-head),body nav[aria-label="工具"],.tool-subtabs,.settings-card,.pop-menu,.play-bar,.viewer,.viewer-bar,.viewer-page,.archive-entry,.archive-detail,.archive-split-list,.finger-detail,.practice-fields .field,.archive-filter-grid>div,.library-actions button,.practice-staff,.edit-left,.pattern-btn,.file-btn,.viewer-bar .viewer-nav,.api-side>button,.api-item:not(.on)){background-color:var(--paper);color:var(--ink)}
 :root[data-theme=dark] :is(dialog.sheet,.sheet-body){background:var(--paper);color:var(--ink)}
 :root[data-theme=dark] .sheet::backdrop{background:#0009}
-:root[data-theme=dark] :is(.settings-row,.settings-link,.theme-swatches){border-color:var(--line-soft)}
-:root[data-theme=dark] :is(.settings-text,body nav[aria-label="工具"] button,.page-head,.settings-link){color:var(--ink)}
-:root[data-theme=dark] :is(button:hover,.settings-link:hover,.archive-entry:hover){background-color:var(--fill-2)}
+:root[data-theme=dark] :is(.settings-row,.theme-swatches){border-color:var(--line-soft)}
+:root[data-theme=dark] :is(.settings-text,body nav[aria-label="工具"] button,.page-head){color:var(--ink)}
+:root[data-theme=dark] :is(button:hover,.archive-entry:hover){background-color:var(--fill-2)}
 :root[data-theme=dark] button.primary:hover{background:var(--accent-hover)}
 :root[data-theme=dark] :is(textarea,.editor-wrap,.viewer.editing .edit-right,.viewer.editing .edit-line,.score-preview,.ocr-engine,.file-pick,.api-side,.prompt-text,.notation-rules,.part-mixer,#metroOpts){background-color:var(--bg);color:var(--ink);border-color:var(--line)}
-:root[data-theme=dark] :is(select,input[type=number],input[type=text],input[type=password],input[type=url],input[type=search],input[type=date],.llm-settings input,.api-form input,.api-form select,.pdf-fields input,.pdf-title){background-color:var(--fill);color:var(--ink);border-color:var(--line)}
+:root[data-theme=dark] :is(select,input[type=number],input[type=text],input[type=password],input[type=url],input[type=search],input[type=date],.api-form input,.api-form select,.pdf-fields input,.pdf-title){background-color:var(--fill);color:var(--ink);border-color:var(--line)}
 :root[data-theme=dark] :is(select,input,textarea):focus{background-color:var(--paper)}
 :root[data-theme=dark] :is(.practice-fields,.archive-filter-grid) select{background-color:transparent}
 :root[data-theme=dark] input::placeholder,:root[data-theme=dark] textarea::placeholder{color:var(--faint);opacity:1}
@@ -72,4 +72,4 @@
 /* Printed scores remain legible regardless of the on-screen selection and accent colour. */
 #printArea{--ink:#0F1115;--muted:#5B616E;--faint:#6B7180;--line:#D9DCE2;--line-soft:#E7E9EE;--paper:#fff;--bg:#fff;--accent-ink:#47328B;color:#000;background:#fff;color-scheme:light}
 @media print{html{color-scheme:light!important}body{color:#000!important}#printArea .jp-system{background:#fff}#printArea .jp-part-label{color:#333}}
-/* Modified by AI on 2026-12-09 22:19:45 */
+/* Modified by AI on 2026-12-09 23:48:40 */

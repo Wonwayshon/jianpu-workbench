@@ -736,7 +736,6 @@ function startItemDrag(event, node, item) {
  if (event.button !== 0 || busy || drag) return;
  event.preventDefault();
  const resizing = node === resizeHandle;
- const text = item.kind === 'text';
  const page = current, before = {x: item.x, y: item.y, w: item.w, h: item.h, size: item.size};
  const bounds = paper.getBoundingClientRect(), visual = itemNode(item);
  const longTransfer = !!item.photo && node === visual;
@@ -1504,4 +1503,4 @@ syncWatermarkControls();
 syncHistory();
 paint();
 })();
-// Modified by AI on 2026-12-09 16:52:47
+// Modified by AI on 2026-12-09 23:48:26

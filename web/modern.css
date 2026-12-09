@@ -64,9 +64,8 @@ dialog.sheet{border:0;border-radius:22px;box-shadow:0 24px 60px #0000004d;paddin
 body nav[aria-label="工具"]{grid-template-columns:repeat(4,minmax(0,1fr));background:#fff;border-top:1px solid var(--line);box-shadow:none}
 body nav[aria-label="工具"] button{color:var(--muted);background:transparent;font-weight:500}
 body nav[aria-label="工具"] button[aria-selected=true]{color:var(--accent-text);font-weight:600;background:transparent}
-body nav[aria-label="工具"] button[aria-selected=true] .app-nav-icon{background:transparent}
 body nav[aria-label="工具"] button[aria-selected=true] svg{stroke:var(--accent)}
-nav[aria-label="工具"] .nav-brand,nav[aria-label="工具"] .nav-group,nav[aria-label="工具"] .nav-spacer{display:none}
+nav[aria-label="工具"] .nav-brand,nav[aria-label="工具"] .nav-group{display:none}
 #instrumentTab,#practiceTab,#fingeringTab,#metronomeTab,#tunerTab,#scoreSendTab,#erhuTab,#imagePdfTab{display:none}
 .tool-subtabs{position:sticky;top:0;z-index:12;display:flex;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;gap:clamp(12px,2.4vw,22px);margin:-22px -16px 18px;padding:10px 20px 0;background:#fff;border-bottom:1px solid var(--line)}
 .tool-subtabs[hidden]{display:none}
@@ -78,13 +77,11 @@ nav[aria-label="工具"] .nav-brand,nav[aria-label="工具"] .nav-group,nav[aria
  body nav[aria-label="工具"]{top:0;bottom:0;left:0;right:auto;width:var(--rail-width);display:flex;flex-direction:column;gap:2px;padding:22px 14px;border-top:0;border-right:1px solid var(--line);overflow-y:auto}
  nav[aria-label="工具"] .nav-brand{display:block;font-size:16px;font-weight:700;letter-spacing:.5px;padding:4px 10px 18px;color:var(--ink)}
  nav[aria-label="工具"] .nav-group{display:block;font-size:11px;font-weight:600;letter-spacing:.5px;color:var(--faint);padding:18px 10px 6px}
- nav[aria-label="工具"] .nav-spacer{display:block;flex:1}
  #instrumentTab,#practiceTab,#fingeringTab,#metronomeTab,#tunerTab,#scoreSendTab,#erhuTab,#imagePdfTab{display:flex}
  #toolsTab{display:none}
  body nav[aria-label="工具"] button{flex-direction:row;justify-content:flex-start;gap:10px;min-height:40px;height:40px;padding:0 10px;border-radius:10px;font-size:14px;color:#3F4450}
  body nav[aria-label="工具"] button:hover{background:var(--fill)}
  body nav[aria-label="工具"] button[aria-selected=true]{background:var(--accent-soft);color:var(--ink)}
- nav[aria-label="工具"] .app-nav-icon{width:auto;height:auto;padding:0;border-radius:0;background:none}
  nav[aria-label="工具"] button svg{width:19px;height:19px}
  main{margin-left:var(--rail-width);padding:28px 36px 48px}
  .tool-subtabs,.tool-subtabs:not([hidden]){display:none}
@@ -127,12 +124,6 @@ dialog.update-sheet{background:var(--paper)}
 .settings-row:last-child{border-bottom:0}
 .settings-row>div{flex:1;min-width:0}
 .settings-row p{margin:2px 0 0;font-size:13px}
-.settings-link{width:100%;min-height:48px;display:flex;align-items:center;gap:8px;padding:7px 14px;background:#fff;border-radius:0;text-align:left;font-weight:500;border-bottom:1px solid #F3F4F6}
-.settings-link:last-child{border-bottom:0}
-.settings-link:hover{background:#FAFAFB}
-.settings-link span{flex:1;display:flex;flex-direction:column}
-.settings-link small{font-size:12px;font-weight:400;color:var(--muted)}
-.settings-link svg{width:16px;height:16px;fill:none;stroke:#A3A8B3;stroke-width:2.2;stroke-linecap:round}
 .settings-text{padding:14px 18px;font-size:13px;color:#3F4450}
 .settings-text p{margin:0 0 8px}.settings-text p:last-child{margin:0}
 .theme-swatches{display:flex;flex-wrap:wrap;align-items:center;gap:14px 10px;padding:16px 18px;border-bottom:1px solid #F3F4F6}
@@ -311,7 +302,6 @@ select.chip-source{display:none}
 .chips-cards2 .chip{min-height:58px;align-items:flex-start;padding:8px 12px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);text-align:left}
 .chips-cards2 .chip[aria-checked=true]{background:var(--accent-soft);color:var(--ink);box-shadow:inset 0 0 0 2px var(--accent)}
 .chips-cards2 .chip[aria-checked=true] .chip-sub{color:var(--accent-ink)}
-.manual-panel .steps{margin:0;padding:10px 14px 10px 30px;background:var(--bg);border-radius:12px;font-size:13px}
 .prompt-steps{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .prompt-steps .status{grid-column:1/-1}
 .src-row select{min-width:76px}
@@ -503,7 +493,6 @@ select.chip-source{display:none}
 /* Tablet (600–899px): icon rail instead of the bottom bar; 转谱 stacks score over text */
 @media screen and (min-width:600px) and (max-width:899px){
  body nav[aria-label="工具"]{top:0;bottom:0;left:0;right:auto;width:84px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:20px 8px calc(16px + env(safe-area-inset-bottom));border-top:0;border-right:1px solid var(--line)}
- nav[aria-label="工具"] .nav-spacer{display:block;flex:1}
  body nav[aria-label="工具"] button{width:66px;min-height:60px;flex:none;border-radius:12px}
  body nav[aria-label="工具"] button[aria-selected=true]{background:var(--accent-soft)}
  main{margin-left:84px;padding:24px 24px 40px}
@@ -635,11 +624,8 @@ body[data-tab=score] #floatPlayer{display:none!important}
  .viewer-middle #viewerPlaybackWarning::before{content:"!";font-size:15px;font-weight:700}
 }
 /* Sidebar (design: full-width rows, long names); a little larger than the mock for tablet reading distance. */
-nav[aria-label="工具"] .nav-l{display:none}
 @media screen and (min-width:900px){
  body nav[aria-label="工具"]{flex-wrap:nowrap;align-content:normal;align-items:stretch;gap:4px}
- nav[aria-label="工具"] .nav-s{display:none}
- nav[aria-label="工具"] .nav-l{display:inline}
  nav[aria-label="工具"] .nav-brand{display:flex;align-items:baseline;gap:10px;font-size:17px}
  nav[aria-label="工具"] .nav-brand small{margin-left:auto;font-size:11px;font-weight:400;letter-spacing:0;color:var(--faint)}
  nav[aria-label="工具"] .nav-group{font-size:12px}
@@ -1002,8 +988,6 @@ nav[aria-label="工具"] .nav-l{display:none}
  body.nav-collapsed #toolsTab{display:flex}
  body.nav-collapsed .tool-subtabs:not([hidden]){display:flex;margin:-28px -36px 18px;padding:10px 36px 0}
  body.nav-collapsed nav[aria-label="工具"] button{flex-direction:column;justify-content:center;width:58px;height:56px;min-height:56px;padding:0;gap:2px;font-size:11px;border-radius:12px}
- body.nav-collapsed nav[aria-label="工具"] .nav-l{display:none}
- body.nav-collapsed nav[aria-label="工具"] .nav-s{display:inline}
  body.nav-collapsed nav[aria-label="工具"] button svg{width:21px;height:21px}
 }
 .archive-progress{display:flex;flex-direction:column;gap:6px}
@@ -1023,20 +1007,14 @@ nav[aria-label="工具"] .nav-l{display:none}
 /* Page headers use <header>; the legacy sticky white app header style must not apply to them. */
 main header.page-head{position:static;background:transparent;border:0;z-index:auto}
 /* Sidebar foot: 设置 with the collapse toggle at its right; collapsed, the toggle sits above 设置. */
-.nav-foot{display:none}
 .nav-collapse{display:none}
 @media screen and (min-width:900px){
- .nav-foot{display:flex;align-items:center;gap:4px}
- .nav-foot>#settingsTab{flex:1;min-width:0}
  body nav[aria-label="工具"] .nav-collapse{display:grid;place-items:center;flex:none;width:36px;height:36px;min-height:36px;padding:0;border-radius:10px;background:transparent;color:var(--muted)}
  body nav[aria-label="工具"] .nav-collapse:hover{background:var(--fill)}
  .nav-collapse svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
- body.nav-collapsed .nav-foot{flex-direction:column-reverse;gap:6px}
- body.nav-collapsed .nav-foot>#settingsTab{flex:none}
  body.nav-collapsed .nav-collapse svg{transform:scaleX(-1)}
  body.nav-collapsed nav[aria-label="工具"] .nav-collapse{width:58px;height:40px;min-height:40px}
 }
-@media screen and (max-width:899px){.nav-foot{display:contents}}
 /* Save / copy messages appear as a short toast instead of wrapping under the header. */
 #copyStatus:not(:empty){position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:80;max-width:min(560px,calc(100vw - 32px));padding:10px 16px;border-radius:12px;background:var(--ink);color:#fff;font-size:13px;box-shadow:0 8px 24px #0F111533;flex-basis:auto;white-space:normal;text-align:center}
 /* Instrument range warnings are off for now (ranges are not tuned per instrument yet). */
@@ -1527,11 +1505,8 @@ dialog.fingering-sheet .fingering-detail-card {
 
 @media screen and (max-width:599px) {
   body nav[aria-label="工具"] button[role=tab] {border-radius:16px;background:transparent;gap:2px}
-  body nav[aria-label="工具"] .app-nav-icon {width:52px;height:29px;border-radius:999px}
   body nav[aria-label="工具"] button[aria-selected=true] {background:transparent;color:var(--accent-text);font-weight:650}
-  body nav[aria-label="工具"] button[aria-selected=true] .app-nav-icon {background:var(--accent-soft);color:var(--accent-ink)}
   body nav[aria-label="工具"] button[aria-selected=true] svg {stroke:currentColor}
-  @media(prefers-reduced-motion:no-preference) {body nav[aria-label="工具"] .app-nav-icon {transition:background-color .15s}}
 }
 
 #pdfPanel details.pdf-password {
@@ -1545,4 +1520,4 @@ dialog.fingering-sheet .fingering-detail-card {
 #pdfPanel .pdf-password .field {margin:2px 0 0;min-width:0}
 #pdfPanel .pdf-password input {width:100%;box-sizing:border-box}
 #pdfPanel .pdf-password button {margin:8px 0 4px}
-/* Modified by AI on 2026-12-09 23:38:59 */
+/* Modified by AI on 2026-12-09 23:48:40 */

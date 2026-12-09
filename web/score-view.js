@@ -181,7 +181,6 @@ window.scoreTransNotation=staff=>{
 const isStaff=v=>v==='staff'||(v==='trans'&&transStaff());
 const staffKey=v=>v==='trans'?KEY_NAMES[Number($('transKey').value)]:lastConverted.keyLabel;
 // Lines that playback and export use for a tab: the transposition tab has its own pitches.
-const linesFor=v=>v==='trans'?transLines:v==='source'?lastConverted.source.lines:lastConverted.lines;
 
 // ---------- experimental erhu fingering (original and transposed numbered views only) ----------
 // Tuning list: "auto" follows the score's key; the fixed tunings stay available.
@@ -1308,4 +1307,4 @@ window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open
 
 setView(view);syncTempoLabel();if(lastConverted)window.onScoreConverted();
 })();
-// Modified by AI on 2026-12-09 23:43:06
+// Modified by AI on 2026-12-09 23:48:26

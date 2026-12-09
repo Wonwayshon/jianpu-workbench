@@ -2,7 +2,6 @@
 (() => {
   const byId = id => document.getElementById(id);
   const state = {doc:null,file:null,loading:false,rendering:false,busy:false,cancelled:false,page:1,results:[],activePage:null,archiveId:null,createdAt:null,sourceName:'',pageCount:0,dirty:false,worker:null,renderTask:null,image:null,fileId:null,fileMeta:null};
-  let databasePromise;
   const MAX_PAGES = 20;
   const MAX_FILE_BYTES = 80 * 1024 * 1024;
 
@@ -646,4 +645,4 @@
   window.PdfWorkbenchCore={parsePages,joinText,usableText,checkedRecord};
   syncControls();setLibraryView(true);
 })();
-// Modified by AI on 2026-12-09 23:38:59
+// Modified by AI on 2026-12-09 23:48:26
