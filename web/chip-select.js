@@ -17,7 +17,8 @@ const m = t.match(/^(.+?)[（(](.+)[）)]$/);
 return m ? [m[1].trim(), m[2].trim()] : [t, ''];
 }
 function build(select) {
-const box = document.createElement('div');
+const segmented=select.dataset.chips==='seg';
+const box = document.createElement(segmented?'md-outlined-segmented-button-set':'div');
 box.className = 'chips chips-' + (select.dataset.chips || 'grid');
 box.setAttribute('role', 'radiogroup');
 const name = label(select);
@@ -33,19 +34,26 @@ const key = opts.map((o) => o.value + '\u0000' + o.textContent).join('\u0001');
 if (key !== box.dataset.key) {
 box.dataset.key = key;
 box.replaceChildren(...opts.map((o) => {
-const b = document.createElement('button');
-b.type = 'button'; b.className = 'chip' + (o.dataset.chipMinor !== undefined ? ' chip-minor' : '');
+const b = document.createElement(segmented?'md-outlined-segmented-button':'md-filled-tonal-button');
+if(!segmented){
+ b.type='button';
+ b.className='chip'+(o.dataset.chipMinor!==undefined?' chip-minor':'');
+}
 b.setAttribute('role', 'radio'); b.dataset.value = o.value;
 const [main, sub] = parts(o);
+if(segmented){b.noCheckmark=true;b.setAttribute('label',o.label)}
+else {
 const m = document.createElement('span'); m.className = 'chip-main'; m.textContent = main; b.append(m);
 if (sub) { const s = document.createElement('span'); s.className = 'chip-sub'; s.textContent = sub; b.append(s); }
+}
 b.onclick = () => { if (select.value === o.value) return; select.value = o.value; select.dispatchEvent(new Event('input', { bubbles: true })); select.dispatchEvent(new Event('change', { bubbles: true })); sync(); };
 return b;
 }));
 }
-for (const b of box.children) { const on = b.dataset.value === select.value; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; }
+for (const b of box.children) { const on = b.dataset.value === select.value; if(segmented)b.selected=on; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; }
 }
 box.addEventListener('keydown', (e) => {
+if(segmented)return;
 const list = [...box.children]; const i = list.indexOf(document.activeElement);
 if (i < 0 || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
 e.preventDefault(); const n = list[(i + (['ArrowLeft', 'ArrowUp'].includes(e.key) ? -1 : 1) + list.length) % list.length]; n.click(); n.focus();
@@ -62,4 +70,4 @@ function init(root = document) { for (const s of root.querySelectorAll('select[d
 document.addEventListener('DOMContentLoaded', () => { init(); setTimeout(sync, 0); });
 window.ChipSelect = { init, sync };
 })();
-// Modified by AI on 2026-10-11 00:15:48
+// Modified by AI on 2026-12-09 15:41:39

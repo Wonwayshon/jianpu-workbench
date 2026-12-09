@@ -1,0 +1,19 @@
+#erhuReference {
+ --ref-paper:#fff;--ref-ink:#17191f;--ref-line:#d8dce4;
+ position:fixed;z-index:110;inset:16px 12px auto auto;width:188px;max-width:calc(100vw - 12px);
+ box-sizing:border-box;display:flex;flex-direction:column;max-height:calc(100dvh - 16px);overflow:hidden;
+ color:var(--ref-ink);background:var(--ref-paper);border:1px solid var(--ref-line);border-radius:14px;
+ box-shadow:0 4px 18px #0003;font:14px/1.35 system-ui,sans-serif
+}
+#erhuReference[hidden]{display:none}
+[data-theme=dark] #erhuReference{--ref-paper:#21242c;--ref-ink:#eef0f5;--ref-line:#444954}
+#erhuReference header{display:flex;align-items:center;justify-content:space-between;padding-inline:12px 2px;cursor:grab;touch-action:none;user-select:none}
+#erhuReference header button{background:transparent;color:inherit;border:0;border-radius:50%;font:22px/1 system-ui;width:40px;height:40px;cursor:pointer}
+#erhuReference>div{overflow:auto}
+#erhuReference table{width:100%;border-collapse:collapse;text-align:center;table-layout:fixed;font:inherit;color:inherit}
+#erhuReference :is(td,th){background:transparent;color:inherit;text-align:center;padding:5px 0;border:0;border-top:1px solid var(--ref-line)}
+#erhuReference thead th{font-size:12px;font-weight:500}
+html[data-erhu-pip] body{margin:0}
+html[data-erhu-pip] #erhuReference{position:static;width:100%;max-width:none;max-height:100dvh;border-radius:0;box-shadow:none;border:0}
+html[data-erhu-pip] #erhuReference header{display:none}
+/* Modified by AI on 2026-12-09 16:57:27 */

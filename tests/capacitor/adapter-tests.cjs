@@ -22,7 +22,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  for(const f of ['secure-credentials','score-ocr','library']){vm.runInContext(fs.readFileSync('web/'+f+'.js','utf8'),ctx);Object.assign(ctx,ctx.window)}
  const {Platform:P,SecureCredentials:S,ScoreOCR:O}=ctx;await P.ready;assert.equal(P.kind,'android');assert.equal(S.has('ocr-old'),true);
  assert.ok(!calls.some(c=>c.action==='showErhuOverlay'),'startup must never open an overlay');
- assert.equal(ctx.window.FlutePlatformAdapters.browser.showErhuOverlay,undefined);
+ assert.equal(await ctx.window.FlutePlatformAdapters.browser.showErhuOverlay([],false,true),'closed');
  const tuning=[['1=D','1','5'],['1=G','5\u0323','2']];
  assert.equal(await P.showErhuOverlay(tuning,true),'permission');
  assert.equal(await P.showErhuOverlay(tuning,true,true),'closed');
@@ -41,4 +41,4 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  await S.removeAsync('webdav');assert.equal(S.has('webdav'),false);
  console.log('PASS: Capacitor async bridge, old credential metadata/binding, secret-free settings, ordered binary chunks, callback dispatch failure cleanup, clipboard and vault deletion.');
 })().catch(e=>{console.error(e);process.exitCode=1});
-// Modified by AI on 2026-12-01 09:42:11
+// Modified by AI on 2026-12-09 16:57:27

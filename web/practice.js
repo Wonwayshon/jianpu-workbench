@@ -376,11 +376,11 @@ function mark(){
  const total=Number(cfg.rounds),seg=total?`第 ${Math.min(round.done+(idx<ex.notes.length?1:0),total)} / ${total} 段 · `:'';
  $('practiceProgress').textContent=idx<ex.notes.length?`${seg}第 ${idx+1} / ${ex.notes.length} 个音`:`${seg}本段 ${results.filter(r=>r===true).length} / ${ex.notes.length} 正确${results.some(r=>r==='octave')?`（${results.filter(r=>r==='octave').length} 个八度错）`:''}`;
  shownAt=performance.now();
- if(idx>=ex.notes.length)finishSegment();else{$('practiceNext').classList.remove('primary');$('practiceNext').textContent='下一段 →'}
+ if(idx>=ex.notes.length)finishSegment();else $('practiceNext').textContent='下一段 →';
 }
 function finishSegment(){
  if(ex._finished)return;ex._finished=true;round.done++;
- const total=Number(cfg.rounds);$('practiceNext').classList.add('primary');
+ const total=Number(cfg.rounds);
  if(total&&round.done>=total){
   round.over=true;const pct=round.n?Math.round(round.ok/round.n*100):0;
   $('practiceProgress').textContent=`本轮完成`;
@@ -442,10 +442,10 @@ function buildCompact(){
  const box=$('practiceCompact');if(!box)return;
  const octs=padOctaves().slice().sort((a,b)=>a-b);if(!octs.includes(cOct))cOct=octs.includes(4)?4:octs[Math.floor(octs.length/2)];
  const top=document.createElement('div');top.className='compact-top';
- const seg=document.createElement('div');seg.className='compact-octs';seg.setAttribute('role','group');seg.setAttribute('aria-label','八度');
- for(const o of octs){const b=document.createElement('button');b.type='button';b.textContent=`第 ${o} 组`;b.setAttribute('aria-pressed',String(o===cOct));b.onclick=()=>{cOct=o;buildCompact()};seg.append(b)}
+ const seg=document.createElement('md-outlined-segmented-button-set');seg.className='compact-octs';seg.setAttribute('role','group');seg.setAttribute('aria-label','八度');
+ for(const o of octs){const b=document.createElement('md-outlined-segmented-button');b.noCheckmark=true;b.selected=o===cOct;b.setAttribute('label','第 '+o+' 组');b.setAttribute('aria-pressed',String(o===cOct));b.onclick=()=>{cOct=o;buildCompact()};seg.append(b)}
  top.append(seg);
- for(const [sign,v,name] of [['♭',-1,'降半音'],['♯',1,'升半音']]){const b=document.createElement('button');b.type='button';b.className='compact-acc';b.textContent=sign;b.setAttribute('aria-label',name);b.setAttribute('aria-pressed',String(cAcc===v));b.onclick=()=>{cAcc=cAcc===v?0:v;buildCompact()};top.append(b)}
+ for(const [sign,v,name] of [['♭',-1,'降半音'],['♯',1,'升半音']]){const b=document.createElement('md-filled-tonal-button');b.type='button';b.className='compact-acc';b.textContent=sign;b.setAttribute('aria-label',name);b.setAttribute('aria-pressed',String(cAcc===v));b.onclick=()=>{cAcc=cAcc===v?0:v;buildCompact()};top.append(b)}
  const keys=document.createElement('div');keys.className='compact-keys';keys.setAttribute('role','group');keys.setAttribute('aria-label',`第 ${cOct} 组音名键`);
  for(let i=0;i<7;i++){
   const acc=cAcc,label=ex?expected(ex,{L:LETTERS[i],acc,oct:cOct,d:i+7*cOct}):{label:LETTERS[i]+accSign(acc)+cOct,base:LETTERS[i],acc,oct:cOct};
@@ -493,17 +493,17 @@ function syncSettings(){
 function bind(){
  $('practiceOptionsOpen').onclick=()=>$('practiceOptionsDialog').showModal();
  $('practiceOptionsDone').onclick=()=>$('practiceOptionsDialog').close();
- const sel=$('pr_range');sel.replaceChildren();
+ const sel=$('pr_range');cfg.range=rangeDef().id;sel.replaceChildren();
  for(const g of [...new Set(RANGES.map(r=>r.group))]){const og=document.createElement('optgroup');og.label=g==='通用'?'通用音域':g;for(const r of RANGES.filter(r=>r.group===g))og.append(new Option(r.label,r.id));sel.append(og)}
  // Changing how answers are given only swaps the key pad: the snippet on the staff (and the progress) stays.
  for(const f of FIELDS){const el=$('pr_'+f);el.value=cfg[f];el.onchange=()=>{cfg[f]=el.value;save('cfg',cfg);syncSettings();
-  if(f==='answer'&&ex){mod=0;syncMods();buildPad();const fb=$('practiceFeedback');if(idx<ex.notes.length){fb.textContent=`回答方式已改为「${el.selectedOptions[0].text}」，谱面不变，从高亮的音继续。`;fb.className='practice-feedback'}return}
+  if(f==='answer'&&ex){mod=0;syncMods();buildPad();const fb=$('practiceFeedback');if(idx<ex.notes.length){fb.textContent=`回答方式已改为「${el.selectedOptions[0].textContent}」，谱面不变，从高亮的音继续。`;fb.className='practice-feedback'}return}
   if(f==='source'&&cfg.source==='library')libPassages=null;if(f==='rounds')newRound();newExercise()}}
- $('pr_sound').checked=cfg.sound;$('pr_sound').onchange=()=>{cfg.sound=$('pr_sound').checked;save('cfg',cfg)};
+ $('pr_sound').selected=cfg.sound;$('pr_sound').onchange=()=>{cfg.sound=$('pr_sound').selected;save('cfg',cfg)};
  $('practiceNext').onclick=newExercise;$('practicePlay').onclick=playAll;
- $('practiceReset').onclick=()=>{if(!confirm('清空累计成绩和常错记录？'))return;stats={total:0,correct:0,time:0,notes:{}};save('stats',stats);showStats()};
+ $('practiceReset').onclick=async()=>{if(!await AppDialogs.confirm({message:'清空累计成绩和常错记录？',accept:'清空'}))return;stats={total:0,correct:0,time:0,notes:{}};save('stats',stats);showStats()};
  // Computer keyboard: letters / digits (octave not checked), - for flat, + or = for sharp, Enter for the next snippet.
- document.addEventListener('keydown',e=>{if(e.defaultPrevented||$('practicePanel').hidden||document.querySelector('dialog[open]')||e.target.closest('input,select,textarea,button,summary'))return;const k=e.key.toUpperCase();
+ document.addEventListener('keydown',e=>{if(e.defaultPrevented||$('practicePanel').hidden||document.querySelector('dialog[open],md-dialog[open]')||e.target.closest('input,select,textarea,button,summary,app-option-select,md-filled-text-field,md-outlined-segmented-button,md-outlined-select,md-switch,md-filter-chip,md-outlined-button,md-text-button'))return;const k=e.key.toUpperCase();
   if(e.key==='-'){mod=mod===-1?0:-1;syncMods()}else if(e.key==='+'||e.key==='='){mod=mod===1?0:1;syncMods()}
   else if(e.key==='Enter'&&ex&&idx>=ex.notes.length)newExercise();
   else if(cfg.answer==='letter'&&LETTERS.includes(k))answer(k,mod);else if(cfg.answer!=='letter'&&/^[1-7]$/.test(k))answer(k,mod)});
@@ -513,4 +513,4 @@ function bind(){
 bind();
 window.Practice={keyboardAnswer,buildPad,padOctaves,pressedMidi,cfg,makeExercise,toAbc,expected,reason,newExercise,answer,midiOf,RANGES,engrave,keyInfo,get current(){return ex}};
 })();
-// Modified by AI on 2026-12-08 22:42:51
+// Modified by AI on 2026-12-09 16:10:39

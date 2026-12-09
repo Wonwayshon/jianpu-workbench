@@ -20,22 +20,24 @@ const measureCache=new WeakMap(),beatGuideCache=new WeakMap();
 let beatGuideOn=false;
 try{beatGuideOn=localStorage.getItem('flute.beatGuide')==='1'}catch{}
 for(const prefix of ['score','viewer']){
- const beatSwitch=$(prefix+'BeatGuide');beatSwitch.checked=beatGuideOn;
+ const beatSwitch=$(prefix+'BeatGuide');beatSwitch.selected=beatGuideOn;
+ beatSwitch.nextElementSibling.hidden=!beatGuideOn;
  beatSwitch.onchange=()=>{
-  beatGuideOn=beatSwitch.checked;
-  $('scoreBeatGuide').checked=$('viewerBeatGuide').checked=beatGuideOn;
+  beatGuideOn=beatSwitch.selected;
+  $('scoreBeatGuide').selected=$('viewerBeatGuide').selected=beatGuideOn;
+  for(const id of ['scoreBeatGuide','viewerBeatGuide'])$(id).nextElementSibling.hidden=!beatGuideOn;
   try{localStorage.setItem('flute.beatGuide',beatGuideOn?'1':'0')}catch{}
   renderMain();if(viewerOpen)rebuild(vIndex,true);else ScorePlayer.refreshCursor();
  };
 }
-function scoreDisplayOptions(lines,v=view,staff=isStaff(v),showTuning=$('scoreErhuKey').checked){
+function scoreDisplayOptions(lines,v=view,staff=isStaff(v),showTuning=$('scoreErhuKey').selected){
  const whole=v==='source'?lastConverted?.source?.lines:v==='trans'?(transAllLines||lines):lastConverted?.lines;
  const source=whole||lines,options={measureEvery:measureOn?measureEvery:0};
  if(showTuning){
   const tuning=selectedErhuTuning(Number($(v==='trans'?'transKey':'songKey').value));
   options.erhuKey=key=>'（'+ErhuFingering.stringDegrees(tuning,key).join('，')+'）';
  }
- if(!staff&&(v==='source'||v==='flute')&&(showTuning||v==='source'&&$('erhuFinger').checked)){
+ if(!staff&&(v==='source'||v==='flute')&&(showTuning||v==='source'&&$('erhuFinger').selected)){
   const first=source.findIndex(l=>l.kind==='music');
   if(first>=0&&!source.slice(0,first).some(l=>l.kind==='meta'&&l.name==='key')){
    const pc=v==='flute'?0:Number($('songKey').value);
@@ -51,12 +53,25 @@ function scoreDisplayOptions(lines,v=view,staff=isStaff(v),showTuning=$('scoreEr
  return {...options,measureNumbers:numbers};
 }
 window.scoreDisplayOptions=scoreDisplayOptions;
-function syncMeasureControls(){for(const prefix of ['score','viewer']){$(prefix+'MeasureNumbers').checked=measureOn;$(prefix+'MeasureEvery').value=measureEvery;$(prefix+'MeasureEvery').disabled=!measureOn}}
-function changeMeasureControls(prefix){measureOn=$(prefix+'MeasureNumbers').checked;measureEvery=Math.max(1,Math.min(100,Math.floor(Number($(prefix+'MeasureEvery').value)||4)));
+function syncMeasureControls(){
+ for(const prefix of ['score','viewer']){
+  $(prefix+'MeasureNumbers').selected=measureOn;
+  $(prefix+'MeasureEvery').value=measureEvery;
+  $(prefix+'MeasureStep').hidden=!measureOn;
+  $(prefix+'MeasureLess').disabled=measureEvery<=1;
+  $(prefix+'MeasureMore').disabled=measureEvery>=100;
+ }
+}
+function changeMeasureControls(prefix){measureOn=$(prefix+'MeasureNumbers').selected;measureEvery=Math.max(1,Math.min(100,Math.floor(Number($(prefix+'MeasureEvery').value)||4)));
  try{localStorage.setItem('flute.measureNumbers',measureOn?'1':'0');localStorage.setItem('flute.measureEvery',String(measureEvery))}catch{}
  syncMeasureControls();renderMain();if(viewerOpen)rebuild(vIndex);
 }
-for(const prefix of ['score','viewer'])for(const suffix of ['MeasureNumbers','MeasureEvery'])$(prefix+suffix).onchange=()=>changeMeasureControls(prefix);
+for(const prefix of ['score','viewer']){
+ for(const suffix of ['MeasureNumbers','MeasureEvery'])$(prefix+suffix).onchange=()=>changeMeasureControls(prefix);
+ for(const [suffix,delta] of [['MeasureLess',-1],['MeasureMore',1]])$(prefix+suffix).onclick=()=>{
+  $(prefix+'MeasureEvery').value=measureEvery+delta;changeMeasureControls(prefix);
+ };
+}
 syncMeasureControls();
 const visiblePartIds=()=>partSel==='all'?scoreParts().map(p=>p.id):partSel==='__custom'?selectedParts:[partSel];
 const F=lines=>!lines||partSel==='all'?lines:Jianpu.filterParts(lines,visiblePartIds());
@@ -78,16 +93,16 @@ function chooseParts(){
  const box=$('partDisplayChoices'),visible=new Set(visiblePartIds());box.replaceChildren();$('partDisplayError').hidden=true;
  for(const part of scoreParts()){
   const label=document.createElement('label');label.className='switch-row';
-  const cb=document.createElement('input');cb.type='checkbox';cb.value=part.id;cb.checked=visible.has(part.id);
+  const cb=document.createElement('md-checkbox');cb.value=part.id;cb.checked=visible.has(part.id);
   label.append(cb,part.name===part.id?part.id:`${part.id} · ${part.name}`);box.append(label);
  }
  const d=$('partDisplayDialog');d.showModal?d.showModal():d.setAttribute('open','');
 }
 $('partSelect').onchange=()=>{const id=$('partSelect').value;if(id==='__custom'){chooseParts();$('partSelect').value=partSel}else applyVisibleParts(id==='all'?scoreParts().map(p=>p.id):[id])};
 $('chooseParts').onclick=$('viewerParts').onclick=chooseParts;
-for(const [id,checked] of [['displayAllParts',true],['displayNoParts',false]])$(id).onclick=()=>{for(const cb of $('partDisplayChoices').querySelectorAll('input'))cb.checked=checked};
+for(const [id,checked] of [['displayAllParts',true],['displayNoParts',false]])$(id).onclick=()=>{for(const cb of $('partDisplayChoices').querySelectorAll('md-checkbox'))cb.checked=checked};
 $('applyDisplayParts').onclick=()=>{
- const ids=[...$('partDisplayChoices').querySelectorAll('input:checked')].map(cb=>cb.value);
+ const ids=[...$('partDisplayChoices').querySelectorAll('md-checkbox')].filter(cb=>cb.checked).map(cb=>cb.value);
  if(!ids.length){$('partDisplayError').textContent='至少选择一个乐器。';$('partDisplayError').hidden=false;return}
  if(applyVisibleParts(ids))$('partDisplayDialog').close();
 };
@@ -177,16 +192,16 @@ function fillTunings(){
  sel.value=[...sel.options].some(o=>o.value===keep)?keep:'auto';
  labelKeys();
 }
-try{$('erhuFinger').checked=localStorage.getItem('flute.erhuFinger')==='1'}catch{}
+try{$('erhuFinger').selected=localStorage.getItem('flute.erhuFinger')==='1'}catch{}
 const keySwitch=$('scoreErhuKey'),viewerKeySwitch=$('viewerErhuKey');
 try{
- const saved=localStorage.getItem('flute.erhuKey');
- keySwitch.checked=saved===null?$('erhuFinger').checked:saved==='1';
+ const saved=localStorage.getItem('flute.scoreErhuKey')??localStorage.getItem('flute.erhuKey');
+ keySwitch.selected=saved==='1'||(saved!=='0'&&$('erhuFinger').selected);
 }catch{}
-viewerKeySwitch.checked=keySwitch.checked;
+viewerKeySwitch.selected=keySwitch.selected;
 keySwitch.onchange=viewerKeySwitch.onchange=event=>{
- keySwitch.checked=viewerKeySwitch.checked=event.target.checked;
- try{localStorage.setItem('flute.erhuKey',keySwitch.checked?'1':'0')}catch{}
+ keySwitch.selected=viewerKeySwitch.selected=event.target.selected;
+ try{localStorage.setItem('flute.scoreErhuKey',keySwitch.selected?'1':'0')}catch{}
  syncErhuBar();renderMain();if(viewerOpen)rebuild(vIndex,true);else ScorePlayer.refreshCursor();
 };
 fillTunings();
@@ -202,7 +217,7 @@ function selectedErhuTuning(key){
  return !value||value==='auto'?ErhuFingering.autoTuning(key):value.split(',').map(Number);
 }
 function erhuFor(lines,v,selectedParts){
- if(!$('erhuFinger').checked||!(v==='source'||v==='trans')||!lines)return null;
+ if(!$('erhuFinger').selected||!(v==='source'||v==='trans')||!lines)return null;
  const X=Number($('transKey').value),song=Number($('songKey').value);
  const tuning=selectedErhuTuning(v==='trans'?X:song);
  const ids=selectedParts||erhuPartIds(),res={tuning,map:new Map(),shifts:0,unplayable:0,trillUnavailable:0};
@@ -228,30 +243,30 @@ function erhuOpts(lines,v,base={},selectedParts,showTuning){
  return {...options,annotations:res.map,label:ErhuFingering.label,summary:res};
 }
 function fillErhuParts(){
- const parts=scoreParts(),button=$('erhuPart'),ids=erhuPartIds();button.hidden=parts.length<2||!$('erhuFinger').checked;
+ const parts=scoreParts(),button=$('erhuPart'),ids=erhuPartIds();button.hidden=parts.length<2||!$('erhuFinger').selected;
  button.textContent=ids.length?`二胡声部 · 已选 ${ids.length} 个`:'选择二胡声部（未选择）';
- $('viewerErhuParts').hidden=parts.length<2||!$('erhuFinger').checked||!(vView==='source'||vView==='trans');
+ $('viewerErhuParts').hidden=parts.length<2||!$('erhuFinger').selected||!(vView==='source'||vView==='trans');
  $('viewerErhuParts').textContent=ids.length?`二胡声部 (${ids.length})`:'选择二胡声部';
 }
 function chooseErhuParts(){
  const box=$('erhuPartChoices'),ids=erhuPartIds();box.replaceChildren();$('erhuPartError').hidden=true;
  for(const p of scoreParts()){
-  const label=document.createElement('label');label.className='switch-row';const cb=document.createElement('input');cb.type='checkbox';cb.value=p.id;cb.checked=ids.includes(p.id);
+  const label=document.createElement('label');label.className='switch-row';const cb=document.createElement('md-checkbox');cb.value=p.id;cb.checked=ids.includes(p.id);
   label.append(cb,p.name===p.id?p.id:`${p.id} · ${p.name}`);box.append(label);
  }
  const d=$('erhuPartDialog');d.showModal?d.showModal():d.setAttribute('open','');
 }
 $('erhuPart').onclick=$('viewerErhuParts').onclick=chooseErhuParts;
-for(const [id,checked] of [['erhuSelectAll',true],['erhuSelectNone',false]])$(id).onclick=()=>{for(const cb of $('erhuPartChoices').querySelectorAll('input'))cb.checked=checked};
+for(const [id,checked] of [['erhuSelectAll',true],['erhuSelectNone',false]])$(id).onclick=()=>{for(const cb of $('erhuPartChoices').querySelectorAll('md-checkbox'))cb.checked=checked};
 $('erhuApplyParts').onclick=()=>{
- const ids=[...$('erhuPartChoices').querySelectorAll('input:checked')].map(cb=>cb.value);
+ const ids=[...$('erhuPartChoices').querySelectorAll('md-checkbox')].filter(cb=>cb.checked).map(cb=>cb.value);
  if(!ids.length){$('erhuPartError').textContent='请至少选择一个声部；不需要指法时关闭二胡指法即可。';$('erhuPartError').hidden=false;return}
  try{localStorage.setItem('flute.erhuParts',JSON.stringify({signature:JSON.stringify(scoreParts()),ids}))}catch{}
  $('erhuPartDialog').close();fillErhuParts();renderMain();if(viewerOpen)rebuild(vIndex);
 };
 // With erhu tuning labels on, the key lists also name the usual strings for each key (1=G → 52 弦).
 function labelKeys(){
- const on=$('scoreErhuKey').checked;
+ const on=$('scoreErhuKey').selected;
  for(const id of ['songKey','transKey'])for(const o of $(id).options){o.dataset.base??=o.text;const pc=Number(o.value);
   o.text=on&&Number.isFinite(pc)?`${o.dataset.base}（${ErhuFingering.stringDegrees(selectedErhuTuning(pc),pc).join('，')}）`:o.dataset.base}
 }
@@ -259,9 +274,9 @@ function syncErhuBar(){
  const canFinger=view==='source'||(view==='trans'&&!transStaff());
  $('scoreBeatWrap').hidden=isStaff(view);fillErhuParts();
  $('fluteBar').hidden=!(view==='flute'||view==='staff');$('erhuBar').hidden=!canFinger;
- $('erhuTuning').hidden=!(keySwitch.checked||canFinger&&$('erhuFinger').checked);fillTunings();
+ $('erhuTuning').hidden=!(keySwitch.selected||canFinger&&$('erhuFinger').selected);fillTunings();
 }
-$('erhuFinger').onchange=$('erhuTuning').onchange=()=>{try{localStorage.setItem('flute.erhuFinger',$('erhuFinger').checked?'1':'0');localStorage.setItem('flute.erhuTuning',$('erhuTuning').value)}catch{}syncErhuBar();renderMain();if($('erhuFinger').checked&&scoreParts().length>1&&!erhuPartIds().length)chooseErhuParts()};
+$('erhuFinger').onchange=$('erhuTuning').onchange=()=>{try{localStorage.setItem('flute.erhuFinger',$('erhuFinger').selected?'1':'0');localStorage.setItem('flute.erhuTuning',$('erhuTuning').value)}catch{}syncErhuBar();renderMain();if($('erhuFinger').selected&&scoreParts().length>1&&!erhuPartIds().length)chooseErhuParts()};
 
 // ---------- rendering ----------
 async function renderStaff(host,lines){
@@ -287,7 +302,7 @@ function syncTimingWarning(lines){
  const warnings=[...timing,...tempo],panel=$('playbackWarning'),list=$('playbackWarningList');
  const fold=$('playbackWarningFold'),viewer=$('viewerPlaybackWarning');
  const rows=warnings.map(({line,message})=>{
-  const row=document.createElement(line?'button':'span');
+  const row=document.createElement(line?'md-text-button':'span');
   row.className='playback-warning-row';row.textContent=message;row.title=message;
   if(line){row.type='button';row.onclick=()=>window.focusScoreLine(line,true)}
   return row;
@@ -300,7 +315,7 @@ function syncTimingWarning(lines){
   closeViewer();
   if(warnings.length===1&&warnings[0].line){window.focusScoreLine(warnings[0].line,true);return}
   panel.scrollIntoView({block:'center'});
-  list.querySelector('button')?.focus({preventScroll:true});
+  list.querySelector('md-text-button')?.focus({preventScroll:true});
  };
  const paint=()=>{
   const collapsed=rows.length>1&&fold.getAttribute('aria-expanded')==='false';
@@ -343,14 +358,14 @@ function showBeat(index,count,signature){
 function setPlaying(on){
  setTransportAction(on);
  if(on)floatAvailable=true;syncFloatPlayer();
- $('floatInfo').innerHTML=`<b>♩=${settings.tempo}</b> <small>${ScorePlayer.tempoName(settings.tempo)}</small>`;
+
  if(!on){for(const id of ['beatDots','floatBeats'])$(id).replaceChildren();clearStaffCursor()}
 }
 function setTransportAction(on,continuing=false){
  const label=on?'暂停播放':continuing?'继续播放':'播放乐谱',icon=on?'⏸':'▶';
  for(const id of ['playScore','viewerPlay','floatStop']){
   const button=$(id);
-  button.textContent=id==='playScore'?icon+' '+(on?'暂停':continuing?'继续':'试听'):icon;
+  if(id==='viewerPlay')button.textContent=icon;
   button.classList.toggle('playing',on);button.title=label;button.setAttribute('aria-label',label);
  }
 }
@@ -366,7 +381,7 @@ async function startPlayback(startToken,startSeconds,resume=false){
  syncTimingWarning(src);
  followHold=false;
  const attempt=++playAttempt;
- try{const ok=await ScorePlayer.playReady(src,{...settings,startToken,startSeconds:pendingSeek,resume,countIn:!resume&&settings.countIn,followPart:partSel==='all'?undefined:visiblePartIds()[0],onBeat:showBeat,onPreparing:seconds=>{pendingSeek=seconds;setPlaying(true);$('playScore').textContent='正在准备音色…'}},()=>{if(attempt===playAttempt){setPlaying(false);clearViewerHighlight()}});
+ try{const ok=await ScorePlayer.playReady(src,{...settings,startToken,startSeconds:pendingSeek,resume,countIn:!resume&&settings.countIn,followPart:partSel==='all'?undefined:visiblePartIds()[0],onBeat:showBeat,onPreparing:seconds=>{pendingSeek=seconds;setPlaying(true);$('playScore').title='正在准备音色…'}},()=>{if(attempt===playAttempt){setPlaying(false);clearViewerHighlight()}});
  if(attempt!==playAttempt)return;
  if(ok)setPlaying(true);else if(!ScorePlayer.isPlaying())setPlaying(false);
  }catch{if(attempt===playAttempt){setPlaying(false);$('viewHint').textContent='音色准备失败，请切换到现有音色后重试。'}}
@@ -400,18 +415,22 @@ function showClock(){
  const text=mmss(now)+' / '+mmss(total);
  if($('playTime').textContent!==text)$('playTime').textContent=text;
  seekControl.disabled=total<=0;
- if(seekDraft===null){seekControl.max=String(total);seekControl.value=String(now)}
+ if(seekDraft===null){seekControl.max=Math.max(1,Math.ceil(total*10)/10);seekControl.value=now}
  seekControl.setAttribute('aria-valuetext',`${mmss(now)}，总长 ${mmss(total)}`);
- seekControl.style.setProperty('--seek-value',(total?now/total*100:0)+'%');
+ seekControl.valueLabel=mmss(now);
  if(!ScorePlayer.isPlaying()){
   const continuing=idleSeek!=null&&idleSeek<total;
   if($('playScore').title!==(continuing?'继续播放':'播放乐谱'))setTransportAction(false,continuing);
  }
- if(floatAvailable)$('floatInfo').innerHTML=`<b>${text}</b> <small>♩=${settings.tempo}</small>`;
+ if(floatAvailable){
+  $('floatElapsed').textContent=mmss(now);
+  $('floatTotal').textContent=' / '+mmss(total);
+  $('floatTempo').textContent='♩ '+settings.tempo;
+ }
 }
 seekControl.oninput=()=>{seekDraft=Number(seekControl.value);showClock()};
 seekControl.onchange=()=>{
- const time=Number(seekControl.value),total=ScorePlayer.position()?.total??pieceLength();
+ const total=ScorePlayer.position()?.total??pieceLength(),time=Math.min(total,Number(seekControl.value));
  seekDraft=null;
  if(!ScorePlayer.isPlaying())idleSeek=time;
  else if(time>=total){ScorePlayer.stop();idleSeek=total}
@@ -452,7 +471,6 @@ $('floatClose').onclick=()=>{floatDismissed=true;syncFloatPlayer();stopPlayback(
  const restore=()=>{
   if(bar.hidden||drag)return;
   if(!position){const r=bar.getBoundingClientRect();const p=place(r.left,r.top);remember('free',null,p);return}
-  bar.classList.toggle('docked',position.mode==='dock');
   const maxX=Math.max(PAD,innerWidth-bar.offsetWidth-PAD),maxY=Math.max(PAD,innerHeight-bar.offsetHeight-PAD),modern=position.version===2;
   const x=position.mode==='dock'?(position.side==='left'?PAD:maxX):modern?PAD+position.x*(maxX-PAD):position.x*innerWidth;
   const y=modern?PAD+position.y*(maxY-PAD):position.y*innerHeight;place(x,y);
@@ -460,12 +478,11 @@ $('floatClose').onclick=()=>{floatDismissed=true;syncFloatPlayer();stopPlayback(
  const snap=point=>{
   const r=bar.getBoundingClientRect(),left=point.x<=EDGE||r.left<=EDGE,right=point.x>=innerWidth-EDGE||innerWidth-r.right<=EDGE;
   const side=left||right?(point.x<=EDGE?'left':point.x>=innerWidth-EDGE?'right':r.left+r.width/2<innerWidth/2?'left':'right'):null;
-  bar.classList.toggle('docked',!!side);
   const p=place(side==='left'?PAD:side==='right'?innerWidth-bar.offsetWidth-PAD:r.left,r.top);remember(side?'dock':'free',side,p);
  };
  new MutationObserver(()=>{if(!bar.hidden)requestAnimationFrame(restore)}).observe(bar,{attributes:true,attributeFilter:['hidden']});
  bar.addEventListener('pointerdown',e=>{
-  if(e.target.closest('button'))return;const r=bar.getBoundingClientRect();drag={pointer:e.pointerId,x:e.clientX,y:e.clientY,dx:e.clientX-r.left,dy:e.clientY-r.top,moved:false};bar.setPointerCapture(e.pointerId);bar.classList.add('dragging');
+  if(e.target.closest('md-icon-button,md-filled-icon-button'))return;const r=bar.getBoundingClientRect();drag={pointer:e.pointerId,x:e.clientX,y:e.clientY,dx:e.clientX-r.left,dy:e.clientY-r.top,moved:false};bar.setPointerCapture(e.pointerId);bar.classList.add('dragging');
  });
  bar.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.pointer)return;if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;drag.moved=true;place(e.clientX-drag.dx,e.clientY-drag.dy)});
  const end=(e,cancelled=false)=>{if(!drag||e.pointerId!==drag.pointer)return;const moved=drag.moved;drag=null;bar.classList.remove('dragging');if(bar.hasPointerCapture(e.pointerId))bar.releasePointerCapture(e.pointerId);if(cancelled)restore();else if(moved)snap({x:e.clientX,y:e.clientY})};
@@ -512,10 +529,10 @@ document.addEventListener('scoreplay',e=>{
 // ---------- settings dialog ----------
 const dialog=$('playDialog');
 function fillSettings(){
- $('tempoRange').value=settings.tempo;$('playTempo').value=settings.tempo;$('tempoValue').textContent=settings.tempo;$('tempoName').textContent=ScorePlayer.tempoName(settings.tempo);
- $('shortRests').checked=!!settings.shortRests;
- $('metroOn').checked=settings.metronome;$('metroAccent').checked=settings.accent;$('metroCountIn').checked=settings.countIn;$('metroTime').value=settings.time;
- fillPartMixer();$('timbreSelect').value=settings.timbre||'flute';$('mixBalance').value=settings.balance??0.5;const b=Number($('mixBalance').value);$('mixHint').textContent=b<0.45?`原曲更响（节拍器 ${Math.round(b*200)}%）`:b>0.55?`节拍器更响（原曲 ${Math.round((1-b)*200)}%）`:'原曲与节拍器一样响';$('playMelody').checked=!settings.muteMelody;
+ $('tempoRange').value=settings.tempo;$('playTempo').value=settings.tempo;$('tempoName').textContent=ScorePlayer.tempoName(settings.tempo);
+ $('shortRests').selected=!!settings.shortRests;
+ $('metroOn').selected=settings.metronome;$('metroAccent').selected=settings.accent;$('metroCountIn').selected=settings.countIn;$('metroTime').value=settings.time;
+ fillPartMixer();$('timbreSelect').value=settings.timbre||'flute';$('mixBalance').value=settings.balance??0.5;const b=Number($('mixBalance').value);$('mixHint').textContent=b<0.45?`原曲更响（节拍器 ${Math.round(b*200)}%）`:b>0.55?`节拍器更响（原曲 ${Math.round((1-b)*200)}%）`:'原曲与节拍器一样响';$('playMelody').selected=!settings.muteMelody;
  $('metroOpts').classList.toggle('off',!settings.metronome);
  for(const b of $('patternGrid').children)b.setAttribute('aria-checked',String(b.dataset.id===settings.pattern));
 }
@@ -546,7 +563,7 @@ function partVoiceControls(part,name,defaultLabel){
  }
  for(const [index,value] of voices.entries()){
   const row=Object.assign(document.createElement('div'),{className:'part-voice'});
-  const select=document.createElement('select');
+  const select=document.createElement('app-option-select');
   select.setAttribute('aria-label',`${name} · 乐器 ${index+1}`);
   if(index===0)select.add(new Option(defaultLabel,''));
   for(const [id,label] of ScorePlayer.TIMBRE_LIST){
@@ -559,14 +576,14 @@ function partVoiceControls(part,name,defaultLabel){
   };
   row.append(select);
   if(index===0){
-   const add=document.createElement('select');add.className='add-part-voice';add.title='添加合奏乐器';
+   const add=document.createElement('app-option-select');add.className='add-part-voice';add.title='添加合奏乐器';
    add.setAttribute('aria-label',`为${name}添加合奏乐器`);
    add.add(new Option('＋',''));
    for(const [id,label] of ScorePlayer.TIMBRE_LIST)if(!selected.includes(id))add.add(new Option(label,id));
    add.disabled=selected.length>=ScorePlayer.TIMBRE_LIST.length;
    add.onchange=()=>{if(add.value)update([...voices,add.value])};row.append(add);
   }else{
-   const remove=Object.assign(document.createElement('button'),{type:'button',textContent:'−',title:'移除乐器'});
+   const remove=Object.assign(document.createElement('md-icon-button'),{type:'button',textContent:'−',title:'移除乐器'});
    remove.setAttribute('aria-label',`从${name}移除${ScorePlayer.TIMBRE_LIST.find(([id])=>id===value)?.[1]}`);
    remove.onclick=()=>update(voices.filter((_,i)=>i!==index));row.append(remove);
   }
@@ -586,7 +603,7 @@ function fillPartMixer(){
   const title=Object.assign(document.createElement('div'),{className:'sub-title',textContent:'声部音色与发声'});
   const tools=document.createElement('div');tools.className='toolbar';
   for(const [label,muted] of [['全部发声',false],['全部静音',true]]){
-   const b=document.createElement('button');b.type='button';b.textContent=label;
+   const b=document.createElement('md-text-button');b.type='button';b.textContent=label;
    b.onclick=()=>applyPartMutes(Object.fromEntries(parts.filter(()=>muted).map(p=>[p.id,true])));tools.append(b);
   }
   heading.append(title,tools);
@@ -600,10 +617,10 @@ function fillPartMixer(){
    const switchId=id+'-voice-'+p.id;
    const label=Object.assign(document.createElement('label'),{className:'part-name',textContent:name,title:name,htmlFor:switchId});
    const mute=document.createElement('label');mute.className='part-switch';mute.title='切换声部发声';
-   const cb=Object.assign(document.createElement('input'),{type:'checkbox',id:switchId,checked:!settings.partMute[p.id]});cb.setAttribute('role','switch');cb.setAttribute('aria-label',`${name}发声`);
-   cb.onchange=()=>applyPartMutes({...settings.partMute,[p.id]:!cb.checked});mute.append(cb);
+   const cb=Object.assign(document.createElement('md-switch'),{id:switchId,selected:!settings.partMute[p.id]});cb.setAttribute('aria-label',`${name}发声`);
+   cb.onchange=()=>applyPartMutes({...settings.partMute,[p.id]:!cb.selected});mute.append(cb);
    const voices=partVoiceControls(p.id,name,inDialog?'跟随默认':`跟随默认（${defaultLabel}）`);
-   const solo=document.createElement('button');solo.type='button';solo.textContent='只听';solo.setAttribute('aria-label',`只听${name}`);
+   const solo=document.createElement('md-text-button');solo.type='button';solo.textContent='只听';solo.setAttribute('aria-label',`只听${name}`);
    solo.onclick=()=>applyPartMutes(Object.fromEntries(parts.map(x=>[x.id,x.id!==p.id])));
    row.append(label,voices,mute,solo);box.append(row);
   }
@@ -614,13 +631,13 @@ for(const [id,label] of ScorePlayer.TIMBRE_LIST)$('timbreSelect').add(new Option
 $('timbreSelect').onchange=()=>{settings.timbre=$('timbreSelect').value;save();fillPartMixer();syncTempoLabel();if(ScorePlayer.isPlaying())resumeWithSettings();else ScorePlayer.previewTimbre(settings.timbre)};
 document.addEventListener('score-timbre-choice',({detail})=>{if(!ScorePlayer.TIMBRE_LIST.some(([id])=>id===detail.id))return;ScorePlayer.stop();settings.timbre=detail.id;save();fillSettings();syncTempoLabel();});
 $('timbrePreview').onclick=()=>{if(ScorePlayer.isPlaying())ScorePlayer.stop();ScorePlayer.previewTimbre($('timbreSelect').value)};$('floatSettings').onclick=openSettings;
-$('tempoRange').oninput=()=>{$('tempoValue').textContent=$('tempoRange').value;$('tempoName').textContent=ScorePlayer.tempoName(Number($('tempoRange').value));$('playTempo').value=$('tempoRange').value};
-$('tempoRange').onchange=()=>setTempo($('tempoRange').value);
+$('tempoRange').oninput=()=>{$('tempoName').textContent=ScorePlayer.tempoName(Number($('tempoRange').value));$('playTempo').value=$('tempoRange').value};
+$('tempoRange').onchange=()=>setTempo(Number($('tempoRange').value));
 $('playTempo').onchange=()=>setTempo($('playTempo').value);
 for(const b of dialog.querySelectorAll('[data-step]'))b.onclick=()=>setTempo(settings.tempo+Number(b.dataset.step));
 let taps=[];$('tapTempo').onclick=()=>{const now=performance.now();taps=taps.filter(t=>now-t<2500);taps.push(now);if(taps.length>=2){const gaps=taps.slice(1).map((t,i)=>t-taps[i]).slice(-4);setTempo(60000/(gaps.reduce((a,b)=>a+b,0)/gaps.length))}};
 const applySound=()=>{if(!ScorePlayer.setPlaybackSound(settings))resumeWithSettings()};
-const bindCheck=(id,key,update)=>{$(id).onchange=()=>{settings[key]=$(id).checked;save();fillSettings();update?.()}};
+const bindCheck=(id,key,update)=>{$(id).onchange=()=>{settings[key]=$(id).selected;save();fillSettings();update?.()}};
 bindCheck('metroOn','metronome',applySound);
 bindCheck('metroAccent','accent',resumeWithSettings);
 bindCheck('metroCountIn','countIn');
@@ -636,7 +653,7 @@ bindCheck('shortRests','shortRests',()=>{
  }
  showClock();
 });
-$('playMelody').onchange=()=>{settings.muteMelody=!$('playMelody').checked;save();fillSettings();applySound()};
+$('playMelody').onchange=()=>{settings.muteMelody=!$('playMelody').selected;save();fillSettings();applySound()};
 $('metroTime').onchange=()=>{settings.time=$('metroTime').value;save();resumeWithSettings()};
 // Balance changes apply live (no restart).
 $('mixBalance').oninput=()=>{settings.balance=Number($('mixBalance').value);fillSettings();ScorePlayer.setBalance(settings.balance)};$('mixBalance').onchange=()=>{settings.balance=Number($('mixBalance').value);save();ScorePlayer.setBalance(settings.balance)};
@@ -650,10 +667,10 @@ let erhuDlg=null,erhuTok=null;
 function erhuEditor(){
  if(erhuDlg)return erhuDlg;
  const d=document.createElement('dialog');d.className='sheet erhu-edit-sheet';d.setAttribute('aria-label','修改二胡指法');
- d.innerHTML='<div class="sheet-body"><div class="sheet-head"><h2>修改指法 <small class="erhu-edit-note"></small></h2><button type="button" class="small-btn" data-close>关闭</button></div>'
-  +ERHU_GROUPS.map(([k,label,opts])=>`<div class="erhu-edit-row"><span>${label}</span><div class="erhu-edit-opts" role="radiogroup" aria-label="${label}" data-k="${k}">${opts.map(([v,t])=>`<button type="button" role="radio" data-v="${v}">${t}</button>`).join('')}</div></div>`).join('')
-  +'<div class="erhu-edit-row"><span>其他</span><div class="erhu-edit-opts"><button type="button" data-x="滑" aria-pressed="false">滑（带指换把）</button><button type="button" data-x="伸" aria-pressed="false">伸（四指延伸）</button><button type="button" data-x="-" aria-pressed="false">隐藏这个音的标记</button></div></div>'
-  +'<p class="subtle erhu-edit-auto"></p><p class="erhu-edit-warning" role="status" hidden></p><div class="dialog-actions"><button type="button" data-reset>恢复自动</button><button type="button" data-reset-all>整首恢复自动</button><span class="grow"></span><button type="button" class="primary" data-save>保存</button></div></div>';
+ d.innerHTML='<div class="sheet-body"><div class="sheet-head"><h2>修改指法 <small class="erhu-edit-note"></small></h2><md-text-button type="button" class="small-btn" data-close>关闭</md-text-button></div>'
+  +ERHU_GROUPS.map(([k,label,opts])=>`<div class="erhu-edit-row"><span>${label}</span><div class="erhu-edit-opts" role="radiogroup" aria-label="${label}" data-k="${k}">${opts.map(([v,t])=>`<md-filled-tonal-button type="button" role="radio" data-v="${v}">${t}</md-filled-tonal-button>`).join('')}</div></div>`).join('')
+  +'<div class="erhu-edit-row"><span>其他</span><div class="erhu-edit-opts"><md-filled-tonal-button type="button" data-x="滑" aria-pressed="false">滑（带指换把）</md-filled-tonal-button><md-filled-tonal-button type="button" data-x="伸" aria-pressed="false">伸（四指延伸）</md-filled-tonal-button><md-filled-tonal-button type="button" data-x="-" aria-pressed="false">隐藏这个音的标记</md-filled-tonal-button></div></div>'
+  +'<p class="subtle erhu-edit-auto"></p><p class="erhu-edit-warning" role="status" hidden></p><div class="dialog-actions"><md-text-button type="button" data-reset>恢复自动</md-text-button><md-text-button type="button" data-reset-all>整首恢复自动</md-text-button><span class="grow"></span><md-filled-button type="button" class="primary" data-save>保存</md-filled-button></div></div>';
  document.body.append(d);
  d.querySelector('[data-close]').onclick=()=>d.close();d.addEventListener('click',e=>{if(e.target===d)d.close()});
  for(const g of d.querySelectorAll('[data-k]'))g.addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;for(const x of g.children)x.setAttribute('aria-checked',String(x===b))});
@@ -666,7 +683,7 @@ function erhuEditor(){
  return erhuDlg=d;
 }
 function erhuText(){
- const d=erhuDlg,pick=k=>d.querySelector(`[data-k="${k}"] [aria-checked=true]`)?.dataset.v||'',on=x=>d.querySelector(`[data-x="${x}"]`).getAttribute('aria-pressed')==='true';
+ const d=erhuDlg,pick=k=>d.querySelector(`[data-k="${k}"] :is([aria-checked=true],[data-aria-checked=true])`)?.dataset.v||'',on=x=>d.querySelector(`[data-x="${x}"]`).getAttribute('aria-pressed')==='true';
  if(on('-'))return '-';
  return pick('string')+pick('finger')+(on('滑')?'滑':'')+(on('伸')?'伸':'')+pick('bow')+pick('shift');
 }
@@ -713,7 +730,7 @@ let lastTap={t:0,x:0,y:0},startToken=null,hideTimer=0;
 // Note actions are available by mouse double-click or touch hold.
 function showStartHere(x,y,token){
  startToken=token;const b=$('startHere'),src=token.src||token;
- $('startHereErhu').hidden=!(token.t==='note'&&!token.src&&token.line&&$('erhuFinger').checked&&lastErhuMap?.has(token));
+ $('startHereErhu').hidden=!(token.t==='note'&&!token.src&&token.line&&$('erhuFinger').selected&&lastErhuMap?.has(token));
  $('startHereEdit').hidden=!(src.line&&src.col!=null);
  b.hidden=false;
  const w=b.offsetWidth||260;b.style.left=Math.max(8,Math.min(innerWidth-w-8,x-w/2))+'px';b.style.top=Math.max(8,y-64)+'px';
@@ -785,23 +802,23 @@ function openDrill(token){
  ScorePlayer.stop();$('startHere').hidden=true;$('drillStatus').textContent='';
  drillIndex=ScoreDrills.indexScore(lastConverted.source.lines);
  const t=token?.src||token,n=drillIndex.byToken.get(t)||drillIndex.byToken.get(t?.chord);
- drillSelection=new Set(n?[n]:[]);$('drillName').value='';$('drillTempo').value=settings.tempo;$('drillClick').checked=settings.metronome;
+ drillSelection=new Set(n?[n]:[]);$('drillName').value='';$('drillTempo').value=settings.tempo;$('drillClick').selected=settings.metronome;
  fillDrillPresets();$('drillBars').replaceChildren();
  const fragment=document.createDocumentFragment();
  drillIndex.bars.forEach((group,i)=>{
-  const b=document.createElement('button');b.type='button';b.value=i+1;
+  const b=document.createElement('md-outlined-button');b.type='button';b.value=i+1;
   const name=document.createElement('strong');name.textContent='第 '+(i+1)+' 小节';
   const preview=document.createElement('small');preview.textContent=Jianpu.serialize([{kind:'music',tokens:group[0].chunk}]).trim();
   b.append(name,preview);fragment.append(b);
  });
  $('drillBars').append(fragment);chooseDrill();drill.showModal();
- $('drillBars').querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
+ $('drillBars').querySelector('[data-aria-pressed=true]')?.scrollIntoView({block:'nearest'});
 }
 $('startHereDrill').onclick=()=>openDrill(startToken);$('openScoreDrills').onclick=()=>openDrill(null);
-$('drillBars').onclick=e=>{const b=e.target.closest('button');if(!b)return;const n=Number(b.value);if(drillSelection.has(n))drillSelection.delete(n);else drillSelection.add(n);syncDrillSelection()};
+$('drillBars').onclick=e=>{const b=e.target.closest('md-outlined-button');if(!b)return;const n=Number(b.value);if(drillSelection.has(n))drillSelection.delete(n);else drillSelection.add(n);syncDrillSelection()};
 $('drillEnter').onclick=enterDrill;$('drillReselect').onclick=chooseDrill;
 $('drillSaved').onchange=()=>{const name=$('drillSaved').value,p=drillPresets.get(name);if(!p)return;
- drillSelection=new Set(p.bars);$('drillTempo').value=p.tempo;$('drillClick').checked=p.click;$('drillName').value=name;enterDrill();
+ drillSelection=new Set(p.bars);$('drillTempo').value=p.tempo;$('drillClick').selected=p.click;$('drillName').value=name;enterDrill();
 };
 $('drillClose').onclick=()=>drill.close();drill.addEventListener('close',stopDrill);
 function drillTempo(){const input=$('drillTempo');if(!input.value||!input.reportValidity())return null;return Number(input.value)}
@@ -809,7 +826,7 @@ async function playDrill(startSeconds){
  const tempo=drillTempo();if(!tempo)return;stopDrill();
  const run=drillRun;drillPlaying=true;$('drillPlay').textContent='停止';$('drillStatus').textContent='';
  try{
-  const ok=await ScorePlayer.playReady(drillLines,{...settings,tempo,startSeconds,metronome:$('drillClick').checked,muteMelody:false,time:'auto',countIn:settings.countIn&&startSeconds==null,
+  const ok=await ScorePlayer.playReady(drillLines,{...settings,tempo,startSeconds,metronome:$('drillClick').selected,muteMelody:false,time:'auto',countIn:settings.countIn&&startSeconds==null,
    onBeat:(i,n)=>{if(run===drillRun)ScorePlayer.paintBeatDots($('drillDots'),i,n)}},()=>{
    if(run===drillRun){drillPlaying=false;$('drillPlay').textContent='再练一次';$('drillDots').replaceChildren()}
   });
@@ -818,14 +835,14 @@ async function playDrill(startSeconds){
 }
 $('drillPlay').onclick=()=>drillPlaying?stopDrill():playDrill();
 $('drillTempo').onchange=()=>{const bpm=drillTempo();if(bpm&&drillPlaying)playDrill((ScorePlayer.position()?.beat||0)*60/bpm)};
-$('drillClick').onchange=()=>{if(drillPlaying){ScorePlayer.setPlaybackSound({metronome:$('drillClick').checked,muteMelody:false});if(!$('drillClick').checked)$('drillDots').replaceChildren()}};
+$('drillClick').onchange=()=>{if(drillPlaying){ScorePlayer.setPlaybackSound({metronome:$('drillClick').selected,muteMelody:false});if(!$('drillClick').selected)$('drillDots').replaceChildren()}};
 $('drillSave').onclick=async()=>{
  const name=$('drillName').value.trim(),bpm=drillTempo();if(!bpm)return;
  if(!name){$('drillName').focus();$('drillStatus').textContent='请输入练习名称。';return}
  stopDrill();const b=$('drillSave');b.disabled=true;
  try{
   const input=$('scoreInput');
-  input.value=ScoreDrills.write(input.value,drillIndex,drillSelection,name,bpm,$('drillClick').checked);
+  input.value=ScoreDrills.write(input.value,drillIndex,drillSelection,name,bpm,$('drillClick').selected);
   input.dispatchEvent(new Event('input',{bubbles:true}));
   const ok=await window.saveDrillArchive();
   fillDrillPresets();$('drillSaved').value=name;$('drillStatus').textContent=ok?'练习已随谱存入谱库。':$('copyStatus').textContent;
@@ -838,40 +855,40 @@ function openPdfDialog(){
  if(!lastConverted)return;
  const options=document.createElement('div');options.className='print-score-options';
  options.innerHTML='<div class="print-option-fields">'
-  +'<div class="pdf-field"><span>记谱法</span><div class="app-segments" role="group" aria-label="记谱法"><button type="button" data-n="jp">简谱</button><button type="button" data-n="staff">五线谱</button></div></div>'
-  +'<div class="pdf-field"><label for="pdfKey">调</label><select id="pdfKey"><option value="orig">原调</option><option value="fixed">音名谱（固定 1=C）</option><option value="trans">转调</option></select></div>'
+  +'<div class="pdf-field"><span>记谱法</span><md-outlined-segmented-button-set class="material-tabs" aria-label="记谱法"><md-outlined-segmented-button no-checkmark data-n="jp" label="简谱"></md-outlined-segmented-button><md-outlined-segmented-button no-checkmark data-n="staff" label="五线谱"></md-outlined-segmented-button></md-outlined-segmented-button-set></div>'
+  +'<div class="pdf-field"><label for="pdfKey">调</label><app-option-select id="pdfKey"><select><option value="orig">原调</option><option value="fixed">音名谱（固定 1=C）</option><option value="trans">转调</option></select></app-option-select></div>'
   +'<p class="subtle pdf-trans-note"></p>'
-  +'<label class="pdf-switch" title="忽略 @page，按纸面剩余空间换页">连续分页<input type="checkbox" role="switch" id="pdfReflow"></label>'
-  +'<label class="pdf-switch">小节号<input type="checkbox" role="switch" id="pdfMeasures"></label>'
-  +'<label class="pdf-field pdf-interval">每几小节标一次<input id="pdfInterval" type="number" min="1" max="100" step="1"></label>'
-  +'<label class="pdf-switch">节拍线<input type="checkbox" role="switch" id="pdfBeats"></label>'
-  +'<label class="pdf-switch">二胡定调<input type="checkbox" role="switch" id="pdfErhuKey"></label>'
-  +'<label class="pdf-switch">二胡指法与弓法<input type="checkbox" role="switch" id="pdfErhu"></label></div>';
+  +'<label class="pdf-switch" title="忽略 @page，按纸面剩余空间换页">连续分页<md-switch id="pdfReflow"></md-switch></label>'
+  +'<label class="pdf-switch">小节号<md-switch id="pdfMeasures"></md-switch></label>'
+  +'<label class="pdf-field pdf-interval">每几小节标一次<md-filled-text-field id="pdfInterval" type="number" min="1" max="100" step="1"></md-filled-text-field></label>'
+  +'<label class="pdf-switch">节拍线<md-switch id="pdfBeats"></md-switch></label>'
+  +'<label class="pdf-switch">二胡定调<md-switch id="pdfErhuKey"></md-switch></label>'
+  +'<label class="pdf-switch">二胡指法与弓法<md-switch id="pdfErhu"></md-switch></label></div>';
  const field=id=>options.querySelector('#'+id);
  const parts=scoreParts(),partList=document.createElement('fieldset');
  if(parts.length>1){
   const legend=document.createElement('legend');legend.textContent='二胡声部';partList.append(legend);
   const selected=erhuPartIds();
   for(const part of parts){
-   const label=document.createElement('label'),cb=document.createElement('input');
-   cb.type='checkbox';cb.value=part.id;cb.checked=selected.includes(part.id);
+   const label=document.createElement('label'),cb=document.createElement('md-checkbox');
+   cb.value=part.id;cb.checked=selected.includes(part.id);
    label.append(cb,part.name||part.id);partList.append(label);
   }
   options.querySelector('.print-option-fields').append(partList);
  }
  options.dataset.n=isStaff(view)?'staff':'jp';
  field('pdfKey').value=view==='trans'?'trans':view==='flute'?'fixed':'orig';
- field('pdfReflow').checked=printReflow;field('pdfMeasures').checked=measureOn;field('pdfInterval').value=measureEvery;
- field('pdfErhuKey').checked=keySwitch.checked;field('pdfBeats').checked=beatGuideOn;field('pdfErhu').checked=$('erhuFinger').checked;
+ field('pdfReflow').selected=printReflow;field('pdfMeasures').selected=measureOn;field('pdfInterval').value=measureEvery;
+ field('pdfErhuKey').selected=keySwitch.selected;field('pdfBeats').selected=beatGuideOn;field('pdfErhu').selected=$('erhuFinger').selected;
  function sync(){
   const staff=options.dataset.n==='staff',key=field('pdfKey').value;
   for(const button of options.querySelectorAll('[data-n]'))button.setAttribute('aria-pressed',String(options.dataset.n===button.dataset.n));
   field('pdfBeats').disabled=staff;field('pdfErhu').disabled=staff||key==='fixed';
-  field('pdfInterval').parentElement.hidden=!field('pdfMeasures').checked;
+  field('pdfInterval').parentElement.hidden=!field('pdfMeasures').selected;
   field('pdfInterval').value=Math.min(100,Math.max(1,Math.round(Number(field('pdfInterval').value)||measureEvery)));
-  partList.hidden=field('pdfErhu').disabled||!field('pdfErhu').checked;
+  partList.hidden=field('pdfErhu').disabled||!field('pdfErhu').selected;
   options.querySelector('.pdf-trans-note').textContent=key==='trans'?`1=${KEY_NAMES[Number($('transKey').value)]} · ${$('transMode').value==='move'?'整曲移调':'保持原音高'}`:'';
-  printReflow=field('pdfReflow').checked;
+  printReflow=field('pdfReflow').selected;
  }
  for(const button of options.querySelectorAll('[data-n]'))button.onclick=()=>{
   if(options.dataset.n===button.dataset.n)return;
@@ -882,13 +899,13 @@ function openPdfDialog(){
 }
 function exportPdf(d){
  const staff=d.dataset.n==='staff',key=d.querySelector('#pdfKey').value,name=sheetTitle(lastConverted.source,'');
- const showTuning=d.querySelector('#pdfErhuKey').checked;
- const printable=lines=>d.querySelector('#pdfReflow').checked?reflowLines(lines):lines;
- const parts=d.querySelector('fieldset')?[...d.querySelectorAll('fieldset input:checked')].map(cb=>cb.value):undefined;
+ const showTuning=d.querySelector('#pdfErhuKey').selected;
+ const printable=lines=>d.querySelector('#pdfReflow').selected?reflowLines(lines):lines;
+ const parts=d.querySelector('fieldset')?[...d.querySelectorAll('fieldset md-checkbox')].filter(cb=>cb.checked).map(cb=>cb.value):undefined;
  const keepAll=transAllLines,keepMap=lastErhuMap;
  const keepEvery=measureEvery;measureEvery=Number(d.querySelector('#pdfInterval').value);
- const keepBeats=beatGuideOn;beatGuideOn=!staff&&d.querySelector('#pdfBeats').checked;
- const keepMeasure=measureOn,keepErhu=$('erhuFinger').checked;measureOn=d.querySelector('#pdfMeasures').checked;$('erhuFinger').checked=!staff&&key!=='fixed'&&d.querySelector('#pdfErhu').checked;
+ const keepBeats=beatGuideOn;beatGuideOn=!staff&&d.querySelector('#pdfBeats').selected;
+ const keepMeasure=measureOn,keepErhu=$('erhuFinger').selected;measureOn=d.querySelector('#pdfMeasures').selected;$('erhuFinger').selected=!staff&&key!=='fixed'&&d.querySelector('#pdfErhu').selected;
  try{
   if(key==='trans'){
    const all=buildTransposed(),lines=all.slice(),k=KEY_NAMES[Number($('transKey').value)];
@@ -904,7 +921,7 @@ function exportPdf(d){
   }else{
    const lines=lastConverted.source.lines;return {lines:printable(lines),heading:`${name||'简谱'}`,kind:'jianpu',options:erhuOpts(lines,'source',{},parts,showTuning)};
   }
- }finally{measureEvery=keepEvery;beatGuideOn=keepBeats;transAllLines=keepAll;lastErhuMap=keepMap;measureOn=keepMeasure;$('erhuFinger').checked=keepErhu}
+ }finally{measureEvery=keepEvery;beatGuideOn=keepBeats;transAllLines=keepAll;lastErhuMap=keepMap;measureOn=keepMeasure;$('erhuFinger').selected=keepErhu}
 }
 $('printScore').onclick=openPdfDialog;
 
@@ -1180,8 +1197,8 @@ async function rebuild(keep=0,follow=false){
  if(follow)ScorePlayer.refreshCursor();
 }
 // The erhu toggle in the viewer mirrors the card's switch and only shows for the numbered original / transposed views.
-function syncViewerErhu(){$('viewerBeatWrap').hidden=isStaff(vView);fillErhuParts();$('viewerErhuParts').hidden||=!(vView==='source'||vView==='trans');$('viewerErhuWrap').hidden=!(vView==='source'||vView==='trans');$('viewerErhu').checked=$('erhuFinger').checked}
-$('viewerErhu').onchange=()=>{$('erhuFinger').checked=$('viewerErhu').checked;$('erhuFinger').onchange();rebuild(vIndex)};
+function syncViewerErhu(){$('viewerBeatWrap').hidden=isStaff(vView);fillErhuParts();$('viewerErhuParts').hidden||=!(vView==='source'||vView==='trans');$('viewerErhuWrap').hidden=!(vView==='source'||vView==='trans');$('viewerErhu').selected=$('erhuFinger').selected}
+$('viewerErhu').onchange=()=>{$('erhuFinger').selected=$('viewerErhu').selected;$('erhuFinger').onchange();rebuild(vIndex)};
 function setViewerView(v){
  if(vEdit){clearTimeout(editTimer);flushEdit(false)}
  const keyChanged=(v==='trans')!==(vView==='trans');
@@ -1240,7 +1257,7 @@ window.openDeveloperScore=async data=>{
  if($('scoreInput').value.trim()&&$('scoreInput').value.trim()!==text.trim()&&!await AppDialogs.confirm({title:'打开改善资料',message:'将加载这份资料到转谱。当前尚未保存的修改请先存档。',accept:'打开'}))return false;
  window.detachScoreArchive?.();window.ErhuDeveloper.begin(data.record);$('scoreInput').value=text;
  for(const [id,key] of [['songKey','key'],['tonicOctave','octave'],['shift','shift']])$(id).value=data.record.settings[key];
- $('erhuFinger').checked=true;$('erhuTuning').value='auto';partSel='all';selectedParts=[];updateScore();
+ $('erhuFinger').selected=true;$('erhuTuning').value='auto';partSel='all';selectedParts=[];updateScore();
  const ids=[...new Set(data.changes.map(c=>c[3]))];try{localStorage.setItem('flute.erhuParts',JSON.stringify({signature:JSON.stringify(scoreParts()),ids}))}catch{}
  const tuning=[...new Set(data.changes.map(c=>c[10]))];if(tuning.length===1&&[...$('erhuTuning').options].some(o=>o.value===tuning[0]))$('erhuTuning').value=tuning[0];
  showTab('score');renderMain();setView('source');await openViewer();return true;
@@ -1251,9 +1268,9 @@ $('fullView').onclick=openViewer;$('editView').onclick=openEditor;$('viewerClose
 $('viewerTrans').onclick=()=>setViewerView('trans');$('viewerFlute').onclick=()=>setViewerView('flute');$('viewerSource').onclick=()=>setViewerView('source');$('viewerStaff').onclick=()=>setViewerView('staff');
 $('viewerLayout').onchange=()=>{vLayoutPref=$('viewerLayout').value;try{localStorage.setItem('flute.viewerLayout.v2',vLayoutPref)}catch{}applyLayout();rebuild(vIndex)};
 $('viewerPrev').onclick=()=>{followHold=ScorePlayer.isPlaying();showPage(vIndex-(vLayout==='two'?2:1))};$('viewerNext').onclick=()=>{followHold=ScorePlayer.isPlaying();showPage(vIndex+(vLayout==='two'?2:1))};
-$('viewerReflow').checked=vReflow;$('viewerReflow').onchange=()=>{vReflow=$('viewerReflow').checked;try{localStorage.setItem('flute.viewerReflow',vReflow?'1':'0')}catch{}rebuild(0)};
+$('viewerReflow').selected=vReflow;$('viewerReflow').onchange=()=>{vReflow=$('viewerReflow').selected;try{localStorage.setItem('flute.viewerReflow',vReflow?'1':'0')}catch{}rebuild(0)};
 document.addEventListener('keydown',e=>{
- if(!viewerOpen||e.defaultPrevented||document.querySelector('dialog[open]'))return;
+ if(!viewerOpen||e.defaultPrevented||document.querySelector('dialog[open],md-dialog[open]'))return;
  const display=$('viewerDispBtn');
  if(e.key==='Escape'){
   if(display?.getAttribute('aria-expanded')==='true'){display.click();display.focus();}
@@ -1261,7 +1278,7 @@ document.addEventListener('keydown',e=>{
   else closeViewer();
   return;
  }
- if(e.target.closest?.('input,textarea,select,button,summary,[contenteditable=true]'))return;
+ if(e.target.closest?.('input,textarea,select,button,summary,app-option-select,md-filled-text-field,md-slider,md-outlined-select,md-outlined-segmented-button,[contenteditable=true]'))return;
  if(vEdit&&e.key!==' ')return;
  if(e.key==='ArrowRight'||e.key==='PageDown')$('viewerNext').click();
  if(e.key==='ArrowLeft'||e.key==='PageUp')$('viewerPrev').click();
@@ -1272,8 +1289,8 @@ $('viewerBody').addEventListener('touchend',e=>{if(!swipe||vLayout==='width'||vE
 // In edit mode only a width change re-lays out (the on-screen keyboard changes the height while typing).
 let resizeTimer=0,lastW=innerWidth;addEventListener('resize',()=>{if(!viewerOpen)return;if(vEdit&&innerWidth===lastW)return;lastW=innerWidth;clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{applyLayout();rebuild(vIndex)},250)});
 // Android back button closes the viewer first.
-window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open]')].at(-1);if(modal){modal.close();return true}if($('erhuPartDialog').open){$('erhuPartDialog').close();return true}if($('partDisplayDialog').open){$('partDisplayDialog').close();return true}if(dialog.open){dialog.close();return true}if(viewerOpen&&perform){setPerform(false);return true}if(viewerOpen){closeViewer();return true}if(!$('startHere').hidden){$('startHere').hidden=true;return true}return false};
+window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open],md-dialog[open]')].at(-1);if(modal){modal.close();return true}if($('erhuPartDialog').open){$('erhuPartDialog').close();return true}if($('partDisplayDialog').open){$('partDisplayDialog').close();return true}if(dialog.open){dialog.close();return true}if(viewerOpen&&perform){setPerform(false);return true}if(viewerOpen){closeViewer();return true}if(!$('startHere').hidden){$('startHere').hidden=true;return true}return false};
 
 setView(view);syncTempoLabel();if(lastConverted)window.onScoreConverted();
 })();
-// Modified by AI on 2026-12-09 14:21:19
+// Modified by AI on 2026-12-09 16:57:01

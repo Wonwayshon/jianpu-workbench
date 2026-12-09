@@ -14,4 +14,11 @@ const capacitor=JSON.parse(fs.readFileSync('capacitor.config.json','utf8'));asse
 const nativeConfig=JSON.parse(fs.readFileSync('dist/android/capacitor-assets/capacitor.config.json','utf8'));assert.deepEqual(nativeConfig,capacitor);assert.ok(fs.readFileSync('dist/android/capacitor-assets/public/index.html').equals(fs.readFileSync('dist/android/assets/index.html')));
 const activity=fs.readFileSync('android/app/src/main/java/wang/weixuan/flutekeylab/MainActivity.java','utf8');assert.ok(activity.includes('extends BridgeActivity'));assert.ok(!activity.includes('addJavascriptInterface'));assert.ok(!activity.includes('setDataDirectorySuffix'));assert.ok(activity.includes('getOnBackPressedDispatcher'));assert.ok(activity.indexOf('vault = new CredentialVault(this)')<activity.indexOf('super.onCreate(state)'));
 assert.ok(fs.readFileSync('android/gradle/wrapper/gradle-wrapper.properties','utf8').includes('distributionSha256Sum='));console.log('PASS: Capacitor same-origin/default-profile configuration, pre-load vault, native plugin bridge, public asset packaging and pinned Gradle wrapper.');
-// Modified by AI on 2026-10-12 15:44:04
+
+const overlayPage=fs.readFileSync('dist/android/assets/metronome-overlay.html','utf8');
+const overlayService=fs.readFileSync('android/app/src/main/java/wang/weixuan/flutekeylab/MetronomeOverlayService.java','utf8');
+for(const [,asset] of overlayPage.matchAll(/<(?:script|link)\b[^>]*? (?:src|href)="([^"]+)"/g)){
+ assert.ok(fs.existsSync(path.join('dist/android/assets',asset)),asset+' is bundled for the overlay');
+ assert.ok(overlayService.includes('"'+asset+'"'),asset+' can load in the restricted overlay WebView');
+}
+// Modified by AI on 2026-12-09 15:05:09

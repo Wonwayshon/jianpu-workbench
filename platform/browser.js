@@ -15,6 +15,57 @@ async function copyText(text){try{await navigator.clipboard.writeText(text);retu
  const area=document.createElement('textarea');area.value=text;area.style.position='fixed';area.style.opacity='0';document.body.append(area);area.select();let ok=false;try{ok=document.execCommand('copy')}finally{area.remove()}return ok;
 }
 async function saveBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);return true}
-registry.browser={kind:'browser',available:()=>true,ready:Promise.resolve(),request,copyText,readClipboard:()=>navigator.clipboard.readText(),saveBlob,printScore:async title=>withTitle(title,()=>window.print()),setImmersive:async()=>{},openExternal:async url=>window.open(url,'_blank','noopener')};
+let reference, pipWindow;
+function positionReference(x,y){
+ const box=reference.getBoundingClientRect();
+ reference.style.left=Math.max(0,Math.min(x,innerWidth-box.width))+'px';
+ reference.style.top=Math.max(0,Math.min(y,innerHeight-box.height))+'px';
+}
+function bindReference(){
+ reference=document.getElementById('erhuReference');
+ const header=reference.querySelector('header');
+ header.querySelector('button').onclick=()=>{reference.hidden=true};
+ header.onpointerdown=event=>{
+  if(event.button!==0||event.target.closest('button'))return;
+  const box=reference.getBoundingClientRect(),dx=event.clientX-box.left,dy=event.clientY-box.top;
+  header.setPointerCapture(event.pointerId);
+  header.onpointermove=move=>positionReference(move.clientX-dx,move.clientY-dy);
+  header.onlostpointercapture=()=>{header.onpointermove=null};
+ };
+ window.addEventListener('resize',()=>{
+  if(reference.hidden||pipWindow)return;
+  const box=reference.getBoundingClientRect();
+  positionReference(box.x,box.y);
+ });
+}
+async function showErhuOverlay(rows,dark,onlyIfOpen=false){
+ if(onlyIfOpen&&(!reference||reference.hidden))return 'closed';
+ if(!reference)bindReference();
+ if(reference.hidden&&!onlyIfOpen&&window.documentPictureInPicture){
+  try{
+   pipWindow=await window.documentPictureInPicture.requestWindow({width:220,height:40+rows.length*32});
+   const doc=pipWindow.document,style=doc.createElement('link');
+   style.rel='stylesheet';style.href=new URL('erhu-reference.css',document.baseURI).href;
+   doc.head.append(style);doc.title='二胡弦法';doc.documentElement.dataset.erhuPip='';
+   doc.body.append(reference);
+   pipWindow.addEventListener('pagehide',()=>{
+    reference.hidden=true;document.body.append(reference);pipWindow=null;
+   },{once:true});
+  }catch{pipWindow=null}
+ }
+ if(pipWindow)pipWindow.document.documentElement.dataset.theme=dark?'dark':'light';
+ const body=reference.querySelector('tbody');
+ body.replaceChildren();
+ for(const values of rows){
+  const row=body.insertRow();
+  for(const value of values)row.insertCell().textContent=value;
+ }
+ reference.hidden=false;
+ if(pipWindow)return 'pip';
+ const box=reference.getBoundingClientRect();
+ positionReference(box.x,box.y);
+ return 'inline';
+}
+registry.browser={kind:'browser',showErhuOverlay,available:()=>true,ready:Promise.resolve(),request,copyText,readClipboard:()=>navigator.clipboard.readText(),saveBlob,printScore:async title=>withTitle(title,()=>window.print()),setImmersive:async()=>{},openExternal:async url=>window.open(url,'_blank','noopener')};
 })();
-// Modified by AI on 2026-10-11 12:29:53
+// Modified by AI on 2026-12-09 16:57:27

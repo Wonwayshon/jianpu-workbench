@@ -58,7 +58,7 @@ dlg.className = 'sheet lib-sheet' + (id === 'backupPanel' ? ' backup-sheet' : id
 const body = document.createElement('div'); body.className = 'sheet-body';
 const head = document.createElement('div'); head.className = 'sheet-head';
 const h = document.createElement('h2'); h.textContent = title;
-const close = document.createElement('button'); close.type = 'button'; close.className = 'small-btn'; close.textContent = '关闭';
+const close = document.createElement('md-text-button'); close.type = 'button'; close.textContent = '关闭';
 close.onclick = () => dlg.close();
 head.append(h, close); body.append(head);
 document.body.append(dlg); body.append(panel); dlg.append(body);
@@ -70,7 +70,7 @@ const openBackup = sheet('backupPanel', '备份 / 恢复');
 const openDav = sheet('davPanel', 'WebDAV 同步');
 window.AppControls.bindMenu($('libraryMenuButton'), $('libraryManageMenu'));
 $('libraryManageMenu').addEventListener('click', event => {
- if (event.target.closest('button')) window.AppControls.closeMenu(true);
+ if (event.target.closest('button,md-outlined-button,md-text-button,md-filled-button')) window.AppControls.closeMenu(true);
 }, true);
 if ($('libRecovery') && openRecovery) $('libRecovery').onclick = openRecovery;
 if ($('libBackup') && openBackup) $('libBackup').onclick = openBackup;
@@ -88,4 +88,4 @@ $('davPanel').closest('dialog').addEventListener('close', davState);
 davState();
 }
 })();
-// Modified by AI on 2026-12-09 11:01:26
+// Modified by AI on 2026-12-09 15:00:40

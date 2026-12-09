@@ -76,7 +76,7 @@
   function putSettings(s) { byId('songKey').value=s.key;byId('tonicOctave').value=s.octave;byId('shift').value=s.shift;byId('spelling').value=s.spelling;updateScore(); }
   function currentResult() { return state.results.find(row=>row.page===state.activePage); }
   function markDirty() { state.dirty=true;syncControls(); }
-  function canReplace() { return !state.busy && !state.loading && !state.rendering && (!state.dirty || confirm('有未保存的结果。是否放弃这些修改，打开另一份内容？')); }
+  async function canReplace() { return !state.busy && !state.loading && !state.rendering && (!state.dirty || await AppDialogs.confirm({message:'有未保存的结果。是否放弃这些修改，打开另一份内容？'})); }
   async function closeDocument() { if(state.doc){await state.doc.destroy();state.doc=null;} }
   const isImage=file=>['image/png','image/jpeg','image/webp'].includes(file.type)||/\.(png|jpe?g|webp)$/i.test(file.name);
   const isDocx=file=>/\.docx$/i.test(file.name)||file.type==='application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -110,7 +110,7 @@
   }
   // Opens a PDF or an image. `keep` reopens an archive's stored file together with its saved results.
   async function openFile(file, retry=false, keep=null) {
-    if(!file || (!retry && !keep && !canReplace())) return;
+    if(!file || (!retry && !keep && !await canReplace())) return;
     const image=isImage(file),word=isDocx(file);
     if(!image&&!word&&!isDoc(file)&&!/\.pdf$/i.test(file.name)&&file.type!=='application/pdf'){report('pdfStatus','请选择 PDF、图片（PNG / JPG / WebP）或 Word 文档。',true);return;}
     if(isDoc(file)&&!word){if(keep){report('pdfStatus','老式 .doc 文件无法在应用内打开，可用「原文件」导出后用其他应用查看。',true);return;}await addFileOnly(file);if(byId('pdfParse').checked)report('pdfStatus',`「${file.name}」是老式 .doc，无法解析，已作为文件存入谱库。另存为 .docx 后可识别。`);return;}
@@ -175,7 +175,7 @@
     if(ocrBusy){report('pdfBatchStatus','图片 OCR 仍在运行，请等待完成后再处理 PDF。',true);return;}
     let pages;
     try{pages=parsePages(byId('pdfPages').value,state.pageCount);}catch(error){report('pdfBatchStatus',error.message,true);return;}
-    if(state.results.some(row=>pages.includes(row.page))&&!confirm('所选页中有已有结果。重新识别会覆盖这些页的文字与校对状态，继续吗？'))return;
+    if(state.results.some(row=>pages.includes(row.page))&&!await AppDialogs.confirm({message:'所选页中有已有结果。重新识别会覆盖这些页的文字与校对状态，继续吗？'}))return;
     if(new Set([...state.results.map(r=>r.page),...pages]).size>300){report('pdfBatchStatus','一份存档最多保存 300 页，请先存档，再重新打开 PDF 建立另一份存档。',true);return;}
     state.busy=true;state.cancelled=false;byId('pdfProgress').hidden=false;byId('pdfProgress').max=pages.length;byId('pdfProgress').value=0;syncControls();
     const mode=byId('pdfMode').value;let completed=0;
@@ -252,7 +252,7 @@
     return Platform.saveBlob(new Blob([text],{type:mime+';charset=utf-8'}),filename,mime);
   }
   async function openArchive(record) {
-    if(!canReplace())return;
+    if(!await canReplace())return;
     const clean=checkedRecord(record),fileMeta=clean.fileId?{fileId:clean.fileId,fileName:clean.fileName,fileType:clean.fileType,fileSize:clean.fileSize}:null;
     const stored=fileMeta?await ScoreLibrary.getFile(clean.fileId):null;
     setLibraryView(false);showTab('pdf');putSettings(clean.settings);
@@ -289,7 +289,7 @@
     let task,url;
     const image=src=>Object.assign(document.createElement('img'),{src,alt:'原谱'});
     async function showPages(numbers,draw){
-      const select=document.createElement('select');select.setAttribute('aria-label','原谱页码');
+      const select=document.createElement('app-option-select');select.setAttribute('aria-label','原谱页码');
       for(const n of numbers)select.add(new Option('第 '+n+' 页',n));
       select.value=numbers.includes(source.page)?source.page:numbers[0];
       const content=document.createElement('div');host.replaceChildren();
@@ -360,6 +360,8 @@
         title=await AppDialogs.askName(asNew&&source?source.title+' · 副本':named||'简谱 '+new Date().toLocaleString());
         if(title===null){byId('copyStatus').textContent='已取消存档。';return}
       }
+      byId('archiveScore').ariaBusy='true';
+      byId('archiveScore').textContent='保存中…';
       byId('copyStatus').textContent='正在保存到谱库…';
       const now=new Date().toISOString();let record;
       if(source&&!asNew){
@@ -374,7 +376,7 @@
       if(scoreSource===source)bindScore(record,source&&!asNew?source.rows.map(r=>r.page):[1]);
       byId('copyStatus').textContent=(source&&!asNew?'已更新原存档「':'已保存「')+record.title+'」。';await refreshArchives();return true;
     }catch(error){byId('copyStatus').textContent='保存失败：'+error.message}
-    finally{scoreSaving=false;syncScoreSource()}
+    finally{byId('archiveScore').ariaBusy=null;scoreSaving=false;syncScoreSource()}
   }
   // Share-code import: a new archive holding the shared pages.
   async function importShared(data){
@@ -401,7 +403,7 @@
   function renderRecovery(){
     recoveryTabs.forEach((button,index)=>{
       button.setAttribute('aria-pressed',String(index===recoveryTab));
-      button.querySelector('span').textContent=recoveryGroups[index].length;
+      button.setAttribute('label',(index?'历史版本':'回收站')+' '+recoveryGroups[index].length);
     });
     recoveryList.replaceChildren();
     const visible=recoveryGroups[recoveryTab];
@@ -409,7 +411,7 @@
     byId('recoveryClear').hidden=!recoveryGroups.some(group=>group.length);
     for(const item of visible){
       const row=document.createElement('div'), info=document.createElement('div');
-      const title=document.createElement('strong'), meta=document.createElement('small'), restore=document.createElement('button');
+      const title=document.createElement('strong'), meta=document.createElement('small'), restore=document.createElement('md-text-button');
       row.className='recovery-row';row.setAttribute('role','listitem');
       title.textContent=item.record.title;
       meta.textContent=[new Date(item.at).toLocaleString(),item.reason].join(' · ');
@@ -469,7 +471,7 @@
     if(!file)return;
     if(file.size>MAX_FILE_BYTES)throw new Error('文件超过 80 MB，请先拆成较小文件再关联。');
     if(!/^(application\/pdf|image\/(png|jpeg|webp)|application\/msword|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document)$/.test(file.type)&&!/\.(pdf|png|jpe?g|webp|docx?)$/i.test(file.name))throw new Error('只能关联 PDF、图片或 Word 文件。');
-    if(record.fileId&&!confirm(`用「${file.name}」替换「${record.title}」的原文件「${record.fileName}」？已识别的文字保留，替换前的版本可在「回收站与历史版本」恢复。`))return;
+    if(record.fileId&&!await AppDialogs.confirm({message:`用「${file.name}」替换「${record.title}」的原文件「${record.fileName}」？已识别的文字保留，替换前的版本可在「回收站与历史版本」恢复。`}))return;
     const fileId=ScoreLibrary.newFileId();
     await ScoreLibrary.putFile({id:fileId,blob:file,name:file.name,type:file.type,size:file.size});
     const latest=await ScoreLibrary.getRecord(record.id)||record;
@@ -495,9 +497,9 @@
         if(record.fileId)actions.push(['原文件',()=>downloadOriginal(record)]);
         actions.push([record.fileId?'更换原文件':'关联 PDF / 图片',()=>relinkFile(record)]);
         if(record.results.length)actions.push(['导出文字',()=>exportFile(record.title+'.txt','text/plain',archiveText(record))]);
-        actions.push(['删除',async()=>{if(!confirm(`将「${record.title}」移至本机回收站？删除状态也会通过 WebDAV 同步，原文件暂保留供恢复。`))return;await ScoreLibrary.removeRecord(record.id);if(state.archiveId===record.id){state.archiveId=null;state.createdAt=null;state.fileMeta=null;markDirty();}await refreshArchives();},'archive-delete']);
+        actions.push(['删除',async()=>{if(!await AppDialogs.confirm({message:`将「${record.title}」移至本机回收站？删除状态也会通过 WebDAV 同步，原文件暂保留供恢复。`}))return;await ScoreLibrary.removeRecord(record.id);if(state.archiveId===record.id){state.archiveId=null;state.createdAt=null;state.fileMeta=null;markDirty();}await refreshArchives();},'archive-delete']);
         for(const [label,action,style] of actions){
-          const button=document.createElement('button');button.textContent=label;if(style)button.classList.add(style);button.onclick=()=>Promise.resolve().then(action).catch(error=>report('pdfArchiveStatus',error.message,true));body.append(button);
+          const button=document.createElement(label===actions[0][0]?'md-filled-button':'md-outlined-button');button.type='button';button.textContent=label;if(style)button.classList.add(style);button.onclick=()=>Promise.resolve().then(action).catch(error=>report('pdfArchiveStatus',error.message,true));body.append(button);
         }
     row.append(body);return row;
   }
@@ -521,7 +523,7 @@
         const {records,files}=await ScoreLibrary.readBackupZip(file);
         const incoming=records.filter(r=>!r.deleted).map(r=>checkedRecord(r));
         if(!incoming.length)throw new Error('备份里没有存档。');
-        if(!confirm(`从备份恢复 ${incoming.length} 份存档（含 ${files.size} 个原文件）？同一份存档以较新的为准。`)){backupReport('已取消恢复。');return;}
+        if(!await AppDialogs.confirm({message:`从备份恢复 ${incoming.length} 份存档（含 ${files.size} 个原文件）？同一份存档以较新的为准。`})){backupReport('已取消恢复。');return;}
         let added=0;
         for(const record of incoming){
           const existing=await ScoreLibrary.getRecord(record.id);
@@ -536,7 +538,7 @@
       const data=JSON.parse(await file.text());
       if(data.format!=='flute-key-lab-archives'||data.version!==1||!Array.isArray(data.records)||!data.records.length||data.records.length>200)throw new Error('请选择本工具导出的 zip 备份或旧版 JSON 备份。');
       const records=data.records.map(record=>checkedRecord(record,true));
-      if(!confirm(`导入 ${records.length} 份旧版存档？会添加为副本，保留已有存档。`)){backupReport('已取消恢复。');return;}
+      if(!await AppDialogs.confirm({message:`导入 ${records.length} 份旧版存档？会添加为副本，保留已有存档。`})){backupReport('已取消恢复。');return;}
       for(const record of records)await ScoreLibrary.putRecord(record);
       await refreshArchives();backupReport(`已导入 ${records.length} 份存档副本。`);
     }catch(error){backupReport(`导入失败：${error.message}`,true);}finally{byId('pdfImport').value='';}
@@ -549,7 +551,7 @@
   byId('davSave').onclick=async()=>{const ok=await ScoreLibrary.saveDavConfigAsync(davForm());if(ok)showDavConfig();report('davStatus',ok?'已安全保存':'保存失败：修改服务地址或账号后请重新填写密码。',!ok)};
   byId('davTest').onclick=async()=>{byId('davTest').disabled=true;report('davStatus','正在连接…');try{await ScoreLibrary.testDav(davForm());report('davStatus','连接成功，远端文件夹已就绪。记得点「保存设置」。');}catch(error){report('davStatus',`连接失败：${error.message}`,true);}finally{byId('davTest').disabled=false;}};
   byId('davSync').onclick=async()=>{
-    if(state.dirty&&!confirm('当前识别结果还没保存，同步不会包含它们。继续同步吗？'))return;
+    if(state.dirty&&!await AppDialogs.confirm({message:'当前识别结果还没保存，同步不会包含它们。继续同步吗？'}))return;
     byId('davSync').disabled=true;
     try{if(!await ScoreLibrary.saveDavConfigAsync(davForm()))throw new Error('凭据保存失败，修改地址或账号后请重新填写密码');const r=await ScoreLibrary.sync(step=>report('davStatus',`${step}…`));report('davStatus',`同步完成：上传 ${r.up} 份、下载 ${r.down} 份、删除 ${r.removed} 份。`);showDavConfig();await refreshArchives();}
     catch(error){report('davStatus',`同步失败：${error.message}`,true);}finally{byId('davSync').disabled=false;}
@@ -558,19 +560,20 @@
   function setLibraryView(library) {
     byId('pdfImportView').hidden=library;byId('pdfLibraryView').hidden=!library;
     byId('pdfImportTab').setAttribute('aria-pressed',String(!library));byId('pdfLibraryTab').setAttribute('aria-pressed',String(library));
+    byId('pdfLibraryTab').selected=library;byId('pdfImportTab').selected=!library;
     if(library)refreshArchives();
   }
   byId('pdfImportTab').onclick=()=>setLibraryView(false);
   byId('pdfLibraryTab').onclick=()=>setLibraryView(true);
   byId('pdfOpenLibrary').onclick=()=>{setLibraryView(true);window.scrollTo(0,0);};
   let fullHeight=window.innerHeight;
-  function keyboardLayout(){const focused=document.activeElement;const typing=focused&&(focused.tagName==='TEXTAREA'||(focused.tagName==='INPUT'&&['text','number','password'].includes(focused.type)));if(!typing)fullHeight=Math.max(fullHeight,window.innerHeight);document.body.classList.toggle('keyboard-open',!!typing&&window.innerHeight<fullHeight-150);}
+  function keyboardLayout(){const focused=document.activeElement;const typing=focused&&(focused.tagName==='TEXTAREA'||focused.localName==='md-filled-text-field'||(focused.tagName==='INPUT'&&['text','number','password'].includes(focused.type)));if(!typing)fullHeight=Math.max(fullHeight,window.innerHeight);document.body.classList.toggle('keyboard-open',!!typing&&window.innerHeight<fullHeight-150);}
   window.addEventListener('resize',keyboardLayout);document.addEventListener('focusout',()=>setTimeout(keyboardLayout,0));
   // Clears the picked file (and what was opened from it) after the usual unsaved-changes check.
   function resetPicker(){byId('pdfFile').value='';byId('pdfPickTitle').textContent='选择 PDF、图片或 Word';byId('pdfPickHint').textContent='PDF / 图片 / Word · 最多 80 MB';byId('pdfClear').hidden=true;}
-  byId('pdfClear').onclick=async()=>{if(state.busy||!canReplace())return;await closeDocument();state.image?.close?.();state.image=null;state.word=null;state.file=null;state.results=[];state.activePage=null;state.archiveId=null;state.createdAt=null;state.fileMeta=null;state.dirty=false;resetPicker();byId('pdfControls').hidden=true;renderResults();report('pdfStatus','已取消选择。');syncControls();};
+  byId('pdfClear').onclick=async()=>{if(state.busy||!await canReplace())return;await closeDocument();state.image?.close?.();state.image=null;state.word=null;state.file=null;state.results=[];state.activePage=null;state.archiveId=null;state.createdAt=null;state.fileMeta=null;state.dirty=false;resetPicker();byId('pdfControls').hidden=true;renderResults();report('pdfStatus','已取消选择。');syncControls();};
   byId('pdfFile').onchange=()=>{const f=byId('pdfFile').files[0];byId('pdfClear').hidden=!f;byId('pdfPickTitle').textContent=f?f.name:'选择 PDF、图片或 Word';byId('pdfPickHint').textContent=f?`${f.size>=1048576?(f.size/1048576).toFixed(1)+' MB':Math.max(1,Math.round(f.size/1024))+' KB'} · 点此更换文件`:'PDF / 图片 / Word · 最多 80 MB';openFile(f);};
-  byId('pdfReload').onclick=()=>{if(canReplace())openFile(state.file,true);};
+  byId('pdfReload').onclick=async()=>{if(await canReplace())openFile(state.file,true);};
   byId('pdfPrev').onclick=()=>previewPage(state.page-1);byId('pdfNext').onclick=()=>previewPage(state.page+1);byId('pdfGo').onclick=()=>previewPage(Number(byId('pdfPage').value));
   byId('pdfPage').onkeydown=event=>{if(event.key==='Enter')previewPage(Number(event.target.value));};
   byId('pdfUseCurrent').onclick=()=>{byId('pdfPages').value=state.page;};
@@ -610,4 +613,4 @@
   window.PdfWorkbenchCore={parsePages,joinText,usableText,checkedRecord};
   syncControls();setLibraryView(true);
 })();
-// Modified by AI on 2026-12-09 11:01:42
+// Modified by AI on 2026-12-09 16:07:42

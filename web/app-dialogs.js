@@ -1,44 +1,71 @@
 'use strict';
-// HTML dialogs also work in desktop WebViews where window.prompt is unavailable.
 (() => {
-let active=false;
-function askName(value){
- if(active)return Promise.resolve(null);
- active=true;
- return new Promise((resolve,reject)=>{
-  const previous=document.activeElement,dialog=document.createElement('dialog');dialog.className='sheet name-sheet';dialog.setAttribute('aria-labelledby','nameDialogHeading');
-  const form=document.createElement('form');form.method='dialog';
-  const heading=document.createElement('h2');heading.id='nameDialogHeading';heading.textContent='保存到谱库';
-  const label=document.createElement('label');label.htmlFor='nameDialogInput';label.textContent='存档名称';
-  const input=document.createElement('input');input.id='nameDialogInput';input.type='text';input.maxLength=120;input.required=true;input.value=String(value||'').slice(0,120);
-  const actions=document.createElement('div');actions.className='dialog-actions';
-  const cancel=document.createElement('button');cancel.type='button';cancel.textContent='取消';
-  const submit=document.createElement('button');submit.type='submit';submit.className='primary';submit.textContent='保存';
-  let result=null;cancel.onclick=()=>dialog.close();
-  form.onsubmit=e=>{e.preventDefault();if(!input.value.trim()){input.setCustomValidity('请输入存档名称');input.reportValidity();return}result=input.value.trim();dialog.close()};
+ let active=false;
+ async function promptDialog({title,content,accept,acceptValue,cancelValue,className,showCancel=true}){
+  if(active)return cancelValue;
+  active=true;
+  const previous=document.activeElement;
+  const dialog=document.createElement('md-dialog');
+  dialog.className=className;
+  const heading=document.createElement('span');
+  heading.slot='headline';heading.textContent=title;
+  content.slot='content';
+  const actions=document.createElement('div');
+  actions.slot='actions';
+  const cancel=document.createElement('md-text-button');
+  cancel.type='button';cancel.textContent='取消';
+  const submit=document.createElement('md-filled-button');
+  submit.type='button';submit.textContent=accept;
+  let result=cancelValue;
+  cancel.onclick=()=>dialog.close();
+  submit.onclick=()=>{
+   const value=acceptValue();
+   if(value===undefined)return;
+   result=value;dialog.close();
+  };
+  cancel.hidden=!showCancel;
+  if(content.matches('md-filled-text-field')){
+   content.autofocus=true;
+   content.onkeydown=event=>{
+    if(content.type!=='textarea'&&event.key==='Enter'&&!event.isComposing){event.preventDefault();submit.click()}
+   };
+   dialog.addEventListener('opened',()=>{content.focus();content.select()},{once:true});
+  }else (showCancel?cancel:submit).autofocus=true;
+  actions.append(cancel,submit);dialog.append(heading,content,actions);
+  const closed=new Promise(resolve=>dialog.addEventListener('closed',resolve,{once:true}));
+  try{
+   document.body.append(dialog);
+   await dialog.show();await closed;
+   return result;
+  }finally{
+   dialog.remove();active=false;
+   if(previous?.isConnected)previous.focus({preventScroll:true});
+  }
+ }
+ function askName(value){
+  const input=document.createElement('md-filled-text-field');
+  input.id='nameDialogInput';input.label='存档名称';input.maxLength=120;
+  input.required=true;input.value=String(value||'').slice(0,120);
   input.oninput=()=>input.setCustomValidity('');
-  dialog.addEventListener('close',()=>{dialog.remove();active=false;previous?.focus?.();resolve(result)},{once:true});
-  actions.append(cancel,submit);form.append(heading,label,input,actions);dialog.append(form);document.body.append(dialog);
-  try{dialog.showModal();input.focus();input.select()}catch(error){dialog.remove();active=false;reject(new Error("无法打开存档窗口："+error.message))}
- });
-}
-function confirm({title='确认操作',message,accept='确定'}={}){
- if(active)return Promise.resolve(false);
- active=true;
- return new Promise((resolve,reject)=>{
-  const previous=document.activeElement,dialog=document.createElement('dialog');dialog.className='sheet confirm-sheet';dialog.setAttribute('aria-labelledby','confirmDialogHeading');
-  const form=document.createElement('form');form.method='dialog';
-  const heading=document.createElement('h2');heading.id='confirmDialogHeading';heading.textContent=title;
-  const body=document.createElement('p');body.className='confirm-message';body.textContent=String(message||'');
-  const actions=document.createElement('div');actions.className='dialog-actions';
-  const cancel=document.createElement('button');cancel.type='button';cancel.textContent='取消';
-  const submit=document.createElement('button');submit.type='submit';submit.className='primary';submit.textContent=accept;
-  let result=false;cancel.onclick=()=>dialog.close();form.onsubmit=e=>{e.preventDefault();result=true;dialog.close()};
-  dialog.addEventListener('close',()=>{dialog.remove();active=false;previous?.focus?.();resolve(result)},{once:true});
-  actions.append(cancel,submit);form.append(heading,body,actions);dialog.append(form);document.body.append(dialog);
-  try{dialog.showModal();cancel.focus()}catch(error){dialog.remove();active=false;reject(new Error('无法打开确认窗口：'+error.message))}
- });
-}
-window.AppDialogs={askName,confirm};
+  return promptDialog({title:'保存到谱库',content:input,accept:'保存',className:'name-sheet',cancelValue:null,acceptValue:()=>{
+   const name=input.value.trim();
+   if(name)return name;
+   input.setCustomValidity('请输入存档名称');input.reportValidity();input.focus();
+  }});
+ }
+ function confirm({title='确认操作',message,accept='确定'}={}){
+  const content=document.createElement('p');content.className='confirm-message';content.textContent=String(message||'');
+  return promptDialog({title,content,accept,className:'confirm-sheet',cancelValue:false,acceptValue:()=>true});
+ }
+ function notice(message,title='提示'){
+  const content=document.createElement('p');content.textContent=message;
+  return promptDialog({title,content,accept:'知道了',className:'notice-sheet',showCancel:false,acceptValue:()=>true});
+ }
+ function pasteCode(value){
+  const content=document.createElement('md-filled-text-field');
+  content.type='textarea';content.rows=4;content.label='分享码';content.value=value;
+  return promptDialog({title:'粘贴分享码',content,accept:'导入',className:'paste-sheet',cancelValue:null,acceptValue:()=>content.value.trim()||undefined});
+ }
+ window.AppDialogs={askName,confirm,notice,pasteCode};
 })();
-// Modified by AI on 2026-10-08 23:41:38
+// Modified by AI on 2026-12-09 16:07:42

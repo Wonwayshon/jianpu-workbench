@@ -118,9 +118,9 @@ nav[aria-label="工具"]{grid-template-columns:repeat(7,1fr)}
 .flute-trill-row .flute-staff-pitch{width:50px}
 .flute-trill-row .flute-interval{white-space:nowrap}
 .chart-play{display:grid;place-items:center;width:var(--control-compact);min-height:var(--control-compact);padding:0}
-.chart-play::before{content:"";width:12px;height:12px;background:currentColor;clip-path:polygon(16% 0,100% 50%,16% 100%)}
-.chart-play[aria-pressed=true]{background:var(--accent);color:var(--on-accent,#fff)}
-.chart-play[aria-pressed=true]::before{clip-path:none;border-radius:2px}
+.chart-play .chart-play-glyph{display:block;width:12px;height:12px;background:currentColor;clip-path:polygon(16% 0,100% 50%,16% 100%)}
+.chart-play[data-aria-pressed=true]{background:var(--accent);color:var(--on-accent,#fff)}
+.chart-play[data-aria-pressed=true] .chart-play-glyph{clip-path:none;border-radius:2px}
 @container flute-card (min-width:390px){
  .flute-fingering{display:flex;align-items:center;gap:8px}
  .flute-fingering .flute-keys{flex:0 1 218px;min-width:0}
@@ -334,15 +334,6 @@ body.viewer-open>main,body.viewer-open>header,body.viewer-open>nav{display:none!
 .anno-orn{display:inline-flex;align-items:center;gap:.2em;font:italic .95em "Times New Roman",serif;color:var(--ink)}
 .anno-orn>.jp-orn{position:static;transform:none;font-size:1em}
 .float-player #floatInfo small{opacity:.75;font-size:12px}
-.float-player.docked{flex-direction:column;padding:8px 6px;border-radius:28px;gap:8px}
-.float-player.docked .float-grip{letter-spacing:0;line-height:.5;writing-mode:vertical-rl}
-.float-player.docked #floatInfo{font-size:12px;text-align:center;line-height:1.2}
-.float-player.docked #floatInfo small{display:none}
-.float-player.docked .beat-dots{flex-direction:column;gap:7px;padding:4px 0}
-.float-player.docked .beat-dots i{width:14px;height:14px;background:#ffffff26;box-shadow:inset 0 0 0 1px #ffffff40}
-.float-player.docked .beat-dots i.first{width:16px;height:16px}
-.float-player.docked .beat-dots i.on{background:#7fe0a0;box-shadow:0 0 10px 3px #7fe0a0aa}
-.float-player.docked .beat-dots i.first.on{background:#ffb35c;box-shadow:0 0 12px 4px #ffb35caa}
 .staff-cursor{fill:var(--accent-text);fill-opacity:.18;stroke:var(--accent-text);stroke-opacity:.35;stroke-width:1;pointer-events:none}
 .viewer-reflow{margin:0;font-size:14px;white-space:nowrap}
 /* Workbench: one input/settings panel and one preview panel, with valid sibling containers. */
@@ -688,4 +679,4 @@ body.viewer-open:has(.viewer.editing) .float-player{display:none!important}
 .viewer.editing .viewer-options{display:none}.viewer.editing .viewer-bar{grid-template-columns:minmax(0,1fr) auto}
 @media(max-width:1200px){.viewer-bar{grid-template-columns:minmax(0,1fr) auto}.viewer-middle{grid-column:1 / -1;grid-row:2}.viewer-tools{grid-column:2;grid-row:1}.viewer-tabs{justify-self:start}.viewer.editing .viewer-middle{grid-column:1;grid-row:1}}
 @media(max-width:680px){.viewer-bar{gap:8px;padding:8px!important}.viewer-bar .viewer-tabs{grid-column:1 / -1;justify-self:stretch}.viewer-bar .viewer-tools{grid-column:1 / -1;grid-row:3;justify-content:flex-end}.viewer-middle{grid-row:2}.viewer-bar .app-segments button{padding:0 6px;font-size:13px}.viewer-bar select{max-width:190px}.viewer.editing .viewer-tools{grid-row:1;grid-column:2}.viewer.editing .viewer-middle{grid-column:1}}
-/* Modified by AI on 2026-12-09 09:39:46 */
+/* Modified by AI on 2026-12-09 16:28:33 */

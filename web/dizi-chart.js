@@ -63,7 +63,7 @@ function select(button,degree,pattern,index,open=true){
  if(selected){selected.classList.remove('selected');selected.setAttribute('aria-pressed','false')}
  selected=button;button.classList.add('selected');button.setAttribute('aria-pressed','true');
  const detail=$('diziDetail');detail.replaceChildren();
- const close=el('button','dizi-detail-close fingering-detail-close','关闭');close.type='button';close.onclick=()=>FingeringDetails.close(detail);
+ const close=el('md-text-button','dizi-detail-close fingering-detail-close','关闭');close.type='button';close.onclick=()=>FingeringDetails.close(detail);
  const head=el('div','dizi-detail-head');head.append(note(degree,register-1),el('strong',null,`${REGISTERS[register]} ${degree} · ${pitch(degree)}`),FingeringAudio.button(button.closest('.dizi-row'),REGISTERS[register]+' '+pitch(degree)),close);detail.append(head);
  detail.append(el('p','subtle',`筒音作 ${mode()} · ${index?'替代指法 · ':''}${technique(pattern)}`));
  const pic=el('div','dizi-detail-pic');const ends=el('div','dizi-ends');ends.append(el('span',null,'吹口侧'),el('span',null,'笛尾'));
@@ -104,9 +104,9 @@ try{
 }catch{$('diziChartKey').value='2';$('diziMode').value='5'}
 for(const id of ['diziChartKey','diziMode'])$(id).onchange=()=>{try{localStorage.setItem('flute.diziChart',JSON.stringify({key:Number($('diziChartKey').value),mode:mode()}))}catch{}render()};
 for(const [i,label] of REGISTERS.entries()){
- const button=el('button',null,label+'区');button.type='button';button.setAttribute('aria-pressed',String(i===register));
+ const button=el('md-outlined-segmented-button');button.noCheckmark=true;button.setAttribute('label',label+'区');button.selected=i===register;button.setAttribute('aria-pressed',String(i===register));
  button.onclick=()=>{register=i;for(const b of $('diziRegisters').children)b.setAttribute('aria-pressed',String(b===button));render()};$('diziRegisters').append(button);
 }
 render();
 })();
-// Modified by AI on 2026-12-04 17:40:10
+// Modified by AI on 2026-12-09 15:41:39

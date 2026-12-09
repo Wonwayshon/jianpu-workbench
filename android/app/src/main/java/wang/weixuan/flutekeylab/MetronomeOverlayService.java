@@ -147,8 +147,8 @@ public final class MetronomeOverlayService extends Service {
                     String name = url.substring(ORIGIN.length());
                     String type = switch (name) {
                         case "metronome-overlay.html" -> "text/html";
-                        case "metronome.css", "controls.css" -> "text/css";
-                        case "player.js", "metronome.js" -> "application/javascript";
+                        case "metronome.css", "controls.css", "material.css" -> "text/css";
+                        case "player.js", "metronome.js", "sheet-controls.js", "vendor/material/components.js" -> "application/javascript";
                         default -> null;
                     };
                     if (type != null) try {
@@ -225,4 +225,4 @@ public final class MetronomeOverlayService extends Service {
         super.onDestroy();
     }
 }
-// Modified by AI on 2026-12-04 22:44:30
+// Modified by AI on 2026-12-09 15:05:09

@@ -59,11 +59,11 @@ vm.runInContext(pdf.slice(pdf.indexOf('  let archiveBrowser='),pdf.indexOf('  as
  const first=c.refreshArchives(),second=c.refreshArchives();loads[1]([record('new',local(6))]);await second;loads[0]([record('old',local(1)),record('old2',local(1))]);await first;
  assert.match(byId('archiveCount').textContent,/共 1 份/);assert.equal(byId('pdfRefresh').disabled,false);
  const row=c.archiveRow(valid);assert.equal(row.tag,'details');assert.equal(row.open,false);assert.equal(row.children[0].tag,'summary');
- const actions=row.children[1].children.filter(e=>e.tag==='button').map(e=>e.textContent);
+ const actions=row.children[1].children.filter(e=>['md-filled-button','md-outlined-button'].includes(e.tag)).map(e=>e.textContent);
  let fullOpen=null;c.loadToScore=async(r,opts)=>{fullOpen={id:r.id,fullscreen:!!opts?.fullscreen}};
  await row.children[1].children.find(e=>e.textContent==='打开').onclick();assert.deepEqual(fullOpen,{id:valid.id,fullscreen:true});
  await row.children[1].children.find(e=>e.textContent==='加载到转谱').onclick();assert.equal(fullOpen.fullscreen,false);
  assert.deepEqual(actions,['打开','校对识别','加载到转谱','分享','编辑','原文件','更换原文件','导出文字','删除']);
  console.log('PASS: local inclusive date boundaries, calendar ranges/leap day, search/type/status/sort, immutable records, bounded pagination, empty/reset/invalid filters, collapse/expand, stale refresh guard, existing management actions.');
 })().catch(e=>{console.error(e);process.exitCode=1});
-// Modified by AI on 2026-12-04 11:25:34
+// Modified by AI on 2026-12-09 15:02:50

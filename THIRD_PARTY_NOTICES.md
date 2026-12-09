@@ -4,6 +4,7 @@
 
 | 依赖 | 许可证位置 |
 | --- | --- |
+| Material Web 2.5.0、Lit 与 tslib（应用界面组件） | 发布包内的 `vendor/material/LICENSES.txt` |
 | Faust 预编译音色与 Faust-STK 模型 | `web/vendor/faust/NOTICE.md`、`LICENSE-STK.txt`、`LIBRARY-NOTICES.txt` |
 | 实录乐器采样（VSCO 2 CE、Meta Open Sound、Waltons D 调哨笛、Berklee 二胡） | `web/vendor/samples/NOTICE.md`（CC0 1.0、CC BY） |
 | Capacitor 8.5.3 | `web/vendor/capacitor/LICENSE`（MIT）；AndroidX / Cordova 依赖由 Gradle 管理 |

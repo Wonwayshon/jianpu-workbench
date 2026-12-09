@@ -39,9 +39,15 @@
     if (offset) panel.style.setProperty('--menu-offset', offset + 'px');
   }
   function bind(trigger, panel, {focusFirst = false} = {}) {
-    trigger.classList.add('ui-menu-trigger');
+    trigger.classList.add('ui-menu-trigger');panel.classList.add('app-popup');
     trigger.setAttribute('aria-controls', panel.id);
     trigger.setAttribute('aria-expanded', 'false');
+    if (focusFirst) trigger.addEventListener('keydown', event => {
+      if (event.key !== 'ArrowDown') return;
+      event.preventDefault();
+      if (active?.trigger !== trigger) trigger.click();
+      else panel.querySelector(':is(button,md-list-item,md-text-button,md-outlined-button,md-filled-button):not([disabled],[hidden])')?.focus({preventScroll:true});
+    });
     trigger.addEventListener('click', () => {
       const wasOpen = active?.trigger === trigger;
       close();
@@ -57,20 +63,20 @@
         const sheet=document.createElement('dialog');
         sheet.className='sheet score-menu-sheet';
         sheet.setAttribute('aria-label',trigger.getAttribute('aria-label')||trigger.textContent.trim());
-        const done=document.createElement('button');done.type='button';done.className='score-menu-done';done.textContent='完成';
+        const done=document.createElement('md-text-button');done.type='button';done.className='score-menu-done';done.textContent='完成';
         done.onclick=()=>close(true);
         panel.before(sheet);sheet.append(panel,done);active.sheet=sheet;
         sheet.onclose=()=>{if(active?.sheet===sheet)close(true)};
         sheet.showModal();
       }else fit(panel);
-      if (focusFirst) panel.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
+      if (focusFirst) panel.querySelector(':is(button,md-list-item,md-text-button,md-outlined-button,md-filled-button):not([disabled],[hidden])')?.focus({preventScroll:true});
     });
   }
   document.addEventListener('click', event => {
-    if (active && !active.sheet?.contains(event.target) && !event.target.closest('.app-select-dialog') && !active.trigger.contains(event.target) && !active.panel.contains(event.target)) close();
+    if (active && !active.sheet?.contains(event.target) && !active.trigger.contains(event.target) && !active.panel.contains(event.target)) close();
   }, true);
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && active && !event.target.closest('.app-select-dialog') && !event.defaultPrevented) {
+    if (event.key === 'Escape' && active && !event.defaultPrevented) {
       event.preventDefault();
       close(true);
     }
@@ -85,36 +91,32 @@
     else if(active?.panel.classList.contains('anchored-menu'))window.AppSheets.placeBeside(active.panel,active.trigger);
     width = window.innerWidth;
   });
-  // A single moving background per segmented control. The real buttons keep their
-  // focus, hit targets and pressed states, including dynamically created groups.
-  const segments='.app-segments,.chips-seg,.tool-subtabs';
-  const registered=new WeakSet(),dirty=new Set();
-  let frame=0;
-  function queue(group){
-    if(!group)return;
-    dirty.add(group);
-    if(!frame)frame=requestAnimationFrame(()=>{
-      frame=0;
-      for(const box of dirty){
-        const on=box.querySelector(':scope > button:is([aria-pressed=true],[aria-selected=true],[aria-checked=true])');
-        if(!on?.offsetWidth){box.classList.remove('moving-segment');continue}
-        box.classList.add('moving-segment');
-        for(const [key,value] of Object.entries({x:on.offsetLeft,y:on.offsetTop,w:on.offsetWidth,h:on.offsetHeight})){
-          box.style.setProperty('--segment-'+key,value+'px');
-        }
-      }
-      dirty.clear();
-    });
-  }
-  const sizes=new ResizeObserver(entries=>entries.forEach(e=>queue(e.target)));
-  function watch(box){
-    if(!registered.has(box)){registered.add(box);sizes.observe(box)}
-    queue(box);
-  }
+  document.addEventListener('keydown',event=>{
+    if(event.defaultPrevented || !['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+    const current=event.target.closest('md-outlined-segmented-button');
+    if(!current)return;
+    const items=Array.from(current.parentElement.children).filter(item=>!item.disabled&&!item.hidden);
+    if(!items.length)return;
+    const index=items.indexOf(current),delta=event.key==='ArrowRight'?1:-1;
+    const next=items[event.key==='Home'?0:event.key==='End'?items.length-1:(index+delta+items.length)%items.length];
+    event.preventDefault();
+    next.click();
+    // The Labs segment has a native button but does not delegate focus to it.
+    next.shadowRoot?.querySelector('button')?.focus({preventScroll:true});
+  });
+  // Views also change through shortcuts, opening an archive or switching screen size.
+  // Keep Material's tab indicator in sync with the same selection as the panel.
   new MutationObserver(records=>{
-    for(const {target} of records)if(target.parentElement?.matches(segments))watch(target.parentElement);
-  }).observe(document.body,{subtree:true,attributes:true,attributeFilter:['aria-pressed','aria-selected','aria-checked']});
-  document.addEventListener('DOMContentLoaded',()=>document.querySelectorAll(segments).forEach(watch));
+    for(const {target,attributeName} of records){
+      if(target.localName==='md-outlined-segmented-button'){
+        target.selected=target.getAttribute(attributeName)==='true';
+      }
+      if(target.localName==='md-secondary-tab' && target.getAttribute(attributeName)==='true'){
+        const group=target.parentElement;
+        if(group?.localName==='md-tabs' && group.activeTab!==target)group.activeTab=target;
+      }
+    }
+  }).observe(document.body,{subtree:true,attributes:true,attributeFilter:['aria-pressed','aria-selected']});
   window.AppControls = {bindMenu:bind, closeMenu:close};
 })();
-// Modified by AI on 2026-12-09 11:20:18
+// Modified by AI on 2026-12-09 15:32:36

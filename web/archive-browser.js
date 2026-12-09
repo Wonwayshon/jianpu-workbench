@@ -56,6 +56,11 @@ function create({byId,makeRow,now=()=>new Date()}){
  let records=[],page=1,timer,folded=false;const pageSize=20,groups=new Map();
  try{folded=localStorage.getItem('flute.archiveFolded')==='1'}catch{}
  const read=()=>Object.fromEntries(Object.entries(ids).map(([key,id])=>[key,byId(id).value]));
+ const toggle=byId('archiveFilterToggle'),panel=byId('archiveFilterPanel');
+ toggle.onclick=()=>{
+  panel.hidden=!panel.hidden;
+  toggle.setAttribute('aria-expanded',String(!panel.hidden));
+ };
  function render(){
   const filters=read(),list=byId('pdfArchiveList');list.replaceChildren();
   byId('archiveCustomDates').hidden=filters.range!=='custom';
@@ -64,13 +69,18 @@ function create({byId,makeRow,now=()=>new Date()}){
   try{filtered=query(records,filters,now())}catch(e){error.textContent=e.message;error.hidden=false;filtered=[]}
   const pages=Math.max(1,Math.ceil(filtered.length/pageSize));page=Math.min(page,pages);
   const start=(page-1)*pageSize,visible=filtered.slice(start,start+pageSize);
+  const active=['range','dateField','type','status','order'].filter(k=>filters[k]!==defaults[k]).length;
+  toggle.textContent=active?'筛选 · '+active:'筛选';
+  byId('archiveReset').hidden=!active&&!filters.search;
+  byId('archiveCollapse').hidden=byId('archiveExpand').hidden=!filtered.length;
+  byId('archiveCount').hidden=!records.length;
   byId('archiveCount').textContent=`符合 ${filtered.length} / 共 ${records.length} 份${visible.length?` · 显示 ${start+1}–${start+visible.length}`:''}`;
   byId('archivePageLabel').textContent=`${page} / ${pages}`;
   byId('archivePrev').disabled=page<=1;byId('archiveNext').disabled=page>=pages;
   byId('archivePagination').hidden=filtered.length<=pageSize;
   byId('archiveCollapse').disabled=byId('archiveExpand').disabled=!filtered.length;
   if(!visible.length){
-   const p=document.createElement('p');p.className='pdf-empty';p.textContent=!error.hidden?'请调整日期范围后查看。':records.length?'没有符合条件的存档，可清除筛选查看全部。':'谱库还是空的。到「导入识别」添加文件，或在转谱页保存乐谱。';list.append(p);return;
+   const p=document.createElement('p');p.className='archive-empty';p.textContent=!error.hidden?'请调整日期范围后查看。':records.length?'没有符合条件的存档，可清除筛选查看全部。':'谱库还是空的。到「导入识别」添加文件，或在转谱页保存乐谱。';list.append(p);return;
   }
   const totals=new Map();for(const r of filtered){const k=monthKey(r,filters.dateField);totals.set(k,(totals.get(k)||0)+1)}
   const onPage=new Map();for(const r of visible){const k=monthKey(r,filters.dateField);if(!onPage.has(k))onPage.set(k,[]);onPage.get(k).push(r)}
@@ -95,4 +105,4 @@ function create({byId,makeRow,now=()=>new Date()}){
 }
 window.ArchiveBrowser={query,fileType,reviewStatus,monthKey,dateBounds,create};
 })();
-// Modified by AI on 2026-10-08 10:06:28
+// Modified by AI on 2026-12-09 15:16:00

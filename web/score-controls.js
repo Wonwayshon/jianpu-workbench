@@ -5,12 +5,16 @@ const $ = (id) => document.getElementById(id);
 const pressed = (id) => $(id) && $(id).getAttribute('aria-pressed') === 'true';
 const panel = $('scorePanel');
 let keySel = 'orig';
+const notationTabs=$('scoreNotationTabs');
 
 // ---------- pop-over menus ----------
 const closeMenus = window.AppControls.closeMenu;
-for (const [trigger, panel] of [['exportBtn','exportMenu'], ['keyBtn','keyMenu'], ['dispBtn','dispMenu'], ['helpBtn','helpMenu']]) {
+for (const [trigger, panel] of [['exportBtn','exportMenu'], ['keyBtn','keyMenu'], ['dispBtn','dispMenu']]) {
   window.AppControls.bindMenu($(trigger), $(panel));
 }
+$('helpBtn').onclick=()=>$('helpMenu').show();
+$('closeSyntaxHelp').onclick=()=>$('helpMenu').close();
+$('fExample').addEventListener('click',()=>$('helpMenu').close());
 window.AppControls.bindMenu($('archiveSaveOptions'), $('archiveSaveMenu'), {focusFirst:true});
 for (const id of ['copyScore', 'downloadScore', 'printScore', 'archiveScoreAs', 'archiveDetach']) if ($(id)) $(id).addEventListener('click', () => closeMenus());
 
@@ -25,8 +29,9 @@ function optText(sel) { const o = sel && sel.selectedOptions[0]; return o ? o.te
 function render() {
 const { staff, key } = current();
 keySel = key;
-$('notationJp').setAttribute('aria-pressed', String(panel.dataset.pane === 'score' && !staff));
-$('notationStaff').setAttribute('aria-pressed', String(panel.dataset.pane === 'score' && staff));
+const pane=panel.dataset.pane;
+const active=pane==='text'?2:pane==='img'?3:staff?1:0;
+Array.from(notationTabs.children).forEach((button,i)=>{button.selected=i===active});
 for (const b of $('keyMenu').querySelectorAll('[data-key]')) b.setAttribute('aria-checked', String(b.dataset.key === key));
 $('keyTrans').hidden = key !== 'trans';
 const label = key === 'trans' ? '转 1=' + optText($('transKey')).replace(/^1\s*=\s*/, '') : key === 'fixed' ? '音名谱 1=C' : '原调 1=' + optText($('songKey')).replace(/^1\s*=\s*/, '');
@@ -59,16 +64,18 @@ $('openImport').onclick = openImport;
 $('importClose').onclick = () => dlg.close();
 dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
 $('importPaste').onclick = () => { dlg.close(); setPane('text'); $('pasteDraft').click(); $('scoreInput').focus(); };
-$('importLibrary').onclick = () => { dlg.close(); if (typeof window.showTab === 'function') window.showTab('pdf'); else $('pdfTab').click(); };
-$('copyPromptAuto').onclick = () => {
-const staff = $('ocrKind').value === 'staff', full = $('ocrScope').value === 'full';
-$(full ? (staff ? 'copyPromptFullStaff' : 'copyPromptFullJianpu') : (staff ? 'copyPromptStaff' : 'copyPromptJianpu')).click();
+$('importLibrary').onclick = () => { dlg.close(); if (typeof window.showTab === 'function') window.showTab('pdf'); else $('pdfTab').click(); $('pdfImportTab').click(); };
+$('importHelp').onclick=()=>{
+ const external=$('ocrMode').value==='manual';
+ const how=external?'复制提示词，和谱面图片一起发给能读图的 AI。复制它返回的完整谱文，再点「粘贴 AI 结果」。':'选择图片和支持读图的模型，再点「开始识别」。';
+ const kind=$('ocrKind').value==='staff'?'五线谱按固定 1=C 转为音名谱，中音 1 对应 C4。':'简谱保留节奏和装饰记号。';
+ AppDialogs.notice(how+'\n\n'+kind,'图片识谱帮助');
 };
 window.openScoreImport = openImport;
 
 // Source and notation views share a toolbar and keep the same editor and playback session.
 const sourcePane = panel.querySelector('.score-controls');
-const sourceButtons = panel.querySelectorAll('.notation-seg [data-pane]');
+const sourceButtons = notationTabs.querySelectorAll('[data-pane]');
 let closeOriginal;
 function setPane(p) {
  closeOriginal?.();closeOriginal=null;
@@ -78,7 +85,6 @@ function setPane(p) {
  const original=sourcePane.querySelector('.src-image');original.hidden = p !== 'img';
  if(p==='img')closeOriginal=window.showScoreOriginal(original,window.scoreOriginal());
  else original.replaceChildren();
- for (const button of sourceButtons) button.setAttribute('aria-pressed', String(button.dataset.pane === p));
  render();
 }
 for (const button of sourceButtons) button.onclick = () => { closeMenus(); setPane(button.dataset.pane); };
@@ -104,16 +110,16 @@ const symbols=[
  ['fermata','𝄐','延长记号'],['tr','tr','颤音'],['~','∽','波音'],['breath','V','换气']
 ];
 for(const [mark,glyph,label] of symbols){
- const button=document.createElement('button'),icon=document.createElement('b'),caption=document.createElement('small');
+ const button=document.createElement('md-text-button'),icon=document.createElement('b'),caption=document.createElement('small');
  button.type='button';button.dataset.mark=mark;button.setAttribute('aria-label',label);
- icon.textContent=glyph;caption.textContent=label;button.append(icon,caption);symBar.append(button);
+ icon.textContent=glyph;caption.textContent=label;const content=document.createElement('span');content.append(icon,caption);button.append(content);symBar.append(button);
 }
 function bindSymbols(bar,apply){
  const trigger=bar.querySelector('[data-mark=levels]'),menu=document.createElement('div');
  menu.id=bar.classList.contains('viewer-sym')?'viewerDynamicsMenu':'scoreDynamicsMenu';
  menu.className='pop-menu dynamics-menu';menu.hidden=true;menu.setAttribute('role','group');menu.setAttribute('aria-label','选择力度');
  for(const [symbol,label] of [['ppp','极弱'],['pp','很弱'],['p','弱'],['mp','中弱'],['mf','中强'],['f','强'],['ff','很强'],['fff','极强']]){
-  const option=document.createElement('button'),glyph=document.createElement('b'),text=document.createElement('small');
+  const option=document.createElement('md-text-button'),glyph=document.createElement('b'),text=document.createElement('small');
   option.type='button';option.dataset.mark=symbol;glyph.textContent=symbol;text.textContent=label;
   option.setAttribute('aria-label',symbol+' '+label);option.append(glyph,text);menu.append(option);
  }
@@ -124,12 +130,12 @@ function bindSymbols(bar,apply){
   try{apply(button);if(status.id==='symbolStatus')status.textContent=''}
   catch(error){status.textContent=error.message}
  }
- bar.addEventListener('mousedown',event=>{if(event.target.closest('button'))event.preventDefault()});
+ bar.addEventListener('mousedown',event=>{if(event.target.closest('md-text-button'))event.preventDefault()});
  bar.addEventListener('click',event=>{
-  const button=event.target.closest('button');if(button&&button!==trigger)applyButton(button);
+  const button=event.target.closest('md-text-button');if(button&&button!==trigger)applyButton(button);
  });
  menu.addEventListener('click',event=>{
-  const option=event.target.closest('button');if(!option)return;
+  const option=event.target.closest('md-text-button');if(!option)return;
   window.AppControls.closeMenu(true);applyButton(option);
  });
  bar.addEventListener('wheel',event=>{
@@ -164,7 +170,7 @@ bindSymbols(symBar,button=>{
    const i=Number(field.dataset.i);field.classList.toggle('edit-range',i>=Math.min(...indices)&&i<=Math.max(...indices));
   }
  });
- for(const button of bar.querySelectorAll('button'))button.title=button.getAttribute('aria-label');
+ for(const button of bar.querySelectorAll('md-text-button'))button.title=button.getAttribute('aria-label');
  $('scoreViewer').append(bar);
  bindSymbols(bar,button=>{
   if(!line?.isConnected)line=body.querySelector('.edit-line.edit-selected')||body.querySelector('.edit-line:not(.meta):not(.blank)');
@@ -188,12 +194,12 @@ new ResizeObserver(()=>transport.classList.toggle('compact-transport',transport.
 const opts = document.querySelector('.viewer-options');
 if (!opts) return;
 const wrap = document.createElement('div'); wrap.className = 'menu-wrap viewer-disp';
-const btn = document.createElement('button'); btn.type = 'button'; btn.id = 'viewerDispBtn'; btn.setAttribute('aria-haspopup', 'true'); btn.setAttribute('aria-expanded', 'false');
+const btn = document.createElement('md-text-button'); btn.type = 'button'; btn.id = 'viewerDispBtn'; btn.setAttribute('aria-haspopup', 'true'); btn.setAttribute('aria-expanded', 'false');
 const menu = document.createElement('div'); menu.id = 'viewerDispMenu'; menu.className = 'pop-menu viewer-disp-menu'; menu.hidden = true;
 for (const el of [opts.querySelector('.viewer-layout-controls'), document.querySelector('.viewer-measures'), $('viewerErhuWrap'), $('viewerErhuKeyWrap'), $('viewerBeatWrap'), $('viewerErhuParts'), $('viewerParts')]) if (el) menu.append(el);
 wrap.append(btn, menu); opts.append(wrap);
 function label() {
-const on = [$('viewerReflow') && $('viewerReflow').checked && '连续排版', $('viewerMeasureNumbers') && $('viewerMeasureNumbers').checked && '小节号', $('viewerErhu') && $('viewerErhu').checked && !$('viewerErhuWrap').hidden && '二胡指法', $('viewerErhuKey').checked && '二胡定调', $('viewerBeatGuide').checked && !$('viewerBeatWrap').hidden && '节拍线'].filter(Boolean);
+const on = [$('viewerReflow') && $('viewerReflow').selected && '连续排版', $('viewerMeasureNumbers') && $('viewerMeasureNumbers').selected && '小节号', $('viewerErhu') && $('viewerErhu').selected && !$('viewerErhuWrap').hidden && '二胡指法', $('viewerErhuKey').selected && '二胡定调', $('viewerBeatGuide').selected && !$('viewerBeatWrap').hidden && '节拍线'].filter(Boolean);
 btn.textContent = '显示';
 btn.classList.toggle('on', on.length > 0);
 btn.title = on.length ? '已开启：' + on.join('、') : '谱面显示选项';
@@ -214,10 +220,10 @@ if (!tabs) return;
 const vp = (id) => $(id).getAttribute('aria-pressed') === 'true';
 const box = document.createElement('div');
 box.className = 'viewer-model'; box.dataset.controls = 'compact';
-box.innerHTML = '<div class="app-segments viewer-notation" role="group" aria-label="记谱法"><button type="button" data-n="jp">简谱</button><button type="button" data-n="staff">五线谱</button></div>'
-+ '<select id="viewerKey" aria-label="调"><option value="orig">原调</option><option value="fixed">音名谱 1=C</option><option value="trans">转调</option></select>';
+box.innerHTML = '<md-outlined-segmented-button-set class="material-tabs viewer-notation" aria-label="记谱法"><md-outlined-segmented-button no-checkmark data-n="jp" label="简谱"></md-outlined-segmented-button><md-outlined-segmented-button no-checkmark data-n="staff" label="五线谱"></md-outlined-segmented-button></md-outlined-segmented-button-set>'
++ '<app-option-select id="viewerKey" aria-label="调"><select><option value="orig">原调</option><option value="fixed">音名谱 1=C</option><option value="trans">转调</option></select></app-option-select>';
 tabs.after(box); tabs.hidden = true;
-const sel = box.querySelector('select'), seg = box.querySelectorAll('[data-n]');
+const sel = box.querySelector('app-option-select'), seg = box.querySelectorAll('[data-n]');
 let vKey = 'fixed';
 function state() {
 const trans = vp('viewerTrans');
@@ -290,7 +296,7 @@ const m = msg.match(/第\s*(\d+)\s*行/);
 band.hidden = !m; if (m) { band.line = Number(m[1]); place(); }
 if (!msg) return;
 const text = document.createElement('span'); text.textContent = msg; inline.append(text);
-if (m) { const b = document.createElement('button'); b.type = 'button'; b.className = 'small-btn'; b.textContent = '跳到第 ' + m[1] + ' 行'; b.onclick = () => jump(Number(m[1])); inline.append(b); }
+if (m) { const b = document.createElement('md-text-button'); b.type = 'button'; b.className = 'small-btn'; b.textContent = '跳到第 ' + m[1] + ' 行'; b.onclick = () => jump(Number(m[1])); inline.append(b); }
 }
 new MutationObserver(sync).observe(err, { attributes: true, attributeFilter: ['hidden'], childList: true, characterData: true, subtree: true });
 sync();
@@ -301,7 +307,7 @@ sync();
 const bar = $('partBar'), play = $('scorePartPlayback'), disp = $('dispBtn');
 if (!bar || !disp) return;
 const wrap = document.createElement('div'); wrap.className = 'menu-wrap parts-wrap';
-wrap.innerHTML = '<button type="button" id="partsBtn" class="out-pill" aria-haspopup="true" aria-expanded="false"><span class="out-pill-k">声部</span><span id="partsBtnLabel"></span></button><div id="partsMenu" class="pop-menu parts-menu" hidden></div>';
+wrap.innerHTML = '<md-outlined-button type="button" id="partsBtn" aria-haspopup="true" aria-expanded="false"><span class="out-pill-k">声部</span><span id="partsBtnLabel"></span></md-outlined-button><div id="partsMenu" class="pop-menu parts-menu" hidden></div>';
 disp.parentElement.before(wrap);
 const btn = $('partsBtn'), menu = $('partsMenu');
 menu.append(bar, play);
@@ -359,10 +365,10 @@ info();
 // 设置 → 播放: default timbre as chips over the player's own select.
 const tsel = $('timbreSelect'), tbox = $('settingsTimbres');
 if (tsel && tbox) {
-const paint = () => { for (const b of tbox.children) b.setAttribute('aria-checked', String(b.dataset.value === tsel.value)); };
+const paint = () => { for (const b of tbox.children) b.selected = b.dataset.value === tsel.value; };
 for (const o of tsel.options) {
-const b = document.createElement('button'); b.type = 'button'; b.className = 'timbre-chip'; b.setAttribute('role', 'radio'); b.dataset.value = o.value; b.textContent = o.textContent;
-b.onclick = () => { if (tsel.value === o.value) return; tsel.value = o.value; tsel.dispatchEvent(new Event('change', { bubbles: true })); paint(); };
+const b = document.createElement('md-filter-chip'); b.dataset.value = o.value; b.textContent = o.textContent;
+b.onclick = () => { if (tsel.value === o.value) { b.selected = true; return; } tsel.value = o.value; tsel.dispatchEvent(new Event('change', { bubbles: true })); paint(); };
 tbox.append(b);
 }
 tsel.addEventListener('change', paint); $('settingsTab').addEventListener('click', paint); paint();
@@ -398,4 +404,4 @@ const ver = (document.querySelector('meta[name="app-version"]') || {}).content |
 if ($('navVersion') && /^\d+\.\d+/.test(ver)) $('navVersion').textContent = ver.match(/^\d+\.\d+/)[0];
 })();
 })();
-// Modified by AI on 2026-12-09 11:20:18
+// Modified by AI on 2026-12-09 15:54:51

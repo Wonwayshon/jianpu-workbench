@@ -4,13 +4,13 @@ const names=['instrument','score','practice','fingering','metronome','tuner','sc
 const tools=['instrument','practice','fingering','metronome','tuner','scoreSend','erhu','imagePdf'];
 const desktop=window.matchMedia('(min-width:900px)');
 const $=id=>document.getElementById(id);
-const mainTabs=()=>Array.from(document.querySelectorAll('nav[aria-label="工具"] [role="tab"]'));
+const mainTabs=()=>Array.from(document.querySelectorAll('nav[aria-label="工具"] [data-destination]'));
 const toolTabs=()=>Array.from(document.querySelectorAll('.tool-subtabs [data-tool]'));
 const navigationSelector='nav[aria-label="工具"],.tool-subtabs';
 let lastTool='instrument',initialized=false,lastFocus=null;
 function revealTool(strip) {
  if(strip.hidden || !(strip.scrollWidth > strip.clientWidth))return;
- const tab=strip.querySelector('[aria-selected="true"]');
+ const tab=strip.querySelector(':is([aria-selected="true"],[data-aria-selected="true"])');
  if(!tab)return;
  const item=tab.getBoundingClientRect(), bounds=strip.getBoundingClientRect();
  if(item.left<bounds.left)strip.scrollLeft+=item.left-bounds.left-8;
@@ -19,7 +19,14 @@ function revealTool(strip) {
 function sync(){
  const name=document.body.dataset.tab||'instrument',tool=tools.includes(name);
  const compact=!desktop.matches||document.body.classList.contains('nav-collapsed');
- const selected=$(compact&&tool?'toolsTab':name+'Tab');
+ const bar=$('compactNavigation'),drawer=$('mainDrawer');
+ drawer.hidden=compact;
+ $('settingsTab').hidden=compact;
+ bar.hidden=!compact;
+ const compactTabs=Array.from(bar.children);
+ const compactIndex=compactTabs.findIndex(b=>b.dataset.destination===(tool?'tools':name));
+ if(bar.activeIndex!==compactIndex)bar.activeIndex=compactIndex;
+ const selected=compact?compactTabs[compactIndex]:$(name+'Tab');
  for(const b of mainTabs()){
   const on=b===selected;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;
  }
@@ -46,7 +53,7 @@ function move(event,buttons){
  if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(event.key))return;
  const visible=buttons.filter(b=>b.getClientRects().length),index=visible.indexOf(event.currentTarget);
  if(index<0||!visible.length)return;
- event.preventDefault();
+ event.preventDefault();event.stopPropagation?.();
  const offset=['ArrowLeft','ArrowUp'].includes(event.key)?-1:1;
  const next=event.key==='Home'?visible[0]:event.key==='End'?visible.at(-1):visible[(index+offset+visible.length)%visible.length];
  next.click();next.focus();
@@ -54,6 +61,9 @@ function move(event,buttons){
 function init(){
  if(initialized)return;initialized=true;
  for(const name of names)$(name+'Tab').onclick=()=>showTab(name);
+ for(const b of $('compactNavigation').children){
+  if(b.dataset.destination!=='tools')b.onclick=()=>$(b.dataset.destination+'Tab').click();
+ }
  $('toolsTab').onclick=()=>showTab(lastTool);
  for(const b of mainTabs())b.onkeydown=e=>move(e,mainTabs());
  for(const b of toolTabs()){
@@ -71,4 +81,4 @@ function init(){
 }
 window.AppNavigation={names,init,sync};window.showTab=showTab;
 })();
-// Modified by AI on 2026-12-08 22:42:51
+// Modified by AI on 2026-12-09 15:45:31

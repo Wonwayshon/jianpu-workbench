@@ -268,7 +268,7 @@ function exportPartPicker(settings,score,initialIds,onChange){
  const caption=document.createElement('span'),count=document.createElement('small');
  caption.textContent='导出声部';summary.append(caption,count);box.append(summary);
  const list=make('div','print-part-list');list.setAttribute('role','group');list.setAttribute('aria-label','导出声部');box.append(list);
- const all=make('button','print-part-all');all.type='button';all.textContent='全选';box.append(all);
+ const all=make('md-text-button','print-part-all');all.type='button';all.textContent='全选';box.append(all);
  const inputs=[],selected=new Set(initialIds??available);
  if(![...available].some(id=>selected.has(id)))for(const id of available)selected.add(id);
  function sync(){
@@ -279,10 +279,10 @@ function exportPartPicker(settings,score,initialIds,onChange){
  }
  for(const id of available){
   const name=names.get(id)||id||'未命名声部',row=make('div','print-part-row');
-  const label=document.createElement('label'),input=document.createElement('input');
-  input.type='checkbox';input.checked=selected.has(id);input.value=id;input.setAttribute('aria-label',name);
+  const label=document.createElement('label'),input=document.createElement('md-checkbox');
+  input.checked=selected.has(id);input.value=id;input.setAttribute('aria-label',name);
   inputs.push(input);label.append(input,name);
-  const only=document.createElement('button');only.type='button';only.textContent='仅此';only.setAttribute('aria-label','仅导出'+name);
+  const only=document.createElement('md-text-button');only.type='button';only.textContent='仅此';only.setAttribute('aria-label','仅导出'+name);
   only.onclick=()=>{for(const cb of inputs)cb.checked=cb===input;sync();onChange()};
   input.onchange=()=>{sync();onChange()};row.append(label,only);list.append(row);
  }
@@ -302,14 +302,14 @@ window.printScoreSheet=function(lines,heading,caption,kind='jianpu',keyLabel,opt
 window.openScorePrintPreview=function(readScore,optionsPanel,initialIds){
  const d=make('dialog','sheet score-print-dialog');
  d.setAttribute('aria-label','PDF 排版预览');
- d.innerHTML='<div class="score-print-head"><h2>PDF 排版预览</h2><button type="button" data-close>关闭</button></div>'
-  +'<div class="score-print-work"><details class="print-settings"><summary>排版设置</summary><div class="print-tabs app-segments" role="group" aria-label="预览设置"><button type="button" data-panel="layout" aria-pressed="true">排版</button><button type="button" data-panel="marks" aria-pressed="false">谱面显示</button></div><div class="score-print-controls"></div></details><div class="score-print-view" aria-label="A4 页面预览"><div class="score-print-paper"></div></div></div>'
-  +'<div class="score-print-foot"><span role="status"></span><div class="print-actions"><button type="button" data-save disabled title="在系统打印窗口选择存储为 PDF">导出 PDF</button><button type="button" class="primary" data-print disabled>打印</button></div></div>';
+ d.innerHTML='<div class="score-print-head"><h2>PDF 排版预览</h2><md-text-button type="button" data-close>关闭</md-text-button></div>'
+  +'<div class="score-print-work"><details class="print-settings"><summary>排版设置</summary><md-outlined-segmented-button-set class="print-tabs material-tabs" aria-label="预览设置"><md-outlined-segmented-button no-checkmark data-panel="layout" aria-pressed="true" selected label="排版"></md-outlined-segmented-button><md-outlined-segmented-button no-checkmark data-panel="marks" aria-pressed="false" label="谱面显示"></md-outlined-segmented-button></md-outlined-segmented-button-set><div class="score-print-controls"></div></details><div class="score-print-view" aria-label="A4 页面预览"><div class="score-print-paper"></div></div></div>'
+  +'<div class="score-print-foot"><span role="status"></span><div class="print-actions"><md-outlined-button type="button" data-save disabled title="在系统打印窗口选择存储为 PDF">导出 PDF</md-outlined-button><md-filled-button type="button" data-print disabled>打印</md-filled-button></div></div>';
  const controls=d.querySelector('.score-print-controls'),viewport=d.querySelector('.score-print-view'),paper=d.querySelector('.score-print-paper');
  const save=d.querySelector('[data-save]'),print=d.querySelector('[data-print]'),status=d.querySelector('[role=status]'),values={edition:'classic',names:true,ruleStyle:'line'};
  const settings=d.querySelector('.print-settings'),wide=matchMedia('(min-width:641px)');
  const adapt=()=>{settings.open=wide.matches};adapt();wide.addEventListener('change',adapt);
- const editionField=make('label','pdf-field print-edition'),editionSelect=document.createElement('select');
+ const editionField=make('label','pdf-field print-edition'),editionSelect=document.createElement('app-option-select');
  for(const [id,edition] of Object.entries(editions))editionSelect.add(new Option(edition.name,id));
  editionField.append('谱面样式',editionSelect);controls.append(editionField);
  let frame=0,rendering=false,revision=0,pages=[],score=null,source=null,filterParts;
@@ -323,8 +323,8 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds){
  const px=font=>font.ratio===null?font.px:font.ratio*fonts.size.px;
  const tenth=value=>Math.round(value*10)/10;
  function slider(parent){
-  const field=make('label','score-print-slider'),caption=document.createElement('span'),out=document.createElement('output'),input=document.createElement('input');
-  input.type='range';field.append(caption,out,input);parent.append(field);
+  const field=make('label','score-print-slider'),caption=document.createElement('span'),out=document.createElement('output'),input=document.createElement('md-slider');
+  field.append(caption,out,input);parent.append(field);
   return {input,show(label,value,min,max,step,text){
    caption.textContent=label;input.setAttribute('aria-label',label);input.setAttribute('aria-valuetext',text);
    input.min=Math.min(min,value);input.max=Math.max(max,value);input.step=step;input.value=value;out.textContent=text;
@@ -337,17 +337,17 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds){
  editionSelect.onchange=()=>{values.edition=editionSelect.value;setGap(editions[values.edition].gap);queue()};
 
  const panel=make('section','print-font-options');
- panel.innerHTML='<h3>字号与粗细</h3><div class="print-font-parts app-segments" role="group" aria-label="调整谱面部分"></div>'
-  +'<label class="pdf-switch" data-link>按正文比例<input type="checkbox" role="switch"></label>'
-  +'<label class="pdf-switch" data-numbers>显示小节号<input type="checkbox" role="switch"></label>';
+ panel.innerHTML='<h3>字号与粗细</h3><md-outlined-segmented-button-set class="print-font-parts material-tabs" aria-label="调整谱面部分"></md-outlined-segmented-button-set>'
+  +'<label class="pdf-switch" data-link>按正文比例<md-switch></md-switch></label>'
+  +'<label class="pdf-switch" data-numbers>显示小节号<md-switch></md-switch></label>';
  controls.append(panel);
- const parts=panel.querySelector('.print-font-parts'),link=panel.querySelector('[data-link] input'),numbers=panel.querySelector('[data-numbers] input');
+ const parts=panel.querySelector('.print-font-parts'),link=panel.querySelector('[data-link] md-switch'),numbers=panel.querySelector('[data-numbers] md-switch');
  const numberOption=optionsPanel?.querySelector('#pdfMeasures');
  const sizeSlider=slider(panel),weightSlider=slider(panel);
  let active='size',draftNumbers=null;
- const faceField=make('label','pdf-field print-face-field'),face=document.createElement('select');
+ const faceField=make('label','pdf-field print-face-field'),face=document.createElement('app-option-select');
  faceField.append('字体',face);face.add(new Option('随谱面样式',''));
- const catalog=SystemFonts.populate(face),custom=make('input','print-custom-family'),fontStatus=make('small','print-font-status');
+ const catalog=SystemFonts.populate(face),custom=make('md-filled-text-field','print-custom-family'),fontStatus=make('small','print-font-status');
  custom.type='text';custom.placeholder='已安装的字体名称';custom.setAttribute('aria-label',custom.placeholder);
  custom.hidden=fontStatus.hidden=true;fontStatus.setAttribute('role','status');parts.after(faceField,custom,fontStatus);
  function syncFace(){
@@ -376,14 +376,14 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds){
  custom.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();custom.blur();face.focus()}};
  for(const [id,font] of Object.entries(fonts)){
   font.family='';
-  const button=document.createElement('button');button.type='button';button.dataset.part=id;button.textContent=font.label;parts.append(button);
+  const button=document.createElement('md-outlined-segmented-button');button.noCheckmark=true;button.dataset.part=id;button.setAttribute('label',font.label);parts.append(button);
   button.onclick=()=>{active=id;syncFace();syncFonts()};
  }
  function syncFonts(){
   const font=fonts[active],value=tenth(px(font)),relative=font.ratio!==null;
   for(const button of parts.children)button.setAttribute('aria-pressed',String(button.dataset.part===active));
-  link.parentElement.hidden=active==='size';link.checked=relative;
-  numbers.parentElement.hidden=active!=='number';numbers.checked=numberOption?.checked??draftNumbers??!!source?.opts.measureEvery;
+  link.parentElement.hidden=active==='size';link.selected=relative;
+  numbers.parentElement.hidden=active!=='number';numbers.selected=numberOption?.selected??draftNumbers??!!source?.opts.measureEvery;
   if(relative){
    const percent=tenth(font.ratio*100);
    sizeSlider.show(font.label+'比例',percent,20,200,0.1,percent+'% · '+value+' px');
@@ -391,11 +391,11 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds){
   weightSlider.show(font.label+'粗细',weights[active],50,320,1,weights[active]+'%');
  }
  link.onchange=()=>{
-  const font=fonts[active];font.px=px(font);font.ratio=link.checked?font.px/fonts.size.px:null;syncFonts();
+  const font=fonts[active];font.px=px(font);font.ratio=link.selected?font.px/fonts.size.px:null;syncFonts();
  };
  numbers.onchange=()=>{
   if(numberOption){numberOption.click();return}
-  draftNumbers=numbers.checked;source=null;queue();
+  draftNumbers=numbers.selected;source=null;queue();
  };
  numberOption?.addEventListener('change',syncFonts);
  sizeSlider.input.oninput=()=>{
@@ -415,11 +415,11 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds){
   for(const tab of settings.querySelectorAll('[data-panel]'))tab.setAttribute('aria-pressed',String(tab===button));
  };
  const switches=make('div','print-system-switches');
- const nameSwitch=make('label','pdf-switch'),showNames=document.createElement('input');
- showNames.type='checkbox';showNames.checked=true;showNames.setAttribute('role','switch');
- showNames.onchange=()=>{values.names=showNames.checked};
+ const nameSwitch=make('label','pdf-switch'),showNames=document.createElement('md-switch');
+ showNames.selected=true;
+ showNames.onchange=()=>{values.names=showNames.selected};
  nameSwitch.append('乐器名称',showNames);
- const ruleField=make('label','pdf-field'),ruleSelect=document.createElement('select');
+ const ruleField=make('label','pdf-field'),ruleSelect=document.createElement('app-option-select');
  ruleSelect.add(new Option('直线','line'));ruleSelect.add(new Option('方括号','bracket'));ruleSelect.add(new Option('隐藏','none'));
  ruleSelect.onchange=()=>{values.ruleStyle=ruleSelect.value};
  ruleField.append('段落线',ruleSelect);switches.append(nameSwitch,ruleField);
@@ -451,7 +451,7 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds){
      source.opts.measureEvery=draftNumbers?(source.opts.measureEvery||4):0;
      if(draftNumbers&&!source.opts.measureNumbers)source.opts.measureNumbers=Jianpu.numberMeasures(source.lines);
     }
-    numbers.checked=!!source.opts.measureEvery;
+    numbers.selected=!!source.opts.measureEvery;
     nameSwitch.hidden=!source.lines.some(l=>l.kind==='music'&&l.part);
    }
    const sizes=Object.fromEntries(Object.entries(fonts).map(([key,font])=>[key,tenth(px(font))]));
@@ -471,7 +471,7 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds){
   if(save.disabled)return;
   let area=document.getElementById('printArea');if(!area){area=make('div','');area.id='printArea';document.body.append(area)}
   area.replaceChildren(...pages);document.body.classList.add('print-one');close();
-  try{await Platform.printScore(score.heading)}catch(error){alert(error.message)}
+  try{await Platform.printScore(score.heading)}catch(error){await AppDialogs.notice(error.message)}
  };
  function dispose(){wide.removeEventListener('change',adapt);cancelAnimationFrame(frame);resize.disconnect();stage.remove();d.remove()}
  function close(){d.removeEventListener('close',dispose);d.close();dispose()}
@@ -480,4 +480,4 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds){
  d.showModal();status.textContent='正在排版…';queue();
 };
 })();
-// Modified by AI on 2026-12-09 14:29:13
+// Modified by AI on 2026-12-09 16:07:42

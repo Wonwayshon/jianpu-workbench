@@ -18,6 +18,8 @@ const button = (text, action) => {
  return node;
 };
 const element = (tag, className) => Object.assign(document.createElement(tag), {className});
+const actionBar = $('Open').parentElement;
+const editorHeader = actionBar.parentElement;
 const workspace = $('Work').querySelector('.image-pdf-workspace');
 const paper = $('Paper');
 const layerList = $('LayerList');
@@ -38,7 +40,7 @@ selectionFrame.append(moveHandle, resizeHandle);
 const guideX = element('i', 'image-pdf-guide x'), guideY = element('i', 'image-pdf-guide y');
 guideX.hidden = guideY.hidden = true;
 const snapKey = 'flute.imagePdfSnap';
-try { $('Snap').checked = localStorage.getItem(snapKey) !== 'off'; } catch {}
+try { $('Snap').selected = localStorage.getItem(snapKey) !== 'off'; } catch {}
 const status = message => { $('Status').textContent = message; };
 const photoCount = () => pages.reduce((sum, page) => sum + page.items.filter(item => item.photo).length, 0);
 const textMetrics = document.createElement('canvas').getContext('2d');
@@ -52,7 +54,7 @@ function syncTextFont(item) {
 const percent = (value, total) => `${value / total * 100}%`;
 const watermarkDefaults = () => ({text: '', mode: 'single', size: 36, angle: 0, opacity: 20, gap: 52, x: .5, y: .5});
 const markSliders = {Size: ' pt', Angle: '°', Opacity: '%', Gap: ' pt'};
-const markModes = $('MarkModes').querySelectorAll('button');
+const markModes = $('MarkModes').querySelectorAll('[data-mark-mode]');
 const sourceSizeOption = new Option('原始尺寸', 'source');
 $('Size').append(sourceSizeOption);
 for (const {name, mm} of PAPER_SIZES) {
@@ -118,7 +120,7 @@ function rememberInput(control, label) {
 }
 
 function restoreEdit(from, to, action) {
- if (busy || drag || !from.length || document.querySelector('dialog[open]')) return;
+ if (busy || drag || !from.length || document.querySelector('dialog[open],md-dialog[open]')) return;
  const {label, state} = from.pop();
  to.push({label, state: snapshot()});
  editGroup = null;
@@ -176,6 +178,7 @@ function syncWatermarkControls() {
  const tiled = watermark.mode === 'tile';
  $('MarkGapField').hidden = !tiled;
  $('MarkHint').textContent = tiled ? '平铺水印应用到全部页面' : '应用到全部页面 · 拖动画布上的水印可定位';
+ $('MarkModes').title = $('MarkHint').textContent;
  $('MarkClear').disabled = !watermark.text;
 }
 
@@ -418,7 +421,7 @@ function choose(item, showControls = true) {
  }
  $('PhotoName').textContent = item.photo.file.name;
  $('PhotoScale').value = Math.round(item.w / current.width * 100);
- $('Rotation').value = item.rotation || 0;
+ $('Rotation').value = String(item.rotation || 0);
  $('MoveTo').replaceChildren(new Option('移到页面…', ''), ...pages.flatMap((page, i) =>
   page === current ? [] : [new Option(`第 ${i + 1} 页`, page.id)]));
  $('MoveTo').disabled = pages.length < 2;
@@ -436,6 +439,8 @@ function paintPaper() {
 function paint() {
  stopMarkTool();
  const hasPages = pages.length > 0;
+ const actionsParent = hasPages ? editorHeader : $('Start');
+ if (actionBar.parentElement !== actionsParent) actionsParent.append(actionBar);
  $('Empty').hidden = hasPages; $('Work').hidden = !hasPages;
  refreshSave();
  $('Filename').hidden = $('Save').hidden = !hasPages;
@@ -482,7 +487,7 @@ function setBusy(value) {
  busy = value;
  syncHistory();
  for (const id of ['Fast', 'New', 'Open', 'AddPhoto', 'AddText', 'DeletePage', 'Size', 'Rotation', 'Magnify', 'InsertContent', 'More', 'Watermark', 'WatermarkPanel']) $(id).disabled = value;
- for (const control of $('TextSelection').querySelectorAll('textarea, input, select, button')) control.disabled = value;
+ for (const control of $('TextSelection').querySelectorAll('textarea, input, app-option-select, md-filled-text-field, button, md-outlined-select, md-outlined-button, md-text-button')) control.disabled = value;
  if (current) syncLayers();
  refreshSave();
  if (current) paintWatermark();
@@ -758,7 +763,7 @@ function startItemDrag(event, node, item) {
     const ratio = before.h / before.w;
     rect = resizeItem(item, before, before.w + (x + y * ratio) / (1 + ratio * ratio), page);
    }
-   if (!resizing && $('Snap').checked && !next.altKey) rect = snapRect(rect, page, others, 6 * sx, 6 * sy);
+   if (!resizing && $('Snap').selected && !next.altKey) rect = snapRect(rect, page, others, 6 * sx, 6 * sy);
    paintGuides(rect.guideX, rect.guideY);
    setItemRect(item, rect, before); styleItem(visual, item, page);
   },
@@ -825,7 +830,7 @@ function paintDetail() {
  $('After').style.filter = $('CropStack').style.filter;
 }
 function adjustStrength() {
- const value = $('Strength').valueAsNumber;
+ const value = Number($('Strength').value);
  $('StrengthValue').textContent = value + '%';
  $('CropEffect').style.opacity = $('After').firstElementChild.style.opacity = value / 100;
 }
@@ -864,7 +869,7 @@ async function selectEnhancement() {
 }
 $('Enhance').onchange = selectEnhancement;
 $('CropStage').addEventListener('click', event => {
- if (!draftPhoto?.mode || event.target.closest('button')) return;
+ if (!draftPhoto?.mode || event.target.closest('button,md-text-button,md-outlined-button,md-filled-button')) return;
  const box = $('CropStage').getBoundingClientRect();
  detailPoint = {x:clamp((event.clientX-box.left)/box.width,0,1), y:clamp((event.clientY-box.top)/box.height,0,1)};
  paintDetail();
@@ -956,9 +961,9 @@ for (const id of ['InsertContent', 'More']) {
 $('Undo').onclick = () => restoreEdit(undo, redo, '撤回');
 $('Redo').onclick = () => restoreEdit(redo, undo, '重做');
 document.addEventListener('keydown', event => {
- if ($('Panel').hidden || busy || drag || document.querySelector('dialog[open]') || event.defaultPrevented ||
+ if ($('Panel').hidden || busy || drag || document.querySelector('dialog[open],md-dialog[open]') || event.defaultPrevented ||
   event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey) ||
-  event.target.closest?.('textarea,input:not([type=range]),select,[contenteditable=true]')) return;
+  event.target.closest?.('textarea,input:not([type=range]),app-option-select,md-filled-text-field,md-outlined-select,[contenteditable=true]')) return;
  const key = event.key.toLowerCase();
  if (key !== 'z' && key !== 'y') return;
  event.preventDefault();
@@ -966,7 +971,7 @@ document.addEventListener('keydown', event => {
 });
 
 $('Snap').onchange = () => {
- try { localStorage.setItem(snapKey, $('Snap').checked ? 'on' : 'off'); } catch {}
+ try { localStorage.setItem(snapKey, $('Snap').selected ? 'on' : 'off'); } catch {}
  paintGuides();
 };
 $('LayersToggle').onclick = () => {
@@ -1013,7 +1018,9 @@ for (const button of markModes) button.onclick = () => {
  syncWatermarkControls(); paintWatermark();
 };
 for (const [id, unit] of Object.entries(markSliders)) {
- const slider = $(`Mark${id}`);
+ const slider = $(`Mark${id}`), trigger = $(`Mark${id}Button`), menu = $(`Mark${id}Menu`);
+ window.AppControls.bindMenu(trigger, menu);
+ trigger.addEventListener('click', () => { if (!menu.hidden) slider.focus(); });
  slider.oninput = () => {
   const field = id.toLowerCase(), value = Number(slider.value);
   if (busy || watermark[field] === value) return;
@@ -1163,7 +1170,7 @@ $('ResetEdit').onclick = () => { draftCrop = fullCrop(); $('Brightness').value =
 $('ApplyEdit').onclick = async () => {
  if (!editing || !draftPhoto || $('ApplyEdit').disabled) return;
  const brightness = Number($('Brightness').value), contrast = Number($('Contrast').value);
- const mode = $('Enhance').value, strength = mode ? $('Strength').valueAsNumber : 100;
+ const mode = $('Enhance').value, strength = mode ? Number($('Strength').value) : 100;
  const effectChanged = mode !== (editing.enhanceMode || editing.photo.mode || '') || strength !== (editing.strength ?? 100);
  const job = enhanceJob;
  try {
@@ -1173,7 +1180,7 @@ $('ApplyEdit').onclick = async () => {
    let photo = editing.photo;
    if (effectChanged) {
     photo = mode ? await ImagePdf.mixScore(draftPhoto.source, draftPhoto, strength, job.signal) : draftPhoto;
-    if (job.signal.aborted || strength !== (mode ? $('Strength').valueAsNumber : 100)) {
+    if (job.signal.aborted || strength !== (mode ? Number($('Strength').value) : 100)) {
      if (photo !== draftPhoto && photo.mode && !ownedPhotos.has(photo)) URL.revokeObjectURL(photo.url);
      return;
     }
@@ -1497,4 +1504,4 @@ syncWatermarkControls();
 syncHistory();
 paint();
 })();
-// Modified by AI on 2026-12-09 14:18:47
+// Modified by AI on 2026-12-09 16:52:47

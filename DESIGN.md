@@ -25,6 +25,7 @@ typography:
     lineHeight: 1.3
 rounded:
   control: "10px"
+  menu: "12px"
   panel: "16px"
 spacing:
   action-gap: "6px"
@@ -74,23 +75,25 @@ components:
 - **图片转 PDF**把页序放在缩略图栏，方向、图片与水印工具靠近画布，导出是主要操作。
 - **演奏**尽量把空间留给谱面。全屏保留翻页、退出和常用播放控制，工具展开时也要检查对谱面的遮挡。
 
+工具页按任务分组。节拍器把速度输入与点拍放在一起，开始按钮贴近拍点，分拍可并列显示。指法表优先展示查表入口，调音器优先显示仪表。曲谱发送分开发送和接收，PDF 编辑在空页面内提供创建入口。
+
 ## Elevation & Depth
 
 常驻界面使用实色面板和分隔线。纸张、弹窗与悬浮窗口用阴影表达高低层级。普通编辑在当前工作区展开，需集中处理的确认和输入使用弹窗。
 
 ## Shapes
 
-药丸形用于短标签与音色选项。按钮、字段和面板按上面的圆角规范。
+文本输入和列表选项使用 10 px 圆角，下拉入口使用胶囊形细描边，弹出菜单使用 12 px，谱面外框与悬浮播放条使用 16 px。分段组只在首尾使用胶囊圆角。
 
 ## Components
 
-- **同一行的控件**由 `web/controls.css` 管理。主界面和独立悬浮窗共用这份样式。表单行用 `data-controls="standard"`（40 px），紧凑工具栏用 `data-controls="compact"`（36 px），触屏两档均至少 44 px。按钮、下拉框、输入和分段选择组按外框对齐，嵌套的按钮行也标注密度。多行卡片、琴键和谱面符号沿用各自布局。
-- **选择组件**统一由 `web/controls.css` 绘制。单选字段直接使用原生 `select`，操作菜单用 `AppControls.bindMenu(trigger, panel)`，组件负责箭头、展开状态、互斥、键盘退出和窗口变宽变窄时收起。菜单内容放在 `.menu-wrap` 下的 `.pop-menu`。主题、触控密度和样式在组件层调整。
-- **即时开关**用 `label.ui-switch` 包住带有 `role="switch"` 的原生复选框和文字。多选项目保留方形复选框。手机工具导航单行横滑，工具名称保持完整，切换到末端工具时自动露出选中项。
-- **按钮**每个操作区突出一个主动作。辅助动作按文字或图标收缩，同组控件按同一视觉高度对齐。普通按钮用 40 px，紧凑工具栏用 36 px。使用底色和字重传达优先级，删除等操作有明确的危险提示。[Apple HIG · Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons)
-- **触控热区**单独量实际可点击范围。参考 Apple 的 44 × 44 pt 指南，本项目在触屏布局中把常用独立操作的热区目标定为 44 × 44 CSS px。按钮底色可以更紧凑，点击范围留在控件容器内。空间紧张时优先换行或重新分组。[Apple HIG · Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons)
+- **组件来源**。Web、桌面和 Android 共用随包离线加载的 Google Material Web。宽侧栏用导航抽屉和列表项，窄侧栏与手机底栏共用四个导航项。桌面菜单键固定在左上，设置固定在左下，长工具列表单独滚动。工具间导航用下划线标签。页内乐器、记谱法、视图和模式切换使用官方单选分段按钮组。新增通用控件直接使用官方元素，按需打包入口在 `scripts/build.mjs`，主题和密度在 `web/material.css`。琴键、指孔、谱面编辑和可拖动抽屉保留音乐工具需要的交互。[Material Web](https://material-web.dev/)
+- **选择**。勾选多个项目使用 `md-checkbox`，成组选择时用 `indeterminate` 表达部分选中。即时启停使用 `md-switch` 和它的 `selected` 属性。工具导航用 `md-tabs`，页内互斥视图用 `md-outlined-segmented-button-set`。调名和指法等平铺数据选项使用可换行的单选按钮组。
+- **表单与菜单**。常规选择用 `md-outlined-select`。字体、摄像头等动态列表共用 `app-option-select`，保留同步的选项数据，由官方下拉组件渲染触发器和菜单。谱库搜索使用带放大镜的浅底搜索框，键盘聚焦时显示主题色外圈。共用圆角描边触发器和细线向下箭头，识谱练习保留字段标签。菜单文字统一左对齐，选中标记放在行尾，说明另起一行。普通文本、密码、数字和多行设置用填充式 `md-filled-text-field`，确认和命名使用 `AppDialogs`。
+- **操作与密度**。每个操作区用一个 `md-filled-button` 突出主动作。其余操作按层级使用 tonal、outlined、text 或 icon button。用 `data-controls="standard"` 和 `data-controls="compact"` 统一行内密度，设置入口使用带标题和辅助文字的 `md-list-item`。
+- **触控热区**单独量实际可点击范围。Apple 建议按钮至少 44 × 44 pt，Android 建议触控目标至少 48 × 48 dp。本项目在有触屏的设备上按 48 × 48 CSS px 设计常用操作，鼠标布局可使用 36–40 px 高的控件。按钮底色可以更紧凑，点击范围留在控件容器内。空间紧张时优先换行或重新分组。[Apple · UI Design Dos and Don’ts](https://developer.apple.com/design/tips/) · [Android · Touch targets](https://developer.android.com/guide/topics/ui/accessibility/apps#touch-targets)
 - **工具栏**按操作对象分组，常用命令就近显示。熟悉的图标可单独使用，同时提供可访问名称和鼠标提示。窄屏菜单优先收纳低频操作。[Apple HIG · Toolbars](https://developer.apple.com/design/human-interface-guidelines/toolbars)
-- **分段选择**用于少量互斥状态，例如简谱／五线谱、单个／平铺。分段等高，标签简短，选中态同步可见样式和 `aria-pressed` 或 `aria-selected`。较长的选项列表使用带标签的下拉框。[Apple HIG · Segmented controls](https://developer.apple.com/design/human-interface-guidelines/segmented-controls)
+- **分段选择**用于少量互斥状态，例如简谱／五线谱、单个／平铺。标签居中，选中时使用主题浅底和较粗字重。按选中态的文字宽度预留空间。同一窗口内切换时，外框和分隔线位置固定。窄屏可给长标签多分一列。分段等高，标签简短，选中态同步可见样式和 `aria-pressed` 或 `aria-selected`。较长的选项列表使用带标签的下拉框。[Apple HIG · Segmented controls](https://developer.apple.com/design/human-interface-guidelines/segmented-controls)
 - **输入与反馈**保留标签、按下和键盘焦点样式。识别、导出等较长任务在原处显示进度，错误提示给出可采取的动作。拖动排版同时保留可点按或键盘操作的入口。[Apple HIG · Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility)
 - **设置列表**整行可点击，带摘要的行至少 48 px。钢琴键、主播放键和工具导航保持各自的操作面积。
 

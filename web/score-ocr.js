@@ -200,7 +200,7 @@ function cleanReply(raw){
 }
 function check(text){try{return Jianpu.parse(text).warnings.map(w=>w.message)}catch(e){return ['返回内容有不符合格式的地方：'+e.message]}}
 async function llmTranscribe(cfg,source,progress){
- const host=new URL(endpoint(cfg)).host,consent='flute.ocrConsent.'+host;if(localStorage.getItem(consent)!=='1'){if(!confirm('本次图片和识谱提示词将发送到 '+host+'，使用你填写的 API Key 并可能产生费用。是否继续？'))throw new Error('已取消发送');localStorage.setItem(consent,'1')}
+ const host=new URL(endpoint(cfg)).host,consent='flute.ocrConsent.'+host;if(localStorage.getItem(consent)!=='1'){if(!await AppDialogs.confirm({title:'发送图片识谱',accept:'发送',message:'本次图片和识谱提示词将发送到 '+host+'，使用你填写的 API Key 并可能产生费用。是否继续？'}))throw new Error('已取消发送');localStorage.setItem(consent,'1')}
  progress('压缩图片');
  const dataUrl=(await toCanvas(source)).toDataURL('image/jpeg',0.9);
  progress(`发送到 ${cfg.model}，等待返回（通常需要 10–60 秒）`);
@@ -223,4 +223,4 @@ async function createScoreRecognizer(progress=()=>{}){
 window.ScoreOCR={DEEPSEEK,loadConfig,saveConfig,saveConfigAsync,profileName,newProfileId,testConnection,createScoreRecognizer,promptFor,cleanReply,check,NOTATION_RULES};
 window.createScoreRecognizer=createScoreRecognizer;
 })();
-// Modified by AI on 2026-12-09 11:13:25
+// Modified by AI on 2026-12-09 15:24:36

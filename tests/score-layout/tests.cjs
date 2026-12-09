@@ -123,7 +123,7 @@ vm.runInContext(fs.readFileSync(root+'erhu-fingering.js','utf8'),c);const E=c.wi
 c.ErhuFingering={...E,annotate:(lines,options)=>{calls++;assert.ok(new Set(lines.filter(l=>l.kind==='music').map(l=>l.part)).size<=1);return E.annotate(lines,options)}};
 const store=new Map();c.localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)};
 c.lastConverted={source:p};c.transAllLines=p.lines;c.scoreParts=()=>p.parts;
-$('erhuFinger').checked=true;$('songKey').value='0';$('transKey').value='0';$('erhuTuning').value='62,69';
+$('erhuFinger').selected=true;$('songKey').value='0';$('transKey').value='0';$('erhuTuning').value='62,69';
 vm.runInContext(view.slice(view.indexOf('function erhuPartIds('),view.indexOf('function erhuOpts(')),c);
 assert.equal(c.erhuFor(p.lines,'source'),null,'total score requires an explicit selection');
 const select=ids=>store.set('flute.erhuParts',JSON.stringify({signature:JSON.stringify(p.parts),ids}));
@@ -137,7 +137,7 @@ select(p.parts.map(x=>x.id));const all=c.erhuFor(p.lines,'source');
 for(const part of p.parts){const standalone=E.annotate(p.lines.filter(l=>l.kind!=='music'||l.part===part.id),{tuning:[62,69],keyOf:()=>0});for(const [t,fingering] of standalone.map)assert.deepEqual(all.map.get(t),fingering)}
 const single=J.parse('3 4 5 6 |');for(const t of single.notes)t.midi=60+[0,2,4,5,7,9,11][t.degree-1];c.lastConverted={source:single};c.scoreParts=()=>[];
 assert.equal(c.erhuFor(single.lines,'source').map.size,4,'unlabelled single part needs no selector');
-$('erhuFinger').checked=false;assert.equal(c.erhuFor(single.lines,'source'),null);
+$('erhuFinger').selected=false;assert.equal(c.erhuFor(single.lines,'source'),null);
 const css=fs.readFileSync(root+'app-shell.css','utf8');assert.ok(!/\.jp-annotated\s/.test(css),'no global erhu spacing applied to other instruments');
 console.log('PASS: explicit one/all erhu voices, independent inference, cached whole-part history, filtered voices, single-part fallback and per-row annotation spacing.');
 // A second navigation cancels an older async render before it can append its right-hand page.
@@ -150,4 +150,4 @@ vm.runInContext(view.slice(view.indexOf('async function showPage('),view.indexOf
  assert.deepEqual($('viewerBody').children.map(e=>e.attrs['aria-label']),['第 3 页','第 4 页']);assert.match($('viewerPage').textContent,/3–4/);
  console.log('PASS: measured two-page available area, full-score pagination retains all 36 rows in intact systems; rapid page turns do not append stale pages.');
 })().catch(e=>{console.error(e);process.exitCode=1});
-// Modified by AI on 2026-12-08 22:42:51
+// Modified by AI on 2026-12-09 15:54:24

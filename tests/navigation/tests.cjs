@@ -5,11 +5,18 @@ function setup(){
  const compact=()=>!media.matches||classes.has('nav-collapsed');
  function button(id,tool){
   const b={id,dataset:tool?{tool}:{},attrs:{},tabIndex:-1,setAttribute(k,v){this.attrs[k]=v},
-   getClientRects(){return (tool?!sub.hidden:id==='navCollapse'?media.matches:id==='toolsTab'?compact():['instrumentTab','practiceTab','fingeringTab','metronomeTab','tunerTab','scoreSendTab','erhuTab','imagePdfTab'].includes(id)?!compact():true)?[{}]:[]},
+   getClientRects(){return (tool?!sub.hidden:id==='navCollapse'?media.matches:id==='toolsTab'||id.startsWith('compact')?compact():!compact())?[{}]:[]},
    closest(){return this},focus(){if(this.getClientRects().length){document.activeElement=this;listeners.focusin?.({target:this})}},click(){this.onclick?.()}};
   elements[id]=b;return b;
  }
  const main=['score','pdf','tools','instrument','practice','fingering','metronome','tuner','scoreSend','erhu','imagePdf','settings'].map(n=>button(n+'Tab'));
+ const compactTabs=['score','pdf','tools','settings'].map(n=>{
+  const b=n==='tools'?elements.toolsTab:button('compact'+n[0].toUpperCase()+n.slice(1)+'Tab');
+  b.dataset.destination=n;return b;
+ });
+ main.splice(main.indexOf(elements.toolsTab),1);
+ main.push(...compactTabs);
+ elements.mainDrawer={};elements.compactNavigation={children:compactTabs};
  const children=['instrument','practice','fingering','metronome','tuner','scoreSend','erhu','imagePdf'].map(n=>button('sub-'+n,n));button('navCollapse');
  for(const name of ['instrument','score','practice','fingering','metronome','tuner','scoreSend','erhu','imagePdf','pdf','settings'])elements[name+'Panel']={hidden:true};
  document.getElementById=id=>elements[id];document.querySelector=()=>sub;
@@ -36,7 +43,7 @@ s.e.fingeringTab.click();s.e.fingeringTab.focus();s.current('fingering');assert.
 // Collapsing keeps the active tool reachable, shows all four alternatives and moves hidden focus to 工具.
 s.collapse(true);s.current('fingering');assert.equal(s.sub.hidden,false);assert.equal(s.document.activeElement,s.e.toolsTab);assert.equal(s.e.toolsTab.attrs['aria-controls'],'fingeringPanel');
 s.e.scoreTab.click();s.current('score');assert.equal(s.sub.hidden,true);s.e.toolsTab.click();s.current('fingering');
-s.e['sub-practice'].click();s.current('practice');s.e.pdfTab.focus();s.key(s.e.pdfTab,'ArrowRight');s.current('practice');s.e['sub-fingering'].click();s.e.toolsTab.focus();s.current('fingering');assert.equal(s.document.activeElement,s.e.toolsTab);
+s.e['sub-practice'].click();s.current('practice');s.e.compactPdfTab.focus();s.key(s.e.compactPdfTab,'ArrowRight');s.current('practice');s.e['sub-fingering'].click();s.e.toolsTab.focus();s.current('fingering');assert.equal(s.document.activeElement,s.e.toolsTab);
 s.e['sub-fingering'].focus();s.key(s.e['sub-fingering'],'ArrowRight');s.current('metronome');assert.equal(s.document.activeElement,s.e['sub-metronome']);
 s.key(s.e['sub-metronome'],'ArrowRight');s.current('tuner');
 s.key(s.e['sub-tuner'],'End');s.current('imagePdf');s.key(s.e['sub-imagePdf'],'ArrowRight');s.current('instrument');
@@ -63,4 +70,4 @@ assert.equal(strip.scrollLeft,178);
 stripCase.window.showTab('instrument');
 assert.equal(strip.scrollLeft,0);
 console.log('PASS: expanded/collapsed/phone/tablet tool access, visible keyboard order, remembered tool, selected panels, focus recovery and resize transitions.');
-// Modified by AI on 2026-12-08 22:42:51
+// Modified by AI on 2026-12-09 15:37:12

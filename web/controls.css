@@ -45,7 +45,7 @@
   --control-arrow: linear-gradient(45deg, transparent 42%, currentColor 44% 64%, transparent 66%),
                    linear-gradient(-45deg, transparent 42%, currentColor 44% 64%, transparent 66%);
 }
-:root body :is(select:not([multiple],[size],.chip-source), .menu-wrap > .ui-menu-trigger) {
+:root body :is(select:not([multiple],[size],.chip-source), .menu-wrap > button.ui-menu-trigger) {
   appearance: none;
   box-sizing: border-box;
   max-width: 100%;
@@ -66,15 +66,15 @@
   line-height: 1.25;
   text-overflow: ellipsis;
 }
-:root body .menu-wrap > .ui-menu-trigger:is([aria-expanded=true], .on) {
+:root body .menu-wrap > button.ui-menu-trigger:is([aria-expanded=true], .on) {
   background-color: var(--accent-soft);
   color: var(--accent-ink);
 }
-:root body :is(select, .menu-wrap > .ui-menu-trigger):focus-visible {
+:root body :is(select, .menu-wrap > button.ui-menu-trigger):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
-:root body .menu-wrap > .ui-menu-trigger[aria-label]:has(> svg:only-child) {
+:root body .menu-wrap > button.ui-menu-trigger[aria-label]:has(> svg:only-child) {
   background-image: none;
   padding-inline: 10px;
 }
@@ -97,25 +97,7 @@
   font-size: 14px;
   gap: var(--control-gap);
 }
-:root body input[type=checkbox][role=switch] {
-  appearance: none;
-  flex: none;
-  box-sizing: border-box;
-  width: 29px;
-  height: 18px;
-  margin: 0;
-  border: 1px solid var(--muted);
-  border-radius: 10px;
-  background: radial-gradient(circle at 8px center, var(--muted) 5px, transparent 6px);
-  cursor: pointer;
-}
-:root body input[type=checkbox][role=switch]:checked {
-  border-color: var(--accent);
-  background: radial-gradient(circle at 19px center, var(--on-accent,white) 5px, transparent 6px) var(--accent);
-}
-input[role=switch]:focus-visible, .ui-switch:focus-within {outline:2px solid var(--accent);outline-offset:2px;border-radius:5px}
 @media (forced-colors: active) {
-  :root body input[type=checkbox][role=switch] {appearance:auto}
   :root body select:not([multiple],[size],.chip-source) {appearance:auto}
 }
 
@@ -136,29 +118,6 @@ input[role=switch]:focus-visible, .ui-switch:focus-within {outline:2px solid var
 :root body :is(.practice-fields .field,.archive-filter-grid>div) > select:focus {outline:none}
 
 .sheet-grip {display:none}
-dialog.app-select-dialog {
-  box-sizing:border-box;position:fixed;inset:auto;margin:0;padding:0;
-  width:max-content;max-width:calc(100vw - 16px);max-height:min(56vh,440px);
-  border:1px solid var(--line);border-radius:14px;
-  background:var(--paper,#fff);color:var(--ink);box-shadow:0 10px 36px #0003;
-  font:inherit;overflow:hidden;
-}
-dialog.app-select-dialog[open] {display:flex;flex-direction:column}
-.app-select-dialog::backdrop {background:transparent}
-.select-heading {display:none}
-.select-list {overflow:auto;overscroll-behavior:contain;padding:5px;min-height:0}
-.select-group {font-size:12px;font-weight:600;color:var(--muted);padding:10px 10px 4px}
-.select-list .select-option {
-  display:flex;align-items:center;justify-content:space-between;gap:12px;
-  width:100%;height:auto;min-height:36px;padding:8px 10px;
-  border:0;border-radius:8px;background:transparent;color:inherit;box-shadow:none;
-  font:inherit;font-size:14px;text-align:start;white-space:normal;overflow-wrap:anywhere;
-}
-.select-list .select-option[aria-selected=true] {background:var(--accent-soft,var(--fill-2));color:var(--accent-ink,var(--accent));font-weight:600}
-.select-option[aria-selected=true]::after {content:"";flex:none;width:6px;height:12px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin-right:4px}
-.select-option:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
-.select-option:disabled {opacity:.45}
-@media(hover:hover){.select-list .select-option:not(:disabled):hover{background:var(--fill,var(--fill-2))}}
 @media(max-width:599px) {
   dialog.sheet:not(.erhu-edit-sheet)::before {display:none}
   .sheet-grip {
@@ -167,13 +126,6 @@ dialog.app-select-dialog[open] {display:flex;flex-direction:column}
     background:var(--paper,#fff);border-radius:inherit;border-bottom-left-radius:0;border-bottom-right-radius:0;
   }
   .sheet-grip::after {content:"";width:38px;height:5px;border-radius:4px;background:var(--muted,#777);opacity:.52}
-  dialog.app-select-dialog {inset:auto 0 0;margin:0 auto;width:100%;max-width:100%;max-height:min(72dvh,560px);border:0;border-radius:20px 20px 0 0;padding-bottom:env(safe-area-inset-bottom)}
-  .app-select-dialog::backdrop {background:#0006}
-  .select-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 16px 8px;border-bottom:1px solid var(--line)}
-  .select-heading strong {font-size:17px}
-  .select-heading button {border:0;background:transparent;color:var(--accent);min-height:40px;padding:6px 4px;font:inherit;font-size:14px}
-  .select-list {padding:6px 10px 10px}
-  .select-list .select-option {min-height:44px;font-size:16px}
   dialog.sheet:not(.erhu-edit-sheet) {
     translate:0 100%;transition:translate .18s ease-in,overlay .18s allow-discrete,display .18s allow-discrete;
   }
@@ -198,32 +150,7 @@ dialog.app-select-dialog[open] {display:flex;flex-direction:column}
 .score-menu-sheet .score-menu-done {display:block;margin:4px 14px max(12px,env(safe-area-inset-bottom)) auto}
 
 :root {--ui-duration:180ms;--ui-ease:cubic-bezier(.2,.75,.2,1)}
-:is(.app-segments,.chips-seg).moving-segment {position:relative;isolation:isolate}
-.tool-subtabs {isolation:isolate;scrollbar-width:none;--tool-tab-radius:8px}
-.tool-subtabs::-webkit-scrollbar {display:none}
-.moving-segment::before {
-  content:"";position:absolute;inset:0 auto auto 0;
-  width:var(--segment-w);height:var(--segment-h);transform:translate(var(--segment-x),var(--segment-y));
-  border-radius:8px;background:var(--paper,#fff);box-shadow:0 1px 3px #0002;pointer-events:none;z-index:0;
-}
-.moving-segment>button {position:relative;z-index:1}
-:root body .moving-segment>button:is([aria-pressed=true],[aria-checked=true],[aria-selected=true]) {background:transparent;box-shadow:none}
-:root[data-theme=dark] .moving-segment::before {background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent-line)}
-:root body .tool-subtabs {gap:4px;padding-block:6px}
-:root body .tool-subtabs button {border-radius:var(--tool-tab-radius);padding-inline:12px;min-height:36px;background:transparent}
-:root body .tool-subtabs button[aria-selected=true] {color:var(--accent-ink);box-shadow:none}
-:root .tool-subtabs.moving-segment::before {background:var(--fill);box-shadow:none;border-radius:var(--tool-tab-radius)}
-:root body .tool-subtabs button[aria-selected]:hover {background:transparent}
-@media (hover:hover) {
-  :root body .tool-subtabs button[aria-selected=false]:hover {background:var(--fill)}
-}
-.tool-subtabs.moving-segment::after {
-  content:"";position:absolute;left:0;top:0;width:var(--segment-w);height:2px;
-  transform:translate(var(--segment-x),calc(var(--segment-y) + var(--segment-h) - 2px));
-  background:var(--accent);border-radius:2px;pointer-events:none;
-}
 @media screen and (prefers-reduced-motion:no-preference) {
-  .moving-segment::before,.tool-subtabs.moving-segment::after {transition:transform var(--ui-duration) var(--ui-ease),width var(--ui-duration) var(--ui-ease),height var(--ui-duration) var(--ui-ease)}
   @supports selector(details::details-content) and (interpolate-size:allow-keywords) {
     details:not(.menu-wrap,.library-more)::details-content {
       interpolate-size:allow-keywords;block-size:0;overflow:clip;opacity:0;
@@ -247,4 +174,17 @@ dialog.app-select-dialog[open] {display:flex;flex-direction:column}
   #pdfLibraryView .archive-entry>summary {border-radius:inherit;background:transparent}
   #pdfLibraryView .archive-entry:is(.selected,[open]) {background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent-line)}
 }
-/* Modified by AI on 2026-12-09 09:24:46 */
+/* Give toolbar actions a short press response without moving their neighbours. */
+@media screen and (prefers-reduced-motion:no-preference) {
+  :is(.ws-actions,.play-bar,.metro-main-actions,.metro-options) button,
+  :is(#floatStop,#viewerPlay) {transition:scale 130ms ease-out,background-color 130ms ease-out}
+  :is(.ws-actions,.play-bar,.metro-main-actions,.metro-options) button:active:not(:disabled),
+  :is(#floatStop,#viewerPlay):active:not(:disabled) {scale:.96;transition-duration:45ms}
+  #archiveSaveOptions svg {transition:rotate 140ms ease-out}
+}
+#archiveSaveOptions[aria-expanded=true] svg {rotate:180deg}
+.score-save-group:has(#archiveSaveOptions:focus-visible) #archiveSaveOptions {position:relative;z-index:1}
+@media(any-pointer:coarse) {
+  #archiveSaveOptions {min-width:44px;min-height:44px}
+}
+/* Modified by AI on 2026-12-09 15:02:50 */

@@ -117,7 +117,8 @@ window.FingeringAudio={
   frequencyLabel.setAttribute('aria-describedby','chartAuditionHelp');
  },
  button(row,name,{midi,upper=null,timbre}={}){
-  const button=document.createElement('button');
+  const button=document.createElement('md-icon-button');
+  const glyph=document.createElement('span');glyph.className='chart-play-glyph';glyph.setAttribute('aria-hidden','true');button.append(glyph);
   button.type='button';button.className='chart-play';button.setAttribute('aria-pressed','false');
   button.setAttribute('aria-label','试听 '+name);
   if(timbre)row.dataset.auditionTimbre=timbre;
@@ -134,9 +135,9 @@ window.FingeringAudio={
   if(event.detail===0){show();return}
   if(taps?.count===1){
    clearTimeout(details);
-   details=setTimeout(()=>{if(event.target.isConnected)show()},interval);
+   details=setTimeout(()=>{if(event.target.isConnected&&!event.target.closest('[hidden]'))show()},interval);
   }
  }
 };
 })();
-// Modified by AI on 2026-12-04 17:27:52
+// Modified by AI on 2026-12-09 15:50:19

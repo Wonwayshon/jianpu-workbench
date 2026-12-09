@@ -119,7 +119,7 @@ vm.runInContext(view.slice(view.indexOf('function applyPartMutes('),view.indexOf
 u.fillPartMixer();const box=$('partMixerInline');assert.equal(box.hidden,false);
 const mixerRows=()=>box.children.filter(el=>el.className==='part-row');
 const toggle=mixerRows()[0].children.find(el=>el.className==='part-switch').children[0];
-toggle.checked=false;toggle.onchange();
+toggle.selected=false;toggle.onchange();
 assert.equal(u.settings.partMute['笛'],true);assert.ok(live.some(([id,m])=>id==='笛'&&m));assert.equal(stops,0);
 mixerRows()[1].children.find(el=>el.textContent==='只听').onclick();
 assert.equal(u.settings.partMute['琴'],false);assert.equal(u.settings.partMute['笛'],true);assert.equal(stops,0);
@@ -262,4 +262,4 @@ const held=P.schedule(J.parse('@time 2/4\n0!fermata - | 0!fermata - |\n@time 3/4
 assert.ok(Math.abs(held.total-6.2)<1e-8);assert.equal(held.holds.length,1);
 assert.equal(held.timeChanges.at(-1).at,2);
 console.log('PASS: practice rest compression, ensemble sustain, repeats, metronome, fermata and seek mapping.');
-// Modified by AI on 2026-12-09 11:23:23
+// Modified by AI on 2026-12-09 15:00:40

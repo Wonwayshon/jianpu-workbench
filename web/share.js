@@ -117,7 +117,7 @@ async function prepare(record,{onProgress,signal,compressor=strongDeflate,budget
 const $=id=>document.getElementById(id);let shareTicket=0,shareAbort=null;const shareCloseBound=new WeakSet();
 async function show(record){
  shareAbort?.abort();const controller=shareAbort=new AbortController(),ticket=++shareTicket,dlg=$('shareDialog');
- let short=$('shareCopyShort');if(!short){short=document.createElement('button');short.id='shareCopyShort';short.type='button';short.textContent='复制短分享码';$('shareCopy').after(short)}
+ let short=$('shareCopyShort');if(!short){short=document.createElement('md-outlined-button');short.id='shareCopyShort';short.type='button';short.textContent='复制短分享码';$('shareCopy').after(short)}
  $('shareTitle').textContent=`分享「${record.title}」`;$('shareStatus').textContent='正在生成二维码…';$('shareStatus').setAttribute('aria-live','polite');$('shareQr').replaceChildren();$('shareInfo').textContent='';
  for(const b of [$('shareCopy'),$('shareSave'),short]){b.hidden=false;b.disabled=true} $('shareSave').hidden=true;
  if(!shareCloseBound.has(dlg)){shareCloseBound.add(dlg);dlg.addEventListener('close',()=>{if(!dlg.open)shareAbort?.abort()})}if(!dlg.open)dlg.showModal?dlg.showModal():dlg.setAttribute('open','');
@@ -179,9 +179,9 @@ function bind(){
  $('scanPhoto').onchange=async()=>{const f=$('scanPhoto').files[0];$('scanPhoto').value='';if(!f)return;$('scanStatus').classList.remove('error');$('scanStatus').textContent='正在识别图片…';
   try{const bmp=await createImageBitmap(f),code=await detectIn(bmp,bmp.width,bmp.height);bmp.close?.();if(!code)throw new Error('图片里没有找到二维码。请拍清楚一些、让二维码占画面大部分。');await handle(code)}
   catch(e){$('scanStatus').textContent=e.message;$('scanStatus').classList.add('error')}};
- $('scanPaste').onclick=async()=>{let t='';try{t=await Platform.readClipboard()}catch{}if(!t.includes(PREFIX)&&!t.includes(TEXT_PREFIX))t=prompt('粘贴分享码（以 DTZJ1: 或 DTZJ1B: 开头）：',t)||'';if(t)await handle(t)};
+ $('scanPaste').onclick=async()=>{let t='';try{t=await Platform.readClipboard()}catch{}if(!t.includes(PREFIX)&&!t.includes(TEXT_PREFIX))t=await AppDialogs.pasteCode(t)||'';if(t)await handle(t)};
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind);else bind();
 window.ScoreShare={encode,decode,show,scan,qrSvg,b45encode,b45decode,splitMarks,joinMarks,pack,unpack,prepare,strongDeflate,capacity:{maxCharacters:MAX_L,maxCompressedBytes:2860,maxModules:177}};
 })();
-// Modified by AI on 2026-10-12 11:11:51
+// Modified by AI on 2026-12-09 15:24:36

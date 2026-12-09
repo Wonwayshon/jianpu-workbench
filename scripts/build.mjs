@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import vm from 'node:vm';
+import {buildSync} from 'esbuild';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 export const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
@@ -15,9 +16,21 @@ export function systemStamp(){const r=process.platform==='win32'?spawnSync('powe
 export function mark(s,ext,stamp=systemStamp()){const format=['.html','.xml'].includes(ext)?`<!-- Modified by AI on ${stamp} -->`:['.css','.scss','.less'].includes(ext)?`/* Modified by AI on ${stamp} */`:ext==='.py'?`# Modified by AI on ${stamp}`:`// Modified by AI on ${stamp}`;return stripMarker(s)+'\n'+format+'\n'}
 function files(dir){return fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(path.join(dir,e.name)):[path.join(dir,e.name)])}
 function csp(html,desktop=false){const inline=[...html.matchAll(/<script\s*>([\s\S]*?)<\/script>/g)].map(m=>"'sha256-"+crypto.createHash('sha256').update(m[1]).digest('base64')+"'");return `default-src 'self'; script-src 'self' ${inline.join(' ')} 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https: blob:${desktop?' ipc: http://ipc.localhost':''}; worker-src 'self' blob:; media-src 'self' blob: data:; font-src 'self' data:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'`}
+function buildMaterialComponents(dest){
+ const modules=['button/filled-button','button/filled-tonal-button','button/outlined-button','button/text-button',
+  'iconbutton/filled-icon-button','tabs/tabs','tabs/secondary-tab','checkbox/checkbox','slider/slider',
+  'labs/navigationbar/navigation-bar','labs/navigationtab/navigation-tab','labs/navigationdrawer/navigation-drawer','select/outlined-select','select/select-option','menu/menu','menu/menu-item','switch/switch',
+  'chips/filter-chip','labs/segmentedbutton/outlined-segmented-button','labs/segmentedbuttonset/outlined-segmented-button-set','list/list-item','dialog/dialog','ripple/ripple','iconbutton/icon-button','textfield/filled-text-field'];
+ const dir=path.join(dest,'vendor/material');
+ buildSync({stdin:{contents:modules.map(id=>`import '@material/web/${id}.js';`).concat("import './web/material-options.js';").join('\n'),resolveDir:root},
+  bundle:true,minify:true,format:'iife',target:'es2020',outfile:path.join(dir,'components.js')});
+ const packages=['@material/web','lit','lit-element','lit-html','@lit/reactive-element','tslib'];
+ fs.writeFileSync(path.join(dir,'LICENSES.txt'),packages.map(pkg=>pkg+'\n'+read('node_modules/'+pkg+'/'+(pkg==='tslib'?'LICENSE.txt':'LICENSE'))).join('\n\n'));
+}
 export function buildWeb(target='web'){
  if(!['web','android','desktop'].includes(target))throw Error('Unknown target');
  const dest=target==='web'?path.join(root,'dist/web'):path.join(root,'dist',target,target==='android'?'assets':'web');fs.rmSync(dest,{recursive:true,force:true});fs.mkdirSync(dest,{recursive:true});fs.cpSync(path.join(root,'web'),dest,{recursive:true});fs.cpSync(path.join(root,'platform'),path.join(dest,'platform'),{recursive:true});
+ buildMaterialComponents(dest);
  if(target!=='web')fs.copyFileSync(path.join(root,'android/localsend/upstream/LICENSE'),path.join(dest,'LocalSend-LICENSE.txt'));
  let html=read('web/index.html').replace(/([?&]v=)[0-9.]+/g,'$1'+project.version);const policy=csp(html,target==='desktop');
  for(const [name,value] of [['app-version',project.version],['app-platform',target==='desktop'?process.platform:target==='android'?'android':'browser'],['app-arch',process.arch]])html=html.replace(new RegExp('<meta name="'+name+'" content="[^"]*">'),'<meta name="'+name+'" content="'+value+'">');
@@ -75,4 +88,4 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
  switch(task){case 'web':buildWeb(process.argv.includes('--target')?target:'web');break;case 'check':check();break;case 'export-android':exportAndroid();break;case 'checker':buildChecker();break;case 'android':exportAndroid();run('zsh',['scripts/build-android.sh']);break;case 'source':run('python3',['scripts/export-source.py']);break;default:throw Error('Unknown build command: '+task)}
  }catch(e){console.error(e.message);process.exitCode=1}
 }
-// Modified by AI on 2026-12-04 23:36:43
+// Modified by AI on 2026-12-09 16:10:39
