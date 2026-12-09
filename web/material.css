@@ -100,18 +100,18 @@ md-outlined-select {min-width:0;max-width:100%;--md-outlined-field-top-space:8px
 }
 #scorePanel .play-actions md-filled-tonal-button {white-space:nowrap}
 #scorePanel .compact-transport :is(#editView,#fullView) {
-  min-width:var(--app-hit);width:var(--app-hit);height:var(--app-hit);padding:0;justify-content:center;
+  min-width:var(--app-hit);width:var(--app-hit);height:var(--app-hit);padding:0;gap:0;justify-content:center;
   --md-filled-tonal-button-container-shape:999px;
 }
 .compact-transport .play-actions md-filled-tonal-button>span {display:none}
 .compact-transport .play-actions md-filled-tonal-button svg[slot=icon] {margin:0}
 #scorePanel #playSettings {
-  flex:none;min-width:0;font-variant-numeric:tabular-nums;
+  flex:none;min-width:0;gap:2px;font-variant-numeric:tabular-nums;
   --md-outlined-button-outline-color:var(--muted);
   --md-outlined-button-leading-space:10px;--md-outlined-button-trailing-space:10px;
-  --md-outlined-button-with-leading-icon-leading-space:10px;
+  --md-outlined-button-with-leading-icon-leading-space:10px;--md-outlined-button-with-leading-icon-trailing-space:10px;
 }
-#scorePanel #playSettings .tempo-note {height:20px;width:16px}
+#scorePanel #playSettings .tempo-note {height:20px;width:12px}
 #scorePanel .play-bar.compact-transport #playSettings {padding-inline:8px}
 #scorePanel .play-bar.compact-transport .play-transport {gap:4px}
 #scorePanel .play-bar.compact-transport .play-pos {gap:0}
@@ -123,7 +123,7 @@ md-outlined-select {min-width:0;max-width:100%;--md-outlined-field-top-space:8px
  #scorePanel .play-bar:not(.compact-transport) .play-pos-top {flex:none;flex-direction:column;align-items:flex-start}
  #scorePanel .play-bar:not(.compact-transport) #beatDots:empty {display:none}
  #scorePanel .play-bar:not(.compact-transport) #playSeek {width:0;flex:1;min-width:0}
- #scorePanel .play-actions {gap:4px;--md-filled-tonal-button-leading-space:12px;--md-filled-tonal-button-with-leading-icon-leading-space:12px;--md-filled-tonal-button-trailing-space:12px}
+ #scorePanel .play-actions {gap:4px;--md-filled-tonal-button-leading-space:12px;--md-filled-tonal-button-with-leading-icon-leading-space:12px;--md-filled-tonal-button-with-leading-icon-trailing-space:12px;--md-filled-tonal-button-trailing-space:12px}
 }
 #scorePanel .ui-menu-trigger[aria-expanded=true] {--md-outlined-button-outline-color:var(--accent)}
 @media(max-width:599px) {
@@ -131,12 +131,11 @@ md-outlined-select {min-width:0;max-width:100%;--md-outlined-field-top-space:8px
   #scorePanel>.ws-head {flex-wrap:wrap;row-gap:4px}
   #scorePanel .ws-actions {width:100%!important;flex:1 1 100%;flex-wrap:wrap;justify-content:flex-start}
   #scorePanel .ws-actions>.score-save-group {margin-left:auto}
-  #scorePanel #openImport {width:44px;min-width:44px;padding-inline:0;justify-content:center}
-  #scorePanel #openImport>span {display:none}
-  #scorePanel #openImport svg {margin:0}
-  #scorePanel .ws-actions #exportBtn {padding-inline:12px}
-  #scorePanel #openScoreDrills {padding-inline:6px}
+  #scorePanel #openImport {--md-filled-tonal-button-with-leading-icon-leading-space:10px;--md-filled-tonal-button-with-leading-icon-trailing-space:10px}
+  #scorePanel #openImport .import-qualifier {display:none}
+  #scorePanel .ws-actions #exportBtn {--md-outlined-button-with-trailing-icon-leading-space:10px;--md-outlined-button-with-trailing-icon-trailing-space:6px}
   #scorePanel .ws-actions:has(#archiveSaveOptions:not([hidden])) #openScoreDrills>span {display:none}
+  body:has(md-dialog.name-sheet) #scorePanel .output-card>.play-bar {visibility:hidden}
   #scorePanel #archiveScore {--md-filled-button-leading-space:12px;--md-filled-button-trailing-space:12px}
   .score-view-actions {gap:6px;--md-outlined-button-with-trailing-icon-leading-space:12px;--md-outlined-button-with-trailing-icon-trailing-space:8px}
   #scorePanel .out-bar .menu-wrap {max-width:100%}
@@ -309,9 +308,19 @@ md-outlined-segmented-button[label]::after {
 }
 @media(max-width:599px) {
  md-outlined-segmented-button-set {--md-outlined-segmented-button-icon-size:16px}
- /* Material Web 2.5 fixes this inset at 12px inside its Labs component. */
- md-outlined-segmented-button {--_spacing-leading:4px;--_spacing-trailing:4px}
+ /* Let each option keep Material's 12px label inset on small screens. */
+ md-outlined-segmented-button-set {overflow-x:auto;scrollbar-width:none}
+ md-outlined-segmented-button-set>md-outlined-segmented-button {min-width:max-content}
+ md-outlined-segmented-button-set.conv-mode {display:flex}
+ .conv-mode>md-outlined-segmented-button {flex:1 0 auto}
  #fingeringPanel>.finger-instruments {width:100%}
+}
+
+@media(max-width:359px) {
+ #scorePanel .ws-actions {column-gap:3px}
+ #scorePanel #archiveScore {--md-filled-button-leading-space:8px;--md-filled-button-trailing-space:8px}
+ #scorePanel #openScoreDrills {--md-outlined-button-leading-space:10px;--md-outlined-button-trailing-space:10px}
+ #scorePanel #openScoreDrills>span {display:none}
 }
 
 #drillTempo,#pdfPage,#pdfInterval,#scoreMeasureEvery,#viewerMeasureEvery,#imagePdfNib,#imagePdfTextSize,.tempo-steps [data-field=tempo] {width:5.5em;min-width:0}
@@ -378,14 +387,17 @@ md-outlined-segmented-button-set.compact-octs {display:flex;background:transpare
  #floatPlayer{inset:auto 16px calc(69px + env(safe-area-inset-bottom));width:auto;cursor:auto;touch-action:auto}
  #floatPlayer #floatInfo{flex:1}
 }
-@media(max-width:359px){
- #scorePanel .compact-transport #playSettings{width:var(--app-hit);padding:0;justify-content:center}
- #scorePanel .compact-transport #playSettings .tempo-note{display:none}
+#playSettingsPhone {display:none}
+@media(max-width:599px){
+ #scorePanel #playSettings {display:none}
+ #playSettingsPhone {display:inline-flex;flex:none;width:var(--app-hit);height:var(--app-hit);--md-icon-button-icon-size:20px}
 }
 body:has(md-dialog[open]) #floatPlayer {visibility:hidden}
 #importDialog {width:min(540px,calc(100% - 24px));max-width:100%;background:var(--paper)}
 #importDialog .sheet-body {display:grid;padding:clamp(16px,3vw,24px);gap:16px}
 #importDialog .sheet-head {justify-content:start;gap:4px}
+md-icon-button.sheet-close {flex:none;width:var(--app-hit);height:var(--app-hit);--md-icon-button-icon-color:var(--muted)}
+.sheet-close>span {display:grid;place-items:center;font:400 24px/1 system-ui}
 #importClose {margin-left:auto}
 #importDialog .import-body {display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 #importDialog .file-pick {margin:0;min-height:60px}
@@ -444,7 +456,13 @@ body:has(md-dialog[open]) #floatPlayer {visibility:hidden}
  #compactNavigation #compactSettingsTab {position:absolute;bottom:6px;left:0;margin:0}
  nav:has(#mainDrawer[hidden]) .rail-head:has(#navCollapse[hidden]) {display:none}
 }
-@media screen and (max-width:899px) {nav .rail-head {display:none}}
+/* Match the first layout to the active navigation breakpoint before JS restores state. */
+@media screen and (max-width:899px) {
+ nav .rail-head,nav[aria-label="工具"] :is(#mainDrawer,#settingsTab) {display:none}
+}
+@media screen and (min-width:900px) {
+ body:not(.nav-collapsed) #compactNavigation {display:none}
+}
 @media screen and (max-width:599px) {
  #compactNavigation {--md-navigation-bar-container-height:60px}
  body nav[aria-label="工具"] {padding-bottom:env(safe-area-inset-bottom)}
@@ -456,11 +474,7 @@ body:has(md-dialog[open]) #floatPlayer {visibility:hidden}
  .conv-inputs :is(.chips-keys,.chips-digits) {grid-template-columns:repeat(4,minmax(48px,1fr))}
 }
 
-@media(max-width:359px) {
- md-outlined-segmented-button {--_spacing-leading:2px;--_spacing-trailing:2px}
- .conv-mode>md-outlined-segmented-button {grid-column:span 3}
- .conv-mode>md-outlined-segmented-button:last-child {grid-column:span 4}
-}
+
 
 /* Tool workspaces use the same surface and spacing roles; each instrument keeps its own readout. */
 .tool-page {--tool-gap:clamp(12px,1.5vw,20px);--tool-pad:clamp(14px,2vw,24px)}
@@ -621,7 +635,7 @@ body:has(md-dialog[open]) #floatPlayer {visibility:hidden}
 #recoveryPreviewScore {min-width:0;overflow:auto;white-space:pre-wrap}
 #recoveryPreviewScore.jp-score {white-space:normal;font-size:24px}
 @media(max-width:480px){.recovery-row {grid-template-columns:1fr;gap:4px}.recovery-row-actions {justify-content:flex-end}}
-.lib-sheet:has(#davPanel) {width:min(560px,calc(100vw - 24px))}
+@media(min-width:600px) { .lib-sheet:has(#davPanel) {width:min(560px,calc(100vw - 24px))} }
 .lib-sheet #davPanel {display:grid;gap:14px}
 #davPanel .dav-sync-row {padding:14px 16px;margin:0;border:0;border-radius:var(--app-panel-radius);background:var(--fill)}
 #davPanel .dav-sync-row p {margin-top:3px}
@@ -634,4 +648,4 @@ body:has(md-dialog[open]) #floatPlayer {visibility:hidden}
 .lib-sheet .sheet-head:has(#davHelp) {justify-content:flex-start;gap:4px}
 .lib-sheet #davHelp {margin-inline-end:auto}
 #davPanel #davStatus {margin:0}
-/* Modified by AI on 2026-12-09 23:40:44 */
+/* Modified by AI on 2026-12-10 00:17:55 */

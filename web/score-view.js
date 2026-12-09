@@ -558,6 +558,7 @@ function setTempo(v){
 ScorePlayer.fillPatternGrid($('patternGrid'),id=>{settings.pattern=id;save();fillSettings();resumeWithSettings()});
 const openSettings=()=>{fillSettings();if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','')};
 $('playSettings').onclick=openSettings;
+$('playSettingsPhone').onclick=openSettings;
 // Full score: one row per part with its own timbre ("跟随默认" uses the main timbre) and a mute switch.
 function applyPartMutes(mutes){
  settings.partMute=mutes;
@@ -681,7 +682,7 @@ let erhuDlg=null,erhuTok=null;
 function erhuEditor(){
  if(erhuDlg)return erhuDlg;
  const d=document.createElement('dialog');d.className='sheet erhu-edit-sheet';d.setAttribute('aria-label','修改二胡指法');
- d.innerHTML='<div class="sheet-body"><div class="sheet-head"><h2>修改指法 <small class="erhu-edit-note"></small></h2><md-text-button type="button" class="small-btn" data-close>关闭</md-text-button></div>'
+ d.innerHTML='<div class="sheet-body"><div class="sheet-head"><h2>修改指法 <small class="erhu-edit-note"></small></h2><md-icon-button type="button" class="sheet-close" data-close aria-label="关闭" title="关闭"><span aria-hidden="true">×</span></md-icon-button></div>'
   +ERHU_GROUPS.map(([k,label,opts])=>`<div class="erhu-edit-row"><span>${label}</span><div class="erhu-edit-opts" role="radiogroup" aria-label="${label}" data-k="${k}">${opts.map(([v,t])=>`<md-filled-tonal-button type="button" role="radio" data-v="${v}">${t}</md-filled-tonal-button>`).join('')}</div></div>`).join('')
   +'<div class="erhu-edit-row"><span>其他</span><div class="erhu-edit-opts"><md-filled-tonal-button type="button" data-x="滑" aria-pressed="false">滑（带指换把）</md-filled-tonal-button><md-filled-tonal-button type="button" data-x="伸" aria-pressed="false">伸（四指延伸）</md-filled-tonal-button><md-filled-tonal-button type="button" data-x="-" aria-pressed="false">隐藏这个音的标记</md-filled-tonal-button></div></div>'
   +'<p class="subtle erhu-edit-auto"></p><p class="erhu-edit-warning" role="status" hidden></p><div class="dialog-actions"><md-text-button type="button" data-reset>恢复自动</md-text-button><md-text-button type="button" data-reset-all>整首恢复自动</md-text-button><span class="grow"></span><md-filled-button type="button" class="primary" data-save>保存</md-filled-button></div></div>';
@@ -1307,4 +1308,4 @@ window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open
 
 setView(view);syncTempoLabel();if(lastConverted)window.onScoreConverted();
 })();
-// Modified by AI on 2026-12-09 23:48:26
+// Modified by AI on 2026-12-10 00:08:25

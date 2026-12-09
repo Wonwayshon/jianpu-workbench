@@ -2,7 +2,7 @@
  --ref-paper:#fff;--ref-ink:#17191f;--ref-line:#d8dce4;
  position:fixed;z-index:110;inset:16px 12px auto auto;width:188px;max-width:calc(100vw - 12px);
  box-sizing:border-box;display:flex;flex-direction:column;max-height:calc(100dvh - 16px);overflow:hidden;
- color:var(--ref-ink);background:var(--ref-paper);border:1px solid var(--ref-line);border-radius:14px;
+ color:var(--ref-ink);background:var(--ref-paper);border:1px solid var(--ref-line);border-radius:var(--app-panel-radius,16px);
  box-shadow:0 4px 18px #0003;font:14px/1.35 system-ui,sans-serif
 }
 #erhuReference[hidden]{display:none}
@@ -22,4 +22,4 @@
 html[data-erhu-pip] body{margin:0}
 html[data-erhu-pip] #erhuReference{position:static;width:100%;max-width:none;max-height:100dvh;border-radius:0;box-shadow:none;border:0}
 html[data-erhu-pip] #erhuReference header{display:none}
-/* Modified by AI on 2026-12-09 22:29:02 */
+/* Modified by AI on 2026-12-10 00:09:44 */

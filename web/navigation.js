@@ -58,8 +58,78 @@ function move(event,buttons){
  const next=event.key==='Home'?visible[0]:event.key==='End'?visible.at(-1):visible[(index+offset+visible.length)%visible.length];
  next.click();next.focus();
 }
+// Only capture a horizontal gesture that started on the page itself.
+function bindToolSwipe(panel,index,strip){
+ let start;
+ const reserved='dialog,md-dialog,button,a,input,textarea,select,label,summary,[role=slider],[contenteditable=true],[draggable=true],canvas,video,.piano-keyboard,.image-pdf-editor,.image-pdf-page-list';
+ panel.addEventListener('touchstart',event=>{
+  start=null;
+  const point=event.touches[0];
+  if(strip.hidden || event.touches.length!==1 || point.clientX<20 || point.clientX>innerWidth-20)return;
+  for(const node of event.composedPath()){
+   if(node===panel)break;
+   if(!(node instanceof Element))continue;
+   if(node.matches(reserved) || node.localName.startsWith('md-'))return;
+   const style=getComputedStyle(node);
+   if(style.touchAction==='none' || (node.scrollWidth>node.clientWidth+1 && /auto|scroll/.test(style.overflowX)))return;
+  }
+  start={x:point.clientX,y:point.clientY,time:event.timeStamp,locked:false};
+ },{passive:true});
+ panel.addEventListener('touchmove',event=>{
+  if(!start)return;
+  const point=event.touches[0], dx=point.clientX-start.x,dy=point.clientY-start.y;
+  if(event.touches.length!==1 || !event.cancelable){start=null;return}
+  if(!start.locked){
+   if(Math.max(Math.abs(dx),Math.abs(dy))<8)return;
+   if(Math.abs(dx)<Math.abs(dy)*1.4 || !tools[index-Math.sign(dx)]){start=null;return}
+   start.locked=true;
+  }
+  event.preventDefault();
+ },{passive:false});
+ panel.addEventListener('touchend',event=>{
+  const drag=start;start=null;
+  if(!drag?.locked || panel.hidden || strip.hidden)return;
+  const dx=event.changedTouches[0].clientX-drag.x, distance=Math.abs(dx);
+  const fast=distance/Math.max(1,event.timeStamp-drag.time)>.45;
+  if(distance<Math.min(panel.clientWidth*.22,92) && !(distance>35 && fast))return;
+  const next=tools[index-Math.sign(dx)];
+  if(!next)return;
+  toolTabs().find(tab=>tab.dataset.tool===next).click();
+  if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+   $(next+'Panel').animate([{translate:(-Math.sign(dx)*22)+'px 0',opacity:.88},{translate:'0 0',opacity:1}],{duration:230,easing:'cubic-bezier(.2,.75,.25,1)'});
+  }
+ });
+ panel.addEventListener('touchcancel',()=>{start=null});
+}
+// Connect the Material bar together with its tabs so its first layout sees every item.
+function mountNavigation(){
+ const template=$('navigationTemplate');
+ if(!template)return;
+ template.replaceWith(template.content);
+ const navBtn=$('navCollapse');
+ const narrow = matchMedia('(min-width:900px) and (max-width:1099px), (min-width:900px) and (max-width:1366px) and (orientation:portrait)');
+ let preferred = false;
+ try { preferred = localStorage.getItem('flute.navCollapsed') === '1'; } catch {}
+ function syncRail() {
+  const collapsed = narrow.matches || preferred;
+  document.body.classList.toggle('nav-collapsed', collapsed);
+  navBtn.hidden = narrow.matches;
+  navBtn.title = collapsed ? '展开侧栏' : '收起侧栏';
+  navBtn.setAttribute('aria-label', navBtn.title);
+  navBtn.setAttribute('aria-expanded', String(!collapsed));
+  sync();
+ }
+ navBtn.onclick = () => {
+  preferred = !preferred;
+  try { localStorage.setItem('flute.navCollapsed', preferred ? '1' : '0'); } catch {}
+  syncRail();
+ };
+ narrow.addEventListener('change', syncRail);
+ syncRail();
+}
 function init(){
  if(initialized)return;initialized=true;
+ mountNavigation();
  for(const name of names)$(name+'Tab').onclick=()=>showTab(name);
  for(const b of $('compactNavigation').children){
   if(b.dataset.destination!=='tools')b.onclick=()=>$(b.dataset.destination+'Tab').click();
@@ -76,9 +146,10 @@ function init(){
  });
  document.addEventListener('pointerdown',event=>{if(!event.target.closest?.(navigationSelector))lastFocus=null});
  const strip=document.querySelector('.tool-subtabs');
+ if('ontouchstart' in window)tools.forEach((name,index)=>bindToolSwipe($(name+'Panel'),index,strip));
  if(window.ResizeObserver)new ResizeObserver(()=>revealTool(strip)).observe(strip);
  desktop.addEventListener('change',sync);sync();
 }
 window.AppNavigation={names,init,sync};window.showTab=showTab;
 })();
-// Modified by AI on 2026-12-09 23:38:59
+// Modified by AI on 2026-12-10 00:19:03

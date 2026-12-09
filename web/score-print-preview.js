@@ -302,7 +302,7 @@ window.printScoreSheet=function(lines,heading,caption,kind='jianpu',keyLabel,opt
 window.openScorePrintPreview=function(readScore,optionsPanel,initialIds){
  const d=make('dialog','sheet score-print-dialog');
  d.setAttribute('aria-label','PDF 排版预览');
- d.innerHTML='<div class="score-print-head"><h2>PDF 排版预览</h2><md-text-button type="button" data-close>关闭</md-text-button></div>'
+ d.innerHTML='<div class="score-print-head"><h2>PDF 排版预览</h2><md-icon-button type="button" data-close class="sheet-close" aria-label="关闭" title="关闭"><span aria-hidden="true">×</span></md-icon-button></div>'
   +'<div class="score-print-work"><details class="print-settings"><summary>排版设置</summary><md-outlined-segmented-button-set class="print-tabs material-tabs" aria-label="预览设置"><md-outlined-segmented-button no-checkmark data-panel="layout" aria-pressed="true" selected label="排版"></md-outlined-segmented-button><md-outlined-segmented-button no-checkmark data-panel="marks" aria-pressed="false" label="谱面显示"></md-outlined-segmented-button></md-outlined-segmented-button-set><div class="score-print-controls"></div></details><div class="score-print-view" aria-label="A4 页面预览"><div class="score-print-paper"></div></div></div>'
   +'<div class="score-print-foot"><span role="status"></span><div class="print-actions"><md-outlined-button type="button" data-save disabled title="在系统打印窗口选择存储为 PDF">导出 PDF</md-outlined-button><md-filled-button type="button" data-print disabled>打印</md-filled-button></div></div>';
  const controls=d.querySelector('.score-print-controls'),viewport=d.querySelector('.score-print-view'),paper=d.querySelector('.score-print-paper');
@@ -480,4 +480,4 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds){
  d.showModal();status.textContent='正在排版…';queue();
 };
 })();
-// Modified by AI on 2026-12-09 16:07:42
+// Modified by AI on 2026-12-10 00:07:18

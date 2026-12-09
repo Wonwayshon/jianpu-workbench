@@ -1,7 +1,6 @@
 'use strict';
 (() => {
  const phone = matchMedia('(max-width:599px)');
- const reduced = matchMedia('(prefers-reduced-motion: reduce)');
  const isDrawer = () => phone.matches;
  const el = (tag, className, text) => {
   const node = document.createElement(tag);
@@ -22,32 +21,61 @@
   grip.setAttribute('aria-hidden', 'true');
   dialog.prepend(grip);
   let drag;
-  grip.onpointerdown = e => {
-   if (!e.isPrimary || e.button || !isDrawer(dialog)) return;
-   drag = {id:e.pointerId, y:e.clientY, time:e.timeStamp};
-   grip.setPointerCapture(e.pointerId);
-   dialog.classList.add('sheet-dragging');
-  };
-  grip.onpointermove = e => {
-   if (drag?.id === e.pointerId) dialog.style.setProperty('--sheet-drag', Math.max(0, e.clientY-drag.y)+'px');
-  };
-  function finish(e) {
-   if (drag?.id !== e.pointerId) return;
-   const distance = e.clientY-drag.y;
-   const fast = distance>30 && distance/Math.max(1,e.timeStamp-drag.time)>.55;
-   drag = null;
+  function reset(){
+   drag=null;
    dialog.classList.remove('sheet-dragging');
-   if (e.type==='pointerup' && (fast || distance>Math.min(84,dialog.offsetHeight*.28))) {
-    if (reduced.matches || !dialog.animate) dismiss(dialog);
-    else {
-     const motion=dialog.animate([{translate:'0 '+Math.max(0,distance)+'px'},{translate:'0 100%'}],{duration:150,easing:'ease-in',fill:'forwards'});
-     motion.onfinish=()=>{dismiss(dialog);motion.cancel()};
-     dialog.addEventListener('close',()=>motion.cancel(),{once:true});
-    }
-   }
    dialog.style.removeProperty('--sheet-drag');
   }
-  grip.onpointerup = grip.onpointercancel = grip.onlostpointercapture = finish;
+  function pull(y){
+   dialog.classList.add('sheet-dragging');
+   dialog.style.setProperty('--sheet-drag',Math.max(0,y-drag.y)+'px');
+  }
+  function release(y,time){
+   const distance=y-drag.y;
+   const fast=distance>30 && distance/Math.max(1,time-drag.time)>.55;
+   if(fast || distance>Math.min(84,dialog.offsetHeight*.28)) dismiss(dialog);
+   reset();
+  }
+  grip.onpointerdown=e=>{
+   if(!e.isPrimary || e.button || !isDrawer())return;
+   drag={id:e.pointerId,y:e.clientY,time:e.timeStamp};
+   grip.setPointerCapture(e.pointerId);
+  };
+  grip.onpointermove=e=>{if(drag?.id===e.pointerId)pull(e.clientY)};
+  grip.onpointerup=e=>{if(drag?.id===e.pointerId)release(e.clientY,e.timeStamp)};
+  grip.onpointercancel=grip.onlostpointercapture=e=>{if(drag?.id===e.pointerId)reset()};
+
+  dialog.addEventListener('touchstart',e=>{
+   if(e.touches.length!==1){reset();return}
+   if(!isDrawer() || e.target===grip)return;
+   const path=e.composedPath();
+   const inside=path.slice(0,path.indexOf(dialog)+1);
+   // Leave editing, native controls, draggable surfaces and scrolled lists to their owners.
+   if(inside.some(el=>el instanceof Element && (el.matches('input,textarea,select,[contenteditable=true],[draggable=true],canvas,video,md-slider,md-outlined-select,md-filled-text-field,[role=slider]') || getComputedStyle(el).touchAction==='none' || el.scrollTop>1)))return;
+   const point=e.touches[0];
+   drag={touch:point.identifier,x:point.clientX,y:point.clientY,time:e.timeStamp,active:false};
+  },{passive:true});
+  dialog.addEventListener('touchmove',e=>{
+   if(drag?.touch===undefined)return;
+   const point=e.touches[0];
+   if(e.touches.length!==1 || !e.cancelable){reset();return}
+   const dy=point.clientY-drag.y, dx=Math.abs(point.clientX-drag.x);
+   if(!drag.active){
+    if(Math.max(Math.abs(dy),dx)<6)return;
+    if(dy<=dx){reset();return}
+    drag.active=true;
+   }
+   e.preventDefault();
+   pull(point.clientY);
+  },{passive:false});
+  dialog.addEventListener('touchend',e=>{
+   if(drag?.touch===undefined)return;
+   const point=Array.from(e.changedTouches).find(p=>p.identifier===drag.touch);
+   if(point && drag.active)release(point.clientY,e.timeStamp);
+   else reset();
+  });
+  dialog.addEventListener('touchcancel',reset);
+  dialog.addEventListener('close',reset);
  }
  new MutationObserver(records => {
   for (const {target} of records) if (target instanceof HTMLDialogElement) prepareSheet(target);
@@ -65,6 +93,17 @@
   panel.style.left=Math.max(pad,Math.min(innerWidth-width-pad,left))+'px';
   panel.style.top=Math.max(pad,up?box.top-panel.offsetHeight-gap:box.bottom+gap)+'px';
  }
- window.AppSheets={placeBeside};
+ function closeButton(){
+  const button=el('md-icon-button','sheet-close');
+  button.type='button';
+  button.title='关闭';
+  button.setAttribute('aria-label','关闭');
+  const glyph=document.createElement('span');
+  glyph.setAttribute('aria-hidden','true');
+  glyph.textContent='×';
+  button.append(glyph);
+  return button;
+ }
+ window.AppSheets={placeBeside,closeButton};
 })();
-// Modified by AI on 2026-12-09 22:19:45
+// Modified by AI on 2026-12-10 00:08:48

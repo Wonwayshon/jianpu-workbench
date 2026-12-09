@@ -392,32 +392,9 @@ tsel.addEventListener('change', paint); $('settingsTab').addEventListener('click
 // The save / copy message is a toast: it clears itself a few seconds after the last change.
 const toast = $('copyStatus');
 if (toast) { let t; new MutationObserver(() => { clearTimeout(t); if (toast.textContent && !/…$/.test(toast.textContent)) t = setTimeout(() => { toast.textContent = ''; }, 3500); }).observe(toast, { childList: true, characterData: true, subtree: true }); }
-// Sidebar collapse (desktop): a toggle next to 设置; the choice is remembered and applies on every page.
-const navBtn = $('navCollapse');
-if (navBtn) {
-const narrow = matchMedia('(min-width:900px) and (max-width:1099px), (min-width:900px) and (max-width:1366px) and (orientation:portrait)');
-let preferred = false;
-try { preferred = localStorage.getItem('flute.navCollapsed') === '1'; } catch {}
-function syncRail() {
- const collapsed = narrow.matches || preferred;
- document.body.classList.toggle('nav-collapsed', collapsed);
- navBtn.hidden = narrow.matches;
- navBtn.title = collapsed ? '展开侧栏' : '收起侧栏';
- navBtn.setAttribute('aria-label', navBtn.title);
- navBtn.setAttribute('aria-expanded', String(!collapsed));
- window.AppNavigation?.sync();
-}
-navBtn.onclick = () => {
- preferred = !preferred;
- try { localStorage.setItem('flute.navCollapsed', preferred ? '1' : '0'); } catch {}
- syncRail();
-};
-narrow.addEventListener('change', syncRail);
-syncRail();
-}
 // Sidebar version tag (release builds only).
 const ver = (document.querySelector('meta[name="app-version"]') || {}).content || '';
 if ($('navVersion') && /^\d+\.\d+/.test(ver)) $('navVersion').textContent = ver.match(/^\d+\.\d+/)[0];
 })();
 })();
-// Modified by AI on 2026-12-09 23:40:44
+// Modified by AI on 2026-12-10 00:18:42

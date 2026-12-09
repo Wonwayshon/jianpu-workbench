@@ -58,7 +58,7 @@ dlg.className = 'sheet lib-sheet' + (id === 'backupPanel' ? ' backup-sheet' : id
 const body = document.createElement('div'); body.className = 'sheet-body';
 const head = document.createElement('div'); head.className = 'sheet-head';
 const h = document.createElement('h2'); h.textContent = title;
-const close = document.createElement('md-text-button'); close.type = 'button'; close.textContent = '关闭';
+const close = AppSheets.closeButton();
 close.onclick = () => dlg.close();
 head.append(h);
 if (id === 'davPanel') head.append($('davHelp'));
@@ -90,4 +90,4 @@ $('davPanel').closest('dialog').addEventListener('close', davState);
 davState();
 }
 })();
-// Modified by AI on 2026-12-09 22:47:36
+// Modified by AI on 2026-12-10 00:07:18

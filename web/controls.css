@@ -131,7 +131,7 @@
   }
   dialog.sheet[open]:not(.erhu-edit-sheet) {translate:0 var(--sheet-drag,0px);transition-timing-function:cubic-bezier(.2,.8,.2,1)}
   @starting-style {dialog.sheet[open]:not(.erhu-edit-sheet) {translate:0 100%}}
-  dialog.sheet.sheet-dragging {transition:none}
+  dialog.sheet[open].sheet-dragging {transition:none}
   @media(prefers-reduced-motion:reduce) {dialog.sheet:not(.erhu-edit-sheet){transition:none}}
 }
 
@@ -170,7 +170,7 @@
 @keyframes ui-panel-in {from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:599px) {
   #pdfLibraryView .archive-month-grid {gap:6px}
-  #pdfLibraryView .archive-entry {background:var(--fill);border-radius:14px;box-shadow:none}
+  #pdfLibraryView .archive-entry {background:var(--fill);border-radius:var(--app-panel-radius,16px);box-shadow:none}
   #pdfLibraryView .archive-entry>summary {border-radius:inherit;background:transparent}
   #pdfLibraryView .archive-entry:is(.selected,[open]) {background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent-line)}
 }
@@ -187,4 +187,4 @@
 @media(any-pointer:coarse) {
   #archiveSaveOptions {min-width:44px;min-height:44px}
 }
-/* Modified by AI on 2026-12-09 15:02:50 */
+/* Modified by AI on 2026-12-10 00:09:44 */

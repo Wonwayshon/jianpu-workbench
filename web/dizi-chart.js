@@ -63,7 +63,7 @@ function select(button,degree,pattern,index,open=true){
  if(selected){selected.classList.remove('selected');selected.setAttribute('aria-pressed','false')}
  selected=button;button.classList.add('selected');button.setAttribute('aria-pressed','true');
  const detail=$('diziDetail');detail.replaceChildren();
- const close=el('md-text-button','dizi-detail-close fingering-detail-close','关闭');close.type='button';close.onclick=()=>FingeringDetails.close(detail);
+ const close=AppSheets.closeButton();close.classList.add('dizi-detail-close','fingering-detail-close');close.onclick=()=>FingeringDetails.close(detail);
  const head=el('div','dizi-detail-head');head.append(note(degree,register-1),el('strong',null,`${REGISTERS[register]} ${degree} · ${pitch(degree)}`),FingeringAudio.button(button.closest('.dizi-row'),REGISTERS[register]+' '+pitch(degree)),close);detail.append(head);
  detail.append(el('p','subtle',`筒音作 ${mode()} · ${index?'替代指法 · ':''}${technique(pattern)}`));
  const pic=el('div','dizi-detail-pic');const ends=el('div','dizi-ends');ends.append(el('span',null,'吹口侧'),el('span',null,'笛尾'));
@@ -109,4 +109,4 @@ for(const [i,label] of REGISTERS.entries()){
 }
 render();
 })();
-// Modified by AI on 2026-12-09 15:41:39
+// Modified by AI on 2026-12-10 00:07:18
