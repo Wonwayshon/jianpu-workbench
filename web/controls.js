@@ -53,7 +53,7 @@
         panel.classList.add('anchored-menu');
         if(panel.showPopover){panel.setAttribute('popover','manual');panel.showPopover()}
         window.AppSheets.placeBeside(panel,trigger);
-      }else if(innerWidth<600 && panel.matches('.key-menu,.disp-menu,.parts-menu,.viewer-disp-menu')){
+      }else if(innerWidth<600 && panel.matches('.key-menu,.disp-menu,.parts-menu,.viewer-disp-menu,.dynamics-menu')){
         const sheet=document.createElement('dialog');
         sheet.className='sheet score-menu-sheet';
         sheet.setAttribute('aria-label',trigger.getAttribute('aria-label')||trigger.textContent.trim());
@@ -117,4 +117,4 @@
   document.addEventListener('DOMContentLoaded',()=>document.querySelectorAll(segments).forEach(watch));
   window.AppControls = {bindMenu:bind, closeMenu:close};
 })();
-// Modified by AI on 2026-12-08 22:42:51
+// Modified by AI on 2026-12-09 11:20:18

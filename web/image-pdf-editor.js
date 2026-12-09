@@ -43,40 +43,7 @@ const status = message => { $('Status').textContent = message; };
 const photoCount = () => pages.reduce((sum, page) => sum + page.items.filter(item => item.photo).length, 0);
 const textMetrics = document.createElement('canvas').getContext('2d');
 const fontSelect = $('TextFont'), fontName = $('FontName');
-const fontFamilies = document.createElement('optgroup');
-fontFamilies.label = '本机字体';
-const addedFonts = new Set([...fontSelect.options].map(option => option.value));
-const customFont = '::custom', readFonts = '::local';
-const commonFonts = [
- ['PingFang SC','苹方'], ['Songti SC','宋体（macOS）'], ['Kaiti SC','楷体（macOS）'], ['Heiti SC','黑体（macOS）'],
- ['Hiragino Sans GB','冬青黑体'], ['STSong','华文宋体'], ['STKaiti','华文楷体'],
- ['Microsoft YaHei','微软雅黑'], ['SimSun','宋体'], ['NSimSun','新宋体'], ['SimHei','黑体'], ['KaiTi','楷体'], ['DengXian','等线'],
- ['Noto Sans CJK SC','思源黑体'], ['Noto Serif CJK SC','思源宋体'], ['Roboto','Roboto'],
- ['Arial','Arial'], ['Georgia','Georgia'], ['Times New Roman','Times New Roman'],
- ['Helvetica Neue','Helvetica Neue'], ['Verdana','Verdana']
-];
-
-function addFontOption(family, label = family) {
- if (!family || family === customFont || family === readFonts || addedFonts.has(family)) return;
- fontFamilies.append(new Option(label, family));
- addedFonts.add(family);
- fontFamilies.hidden = false;
-}
-
-function hasFont(family) {
- const sample = 'WimM 123 中文乐谱吉奏';
- textMetrics.font = '400 32px monospace';
- const fallback = textMetrics.measureText(sample).width;
- textMetrics.font = `400 32px "${family}", monospace`;
- return Math.abs(textMetrics.measureText(sample).width - fallback) > .01;
-}
-
-fontFamilies.hidden = true;
-fontSelect.append(fontFamilies);
-for (const [family, label] of commonFonts) if (hasFont(family)) addFontOption(family, label);
-fontSelect.add(new Option('输入字体名称…', customFont));
-if (typeof window.queryLocalFonts === 'function') fontSelect.add(new Option('读取本机字体…', readFonts));
-
+const {customFont, readFonts, addFontOption, loadFonts} = SystemFonts.populate(fontSelect);
 function syncTextFont(item) {
  if (item.font) addFontOption(item.font);
  fontSelect.value = item.font || '';
@@ -1149,10 +1116,8 @@ fontSelect.onchange = async () => {
  if (family === readFonts) {
   syncTextFont(item);
   try {
-   const fonts = await window.queryLocalFonts();
-   const names = [...new Set(fonts.map(font => font.family))].sort((a,b) => a.localeCompare(b, 'zh-CN'));
-   for (const name of names) addFontOption(name);
-   status(`已读取 ${names.length} 个本机字体系列，可在字体选项中选择。`);
+   const count = await loadFonts();
+   status(`已读取 ${count} 个本机字体系列，可在字体选项中选择。`);
   } catch {
    status('无法读取本机字体列表，可选择常见字体或输入已安装的字体名称。');
   }
@@ -1532,4 +1497,4 @@ syncWatermarkControls();
 syncHistory();
 paint();
 })();
-// Modified by AI on 2026-12-07 10:50:22
+// Modified by AI on 2026-12-09 14:18:47

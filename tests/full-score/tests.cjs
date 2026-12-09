@@ -230,4 +230,36 @@ assert.ok(Math.abs(heldAfterTempo.offset-1.125)<1e-8,'held note keeps its beat p
 P.stop();
 assert.equal(P.setPlaybackSound({metronome:true}),false);
 console.log('PASS: live mixer switches and beat-preserving tempo changes on the second repeat.');
-// Modified by AI on 2026-12-07 17:25:32
+// A text selection may begin inside a chord and span another voice and a bar line.
+const excerpt="[胡] <1 3>/ 2 |\n[笛] 5 6 |\n[胡] 3 4[外二] |";
+const marked=J.markSelection(excerpt,excerpt.indexOf('3>'),excerpt.lastIndexOf('外'), 'dim');
+assert.equal(marked,'[胡] <1 3>/!dim 2 |\n[笛] 5 6 |\n[胡] 3 4!enddim[外二] |');
+const wedgeScore=J.parse(marked);
+assert.equal(J.serialize(wedgeScore.lines),marked);
+assert.ok(wedgeScore.lines[0].tokens[0].volume>wedgeScore.lines[2].tokens[0].volume);
+assert.equal(wedgeScore.lines[1].tokens[0].wedge,undefined);
+assert.equal(J.markSelection('1!p 2 |',0,3,'mf'),'1!mf 2 |');
+assert.throws(()=>J.parse('1!cresc 2'),/缺少结束/);
+assert.throws(()=>J.parse('1!dim 2!cresc 3!enddim'),/范围重叠/);
+assert.throws(()=>J.markSelection('@time 4/4\n1 2',0,7,'p'),/选中/);
+console.log('PASS: cross-bar and cross-system dynamics, independent voices, fingering and round trip.');
+// Practice timing is derived from all scheduled voices after repeats, including held pitches.
+const rests=J.parse('@time 2/4\n1 - | 0 - | 0 0 | 0 - | 2 - | 0 - |');
+const normal=P.schedule(rests.lines),quick=P.schedule(rests.lines,{shortRests:true});
+assert.equal(normal.total,12);assert.equal(quick.total,8);
+assert.equal(quick.events.find(e=>e.token===rests.notes[1]).start,4);
+assert.deepEqual(Array.from(quick.writtenBars),[2,4,6,8]);
+assert.equal(P.duration(rests.lines,{tempo:120,shortRests:true}),4);
+assert.equal(quick.practiceClock.shorten(9),5);assert.equal(quick.practiceClock.expand(4),8);
+assert.equal(quick.skipped.get(rests.lines[1].tokens.filter(t=>t.t==='rest')[1]).offset,4);
+const grid=P.metronomeGrid(quick,{time:'auto',pattern:'quarter',accent:true});
+assert.deepEqual(Array.from(grid,b=>b.index),[0,1,0,1,0,1,0,1]);
+const ensemble=J.parse('@time 2/4\n[A] 0 - | 0 - | 0 - | 0 - |\n[B] 1 - | - - | 0 - | 0 - |');
+assert.equal(P.schedule(ensemble.lines,{shortRests:true}).total,6);
+assert.equal(P.schedule(J.parse('0 | X | 0 | <1 3> | 0 |').lines,{shortRests:true}).total,5);
+assert.equal(P.schedule(J.parse('|: 0 - | 0 - | 5 - :|').lines,{shortRests:true}).total,8);
+const held=P.schedule(J.parse('@time 2/4\n0!fermata - | 0!fermata - |\n@time 3/4\n1 - -').lines,{shortRests:true});
+assert.ok(Math.abs(held.total-6.2)<1e-8);assert.equal(held.holds.length,1);
+assert.equal(held.timeChanges.at(-1).at,2);
+console.log('PASS: practice rest compression, ensemble sustain, repeats, metronome, fermata and seek mapping.');
+// Modified by AI on 2026-12-09 11:23:23

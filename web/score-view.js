@@ -390,8 +390,8 @@ const seekControl=$('playSeek');
 function pieceLength(){
  if(!lastConverted?.hasMusic)return 0;
  const {all,visible}=playbackLines(),parts=visible?visiblePartIds().join('\u0000'):'';
- if(idleTotal.all!==all||idleTotal.parts!==parts||idleTotal.tempo!==settings.tempo){
-  idleTotal={all,parts,tempo:settings.tempo,value:ScorePlayer.duration(visible?F(all):all,settings)};
+ if(idleTotal.all!==all||idleTotal.parts!==parts||idleTotal.tempo!==settings.tempo||idleTotal.shortRests!==settings.shortRests){
+  idleTotal={all,parts,shortRests:settings.shortRests,tempo:settings.tempo,value:ScorePlayer.duration(visible?F(all):all,settings)};
  }
  return idleTotal.value;
 }
@@ -513,6 +513,7 @@ document.addEventListener('scoreplay',e=>{
 const dialog=$('playDialog');
 function fillSettings(){
  $('tempoRange').value=settings.tempo;$('playTempo').value=settings.tempo;$('tempoValue').textContent=settings.tempo;$('tempoName').textContent=ScorePlayer.tempoName(settings.tempo);
+ $('shortRests').checked=!!settings.shortRests;
  $('metroOn').checked=settings.metronome;$('metroAccent').checked=settings.accent;$('metroCountIn').checked=settings.countIn;$('metroTime').value=settings.time;
  fillPartMixer();$('timbreSelect').value=settings.timbre||'flute';$('mixBalance').value=settings.balance??0.5;const b=Number($('mixBalance').value);$('mixHint').textContent=b<0.45?`原曲更响（节拍器 ${Math.round(b*200)}%）`:b>0.55?`节拍器更响（原曲 ${Math.round((1-b)*200)}%）`:'原曲与节拍器一样响';$('playMelody').checked=!settings.muteMelody;
  $('metroOpts').classList.toggle('off',!settings.metronome);
@@ -623,6 +624,18 @@ const bindCheck=(id,key,update)=>{$(id).onchange=()=>{settings[key]=$(id).checke
 bindCheck('metroOn','metronome',applySound);
 bindCheck('metroAccent','accent',resumeWithSettings);
 bindCheck('metroCountIn','countIn');
+bindCheck('shortRests','shortRests',()=>{
+ const {all,visible}=playbackLines();if(!all)return;
+ const running=ScorePlayer.isPlaying(),seconds=ScorePlayer.position()?.elapsed??pendingSeek??idleSeek;
+ if(seconds!=null||running){
+  const plan=ScorePlayer.schedule(visible?F(all):all,{...settings,shortRests:true});
+  const beat=(seconds??0)*settings.tempo/60;
+  const at=plan.practiceClock?(settings.shortRests?plan.practiceClock.shorten(beat):plan.practiceClock.expand(beat)):beat;
+  const next=at*60/settings.tempo;
+  if(running)startPlayback(undefined,next,true);else idleSeek=next;
+ }
+ showClock();
+});
 $('playMelody').onchange=()=>{settings.muteMelody=!$('playMelody').checked;save();fillSettings();applySound()};
 $('metroTime').onchange=()=>{settings.time=$('metroTime').value;save();resumeWithSettings()};
 // Balance changes apply live (no restart).
@@ -828,7 +841,7 @@ function openPdfDialog(){
   +'<div class="pdf-field"><span>记谱法</span><div class="app-segments" role="group" aria-label="记谱法"><button type="button" data-n="jp">简谱</button><button type="button" data-n="staff">五线谱</button></div></div>'
   +'<div class="pdf-field"><label for="pdfKey">调</label><select id="pdfKey"><option value="orig">原调</option><option value="fixed">音名谱（固定 1=C）</option><option value="trans">转调</option></select></div>'
   +'<p class="subtle pdf-trans-note"></p>'
-  +'<label class="pdf-switch">连续分页<input type="checkbox" role="switch" id="pdfReflow"></label>'
+  +'<label class="pdf-switch" title="忽略 @page，按纸面剩余空间换页">连续分页<input type="checkbox" role="switch" id="pdfReflow"></label>'
   +'<label class="pdf-switch">小节号<input type="checkbox" role="switch" id="pdfMeasures"></label>'
   +'<label class="pdf-field pdf-interval">每几小节标一次<input id="pdfInterval" type="number" min="1" max="100" step="1"></label>'
   +'<label class="pdf-switch">节拍线<input type="checkbox" role="switch" id="pdfBeats"></label>'
@@ -865,7 +878,7 @@ function openPdfDialog(){
   options.dataset.n=button.dataset.n;options.dispatchEvent(new Event('change'));
  };
  sync();options.addEventListener('change',sync);
- openScorePrintPreview(()=>exportPdf(options),options);
+ openScorePrintPreview(()=>exportPdf(options),options,partSel==='all'?undefined:[...visiblePartIds(),'']);
 }
 function exportPdf(d){
  const staff=d.dataset.n==='staff',key=d.querySelector('#pdfKey').value,name=sheetTitle(lastConverted.source,'');
@@ -878,18 +891,18 @@ function exportPdf(d){
  const keepMeasure=measureOn,keepErhu=$('erhuFinger').checked;measureOn=d.querySelector('#pdfMeasures').checked;$('erhuFinger').checked=!staff&&key!=='fixed'&&d.querySelector('#pdfErhu').checked;
  try{
   if(key==='trans'){
-   const all=buildTransposed(),lines=F(all),k=KEY_NAMES[Number($('transKey').value)];
+   const all=buildTransposed(),lines=all.slice(),k=KEY_NAMES[Number($('transKey').value)];
    if(!lines.some(l=>l.kind==='meta'&&l.name==='note'))lines.unshift({kind:'meta',name:'note',displayKeyPc:Number($('transKey').value),value:`原谱 1=${lastConverted.keyLabel} → 1=${k}${$('transMode').value==='move'?'（整曲移调）':''}`});
    transAllLines=all;
    const extra=staff?{partNames:scoreParts(),...scoreDisplayOptions(lines,'trans',true,showTuning)}:erhuOpts(lines,'trans',{},parts,showTuning);
    return {lines:printable(lines),heading:`${name||'转调谱'} 1=${k}${staff?' 五线谱':''}`,kind:staff?'staff':'jianpu',keyLabel:k,options:extra};
   }else if(staff){
-   const lines=F(lastConverted.lines);
+   const lines=lastConverted.lines;
    return {lines:printable(lines),heading:`${name||'乐谱'} 五线谱`,kind:'staff',keyLabel:key==='fixed'?'C':lastConverted.keyLabel,options:{partNames:scoreParts(),...scoreDisplayOptions(lines,'staff',true,showTuning)}};
   }else if(key==='fixed'){
-   const lines=F(lastConverted.lines);return {lines:printable(lines),heading:`${name||'乐谱'} 音名谱`,kind:'jianpu',options:{partNames:scoreParts(),...scoreDisplayOptions(lines,'flute',false,showTuning)}};
+   const lines=lastConverted.lines;return {lines:printable(lines),heading:`${name||'乐谱'} 音名谱`,kind:'jianpu',options:{partNames:scoreParts(),...scoreDisplayOptions(lines,'flute',false,showTuning)}};
   }else{
-   const lines=F(lastConverted.source.lines);return {lines:printable(lines),heading:`${name||'简谱'}`,kind:'jianpu',options:erhuOpts(lines,'source',{},parts,showTuning)};
+   const lines=lastConverted.source.lines;return {lines:printable(lines),heading:`${name||'简谱'}`,kind:'jianpu',options:erhuOpts(lines,'source',{},parts,showTuning)};
   }
  }finally{measureEvery=keepEvery;beatGuideOn=keepBeats;transAllLines=keepAll;lastErhuMap=keepMap;measureOn=keepMeasure;$('erhuFinger').checked=keepErhu}
 }
@@ -989,7 +1002,7 @@ function buildEditor(){
   inp.onkeyup=inp.onclick=()=>caretFlash(inp);
  }
  restoreEditorPosition(position);
- $('viewerEditStatus').textContent='点右侧音符，可定位到对应谱文';$('viewerEditStatus').classList.remove('error','jump');
+ $('viewerEditStatus').textContent='选中谱文可标记力度，Shift＋点按可跨行选择';$('viewerEditStatus').classList.remove('error','jump');
  // A rebuild (resize, view switch) while the text has an error keeps the error visible.
  if(!$('scoreError').hidden&&$('scoreError').textContent){$('viewerEditStatus').textContent=$('scoreError').textContent;$('viewerEditStatus').classList.add('error');markEditError()}
 }
@@ -1263,4 +1276,4 @@ window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open
 
 setView(view);syncTempoLabel();if(lastConverted)window.onScoreConverted();
 })();
-// Modified by AI on 2026-12-09 09:39:09
+// Modified by AI on 2026-12-09 14:21:19

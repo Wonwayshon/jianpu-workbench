@@ -616,16 +616,30 @@ body[data-tab=score] #floatPlayer{display:none!important}
 .viewer-options>.viewer-annotation-controls:empty{display:none}
 .viewer-bar>.viewer-tools{margin-left:auto;gap:var(--control-gap)}
 .viewer-sym{display:none}
-/* Edit mode: text on the left with the symbol keys under it, preview (following 简谱/五线谱 + 调) on the right. */
+/* Full-width notation toolbar beneath both comparison panes. */
 .viewer.editing .edit-grid{grid-template-columns:minmax(0,44fr) minmax(0,56fr)}
-.viewer.editing .edit-right{order:-1;border-right:1px solid var(--line);padding-bottom:76px}
-.viewer.editing .edit-left{border-right:0;padding-bottom:76px}
+.viewer.editing .edit-right{order:-1;border-right:1px solid var(--line);padding-bottom:12px}
+.viewer.editing .edit-left{border-right:0;padding-bottom:12px}
 .viewer.editing .edit-staff{padding:16px;overflow-x:auto}
-.viewer.editing .viewer-sym{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;position:absolute;left:0;bottom:0;width:44%;box-sizing:border-box;margin:0;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line);border-right:1px solid var(--line);z-index:3}
-.viewer.editing .viewer-sym button{min-height:44px;height:44px;padding:0;border-radius:8px;min-width:0}
+.viewer.editing .viewer-sym,#scorePanel .score-controls>.sym-bar{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;max-width:100%;min-width:0;box-sizing:border-box;margin-inline:0;scrollbar-width:thin;overscroll-behavior-x:contain}
+.viewer.editing .viewer-sym{position:static;width:100%;flex:none;gap:4px;padding:7px 8px calc(7px + env(safe-area-inset-bottom));background:var(--paper);border-top:1px solid var(--line)}
+.viewer.editing .viewer-sym button,#scorePanel .score-controls>.sym-bar button{flex:1 0 46px;min-height:40px;padding:2px;border-radius:8px}
+#scorePanel .score-controls>.sym-bar::before,#symbolStatus:empty{display:none}
+.sym-bar [data-mark=levels] b,.dynamics-menu b{font:bold italic 1.1em Georgia,serif}
+.sym-bar [data-mark=levels] small::after{content:"⌄";margin-left:2px}
+.pop-menu.dynamics-menu:not([hidden]){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;min-width:0;width:min(260px,calc(100vw - 24px))}
+.pop-menu.dynamics-menu button{display:grid;justify-items:center;align-content:center;gap:3px;min-height:44px;padding:4px;color:var(--ink);background:var(--fill);border-radius:8px}
+.pop-menu.dynamics-menu button:is(:hover,:focus-visible){background:var(--accent-soft)}
+.dynamics-menu small{font-size:11px;color:var(--muted)}
+.score-menu-sheet .pop-menu.dynamics-menu{width:100%}
+.edit-line.edit-range{outline:1px solid var(--accent);outline-offset:-1px}
+.jp-dynamic{position:absolute;top:100%;font:bold italic .73em Georgia,serif;line-height:1;white-space:nowrap}
+.jp-n:has(>.jp-dynamic),.jp-n[data-wedge]{margin-bottom:.78em}
+.jp-n[data-wedge]>.jp-dynamic{top:calc(100% + .65em)}
+.jp-n[data-wedge]:has(>.jp-dynamic){margin-bottom:1.3em}
 .viewer.editing .viewer-sym small{font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 .viewer.editing .viewer-middle{flex:1 1 120px}
-@media(max-width:820px){.viewer.editing .viewer-sym{grid-template-columns:repeat(5,minmax(0,1fr))}.viewer.editing .edit-right,.viewer.editing .edit-left{padding-bottom:124px}}
+
 @media(max-width:680px){
  .viewer-bar>.viewer-middle{flex:1 1 auto;flex-wrap:wrap}
  .viewer-bar>.viewer-tools{flex:1 0 100%;flex-wrap:wrap;justify-content:flex-end}
@@ -707,7 +721,7 @@ nav[aria-label="工具"] .nav-l{display:none}
 .link-btn{background:transparent;border:0;box-shadow:none;padding:0;min-height:0;height:auto;color:var(--accent-text);font-size:12px;font-weight:500}
 .lib-sheet{width:min(640px,calc(100vw - 32px))}
 .lib-sheet details{border:0;padding:0;background:transparent;box-shadow:none}
-.lib-sheet details>summary{display:none}
+.lib-sheet .sheet-body>details>summary{display:none}
 @media(max-width:599px){.library-head .app-segments{margin:0;order:3;flex-basis:100%}.library-actions{flex-basis:100%}.library-actions button{flex:1}}
 /* Group the view buttons so they wrap together when the preview is narrow. */
 .play-bar{box-sizing:border-box;padding:7px 12px;gap:7px 10px;border-radius:16px;box-shadow:0 0 0 1px var(--line);white-space:nowrap}
@@ -747,6 +761,10 @@ nav[aria-label="工具"] .nav-l{display:none}
 #partMixer button{padding:0 8px;white-space:nowrap}
 #partMixer select{padding-inline-start:8px}
 @media(pointer:coarse){#partMixer{--part-control-height:44px}}
+#playDialog .play-switches{display:grid;gap:2px}
+#playDialog .play-switches .sound-row{display:grid;grid-template-columns:2em minmax(6em,max-content) minmax(0,1fr);gap:clamp(8px,2vw,16px);align-items:center}
+#playDialog .play-switches .sub-title{margin:0}
+#playDialog .play-switches .switch-row{justify-self:start;min-height:34px;margin:0;line-height:1.35}
 @media(min-width:760px){#playDialog .sheet-cols{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
 .parts-menu .part-mixer .part-row{grid-template-columns:minmax(0,1fr) minmax(84px,150px) auto auto;padding:0 10px;border-radius:10px;background:#FAFAFB}
 /* Edit mode errors (design): the faulty line gets a red band with a left bar; the status pill is red and jumps to it. */
@@ -1031,16 +1049,17 @@ nav[aria-label="工具"] .nav-l{display:none}
  .practice-main>#practicePadBox{order:1}.practice-main>.practice-actions{order:2;margin:10px 0 0}
 }
 /* 转谱 phone play bar (design): dark floating bar above the tab bar — play, tempo · timbre, full-screen icon. */
-@media(max-width:599px){
- #scorePanel .output-card>.play-bar{background:var(--dark);box-shadow:0 8px 24px #0F11152e;border-radius:18px;margin:12px 0 0;padding:6px 8px;gap:8px;flex-wrap:nowrap}
- #scorePanel .play-transport{flex-basis:0;gap:8px}
- #scorePanel .play-bar #playScore{border-radius:14px;width:48px;height:48px}
- #scorePanel .play-bar #beatDots{display:none}
- #scorePanel .play-bar #playSettings{flex:1;max-width:none;justify-content:flex-start;background:transparent;color:#fff;font-size:15px;padding:0 4px;min-width:0}
- #scorePanel .play-bar #editView{display:none}
- #scorePanel .play-bar #fullView{margin:0;width:44px;min-width:44px;padding:0;font-size:0;background:#1C1F26;display:inline-flex;align-items:center;justify-content:center;gap:0}
- #scorePanel .play-bar #fullView::before{content:"";position:static;width:18px;height:18px;background:#fff;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'/%3E%3C/svg%3E") center/contain no-repeat}
-}
+ #scorePanel .output-card>.play-bar.compact-transport{background:var(--dark);box-shadow:0 8px 24px #0F11152e;border-radius:18px;margin:12px 0 0;padding:6px 8px;gap:8px;flex-wrap:nowrap}
+ #scorePanel .compact-transport .play-transport{flex-basis:0;gap:8px}
+ #scorePanel .play-bar.compact-transport #playScore{border-radius:14px;width:48px;height:48px}
+ #scorePanel .play-bar.compact-transport #beatDots{display:none}
+ #scorePanel .play-bar.compact-transport #playSettings{flex:0 1 auto;max-width:none;justify-content:flex-start;background:transparent;color:#fff;font-size:15px;padding:0 4px;min-width:0}
+ #scorePanel .play-bar.compact-transport #editView{display:inline-flex;width:38px;padding:0;font-size:0}
+#scorePanel .play-bar.compact-transport #editView::before{content:"";width:18px;height:18px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='m4 16-1 5 5-1L20 8l-4-4zM14 6l4 4'/%3E%3C/svg%3E") center/contain no-repeat}
+#scorePanel .play-bar.compact-transport .play-actions{gap:4px}
+#scorePanel .play-bar:not(.compact-transport){flex-wrap:nowrap}
+ #scorePanel .play-bar.compact-transport #fullView{margin:0;width:44px;min-width:44px;padding:0;font-size:0;background:#1C1F26;display:inline-flex;align-items:center;justify-content:center;gap:0}
+ #scorePanel .play-bar.compact-transport #fullView::before{content:"";position:static;width:18px;height:18px;background:#fff;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'/%3E%3C/svg%3E") center/contain no-repeat}
 #playSettings::after{content:"";width:12px;height:12px;margin-left:6px;background:currentColor;opacity:.6;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='m6 15 6-6 6 6'/%3E%3C/svg%3E") center/contain no-repeat}
 #playSettings{display:inline-flex;align-items:center}
 /* Collapsed sidebar (toggle next to 设置): the 72px icon rail of the design — 转谱 / 谱库 / 工具 / 设置. */
@@ -1111,11 +1130,9 @@ main header.page-head{position:static;background:transparent;border:0;z-index:au
 @media(pointer:coarse){.play-prog{height:30px}}
 .play-bar #beatDots{max-width:100%;gap:3px}
 .play-bar #beatDots i{height:auto;aspect-ratio:1}
-@media(max-width:599px){
- #scorePanel .play-bar .play-pos{flex:none;gap:4px}
- #scorePanel .play-bar #playTime{color:#fff;font-size:12px}
- #scorePanel .play-bar .play-prog{--seek-track:#626775;--accent:#a5b4fc;min-width:74px}
-}
+ #scorePanel .play-bar.compact-transport .play-pos{flex:1;min-width:50px;gap:4px}
+ #scorePanel .play-bar.compact-transport #playTime{color:#fff;font-size:12px}
+ #scorePanel .play-bar.compact-transport .play-prog{--seek-track:#626775;--accent:#a5b4fc;min-width:74px}
 /* Erhu labels sit centred over their note without widening it (overlaps are spaced out in jianpu.js). */
 .jp-erhu-line .jp-n{min-width:.62em}
 .jp-erhu-line .jp-n>.jp-anno{width:0;overflow:visible}
@@ -1185,10 +1202,9 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 .backup-sheet .sheet-body{gap:18px;padding:26px}
 .backup-sheet .sheet-head button{height:36px;min-height:36px;padding:0 12px;border-radius:10px}
 .backup-sheet #backupPanel{display:grid;gap:16px;margin:0}
-.backup-intro{font-size:14px;color:var(--muted);line-height:1.6}
 .backup-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .backup-card{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--fill)}
-.backup-badge{font-size:12px;font-weight:600;color:var(--accent-text);background:var(--accent-soft);padding:3px 8px;border-radius:6px}
+
 .backup-card h3{margin:0;font-size:17px}
 .backup-card p{font-size:13px;color:var(--muted);line-height:1.6;min-height:42px;flex:none}
 .backup-card #pdfBackup,.backup-choose{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;box-sizing:border-box;margin:4px 0 0;padding:10px 12px;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer}
@@ -1197,6 +1213,20 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 .backup-file{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%)}
 .backup-file-name{max-width:100%;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
 .backup-note{margin:10px 0 0;font-size:12px;color:var(--muted);line-height:1.7}
+.lib-sheet .sheet-head h2{background:transparent;color:var(--ink);box-shadow:none;user-select:none}
+.lib-sheet details.lib-help{margin:14px 0 0;color:var(--muted);font-size:13px}
+.lib-sheet details.lib-help>summary{display:list-item;width:fit-content;padding:4px 0;cursor:pointer;font-weight:500}
+.lib-help p{margin:8px 0;line-height:1.6}
+.lib-sheet #davPanel .dav-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.dav-form .dav-wide{grid-column:1/-1}
+.dav-form .field{min-width:0}
+.lib-sheet #davPanel .dav-form input{width:100%;min-width:0;box-sizing:border-box;margin:4px 0 0}
+.dav-sync-row,.dav-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dav-sync-row{justify-content:space-between;margin:0 0 18px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.dav-sync-row h3,.dav-sync-row p{margin:0}
+.dav-actions{justify-content:flex-end;margin-top:12px}
+.lib-sheet #davStatus:empty{display:none}
+@media(max-width:500px){.lib-sheet #davPanel .dav-form{grid-template-columns:minmax(0,1fr)}}
 /* Library recovery sheet */
 .recovery-sheet .sheet-body{padding:clamp(16px,3vw,26px)}
 .recovery-sheet .recovery-filters{display:inline-grid;grid-template-columns:1fr 1fr;margin:0 0 12px}
@@ -1447,6 +1477,27 @@ dialog.score-print-dialog{width:min(980px,calc(100vw - 24px));max-width:100%;pad
 .score-print-work{display:grid;grid-template-columns:clamp(220px,25vw,268px) minmax(0,1fr);flex:1;min-height:0;border-block:1px solid var(--line)}
 .score-print-work .print-settings{min-width:0;min-height:0;overflow:auto;margin:0;padding:14px;border:0;border-radius:0;background:var(--paper);box-shadow:none}
 .print-settings>.print-tabs{margin:0 0 16px}
+.print-settings .print-part-picker{margin:0 0 12px;padding:0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;color:var(--ink)}
+.print-part-picker summary{display:flex;align-items:center;gap:6px;min-height:36px;padding-bottom:6px;font-size:14px}
+.print-part-picker summary::-webkit-details-marker{display:none}
+.print-part-picker summary::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 4px 4px}
+.print-part-picker[open] summary::after{transform:rotate(225deg);margin-block:4px 0}
+.print-part-picker small{margin-inline-start:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--muted)}
+.print-part-list{max-height:13rem;overflow:auto}
+.print-part-row{display:flex;align-items:center;gap:4px;justify-content:space-between}
+.print-part-row label{display:flex;align-items:center;gap:8px;flex:1;min-width:0;margin:0;min-height:36px;overflow-wrap:anywhere}
+.print-part-row input{flex:none;accent-color:var(--accent)}
+.score-print-dialog .print-part-picker button{margin:0;padding:3px 8px;min-height:30px;font-size:12px;white-space:nowrap}
+.score-print-dialog .print-part-all{margin-block:6px 8px!important}
+.print-custom-family,.print-font-status{display:block;width:100%;margin:0 0 12px}
+.print-font-options .print-face-field{grid-column:1/-1;margin:0 0 10px}
+.print-face-field select{max-width:min(78%,18rem);text-overflow:ellipsis}
+.print-font-options :is(.print-custom-family,.print-font-status){grid-column:1/-1}
+.print-sheet[data-edition]{--print-face-size:var(--note-face);--print-face-title:var(--print-face-size);--print-face-meta:var(--print-face-size);--print-face-number:var(--print-face-size)}
+.print-sheet[data-edition] :is(.jp-part-label,.jp-anno,svg text){font-family:var(--print-face-size)}
+.print-sheet[data-edition] :is(.jp-title,.abcjs-title,.abcjs-title text){font-family:var(--print-face-title)}
+.print-sheet[data-edition] :is(.jp-meta,.jp-meta-item,.abcjs-tempo,.abcjs-tempo text,.abcjs-annotation,.abcjs-annotation text){font-family:var(--print-face-meta)}
+.print-sheet[data-edition] :is(.jp-measure-number,.staff-measure-number){font-family:var(--print-face-number)}
 .print-settings>.print-score-options{margin:0}
 .print-actions{display:flex;gap:8px;align-items:center}
 .score-print-foot .print-actions button{margin:0;white-space:nowrap}
@@ -1491,7 +1542,7 @@ dialog.score-print-dialog{width:min(980px,calc(100vw - 24px));max-width:100%;pad
 .print-sheet[data-edition]{--note-face:"Times New Roman",serif;--note-weight:500;--note-space:.19em;--beam-space:.12em;--under-stroke:.07em;--dot-size:.15em;--arc-stroke:1.4}
 .print-sheet[data-edition="compact"]{--note-face:"Arial Narrow","Helvetica Neue",Arial,sans-serif;--note-weight:450;--note-space:.09em;--beam-space:.07em;--under-stroke:.055em;--dot-size:.135em;--arc-stroke:1.15}
 .print-sheet[data-edition="reading"]{--note-face:"Helvetica Neue",Arial,sans-serif;--note-weight:650;--note-space:.32em;--beam-space:.21em;--under-stroke:.095em;--dot-size:.18em;--arc-stroke:1.8}
-.print-sheet[data-edition] .jp-digit{font-family:var(--note-face);font-weight:var(--note-weight);font-variant-numeric:lining-nums tabular-nums}
+.print-sheet[data-edition] .jp-digit{font-family:var(--print-face-size);font-weight:var(--note-weight);font-variant-numeric:lining-nums tabular-nums}
 .print-sheet[data-edition] .jp-line>:is(.jp-n,.jp-beam,.jp-grace-group),.print-sheet[data-edition] .jp-measure>:is(.jp-n,.jp-beam,.jp-grace-group){margin-inline:var(--note-space)}
 .print-sheet[data-edition] .jp-beam:not(.jp-beat-beam)>.jp-n{padding-inline:var(--beam-space)}
 .print-sheet[data-edition] .jp-beam:not(.jp-beat-beam)>.jp-n>.jp-lines{width:calc(100% + 2 * var(--beam-space))}
@@ -1501,7 +1552,9 @@ dialog.score-print-dialog{width:min(980px,calc(100vw - 24px));max-width:100%;pad
 .print-sheet[data-edition="reading"] .jp-n:not(.jp-grace):not(:has(.jp-beat-guide)){min-width:.78em}
 .print-sheet .print-single-measure .jp-measure{flex-grow:0!important}
 .print-sheet.jp-score .jp-line.print-single-measure{justify-content:flex-start}
-.print-sheet[data-edition] .jp-system{margin-block:0;background:white;border:0;border-left:1px solid currentColor;border-radius:0}
+.print-sheet[data-edition] .jp-system{margin-block:0;background:white;border:0;border-left:1px solid transparent;border-radius:0}
+.print-sheet[data-rule-style]:not(.print-hide-rules) .jp-system::before{content:"";position:absolute;inset-block:clamp(3px,.18em,7px);left:-1px;border-left:1px solid currentColor;pointer-events:none}
+.print-sheet[data-rule-style="bracket"] .jp-system::before{width:.19em;border-block:1px solid currentColor}
 .print-sheet[data-edition] .jp-system>.jp-line{background:white!important;border:0!important}
 .print-sheet[data-edition] :is(.jp-part-label,.jp-measure-number){color:var(--ink)}
 .print-sheet[data-edition="compact"] .jp-part-label{flex-basis:4.6em;width:4.6em;min-width:4.6em}
@@ -1604,4 +1657,4 @@ dialog.fingering-sheet .fingering-detail-card {
 #pdfPanel .pdf-password .field {margin:2px 0 0;min-width:0}
 #pdfPanel .pdf-password input {width:100%;box-sizing:border-box}
 #pdfPanel .pdf-password button {margin:8px 0 4px}
-/* Modified by AI on 2026-12-09 11:01:26*/
+/* Modified by AI on 2026-12-09 14:29:13*/

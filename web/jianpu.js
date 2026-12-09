@@ -3,7 +3,9 @@
 // vision models in score-ocr.js (NOTATION_RULES); keep both in step when changing the syntax.
 (() => {
 const ACC={'#':1,'♯':1,'b':-1,'♭':-1,'♮':0};
-const ORNAMENTS={tr:'tr','~':'∽',fermata:'𝄐',stacc:'▾',accent:'>',breath:'V'};
+const LEVELS={ppp:.27,pp:.39,p:.54,mp:.72,mf:.9,f:1.12,ff:1.34,fff:1.55};
+const HAIRPINS=['cresc','dim','endcresc','enddim'];
+const ORNAMENTS={tr:'tr','~':'∽',fermata:'𝄐',stacc:'▾',accent:'>',breath:'V',...Object.fromEntries([...Object.keys(LEVELS),...HAIRPINS].map(key=>[key,key]))};
 const KEY_PC={C:0,D:2,E:4,F:5,G:7,A:9,B:11},LETTERS='CDEFGAB',MAJOR=[0,2,4,5,7,9,11];
 // Tempo words (Italian and Chinese) -> a typical quarter-note speed, used when no number is given.
 const TEMPO_WORDS=[['prestissimo',208],['presto',184],['vivacissimo',176],['vivace',160],['allegro assai',152],['allegro moderato',120],['allegretto',116],['allegro',132],['moderato',108],['andantino',96],['andante',84],['adagietto',72],['adagio',66],['larghetto',60],['lento',54],['largo',50],['grave',40],
@@ -81,8 +83,8 @@ function parseMusic(src,lineNo,notes,fail,key={letter:0,pc0:0,octave:4},offset=0
    if(chordNotes.length<2)fail('和弦至少要有两个音，如 <1 3>。');
    const suf=/^([\/_]*)(\.*)([\/_]*)((?:![a-z~]+)*)/.exec(rest.slice(end+1));
    const under=suf[1].length+suf[3].length,dot=suf[2].length,orns=suf[4]?suf[4].split('!').filter(Boolean):[];
-   for(const o of orns)if(!(o in ORNAMENTS))fail(`不认识的装饰记号 !${o}。`);
-   const chord={t:'chord',notes:chordNotes,under,dot,orns,line:lineNo};for(const n of chordNotes){n.chord=chord;notes.push(n)}
+   for(const o of orns)if(!Object.hasOwn(ORNAMENTS,o))fail(`不认识的装饰记号 !${o}。`);
+   const chord={len:end+1+suf[0].length,t:'chord',notes:chordNotes,under,dot,orns,line:lineNo};for(const n of chordNotes){n.chord=chord;notes.push(n)}
    tokens.push(chord);i+=end+1+suf[0].length;continue;
   }
   if((m=rest.match(/^(\^?)([#b♯♭♮]?)([0-7Xx]|[A-Ga-g][#♯♭b]?[1-8]?)([',̣̇̈]*)([\/_]*)(\.*)([\/_]*)((?:![a-z~]+)*)/))){
@@ -95,7 +97,7 @@ function parseMusic(src,lineNo,notes,fail,key={letter:0,pc0:0,octave:4},offset=0
    const under=u1.length+u2.length,dot=dots.length;
    if(under>4)fail('减时线最多 4 条。');if(dot>2)fail('附点最多 2 个。');
    const orns=orn?orn.split('!').filter(Boolean):[];
-   for(const o of orns)if(!(o in ORNAMENTS))fail(`不认识的装饰记号 !${o}。可用：!tr !~ !fermata !stacc !accent !breath。`);
+   for(const o of orns)if(!Object.hasOwn(ORNAMENTS,o))fail(`不认识的装饰记号 !${o}。请检查音符后的奏法或力度记号。`);
    let degree=Number(n),accN=ACC[acc]||0,natural=acc==='♮';
    if(/^[A-Ga-g]/.test(n)){const lm=/^([A-Ga-g])([#♯♭b]?)(\d?)$/.exec(n);if(acc&&lm[2])fail(`「${raw}」的升降号写了两次。`);
     const r=letterNote(lm[1],(ACC[acc]||0)+(ACC[lm[2]]||0),lm[3],octave,key);degree=r.degree;accN=r.acc;octave=r.octave;natural=false;
@@ -141,7 +143,76 @@ function parse(text){
   if(parts.some(p=>p.id===word)&&!/^[0-9A-GXb#',.]+$/i.test(word))fail(`声部「${word}」应写成 [${word}]，每个声部的音符单独一行。`);
   lines.push({kind:'music',tokens:parseMusic(src,lineNo,notes,fail,key)});
  });
+ if(/[!！](?:[pmf]|cresc|dim|end)/.test(text))applyDynamics(lines);
  return {lines,notes,meta,parts,warnings:tempoWarnings(lines)};
+}
+
+// Resolve wedges per written voice so excerpts, repeats and reflow retain their dynamics.
+function applyDynamics(lines){
+ const voices=new Map();
+ for(const line of lines){
+  if(line.kind!=='music')continue;
+  const id=line.part||'';
+  if(!voices.has(id))voices.set(id,{level:1,span:null});
+  const voice=voices.get(id);
+  for(const t of line.tokens){
+   if(!['note','rest','chord','percussion','dash'].includes(t.t))continue;
+   const marks=t.orns||[],level=marks.find(o=>Object.hasOwn(LEVELS,o));
+   const start=marks.find(o=>o==='dim'||o==='cresc'),stop=marks.find(o=>o==='enddim'||o==='endcresc');
+   if(level)voice.level=LEVELS[level];
+   if(start){
+    if(voice.span)throw Error(`第 ${t.line} 行：渐强或渐弱范围重叠，请先结束前一段。`);
+    voice.span={kind:start,key:t.line+'-'+t.col,level:voice.level,tokens:[],line:t.line};
+   }
+   const span=voice.span;
+   if(span)span.tokens.push(t);
+   if(voice.level!==1)t.volume=voice.level;
+   if(stop){
+    if(!span||stop!=='end'+span.kind)throw Error(`第 ${t.line} 行：力度结束记号没有对应的起点。`);
+    const end=level?LEVELS[level]:Math.max(.18,Math.min(1.65,span.level*(span.kind==='dim'?.60:1.55)));
+    const ticks=span.tokens.map(n=>Math.pow(.5,n.under||0)*(n.dot===1?1.5:n.dot===2?1.75:1));
+    const total=ticks.reduce((a,b)=>a+b,0);let time=0;
+    for(const [i,n] of span.tokens.entries()){
+     const from=time/total;time+=ticks[i];const to=time/total;
+     n.wedge={key:span.key,kind:span.kind,from,to};
+     n.volume=span.level+(end-span.level)*from;n.endVolume=span.level+(end-span.level)*to;
+    }
+    voice.level=end;voice.span=null;
+   }
+  }
+ }
+ for(const {span} of voices.values())if(span)throw Error(`第 ${span.line} 行：${span.kind==='dim'?'渐弱':'渐强'}缺少结束记号 !end${span.kind}。`);
+}
+
+// Select complete musical events even when the text selection cuts through an octave mark or a chord.
+function markSelection(text,start,end,mark){
+ const score=parse(text),source=text.split('\n');let offset=0;const selected=[];
+ for(const [i,line] of score.lines.entries()){
+  for(const t of line.tokens||[]){
+   if(!t.len||t.grace)continue;
+   const a=offset+t.col,b=a+t.len,tail=b+(t.erhuLen||0);
+   if(start===end?(start>=a&&start<tail):(a<end&&tail>start))selected.push({a,b,part:line.part,t});
+  }
+  offset+=source[i].length+1;
+ }
+ if(!selected.length&&start===end&&start>0)return markSelection(text,start-1,start,mark);
+ if(!selected.length)throw Error('请先在谱文中选中要标记的音符。');
+ const first=selected[0],last=selected.at(-1),range=mark==='cresc'||mark==='dim';
+ if(first.part!==last.part)throw Error('选区的起止音符应在同一声部。');
+ if(range&&first===last&&start===end)throw Error('请先选中渐强或渐弱覆盖的音符。');
+ const pieces=new Map();
+ const add=(at,value)=>pieces.set(at,(pieces.get(at)||'')+value);
+ if(range){add(first.b,'!'+mark);add(last.b,'!end'+mark)}
+ else if(Object.hasOwn(LEVELS,mark)){
+  const raw=text.slice(first.a,first.b).replace(/!(?:ppp|fff|pp|ff|mp|mf|p|f)(?![a-z~])/g,'');
+  const result=text.slice(0,first.a)+raw+'!'+mark+text.slice(first.b);
+  parse(result);return result;
+ }else if(Object.hasOwn(ORNAMENTS,mark)){
+  for(const n of selected)if(n.part===first.part&&!n.t.orns.includes(mark))add(n.b,'!'+mark);
+ }else throw Error('未知的谱面记号。');
+ let result=text;
+ for(const [at,value] of [...pieces].reverse())result=result.slice(0,at)+value+result.slice(at);
+ parse(result);return result;
 }
 
 // Only rewrite pasted layout if the whole result parses. Editor token positions then
@@ -418,7 +489,10 @@ function noteCell(t){
  else if(t.t==='volta')main.append(el('span','jp-volta',t.text));
  else main.append(el('span','jp-digit jp-text',t.text));
  if(t.dot)main.append(el('span','jp-aug','·'.repeat(t.dot)));
- for(const o of t.orns||[]){if(o==='breath')main.append(el('span','jp-breath','V'));else cell.append(ornamentMark(o))}
+ if(t.wedge){cell.dataset.wedge=t.wedge.key;cell._wedge=t.wedge}
+ for(const o of t.orns||[]){if(HAIRPINS.includes(o))continue;
+  if(Object.hasOwn(LEVELS,o)){cell.append(el('span','jp-dynamic',o));continue}
+  if(o==='breath')main.append(el('span','jp-breath','V'));else cell.append(ornamentMark(o))}
  for(let k=0;k<(t.under||0);k++)lines.append(el('i'));
  cell.prepend(up,main,lines,down);t._cell=cell;cell._token=t;return cell;
 }
@@ -582,7 +656,7 @@ function fitWidth(host){
 function drawOverlay(host){
  drawMeasureLabels(host);
  for(const old of host.querySelectorAll('svg.jp-slurs'))old.remove();
- const arcs=host._arcs||[],tuplets=host._tuplets||[];if(!arcs.length&&!tuplets.length)return;
+ const arcs=host._arcs||[],tuplets=host._tuplets||[],wedges=host.querySelectorAll('[data-wedge]');if(!arcs.length&&!tuplets.length&&!wedges.length)return;
  const ns='http://www.w3.org/2000/svg',layers=new Map();
  const rowOf=cell=>cell.closest?.('.jp-line')||host;
  // Each curve belongs to its music row, so it travels with the notes through
@@ -622,9 +696,25 @@ function drawOverlay(host){
   const L=layer(rowOf(a)),xa=L.X(a.getBoundingClientRect()),xb=L.X(b.getBoundingClientRect()),y=spanTop(a,b,L)-(arcs.some(p=>p[0]===a||p[1]===b)?0.55*L.em:0.05*L.em);
   const t=document.createElementNS(ns,'text');t.setAttribute('x',sameRow(a,b)?(xa+xb)/2:xa);t.setAttribute('y',y);t.setAttribute('text-anchor','middle');t.setAttribute('class','jp-tuplet');t.textContent=n;L.svg.append(t);
  }
+ // Draw each printed row independently, retaining the opening angle at a line or page break.
+ const segments=new Map();
+ for(const cell of wedges){
+  const w=cell._wedge;if(!w)continue;
+  const row=rowOf(cell);if(!segments.has(row))segments.set(row,new Map());
+  const groups=segments.get(row),group=groups.get(w.key)||[];group.push(cell);groups.set(w.key,group);
+ }
+ for(const [row,groups] of segments)for(const cells of groups.values()){
+  const L=layer(row),first=cells[0],last=cells.at(-1),w=first._wedge,v=last._wedge;
+  const box=row.getBoundingClientRect(),a=first.getBoundingClientRect(),b=last.getBoundingClientRect();
+  const x1=a.left-box.left+row.scrollLeft,x2=Math.max(x1+L.em*.6,b.right-box.left+row.scrollLeft);
+  const y=Math.max(...cells.map(c=>c.querySelector('.jp-down').getBoundingClientRect().bottom))-box.top+row.scrollTop+L.em*.34;
+  const height=k=>(w.kind==='dim'?1-k:k)*L.em*.18;
+  const path=document.createElementNS(ns,'path');
+  path.setAttribute('class','jp-wedge');path.setAttribute('d',`M${x1} ${y-height(w.from)} L${x2} ${y-height(v.to)} M${x1} ${y+height(w.from)} L${x2} ${y+height(v.to)}`);L.svg.append(path);
+ }
  for(const [row,L] of layers)row.append(L.svg);
 }
 
-window.Jianpu={parse,repairPastedLayout,tempoWarnings,serialize,render,normalize,parseKey,ORNAMENTS,redraw:drawOverlay,fitWidth,justify,alignSystems,groupSystems,filterParts,staffIdentity,measureTimeline,beatGuides,numberMeasures};
+window.Jianpu={parse,markSelection,repairPastedLayout,tempoWarnings,serialize,render,normalize,parseKey,ORNAMENTS,redraw:drawOverlay,fitWidth,justify,alignSystems,groupSystems,filterParts,staffIdentity,measureTimeline,beatGuides,numberMeasures};
 })();
-// Modified by AI on 2026-12-08 22:42:51
+// Modified by AI on 2026-12-09 11:17:05

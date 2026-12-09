@@ -24,7 +24,7 @@ const PATTERNS=[
  {id:'dotted-eighth-sixteenth',label:'附点八分 + 十六分',span:1,notes:[{d:.75,dot:true},{d:.25}],clicks:[0,.75]},
  {id:'sixteenth-dotted-eighth',label:'十六分 + 附点八分',span:1,notes:[{d:.25},{d:.75,dot:true}],clicks:[0,.25]},
 ];
-const DEFAULTS={tempo:80,metronome:false,accent:true,pattern:'quarter',time:'auto',countIn:false,balance:0.5,muteMelody:false,timbre:'flute'};
+const DEFAULTS={tempo:80,metronome:false,accent:true,pattern:'quarter',time:'auto',countIn:false,shortRests:false,balance:0.5,muteMelody:false,timbre:'flute'};
 // One balance control: 0 = melody only, 1 = metronome only, 0.5 = both at full volume.
 const mix=b=>({melodyVol:Math.min(1,2*(1-b))*0.85,clickVol:Math.min(1,2*b)*0.8});
 const STORE='flute.player.v1';
@@ -55,7 +55,7 @@ function saveSettings(s){try{localStorage.setItem(STORE,JSON.stringify(normalize
 
 // Build written rhythm first; all parts then share the same fermata holds.
 // A hold belongs to a musical boundary, never to a private clock for one part.
-function schedule(lines,{tempo=80}={}){
+function schedule(lines,{tempo=80,shortRests=false}={}){
  const ids=[];for(const l of lines)if(l.kind==='music'&&!ids.includes(l.part??''))ids.push(l.part??'');
  const events=[];let writtenTotal=0,writtenBars=[],timeChanges=[];
  for(const id of ids){const stream=lines.flatMap(l=>l.kind==='meta'&&l.name==='time'?[{t:'time',value:l.value}]:l.kind==='music'&&(l.part??'')===id?l.tokens:[]),r=scheduleStream(stream);for(const e of r.events)e.part=id;events.push(...r.events);writtenTotal=Math.max(writtenTotal,r.total);if(id===ids[0]){writtenBars=r.bars;timeChanges=r.timeChanges}}
@@ -79,7 +79,59 @@ function schedule(lines,{tempo=80}={}){
  for(const [main,graces] of groups){const duration=delays.get(atKey(main.scoreStart)),start=main.start;graces.forEach((e,i)=>{e.start=start+duration*i/graces.length;e.beats=duration/graces.length})}
  for(const e of events)if(!e.grace&&(e.midi!=null||groups.has(e))){const delay=delays.get(atKey(e.scoreStart))||0;e.start+=delay;e.beats-=delay}
  events.sort((a,b)=>a.start-b.start||Number(b.grace||false)-Number(a.grace||false));
- return {events,total:warpBeat(writtenTotal),parts:ids,bars:writtenBars.map(warpBeat),writtenBars,writtenTotal,warpBeat,holds,timeChanges};
+ const full={events,total:warpBeat(writtenTotal),parts:ids,bars:writtenBars.map(warpBeat),writtenBars,writtenTotal,warpBeat,holds,timeChanges};
+ return shortRests?shortenRestBars(full):full;
+}
+
+// Map positions either side of a removed interval onto the same practice beat.
+// Expanding that beat resumes at the following measure, including on a repeat's second pass.
+function cutClock(ranges){
+ let removed=0;
+ const cuts=ranges.map(([start,end])=>{
+  const join=start-removed;removed+=end-start;return {start,end,join,removed};
+ });
+ function lastBefore(key,beat){
+  let lo=0,hi=cuts.length;
+  while(lo<hi){const mid=(lo+hi)>>>1;if(cuts[mid][key]<=beat+1e-8)lo=mid+1;else hi=mid}
+  return cuts[lo-1];
+ }
+ return {
+  shorten(beat){const cut=lastBefore('start',beat);return cut?Math.max(cut.join,beat-cut.removed):beat},
+  expand(beat){return beat+(lastBefore('join',beat)?.removed||0)}
+ };
+}
+function shortenRestBars(full){
+ const ends=[...new Set([...full.writtenBars,full.writtenTotal])];
+ const sounding=full.events.filter(e=>e.token.t!=='rest'&&e.token.t!=='dash');
+ let start=0,index=0,previousRest=false;const cuts=[];
+ for(const end of ends){
+  if(end<=start+1e-8)continue;
+  const from=full.warpBeat(start),until=full.warpBeat(end);
+  while(index<sounding.length&&sounding[index].start+sounding[index].beats<=from+1e-8)index++;
+  const silent=index===sounding.length||sounding[index].start>=until-1e-8;
+  if(silent&&previousRest){
+   if(cuts.at(-1)?.[1]===start)cuts.at(-1)[1]=end;
+   else cuts.push([start,end]);
+  }
+  previousRest=silent;start=end;
+ }
+ if(!cuts.length)return full;
+ const written=cutClock(cuts),played=cutClock(cuts.map(([a,b])=>[full.warpBeat(a),full.warpBeat(b)]));
+ const events=[],skipped=new Map();
+ for(const event of full.events){
+  const start=played.shorten(event.start),beats=played.shorten(event.start+event.beats)-start;
+  if(beats>1e-8||event.grace)events.push({...event,start,beats,scoreStart:written.shorten(event.scoreStart)});
+  else if(!skipped.has(event.token))skipped.set(event.token,{offset:start,written:written.shorten(event.scoreStart),seek:true});
+ }
+ const writtenBars=[...new Set(full.writtenBars.map(written.shorten))];
+ const holds=full.holds.map(([at,length])=>{
+  const end=full.warpBeat(at);
+  return [written.shorten(at),played.shorten(end)-played.shorten(end-length)];
+ }).filter(([,length])=>length>1e-8);
+ return {...full,events,writtenBars,bars:writtenBars.map(beat=>played.shorten(full.warpBeat(written.expand(beat)))),
+  total:played.shorten(full.total),writtenTotal:written.shorten(full.writtenTotal),holds,
+  timeChanges:full.timeChanges.map(change=>({...change,at:written.shorten(change.at)})),
+  warpBeat:beat=>played.shorten(full.warpBeat(written.expand(beat))),practiceClock:played,skipped};
 }
 // Diagnose transcription differences without inserting invented notes or rests.
 function timingWarnings(lines, locations=false){
@@ -197,20 +249,26 @@ function setupMix(){
  // The room reverb is fed from the melody bus, so the balance scales it too.
  const send=ctx.createGain();send.gain.value=(Synth.MODELS[timbreName]||Synth.MODELS.flute).reverb;melodyBus.connect(send);send.connect(wet);
 }
-function tone(time,midi,dur,legato,stacc,vol,prevMidi,timbre=timbreName,bus=null,resumeOffset=0,grace=false){
+function tone(time,midi,dur,legato,stacc,vol,prevMidi,timbre=timbreName,bus=null,resumeOffset=0,grace=false,endVol=vol){
  if(!dry)setupMix();
  const model=Synth.MODELS[timbre]||Synth.MODELS.flute,len=grace?Math.max(.002,dur):Math.max(0.06,stacc?dur*0.45:legato?dur:dur*0.93);
  if(resumeOffset>=len)return;
  const src=ctx.createBufferSource();src.buffer=Synth.note(timbre,midi,len,ctx.sampleRate,prevMidi,{grace});
- const g=ctx.createGain();g.gain.value=model.gain*vol;src.connect(g);g.connect(bus||melodyBus);
+ const g=ctx.createGain();const at=Math.max(time,ctx.currentTime);
+ g.gain.value=model.gain*vol;
+ if(endVol!==vol){
+  g.gain.setValueAtTime(model.gain*(vol+(endVol-vol)*resumeOffset/len),at);
+  g.gain.linearRampToValueAtTime(model.gain*endVol,at+len-resumeOffset);
+ }
+ src.connect(g);g.connect(bus||melodyBus);
  src.start(Math.max(time,ctx.currentTime),resumeOffset);
 }
 // Generic unpitched hit: a short decaying noise burst, independent of the selected pitched instrument.
 // X identifies a hit, not a particular drum; never invent a MIDI pitch or send it through flute synthesis.
-function percussion(time,accent=false,stacc=false,bus=null){
+function percussion(time,accent=false,stacc=false,bus=null,vol=1){
  if(!percussionBuf){const sr=ctx.sampleRate,n=Math.ceil(sr*0.12);percussionBuf=ctx.createBuffer(1,n,sr);const d=percussionBuf.getChannelData(0);let prev=0;
   for(let i=0;i<n;i++){const t=i/sr,noise=Math.random()*2-1;d[i]=(noise-prev*0.65)*Math.min(1,t/0.001)*Math.exp(-t/0.023)*0.5;prev=noise}}
- const src=ctx.createBufferSource(),g=ctx.createGain();src.buffer=percussionBuf;g.gain.value=accent?1.25:0.9;src.connect(g);g.connect(bus||melodyBus);
+ const src=ctx.createBufferSource(),g=ctx.createGain();src.buffer=percussionBuf;g.gain.value=(accent?1.25:0.9)*vol;src.connect(g);g.connect(bus||melodyBus);
  const at=Math.max(time,ctx.currentTime);src.start(at);if(stacc)src.stop(at+0.055);
 }
 const METRONOME_SOUNDS=[['digital','电子哔声'],['wood','木鱼'],['mechanical','机械滴答'],['soft','柔和提示音']];
@@ -301,7 +359,7 @@ function playbackStart(all,s){
   return {offset,written,seek:true};
  }
  const hit=s.startToken&&all.events.find(e=>e.token===s.startToken||e.token.src===s.startToken);
- if(!hit)return {offset:0,written:0,seek:false};
+ if(!hit)return all.skipped?.get(s.startToken)||{offset:0,written:0,seek:false};
  const first=all.events.find(e=>e.grace&&(e.mainToken===hit.token||Math.abs(e.scoreStart-hit.scoreStart)<1e-8))||hit;
  return {offset:first.start,written:first.scoreStart,seek:false};
 }
@@ -315,7 +373,7 @@ async function playReady(lines,opts,onEnd){
  stop();const mine=audioEpoch;ctx=new (window.AudioContext||window.webkitAudioContext)();const prepared=ctx;
  if(ctx.state==='suspended')ctx.resume().catch(()=>{});preparing={mine,onEnd};
  try{
-  const plan=schedule(lines,{tempo:s.tempo}),point=playbackStart(plan,s);
+  const plan=schedule(lines,s),point=playbackStart(plan,s);
   opts.onPreparing?.(point.offset*60/s.tempo);
   await Synth.prewarm(renderPlans(eventsFrom(plan,point),s,ctx.sampleRate,partInstruments(plan.parts,s)).filter(p=>p.at<point.offset+3.6*s.tempo/60));
   if(mine!==audioEpoch||ctx!==prepared)return false;
@@ -327,7 +385,7 @@ async function playReady(lines,opts,onEnd){
 function play(lines,opts,onEnd){
  const reuse=opts._preparedContext&&ctx===opts._preparedContext;
  if(!reuse)stop();
- const s={...normalizeSettings(opts),...mix(opts.balance??DEFAULTS.balance)},all=schedule(lines,{tempo:s.tempo}),total=all.total;
+ const s={...normalizeSettings(opts),...mix(opts.balance??DEFAULTS.balance)},all=schedule(lines,s),total=all.total;
  const point=playbackStart(all,s),{offset,written:writtenOffset,seek}=point;
  const events=eventsFrom(all,point);
  if(!events.length||offset>=total){if(reuse)stop();return false;} // silence can still carry a cursor
@@ -353,11 +411,11 @@ function play(lines,opts,onEnd){
   // Never replay a backlog at the current instant. Resume only the tail of a still-sounding note.
   const resumeOffset=(late?Math.max(now,when):when)-original;
   if(late&&(e.percussion||original+e.beats*spb<=now)){prevByPart.set(e.part,e.midi!=null?e:null);continue}
-  if(e.percussion){percussion(when,(e.token.orns||[]).includes('accent'),e.stacc,bus);prevByPart.set(e.part,null)}
+  if(e.percussion){percussion(when,(e.token.orns||[]).includes('accent'),e.stacc,bus,e.token.volume??1);prevByPart.set(e.part,null)}
   else if(e.midis||e.midi!=null){
    const voices=instruments.get(e.part),volume=(e.midis ? 0.75 : 1)/Math.sqrt(voices.length);
    for(const instrument of voices){
-    for(const midi of e.midis||[e.midi])tone(when,midi,e.beats*spb,e.legato,e.stacc,volume,!e.midis&&prev?.legato?prev.midi:null,instrument,bus,resumeOffset,!!e.grace);
+    for(const midi of e.midis||[e.midi])tone(when,midi,e.beats*spb,e.legato,e.stacc,volume*(e.token.volume??1),!e.midis&&prev?.legato?prev.midi:null,instrument,bus,resumeOffset,!!e.grace,volume*(e.token.endVolume??e.token.volume??1));
    }
    prevByPart.set(e.part,e.midis?null:e);
   }
@@ -553,7 +611,7 @@ function position(){
  const elapsed=Math.min(Math.max(playing.offset,ctx.currentTime-playing.start),playing.dur);
  return {elapsed,total:playing.dur,beat:elapsed/playing.spb};
 }
-function duration(lines,opts){const s=normalizeSettings(opts);return schedule(lines,{tempo:s.tempo}).total*60/s.tempo}
+function duration(lines,opts){const s=normalizeSettings(opts);return schedule(lines,s).total*60/s.tempo}
 window.ScorePlayer={refreshCursor:()=>playing?.refresh(),currentToken:()=>playing?.currentToken(),startMetronome,metronomeSoundId,previewMetronomeSound,METRONOME_SOUNDS,paintBeatDots,position,duration,normalizeSettings,metronomeGrid,timingWarnings,setPartMute,setBalance,setPlaybackSound,referenceTone,previewTimbre,PREVIEW_PHRASES,TIMBRE_LIST,play,playReady,stop,schedule,isPlaying:()=>!!playing||preparing!=null,PATTERNS,loadSettings,saveSettings,tempoName,patternIcon,fillPatternGrid,meter};
 })();
-// Modified by AI on 2026-12-07 17:24:43
+// Modified by AI on 2026-12-09 11:23:02

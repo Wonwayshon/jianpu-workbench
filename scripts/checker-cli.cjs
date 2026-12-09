@@ -113,7 +113,7 @@ function hintFor(message) {
   if (/不认识的指令/.test(message)) return '仅用 @title @key @octave @time @tempo @page @part；其他说明写成 % 注释。';
   if (/调号/.test(message)) return '按原谱核对调号，写 @key 1=F、@key 1=bB 等。五线谱音名谱按固定 @key 1=C 输出。';
   if (/休止符/.test(message)) return '0 是休止符，不能带升降号、八度点或倚音标记；不要把原本的音符改成 0。';
-  if (/装饰记号/.test(message)) return '装饰仅支持 !tr !~ !fermata !stacc !accent !breath，写在音符节奏之后。';
+  if (/装饰记号/.test(message)) return '奏法与力度写在音符节奏之后，例如 5!tr 或 5!p。渐强、渐弱须标出起止音，详见谱文写法。';
   if (/减时线|附点|八度标记/.test(message)) return '八度用撇号/逗号，减时线用 /（最多四条），附点用 .（最多两个），不要把节奏点和高低音点混淆。';
   if (message.includes('@octave')) return '写 @octave 2–6；固定调五线谱转写写 @octave 4，其他音区体现在每个音的八度标记中。';
   if (message.includes('@time')) return '拍号单独写一行，例如 @time 4/4。';
@@ -298,4 +298,4 @@ if (require.main===module) {
   }
 }
 module.exports={validate,feedback,aiPrompt,loadApp,BUNDLE_INFO};
-// Modified by AI on 2026-10-21 10:27:40
+// Modified by AI on 2026-12-09 11:16:16

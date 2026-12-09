@@ -66,7 +66,7 @@ const NOTATION_RULES=`【乐谱文本格式 v1】
 14. 连音符：3{1/2/3/} 表示三连音，数字是几连音。
 15. 倚音：在音前加 ^，紧挨着写在被装饰的主音前：^6/5。两个主音之间有倚音 6 时写 2/^6//3/（顺序为 2 → 小音符 6 → 3）；^ 只标记紧随其后的一个音，倚音借用后面主音的一小段时值，不另占拍。
 16. 反复跳跃记号（房子）：[1. 和 [2. 写在该段的开头。
-17. 装饰记号写在音的最后，以 ! 开头，可以连写：!tr 颤音、!~ 波音、!fermata 延长记号、!stacc 顿音、!accent 重音、!breath 该音之后换气。例：5!tr - |、3!fermata。
+17. 装饰记号写在音的最后，以 ! 开头，可以连写：!tr 颤音、!~ 波音、!fermata 延长记号、!stacc 顿音、!accent 重音、!breath 该音之后换气。例：5!tr - |、3!fermata。力度在起始音后写 !ppp、!pp、!p、!mp、!mf、!f、!ff、!fff。渐强在首尾音分别写 !cresc 和 !endcresc，渐弱写 !dim 和 !enddim，可跨小节或跨行，但须在同一声部。例：1!dim 2 | 3 4!enddim。
 
 四、总谱（多声部，可选）
 18. 有多个声部时，先用 @part 声明每个声部：@part 笛 · 竹笛（简称 · 全名）。
@@ -223,4 +223,4 @@ async function createScoreRecognizer(progress=()=>{}){
 window.ScoreOCR={DEEPSEEK,loadConfig,saveConfig,saveConfigAsync,profileName,newProfileId,testConnection,createScoreRecognizer,promptFor,cleanReply,check,NOTATION_RULES};
 window.createScoreRecognizer=createScoreRecognizer;
 })();
-// Modified by AI on 2026-10-21 10:27:40
+// Modified by AI on 2026-12-09 11:13:25

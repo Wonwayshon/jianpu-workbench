@@ -98,30 +98,90 @@ field.focus();
 field.dispatchEvent(new Event('input', { bubbles: true }));
 }
 const symBar = document.querySelector('.score-controls .sym-bar');
-for (const b of symBar.querySelectorAll('[data-ins]')) {
-b.addEventListener('mousedown', (e) => e.preventDefault());
-b.onclick = () => insertSym(input, b.dataset.ins, document.activeElement === input ? [input.selectionStart, input.selectionEnd] : caret || [input.value.length, input.value.length]);
+const symbols=[
+ ['cresc','＜','渐强'],['dim','＞','渐弱'],['levels','mf','力度'],
+ ['accent','>','重音'],['stacc','▾','顿音'],
+ ['fermata','𝄐','延长记号'],['tr','tr','颤音'],['~','∽','波音'],['breath','V','换气']
+];
+for(const [mark,glyph,label] of symbols){
+ const button=document.createElement('button'),icon=document.createElement('b'),caption=document.createElement('small');
+ button.type='button';button.dataset.mark=mark;button.setAttribute('aria-label',label);
+ icon.textContent=glyph;caption.textContent=label;button.append(icon,caption);symBar.append(button);
 }
-// Edit mode (full screen): the same symbols go into the text line last edited on the right.
-(() => {
-const bar = document.querySelector('.viewer-bar'), body = $('viewerBody');
-if (!bar || !body) return;
-const vsym = symBar.cloneNode(true);
-vsym.classList.add('viewer-sym'); vsym.classList.remove('no-print');
-let line = null, lineSel = null;
-body.addEventListener('focusin', (e) => { if (e.target.classList.contains('edit-line')) line = e.target; });
-body.addEventListener('focusout', (e) => { if (e.target === line) lineSel = [line.selectionStart, line.selectionEnd]; });
-for (const b of vsym.querySelectorAll('[data-ins]')) {
-b.title = b.getAttribute('aria-label');
-b.addEventListener('mousedown', (e) => e.preventDefault());
-b.onclick = () => {
-if (!line || !line.isConnected) line = body.querySelector('.edit-line:not(.meta):not(.blank)');
-if (!line) return;
-insertSym(line, b.dataset.ins, document.activeElement === line ? [line.selectionStart, line.selectionEnd] : lineSel || [line.value.length, line.value.length]);
-};
+function bindSymbols(bar,apply){
+ const trigger=bar.querySelector('[data-mark=levels]'),menu=document.createElement('div');
+ menu.id=bar.classList.contains('viewer-sym')?'viewerDynamicsMenu':'scoreDynamicsMenu';
+ menu.className='pop-menu dynamics-menu';menu.hidden=true;menu.setAttribute('role','group');menu.setAttribute('aria-label','选择力度');
+ for(const [symbol,label] of [['ppp','极弱'],['pp','很弱'],['p','弱'],['mp','中弱'],['mf','中强'],['f','强'],['ff','很强'],['fff','极强']]){
+  const option=document.createElement('button'),glyph=document.createElement('b'),text=document.createElement('small');
+  option.type='button';option.dataset.mark=symbol;glyph.textContent=symbol;text.textContent=label;
+  option.setAttribute('aria-label',symbol+' '+label);option.append(glyph,text);menu.append(option);
+ }
+ bar.after(menu);
+ window.AppControls.bindMenu(trigger,menu,{focusFirst:true});
+ function applyButton(button){
+  const status=bar.classList.contains('viewer-sym')?$('viewerEditStatus'):$('symbolStatus');
+  try{apply(button);if(status.id==='symbolStatus')status.textContent=''}
+  catch(error){status.textContent=error.message}
+ }
+ bar.addEventListener('mousedown',event=>{if(event.target.closest('button'))event.preventDefault()});
+ bar.addEventListener('click',event=>{
+  const button=event.target.closest('button');if(button&&button!==trigger)applyButton(button);
+ });
+ menu.addEventListener('click',event=>{
+  const option=event.target.closest('button');if(!option)return;
+  window.AppControls.closeMenu(true);applyButton(option);
+ });
+ bar.addEventListener('wheel',event=>{
+  if(!event.deltaY||event.deltaX||event.ctrlKey||bar.scrollWidth<=bar.clientWidth)return;
+  const before=bar.scrollLeft;bar.scrollLeft+=event.deltaY;
+  if(bar.scrollLeft!==before)event.preventDefault();
+ },{passive:false});
 }
-bar.closest('.viewer').append(vsym);
+bindSymbols(symBar,button=>{
+ const sel=document.activeElement===input?[input.selectionStart,input.selectionEnd]:caret||[input.selectionStart,input.selectionEnd];
+ if(!button.dataset.mark)return insertSym(input,button.dataset.ins,sel);
+ const text=Jianpu.markSelection(input.value,...sel,button.dataset.mark);
+ const added=text.length-input.value.length;
+ input.value=text;input.focus();input.setSelectionRange(sel[0],sel[1]+added);
+ input.dispatchEvent(new Event('input',{bubbles:true}));
+});
+// The comparison editor has one input per source line. Shift-click extends a selection across rows.
+(()=>{
+ const body=$('viewerBody'),bar=symBar.cloneNode(true);bar.classList.add('viewer-sym');
+ let line=null,range=null,anchor=null;
+ body.addEventListener('pointerdown',event=>{
+  if(!event.target.matches('.edit-line'))return;
+  anchor=event.shiftKey&&line?.isConnected&&event.target!==line?{line,pos:line.selectionStart}:null;
+  range=null;body.querySelectorAll('.edit-range').forEach(el=>el.classList.remove('edit-range'));
+ },true);
+ body.addEventListener('focusin',event=>{if(event.target.matches('.edit-line'))line=event.target});
+ body.addEventListener('click',event=>{
+  if(!anchor||!event.target.matches('.edit-line'))return;
+  range=[anchor,{line:event.target,pos:event.target.selectionEnd}];anchor=null;
+  const indices=range.map(point=>Number(point.line.dataset.i));
+  for(const field of body.querySelectorAll('.edit-line')){
+   const i=Number(field.dataset.i);field.classList.toggle('edit-range',i>=Math.min(...indices)&&i<=Math.max(...indices));
+  }
+ });
+ for(const button of bar.querySelectorAll('button'))button.title=button.getAttribute('aria-label');
+ $('scoreViewer').append(bar);
+ bindSymbols(bar,button=>{
+  if(!line?.isConnected)line=body.querySelector('.edit-line.edit-selected')||body.querySelector('.edit-line:not(.meta):not(.blank)');
+  if(!line)return;
+  if(!button.dataset.mark)return insertSym(line,button.dataset.ins,[line.selectionStart,line.selectionEnd]);
+  const fields=[...body.querySelectorAll('.edit-line')].sort((a,b)=>a.dataset.i-b.dataset.i);
+  const values=fields.map(field=>field.value),text=values.join('\n');
+  const offset=field=>values.slice(0,Number(field.dataset.i)).reduce((sum,value)=>sum+value.length+1,0);
+  const base=offset(line);
+  const bounds=range?.every(p=>p.line.isConnected)?range.map(p=>offset(p.line)+p.pos).sort((a,b)=>a-b):[base+line.selectionStart,base+line.selectionEnd];
+  const result=Jianpu.markSelection(text,...bounds,button.dataset.mark).split('\n');
+  fields.forEach((field,i)=>{if(field.value!==result[i])field.value=result[i]});
+  line.focus({preventScroll:true});line.dispatchEvent(new Event('input',{bubbles:true}));range=null;
+ });
 })();
+const transport=document.querySelector('#scorePanel .play-bar');
+new ResizeObserver(()=>transport.classList.toggle('compact-transport',transport.offsetWidth<600)).observe(transport);
 
 // ---------- full-screen viewer: display options in one pop-over (design: 「显示：小节号 · 二胡」) ----------
 (() => {
@@ -338,4 +398,4 @@ const ver = (document.querySelector('meta[name="app-version"]') || {}).content |
 if ($('navVersion') && /^\d+\.\d+/.test(ver)) $('navVersion').textContent = ver.match(/^\d+\.\d+/)[0];
 })();
 })();
-// Modified by AI on 2026-12-09 09:37:28
+// Modified by AI on 2026-12-09 11:20:18
