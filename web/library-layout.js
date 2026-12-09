@@ -54,7 +54,7 @@ function sheet(id, title) {
 const panel = $(id);
 if (!panel) return null;
 const dlg = document.createElement('dialog');
-dlg.className = 'sheet lib-sheet' + (id === 'backupPanel' ? ' backup-sheet' : ''); dlg.setAttribute('aria-label', title);
+dlg.className = 'sheet lib-sheet' + (id === 'backupPanel' ? ' backup-sheet' : id === 'recoveryPanel' ? ' recovery-sheet' : ''); dlg.setAttribute('aria-label', title);
 const body = document.createElement('div'); body.className = 'sheet-body';
 const head = document.createElement('div'); head.className = 'sheet-head';
 const h = document.createElement('h2'); h.textContent = title;
@@ -63,7 +63,7 @@ close.onclick = () => dlg.close();
 head.append(h, close); body.append(head);
 document.body.append(dlg); body.append(panel); dlg.append(body);
 dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
-return () => { if (!panel.open) panel.open = true; if (!dlg.open) dlg.showModal(); };
+return () => { if (!panel.open) panel.open = true; if (!dlg.open) { dlg.showModal(); panel.dispatchEvent(new Event('sheetopen')); } };
 }
 const openRecovery = sheet('recoveryPanel', '回收站与历史版本');
 const openBackup = sheet('backupPanel', '备份 / 恢复');
@@ -88,4 +88,4 @@ $('davPanel').closest('dialog').addEventListener('close', davState);
 davState();
 }
 })();
-// Modified by AI on 2026-12-04 23:03:14
+// Modified by AI on 2026-12-09 11:01:26

@@ -8,6 +8,7 @@ concurrency:
   cancel-in-progress: false
 permissions:
   contents: read
+  attestations: read
 jobs:
   verify:
     if: github.repository == 'Wonwayshon/jianpu-workbench' && startsWith(github.ref, 'refs/tags/v')
@@ -39,6 +40,10 @@ jobs:
             outputs/flute-key-lab-project-*.zip
           if-no-files-found: error
   android:
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     if: needs.verify.outputs.published != 'true'
     needs: verify
     runs-on: ubuntu-latest
@@ -61,12 +66,21 @@ jobs:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
           ANDROID_CERT_SHA256: ${{ secrets.ANDROID_CERT_SHA256 }}
+      - name: Attest Android installer
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: outputs/flute-key-lab-*.apk
+          create-storage-record: false
       - uses: actions/upload-artifact@v4
         with:
           name: release-android
           path: outputs/flute-key-lab-*.apk
           if-no-files-found: error
   desktop:
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     if: needs.verify.outputs.published != 'true'
     needs: verify
     strategy:
@@ -75,8 +89,13 @@ jobs:
         include:
           - os: macos-15
             bundle: app
+            subjects: |
+              outputs/flute-key-lab-macos-arm64-*.dmg
+              outputs/flute-key-lab-macos-arm64-*.zip
+              outputs/flute-key-lab-macos-arm64-*.app.tar.gz
           - os: windows-latest
             bundle: nsis
+            subjects: outputs/flute-key-lab-windows-x64-*.exe
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -109,6 +128,11 @@ jobs:
         run: node scripts/ci-release.mjs windows
         env:
           JIANPU_UPDATER_PUBLIC_KEY: ${{ vars.JIANPU_UPDATER_PUBLIC_KEY }}
+      - name: Attest desktop packages
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ matrix.subjects }}
+          create-storage-record: false
       - uses: actions/upload-artifact@v4
         with:
           name: release-${{ runner.os }}
@@ -126,6 +150,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      attestations: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -62,6 +62,7 @@ function toABC(lines,opts={}){
  }
  let head=`X:1\n${title?`T:${title.replace(/\n/g,' ')}\n`:''}M:${time||'none'}\nL:1/32\n${tempo?`Q:${abcTempo(tempo)}\n`:''}${voices}K:${percussionOnly?'C clef=perc':key}\n`;
  let body='';const ranges=[];let pending='',pendingVoice={};let barAlt={},sig=signature(key);
+ let markedKey=null;
  const emit=s=>{body+=s};
  lines.forEach((line,li)=>{
   if(li<firstMusic)return;
@@ -73,6 +74,9 @@ function toABC(lines,opts={}){
   if(body)emit('\n');if(line.part){emit(`[V:${voiceOf(line.part)}] `);emit(pendingVoice[line.part]||'');pendingVoice[line.part]='';}emit(pending);pending='';if(percussionOnly||(line.part&&percussionPart(line.part)))emit('[K:C]');barAlt={};
   const toks=line.tokens;let lastNote=null,lastWasBar=false,slurDepth=0;
   const noteOut=(t,dur,tieFrom,orig,measureToken)=>{
+   if(opts.erhuKey&&key!==markedKey&&(!partIds.length||line.part===partIds[0])){
+    emit('"^1='+key+opts.erhuKey(Jianpu.parseKey(key).pc)+'"');markedKey=key;
+   }
    const start=body.length;
    if(!tieFrom&&t.graces?.length)emit('{'+t.graces.map(g=>accidentalFor(g.p)+pitchText(g.p)).join('')+'}');
    if(!tieFrom)for(const o of t.orns||[])emit(DECOR[o]||'');
@@ -139,8 +143,8 @@ async function render(host,lines,opts={}){
  const width=Math.max(320,(opts.width||host.clientWidth||700)-10);
  const layout=opts.printLayout,scale=opts.scale||1;
  const printOptions=layout?{oneSvgPerLine:true,wrap:{minSpacing:layout.minSpacing??1.1},lineThickness:(layout.ink-100)/100+(layout.stroke??0)}: {};
- const fonts=layout?{titlefont:`"PingFang SC",sans-serif ${layout.title*18/layout.size}`,tempofont:`serif ${layout.meta*18/layout.size} bold`}:{};
- const [tune]=ABCJS.renderAbc(target,abc,{add_classes:true,responsive:opts.responsive===false?undefined:'resize',staffwidth:width,paddingtop:opts.measureEvery?24:8,paddingbottom:8,paddingleft:4,paddingright:4,scale,...printOptions,format:{titlefont:'"PingFang SC",sans-serif 16',gchordfont:'sans-serif 12',vocalfont:'sans-serif 12',...fonts}});
+ const fonts=layout?{titlefont:`"PingFang SC",sans-serif ${layout.title*18/layout.size}`,tempofont:`serif ${layout.meta*18/layout.size} bold`,annotationfont:`sans-serif ${layout.meta*18/layout.size}`}:{};
+ const [tune]=ABCJS.renderAbc(target,abc,{add_classes:true,responsive:opts.responsive===false?undefined:'resize',staffwidth:width,paddingtop:opts.measureEvery&&!layout?24:8,paddingbottom:8,paddingleft:4,paddingright:4,scale,...printOptions,format:{titlefont:'"PingFang SC",sans-serif 16',gchordfont:'sans-serif 12',vocalfont:'sans-serif 12',...fonts}});
  // abcjs draws an unlabelled system-start line even with an unbracketed %%score.
  if(layout?.rules===false)for(const system of target.querySelectorAll('.abcjs-staff-wrapper')){
   const staves=system.querySelectorAll(':scope > .abcjs-staff');
@@ -176,4 +180,4 @@ async function render(host,lines,opts={}){
 
 window.Staff={toABC,render,loadAbcjs,abcKey,spell};
 })();
-// Modified by AI on 2026-12-08 22:42:51
+// Modified by AI on 2026-12-09 09:52:28

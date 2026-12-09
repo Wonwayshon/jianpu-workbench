@@ -12,7 +12,14 @@ try{
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const file=process.env.PUBLISH_TEST_STATE,s=JSON.parse(fs.readFileSync(file)),args=process.argv.slice(2),old={id:1,tag_name:'v1.0.0',draft:false,prerelease:false,assets:[]};
 const save=()=>fs.writeFileSync(file,JSON.stringify(s)),out=x=>{save();console.log(JSON.stringify(x))};
-if(args[0]==='api'){
+if(args[0]==='attestation'&&args[1]==='verify'){
+ const repo='Wonwayshon/jianpu-workbench',file=args[2],name=path.basename(file);
+ const options={'--repo':repo,'--signer-workflow':repo+'/.github/workflows/release.yml','--source-ref':'refs/tags/${tag}','--source-digest':'${sha}','--predicate-type':'https://slsa.dev/provenance/v1'};
+ for(const [flag,value] of Object.entries(options))if(!args.includes(flag)||args[args.indexOf(flag)+1]!==value)throw Error('Invalid '+flag);
+ if(!args.includes('--deny-self-hosted-runners'))throw Error('Missing runner restriction');
+ if(!s.attested[name]||fs.readFileSync(file).toString('base64')!==s.attested[name])throw Error('Missing matching build provenance for '+name);
+ s.verified.push(name);save();
+}else if(args[0]==='api'){
  const url=args[1],method=args.includes('--method')?args[args.indexOf('--method')+1]:'GET';
  if(url.includes('/git/ref/'))out({object:{type:'commit',sha:'${sha}'}});
  else if(url.includes('/contents/'))out({content:Buffer.from(JSON.stringify({androidVersionCode:1})).toString('base64')});
@@ -39,9 +46,14 @@ if(args[0]==='api'){
    fs.writeFileSync(path.join(tmp,'outputs',mac),'test signed mac updater');
    for(const name of [mac,windows])fs.writeFileSync(path.join(tmp,'outputs',name+'.sig'),'A'.repeat(160));
   }
-  const state=path.join(tmp,'state.json');fs.writeFileSync(state,JSON.stringify({events:[],latestCalls:0,corrupt}));
+  const packages=[`flute-key-lab-${project.version}.apk`,`flute-key-lab-macos-arm64-${project.version}.dmg`,`flute-key-lab-macos-arm64-${project.version}.zip`,`flute-key-lab-windows-x64-${project.version}.exe`];
+  if(signed)packages.push(`flute-key-lab-macos-arm64-${project.version}.app.tar.gz`);
+  const attested=Object.fromEntries(packages.map(name=>[name,fs.readFileSync(path.join(tmp,'outputs',name)).toString('base64')]));
+  const state=path.join(tmp,'state.json');
+  fs.writeFileSync(state,JSON.stringify({events:[],latestCalls:0,verified:[],attested,corrupt}));
   const r=spawnSync(process.execPath,[path.join(tmp,'scripts/ci-release.mjs'),'publish'],{env:{...process.env,JIANPU_UPDATER_PUBLIC_KEY:updaterKey,PATH:path.join(tmp,'bin')+path.delimiter+process.env.PATH,GITHUB_REF_NAME:tag,GITHUB_REPOSITORY:'Wonwayshon/jianpu-workbench',PUBLISH_TEST_STATE:state},encoding:'utf8'});
   const result=JSON.parse(fs.readFileSync(state));
+  assert.deepEqual(result.verified,packages);
   if(corrupt){assert.notEqual(r.status,0);assert.equal(result.release.draft,true);assert.equal(result.removed,undefined);assert.deepEqual(result.events,['create-draft','upload'])}
   else{assert.equal(r.status,0,r.stderr);assert.deepEqual(result.events,['create-draft','upload','publish','delete-old']);assert.equal(result.latestCalls,2);assert.equal(result.release.assets.length,signed?11:7);
    if(signed){
@@ -56,11 +68,19 @@ if(args[0]==='api'){
    const again=task=>spawnSync(process.execPath,[path.join(tmp,'scripts/ci-release.mjs'),task],{env:{...process.env,JIANPU_UPDATER_PUBLIC_KEY:updaterKey,PATH:path.join(tmp,'bin')+path.delimiter+process.env.PATH,GITHUB_REF_NAME:tag,GITHUB_REPOSITORY:'Wonwayshon/jianpu-workbench',PUBLISH_TEST_STATE:state,GITHUB_OUTPUT:path.join(tmp,'job-output')},encoding:'utf8'});
    let duplicate=again('publish');assert.equal(duplicate.status,0,duplicate.stderr);let next=JSON.parse(fs.readFileSync(state));assert.equal(JSON.stringify(next.release.assets),published);assert.deepEqual(next.events,['create-draft','upload','publish','delete-old','download']);
    duplicate=again('published');assert.equal(duplicate.status,0,duplicate.stderr);assert.match(fs.readFileSync(path.join(tmp,'job-output'),'utf8'),/published=true/);
-   next=JSON.parse(fs.readFileSync(state));next.corruptDownload=true;fs.writeFileSync(state,JSON.stringify(next));
+   next=JSON.parse(fs.readFileSync(state));assert.deepEqual(next.verified,[...packages,...packages,...packages]);
+   const validProof=next.attested[packages.at(-1)];
+   delete next.attested[packages.at(-1)];fs.writeFileSync(state,JSON.stringify(next));
+   duplicate=again('published');assert.notEqual(duplicate.status,0);assert.match(duplicate.stderr,/Missing matching build provenance/);
+   const missing=JSON.parse(fs.readFileSync(state));delete missing.release;missing.events=[];missing.removed=false;fs.writeFileSync(state,JSON.stringify(missing));
+   for(const [name,data] of Object.entries(result.payload))fs.writeFileSync(path.join(tmp,'outputs',name),Buffer.from(data,'base64'));
+   duplicate=again('publish');assert.notEqual(duplicate.status,0);assert.match(duplicate.stderr,/Missing matching build provenance/);
+   assert.deepEqual(JSON.parse(fs.readFileSync(state)).events,[]);
+   next.attested[packages.at(-1)]=validProof;next.corruptDownload=true;fs.writeFileSync(state,JSON.stringify(next));
    duplicate=again('publish');assert.notEqual(duplicate.status,0);assert.match(duplicate.stderr,/checksum verification failed/);next=JSON.parse(fs.readFileSync(state));assert.equal(JSON.stringify(next.release.assets),published);assert.equal(next.events.filter(e=>e==='upload').length,1);
    fs.writeFileSync(path.join(tmp,'job-output'),'');duplicate=again('published');assert.notEqual(duplicate.status,0);assert.equal(fs.readFileSync(path.join(tmp,'job-output'),'utf8'),'');}
  }
  // An old local audition output must never become a Release asset or checksum entry.
  console.log('PASS: new/draft publication, delayed latest, corrupt uploads, different duplicate builds, preflight skip output and downloaded-file integrity without overwriting published assets');
 }finally{fs.rmSync(tmp,{recursive:true,force:true})}
-// Modified by AI on 2026-12-04 11:34:17
+// Modified by AI on 2026-12-09 10:40:44

@@ -199,7 +199,8 @@ dialog.app-select-dialog[open] {display:flex;flex-direction:column}
 
 :root {--ui-duration:180ms;--ui-ease:cubic-bezier(.2,.75,.2,1)}
 :is(.app-segments,.chips-seg).moving-segment {position:relative;isolation:isolate}
-.tool-subtabs {isolation:isolate}
+.tool-subtabs {isolation:isolate;scrollbar-width:none;--tool-tab-radius:8px}
+.tool-subtabs::-webkit-scrollbar {display:none}
 .moving-segment::before {
   content:"";position:absolute;inset:0 auto auto 0;
   width:var(--segment-w);height:var(--segment-h);transform:translate(var(--segment-x),var(--segment-y));
@@ -209,10 +210,13 @@ dialog.app-select-dialog[open] {display:flex;flex-direction:column}
 :root body .moving-segment>button:is([aria-pressed=true],[aria-checked=true],[aria-selected=true]) {background:transparent;box-shadow:none}
 :root[data-theme=dark] .moving-segment::before {background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent-line)}
 :root body .tool-subtabs {gap:4px;padding-block:6px}
-:root body .tool-subtabs button {border-radius:999px;padding-inline:12px;min-height:36px;background:transparent}
+:root body .tool-subtabs button {border-radius:var(--tool-tab-radius);padding-inline:12px;min-height:36px;background:transparent}
 :root body .tool-subtabs button[aria-selected=true] {color:var(--accent-ink);box-shadow:none}
-.tool-subtabs.moving-segment::before {background:transparent;box-shadow:none;border-radius:8px}
-:root[data-theme=dark] .tool-subtabs.moving-segment::before {background:var(--fill);box-shadow:none}
+:root .tool-subtabs.moving-segment::before {background:var(--fill);box-shadow:none;border-radius:var(--tool-tab-radius)}
+:root body .tool-subtabs button[aria-selected]:hover {background:transparent}
+@media (hover:hover) {
+  :root body .tool-subtabs button[aria-selected=false]:hover {background:var(--fill)}
+}
 .tool-subtabs.moving-segment::after {
   content:"";position:absolute;left:0;top:0;width:var(--segment-w);height:2px;
   transform:translate(var(--segment-x),calc(var(--segment-y) + var(--segment-h) - 2px));
@@ -243,4 +247,4 @@ dialog.app-select-dialog[open] {display:flex;flex-direction:column}
   #pdfLibraryView .archive-entry>summary {border-radius:inherit;background:transparent}
   #pdfLibraryView .archive-entry:is(.selected,[open]) {background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent-line)}
 }
-/* Modified by AI on 2026-12-08 22:42:51 */
+/* Modified by AI on 2026-12-09 09:24:46 */

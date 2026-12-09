@@ -7,13 +7,6 @@ const editions={
  compact:{name:'紧凑合奏',gap:2,systemSep:36,staffSep:15,staffScale:.88,minSpacing:1,stroke:-.08},
  reading:{name:'舒展视奏',gap:28,systemSep:68,staffSep:32,staffScale:1.18,minSpacing:1.55,stroke:.12}
 };
-const fields=[
- ['size','正文字号',14,48,24,'px'],
- ['gap','谱行间距',0,40,editions.classic.gap,'px'],
- ['ink','谱面粗细',50,320,100,'%'],
- ['title','标题字号',12,48,20,'px'],
- ['meta','定调信息行字号',9,40,15,'px']
-];
 const make=(tag,cls)=>{const el=document.createElement(tag);el.className=cls;return el};
 
 // Rendering attaches DOM references to notes. Keep those references private to the export.
@@ -144,7 +137,63 @@ function wrapMeasures(sheet){
   }
   block.replaceWith(replacement);
  }
+ // Printed numbers use local clearance instead of a permanent lane above every wrapped row.
+ for(const row of sheet.querySelectorAll('.jp-numbered-line'))row.classList.remove('jp-numbered-line');
  for(const label of sheet._measureLabels)label.row=label.anchor.closest('.jp-line')||label.row;
+}
+
+function clearNumberTop(left,width,top,height,gap,obstacles){
+ // Work upwards: a note may push the label into a slur or fingering immediately above it.
+ const nearby=obstacles.filter(b=>b.right+gap>left&&b.left-gap<left+width).sort((a,b)=>b.bottom-a.bottom);
+ for(const b of nearby){
+  if(top<b.bottom+gap&&top+height>b.top-gap)top=b.top-gap-height;
+ }
+ return top;
+}
+
+// Position numbers on the finished engraving, after bar justification, slurs and fingering.
+function placePrintNumbers(row,staff,inkMargin){
+ const labels=[...row.querySelectorAll(staff?'.staff-measure-number':'.jp-measure-number')];
+ if(!labels.length)return;
+ const svg=staff&&labels[0].ownerSVGElement;
+ const voice=staff?svg.querySelector('.abcjs-staff-wrapper'):labels[0].closest('.jp-line');
+ if(!voice)return;
+ const rects=selector=>Array.from(voice.querySelectorAll(selector),e=>e.getBoundingClientRect()).filter(b=>b.height||b.width);
+ const bars=rects(staff?'.abcjs-bar.abcjs-v0':'.jp-bar');
+ const start=voice.querySelector(staff?'.abcjs-top-line':'.jp-digit')?.getBoundingClientRect();
+ if(!start)return;
+ const obstacles=rects(staff?'path,text':'.jp-digit,.jp-acc,.jp-up i,.jp-cdots i,.jp-breath,.jp-orn,.jp-anno,.jp-beat-guide,.jp-slurs path,.jp-tuplet,.jp-repeat,.jp-volta,.jp-aug,.jp-part-label');
+ const bounds=row.getBoundingClientRect(),matrix=svg&&svg.getScreenCTM();
+ let highest=bounds.top;
+ const positions=labels.map(label=>{
+  const box=label.getBoundingClientRect(),gap=Math.max(1.5,box.height*.15)+inkMargin;
+  const bar=bars.findLast(b=>b.right<=box.left+0.5);
+  const boundary=bar?.right??(staff?start.left:box.left);
+  const left=Math.min(bounds.right-box.width,boundary+gap);
+  const baseline=bar?.top??(staff?start.top:bars[0]?.top??start.top);
+  const top=clearNumberTop(left,box.width,baseline-gap-box.height,box.height,gap,obstacles);
+  obstacles.push({left,right:left+box.width,top,bottom:top+box.height});
+  highest=Math.min(highest,top-gap);
+  return {label,dx:left-box.left,dy:top-box.top};
+ });
+ for(const {label,dx,dy} of positions){
+  if(staff){
+   label.setAttribute('x',Number(label.getAttribute('x'))+dx/matrix.a);
+   label.setAttribute('y',Number(label.getAttribute('y'))+dy/matrix.d);
+  }else{
+   label.style.left=parseFloat(label.style.left)+dx+'px';
+   label.style.top=dy+'px';
+  }
+ }
+ const extra=Math.ceil(bounds.top-highest);
+ if(!extra)return;
+ if(staff){
+  // abcjs clips each staff to its own SVG viewport. Extend upwards without scaling its notes.
+  const view=svg.viewBox.baseVal,units=extra/matrix.d;
+  svg.setAttribute('viewBox',[view.x,view.y-units,view.width,view.height+units].join(' '));
+  svg.setAttribute('height',Number(svg.getAttribute('height'))+extra);
+  row.style.height=bounds.height+extra+'px';
+ }else row.style.marginTop=(parseFloat(getComputedStyle(row).marginTop)||0)+extra+'px';
 }
 
 async function layoutPages(source,kind,keyLabel,values,stage){
@@ -156,8 +205,12 @@ async function layoutPages(source,kind,keyLabel,values,stage){
   stage.replaceChildren(sheet);
   sheet.style.setProperty('--print-meta',values.meta+'px');
   sheet.style.setProperty('--print-size',values.size+'px');sheet.style.setProperty('--print-title',values.title+'px');
-  sheet.style.setProperty('--print-ink',Math.abs(values.ink-100)/100+'px');
-  sheet.style.setProperty('--print-stroke',values.ink<100?'white':'currentColor');
+  const scaleToPaper=kind==='staff'?values.size*edition.staffScale/24:1;
+  for(const [part,ink] of Object.entries(values.weights)){
+   sheet.style.setProperty('--'+part+'-stroke-width',Math.abs(ink-100)/(100*scaleToPaper)+'px');
+   sheet.style.setProperty('--'+part+'-stroke-color',ink<100?'white':'currentColor');
+  }
+  sheet.style.setProperty('--print-number',values.number/scaleToPaper+'px');
   let rows;
   if(kind==='staff'){
    const size=values.size*edition.staffScale;
@@ -185,6 +238,7 @@ async function layoutPages(source,kind,keyLabel,values,stage){
   };
   for(const row of rows){
    const isMusic=kind==='staff'?!!row.querySelector('.abcjs-staff,.abcjs-note,.abcjs-rest'):row.matches('.jp-line,.jp-system');
+   if(isMusic&&source.opts.measureEvery)placePrintNumbers(row,kind==='staff',Math.max(0,values.weights.number-100)/(200*scaleToPaper));
    const box=row.getBoundingClientRect(),svg=kind==='staff'&&row.querySelector('svg');
    const rowWidth=svg?Number(svg.getAttribute('width'))||width:Math.max(width,box.width,row.scrollWidth);
    const scale=width/rowWidth,frame=make('div','print-row'),copy=row.cloneNode(true);
@@ -215,40 +269,69 @@ window.openScorePrintPreview=function(readScore,optionsPanel){
  const editionField=make('label','pdf-field print-edition'),editionSelect=document.createElement('select');
  for(const [id,edition] of Object.entries(editions))editionSelect.add(new Option(edition.name,id));
  editionField.append('谱面样式',editionSelect);controls.append(editionField);
- let setGap;
- editionSelect.onchange=()=>{values.edition=editionSelect.value;setGap(editions[values.edition].gap);queue()};
  let frame=0,rendering=false,revision=0,pages=[],score=null,source=null;
- const details=make('details','print-font-options'),lock=document.createElement('input'),lockLabel=make('label','ui-switch switch-row');
- const summary=document.createElement('summary');summary.textContent='字号比例';
- lock.type='checkbox';lock.setAttribute('role','switch');lock.checked=true;
- lockLabel.append(lock,'锁定字号比例');details.append(summary,lockLabel);
- const linked=new Map();
- for(const [key,label,min,max,initial,unit] of fields){
-  const field=make('label','score-print-slider'),input=document.createElement('input'),out=document.createElement('output');
-  field.append(document.createTextNode(label),out,input);input.type='range';input.min=min;input.max=max;input.setAttribute('aria-label',label);
-  const advanced=['title','meta'].includes(key);
-  (advanced?details:controls).append(field);
-  function set(value){
-   values[key]=value;
-   if(advanced){input.step='0.1';input.min=Math.min(min,value);input.max=Math.max(max,value)}
-   input.value=value;out.textContent=value+unit;
-  }
-  set(initial);
-  if(key==='gap')setGap=set;
-  if(advanced){input.disabled=true;linked.set(key,{input,set,ratio:initial/values.size})}
-  input.oninput=()=>{
-   set(Number(input.value));
-   if(key==='size'&&lock.checked)for(const item of linked.values())item.set(Math.round(values.size*item.ratio*10)/10);
-   queue();
-  };
- }
- lock.onchange=()=>{
-  for(const [key,item] of linked){
-   item.input.disabled=lock.checked;
-   item.ratio=values[key]/values.size;
-  }
+ const fonts={
+  size:{label:'正文',px:24,min:14,max:48,ratio:null},
+  title:{label:'标题',px:20,min:12,max:48,ratio:20/24},
+  meta:{label:'定调行',px:15,min:9,max:40,ratio:15/24},
+  number:{label:'小节号',px:10,min:6,max:28,ratio:10/24}
  };
- controls.append(details);
+ const weights={size:100,title:100,meta:100,number:100};
+ const px=font=>font.ratio===null?font.px:font.ratio*fonts.size.px;
+ const tenth=value=>Math.round(value*10)/10;
+ function slider(parent){
+  const field=make('label','score-print-slider'),caption=document.createElement('span'),out=document.createElement('output'),input=document.createElement('input');
+  input.type='range';field.append(caption,out,input);parent.append(field);
+  return {input,show(label,value,min,max,step,text){
+   caption.textContent=label;input.setAttribute('aria-label',label);input.setAttribute('aria-valuetext',text);
+   input.min=Math.min(min,value);input.max=Math.max(max,value);input.step=step;input.value=value;out.textContent=text;
+  }};
+ }
+ const gap=slider(controls);
+ function setGap(value){values.gap=value;gap.show('谱行间距',value,0,40,1,value+' px')}
+ setGap(editions.classic.gap);
+ gap.input.oninput=()=>{setGap(Number(gap.input.value));queue()};
+ editionSelect.onchange=()=>{values.edition=editionSelect.value;setGap(editions[values.edition].gap);queue()};
+
+ const panel=make('section','print-font-options');
+ panel.innerHTML='<h3>字号与粗细</h3><div class="print-font-parts app-segments" role="group" aria-label="调整谱面部分"></div>'
+  +'<label class="pdf-switch" data-link>按正文比例<input type="checkbox" role="switch"></label>'
+  +'<label class="pdf-switch" data-numbers>显示小节号<input type="checkbox" role="switch"></label>';
+ controls.append(panel);
+ const parts=panel.querySelector('.print-font-parts'),link=panel.querySelector('[data-link] input'),numbers=panel.querySelector('[data-numbers] input');
+ const numberOption=optionsPanel?.querySelector('#pdfMeasures');
+ const sizeSlider=slider(panel),weightSlider=slider(panel);
+ let active='size',draftNumbers=null;
+ for(const [id,font] of Object.entries(fonts)){
+  const button=document.createElement('button');button.type='button';button.dataset.part=id;button.textContent=font.label;parts.append(button);
+  button.onclick=()=>{active=id;syncFonts()};
+ }
+ function syncFonts(){
+  const font=fonts[active],value=tenth(px(font)),relative=font.ratio!==null;
+  for(const button of parts.children)button.setAttribute('aria-pressed',String(button.dataset.part===active));
+  link.parentElement.hidden=active==='size';link.checked=relative;
+  numbers.parentElement.hidden=active!=='number';numbers.checked=numberOption?.checked??draftNumbers??!!source?.opts.measureEvery;
+  if(relative){
+   const percent=tenth(font.ratio*100);
+   sizeSlider.show(font.label+'比例',percent,20,200,0.1,percent+'% · '+value+' px');
+  }else sizeSlider.show(font.label+'字号',value,font.min,font.max,0.1,value+' px');
+  weightSlider.show(font.label+'粗细',weights[active],50,320,1,weights[active]+'%');
+ }
+ link.onchange=()=>{
+  const font=fonts[active];font.px=px(font);font.ratio=link.checked?font.px/fonts.size.px:null;syncFonts();
+ };
+ numbers.onchange=()=>{
+  if(numberOption){numberOption.click();return}
+  draftNumbers=numbers.checked;source=null;queue();
+ };
+ numberOption?.addEventListener('change',syncFonts);
+ sizeSlider.input.oninput=()=>{
+  const font=fonts[active],value=Number(sizeSlider.input.value);
+  if(font.ratio!==null)font.ratio=value/100;else font.px=value;
+  syncFonts();queue();
+ };
+ weightSlider.input.oninput=()=>{weights[active]=Number(weightSlider.input.value);syncFonts();queue()};
+ syncFonts();
  if(!optionsPanel){
   optionsPanel=make('div','print-score-options');
   optionsPanel.innerHTML='<div class="print-option-fields"></div>';
@@ -289,9 +372,15 @@ window.openScorePrintPreview=function(readScore,optionsPanel){
   try{
    if(!source){
     score=readScore();source=printCopy(score.lines,score.options);
+    if(draftNumbers!==null){
+     source.opts.measureEvery=draftNumbers?(source.opts.measureEvery||4):0;
+     if(draftNumbers&&!source.opts.measureNumbers)source.opts.measureNumbers=Jianpu.numberMeasures(source.lines);
+    }
+    numbers.checked=!!source.opts.measureEvery;
     nameSwitch.hidden=!source.lines.some(l=>l.kind==='music'&&l.part);
    }
-   const result=await layoutPages(source,score.kind,score.keyLabel,{...values},stage);
+   const sizes=Object.fromEntries(Object.entries(fonts).map(([key,font])=>[key,tenth(px(font))]));
+   const result=await layoutPages(source,score.kind,score.keyLabel,{...values,...sizes,ink:weights.size,weights:{...weights}},stage);
    if(!d.open||id!==revision)return;
    pages=result;
    paper.replaceChildren(...pages.map((sheet,i)=>{const page=make('div','score-print-page');page.setAttribute('aria-label','第 '+(i+1)+' 页');page.append(sheet);return page}));
@@ -315,4 +404,4 @@ window.openScorePrintPreview=function(readScore,optionsPanel){
  d.showModal();status.textContent='正在排版…';queue();
 };
 })();
-// Modified by AI on 2026-12-08 23:17:05
+// Modified by AI on 2026-12-09 09:54:31

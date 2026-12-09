@@ -3,7 +3,7 @@ const view=fs.readFileSync('web/score-view.js','utf8'),c=vm.createContext({windo
 vm.runInContext(fs.readFileSync('web/jianpu.js','utf8'),c);const J=c.window.Jianpu;
 vm.runInContext(view.slice(view.indexOf('function reflowLines('),view.indexOf('function paginateStaffLines(')),c);
 const original=J.parse("@title 连续导出\n@key 1=D\n@time 4/4\n@page 1\n(1 2) 3 4 |\n@page 2\n5 6 7 1' |\n@tempo 稍慢\n@page 3\n1 - - - |");
-const controls={pdfKey:{value:'orig'},pdfReflow:{checked:false},pdfMeasures:{checked:true},pdfInterval:{value:6},pdfBeats:{checked:true},pdfErhu:{checked:true},erhuFinger:{checked:false},transKey:{value:'2'},transMode:{value:'keep'},conversionCaption:{textContent:'caption'}};
+const controls={pdfKey:{value:'orig'},pdfReflow:{checked:false},pdfMeasures:{checked:true},pdfInterval:{value:6},pdfBeats:{checked:true},pdfErhuKey:{checked:false},pdfErhu:{checked:true},erhuFinger:{checked:false},transKey:{value:'2'},transMode:{value:'keep'},conversionCaption:{textContent:'caption'}};
 let optionsState;const annotations=new Map(original.notes.map(t=>[t,{finger:1}]));
 c.$=id=>controls[id];c.pdfDlg={dataset:{n:'jp'},querySelector:s=>controls[s.slice(1)]};c.measureEvery=4;c.beatGuideOn=false;c.measureOn=false;c.lastConverted={source:original,lines:original.lines,keyLabel:'D'};c.F=l=>l.slice();c.KEY_NAMES={2:'D'};c.sheetTitle=()=> '连续导出';c.scoreParts=()=>original.parts;c.buildTransposed=()=>original.lines.slice();c.transAllLines=[];c.scoreDisplayOptions=()=>{optionsState=[c.measureOn,c.beatGuideOn,controls.erhuFinger.checked];return {measureEvery:c.measureEvery}};const editorMap=new Map();c.lastErhuMap=editorMap;c.erhuOpts=()=>{c.lastErhuMap=annotations;return {...c.scoreDisplayOptions(),annotations}};
 vm.runInContext(view.slice(view.indexOf('function exportPdf(d){'),view.indexOf("$('printScore').onclick",view.indexOf('function exportPdf(d){'))),c);
@@ -31,4 +31,24 @@ assert.equal(flows.length,3,'regular bars can share a system across source rows,
 assert.equal(flows[0].tokens.filter(t=>t.t==='bar').length,2);
 assert.equal(J.serialize(solo.lines),sourceText);
 assert.equal(c.flowSolo(full.lines),full.lines,'never pool measures across ensemble voices');
-// Modified by AI on 2026-12-08 23:18:30
+vm.runInContext(preview.slice(preview.indexOf('function clearNumberTop('),preview.indexOf('function placePrintNumbers(')),c);
+const slur={left:22,right:36,top:8,bottom:11},finger={left:18,right:28,top:20,bottom:24};
+assert.equal(c.clearNumberTop(20,8,18,7,2,[slur,finger]),-1,'keep clearance when avoiding the finger also brings the number close to a slur');
+assert.equal(c.clearNumberTop(40,8,18,7,2,[slur,finger]),18,'a marking elsewhere on the row does not raise the number');
+assert.equal(c.clearNumberTop(20,8,12,6,2,[finger]),12,'exactly enough clearance does not move the number');
+// Printing may independently request either erhu marking, including with no selected fingering voice.
+vm.runInContext(fs.readFileSync('web/erhu-fingering.js','utf8'),c);
+c.Jianpu=J;c.ErhuFingering=c.window.ErhuFingering;c.selectedErhuTuning=()=>[62,69];
+controls.pdfBeats.checked=false;controls.pdfMeasures.checked=false;controls.songKey={value:'2'};controls.scoreErhuKey={checked:false};
+c.erhuFor=()=>controls.erhuFinger.checked?{map:annotations}:null;c.isStaff=v=>v==='staff';
+vm.runInContext(view.slice(view.indexOf('function scoreDisplayOptions('),view.indexOf('window.scoreDisplayOptions=')),c);
+vm.runInContext(view.slice(view.indexOf('function erhuOpts('),view.indexOf('function fillErhuParts(')),c);
+c.pdfDlg.dataset.n='jp';controls.pdfKey.value='orig';
+for(const tuning of [false,true])for(const fingering of [false,true]){
+ controls.pdfErhuKey.checked=tuning;controls.pdfErhu.checked=fingering;
+ const {options}=c.exportPdf(c.pdfDlg);
+ assert.equal(options.erhuKey?.(2),tuning?'（1，5）':undefined);
+ assert.equal(options.annotations,fingering?annotations:undefined);
+ assert.equal(controls.scoreErhuKey.checked,false);
+}
+// Modified by AI on 2026-12-09 09:39:19

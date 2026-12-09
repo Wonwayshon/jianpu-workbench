@@ -18,6 +18,16 @@
 
 在“设置 → 外观”可选择浅色、深色或跟随系统，并自定义主题色；PDF 导出始终保留白底黑字。
 
+### 验证安装包来源
+
+从启用构建来源证明后的首个版本起，Android APK、macOS DMG 和应用 ZIP、Windows 安装程序，以及 macOS 自动更新包都可以用 GitHub CLI 独立核验。将下面的文件名和标签替换成你下载的版本，再在下载目录运行命令。
+
+```sh
+gh attestation verify "安装包文件名" --repo Wonwayshon/jianpu-workbench --signer-workflow Wonwayshon/jianpu-workbench/.github/workflows/release.yml --source-ref refs/tags/v版本号 --deny-self-hosted-runners
+```
+
+验证通过表示该文件的内容与官方仓库在对应标签下通过 Release 工作流构建的产物一致。[GitHub CLI 验证说明](https://cli.github.com/manual/gh_attestation_verify)
+
 ## 能做什么
 
 - **识谱与校对**：导入图片、图片 PDF 或文字 PDF，选择页码预览；通过视觉模型提取简谱或五线谱，也可以复制提示词到其他 AI 应用，再粘贴结果。

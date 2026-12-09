@@ -8,9 +8,14 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 export const project=JSON.parse(fs.readFileSync(path.join(root,'project.json'),'utf8'));
 const macUpdate=version=>`flute-key-lab-macos-arm64-${version}.app.tar.gz`;
 const windowsSetup=version=>`flute-key-lab-windows-x64-${version}.exe`;
+function attestedPackages(version,signed){
+ const packages=[`flute-key-lab-${version}.apk`,`flute-key-lab-macos-arm64-${version}.dmg`,`flute-key-lab-macos-arm64-${version}.zip`,windowsSetup(version)];
+ if(signed)packages.push(macUpdate(version));
+ return packages;
+}
 export function expectedFiles(version=project.version,signed=false){
- const base=[`flute-key-lab-${version}.apk`,`flute-key-lab-macos-arm64-${version}.dmg`,`flute-key-lab-macos-arm64-${version}.zip`,windowsSetup(version),`flute-key-lab-project-${version}.zip`,'LICENSE'];
- if(signed)base.push(macUpdate(version),macUpdate(version)+'.sig',windowsSetup(version)+'.sig','latest.json');
+ const base=[...attestedPackages(version,signed),`flute-key-lab-project-${version}.zip`,'LICENSE'];
+ if(signed)base.push(macUpdate(version)+'.sig',windowsSetup(version)+'.sig','latest.json');
  return [...base,`SHA256SUMS-${version}.txt`];
 }
 export function updaterManifest(repo,version,notes,readSignature){
@@ -36,11 +41,21 @@ export function obsoleteReleases(releases,current){
 function command(cmd,args,input){const r=spawnSync(cmd,args,{cwd:root,input,encoding:'utf8',maxBuffer:32*1024*1024});if(r.status!==0)throw Error(`${cmd} failed: ${r.stderr}`);return r.stdout.trim()}
 const gh=(...args)=>command('gh',args);
 const api=(p,method='GET',body)=>JSON.parse(command('gh',['api',p,'--method',method,...(body?['--input','-']:[])],body?JSON.stringify(body):undefined));
+function verifyProvenance(dir,repo,tag,head,signed){
+ for(const name of attestedPackages(project.version,signed)){
+  console.log(`Verifying build provenance for ${name}`);
+  gh('attestation','verify',path.join(dir,name),'--repo',repo,
+   '--signer-workflow',`${repo}/.github/workflows/release.yml`,
+   '--source-ref',`refs/tags/${tag}`,'--source-digest',head,
+   '--predicate-type','https://slsa.dev/provenance/v1','--deny-self-hosted-runners');
+ }
+}
 // Rebuilds contain timestamps/signatures. Verify the published files against their own
 // manifest and GitHub digests, never against a second build of the same source tag.
-export function verifyPublishedRelease(release,repo,tag){
+export function verifyPublishedRelease(release,repo,tag,head){
  if(release.draft||release.prerelease||release.tag_name!==tag)throw Error('Expected a published stable release');
- const names=expectedFiles(project.version,release.assets.some(a=>a.name==='latest.json'));
+ const signed=release.assets.some(a=>a.name==='latest.json');
+ const names=expectedFiles(project.version,signed);
  if(release.assets.length!==names.length||new Set(release.assets.map(a=>a.name)).size!==names.length||release.assets.some(a=>!names.includes(a.name)))throw Error('Unexpected Release asset count or names');
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'jianpu-release-verify-'));
  try{
@@ -50,6 +65,7 @@ export function verifyPublishedRelease(release,repo,tag){
   for(const row of rows){const m=/^([a-f0-9]{64})  (.+)$/.exec(row);if(!m||hashes.has(m[2]))throw Error('Invalid published checksum manifest');hashes.set(m[2],m[1])}
   if(hashes.size!==names.length-1||files.slice(0,-1).some(f=>hashes.get(f.name)!==f.hash))throw Error('Published checksum verification failed');
   verifyAssets(release.assets,files);
+  verifyProvenance(dir,repo,tag,head,signed);
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
 }
 export function validateRelease(tag){
@@ -78,7 +94,7 @@ async function main(){
   const ref=api(`repos/${repo}/git/ref/tags/${tag}`),resolved=ref.object.type==='tag'?api(`repos/${repo}/git/tags/${ref.object.sha}`).object.sha:ref.object.sha;
   if(resolved!==head)throw Error('Remote tag changed since checkout');
   const releases=api(`repos/${repo}/releases?per_page=100`),existing=releases.find(r=>r.tag_name===tag&&!r.draft);
-  if(existing)verifyPublishedRelease(existing,repo,tag);
+  if(existing)verifyPublishedRelease(existing,repo,tag,head);
   if(process.env.GITHUB_OUTPUT)fs.appendFileSync(process.env.GITHUB_OUTPUT,`published=${!!existing}\n`);
   console.log(existing?'Published release verified; skip duplicate build and publication':'No published release; continue building');return;
  }
@@ -87,13 +103,14 @@ async function main(){
  const endpoint=`repos/${repo}`,ref=api(`${endpoint}/git/ref/tags/${tag}`),resolved=ref.object.type==='tag'?api(`${endpoint}/git/tags/${ref.object.sha}`).object.sha:ref.object.sha;
  if(resolved!==head)throw Error('Remote tag changed since the build');
  const releases=JSON.parse(gh('api',`${endpoint}/releases?per_page=100`)),existing=releases.find(r=>r.tag_name===tag);
- if(existing&&!existing.draft){verifyPublishedRelease(existing,repo,tag);console.log('Release already published and verified');return}
+ if(existing&&!existing.draft){verifyPublishedRelease(existing,repo,tag,head);console.log('Release already published and verified');return}
  fs.copyFileSync(path.join(root,'LICENSE'),path.join(out,'LICENSE'));
  const notes=fs.readFileSync(path.join(root,'docs/releases',`${tag}.md`),'utf8');
  if(signed){
   const manifest=updaterManifest(repo,version,notes,name=>fs.readFileSync(path.join(out,name),'utf8'));
   fs.writeFileSync(path.join(out,'latest.json'),JSON.stringify(manifest,null,2)+'\n');
  }
+ verifyProvenance(out,repo,tag,head,signed);
  const names=expectedFiles(version,signed);
  const payload=names.slice(0,-1).map(name=>{const data=fs.readFileSync(path.join(out,name));if(!data.length)throw Error('Empty release asset');return {name,size:data.length,hash:crypto.createHash('sha256').update(data).digest('hex')}});
  const sum=names.at(-1);fs.writeFileSync(path.join(out,sum),payload.map(f=>`${f.hash}  ${f.name}`).join('\n')+'\n');
@@ -119,4 +136,4 @@ async function main(){
  console.log(`Published and verified ${release.html_url} (${files.length} assets)`);
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))await main();
-// Modified by AI on 2026-12-04 11:25:34
+// Modified by AI on 2026-12-09 10:40:13

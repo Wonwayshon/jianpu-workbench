@@ -394,15 +394,71 @@
       catch(error){report('pdfArchiveStatus',`保存失败：${error.message}`,true);dlg.close();}};
     dlg.showModal?dlg.showModal():dlg.setAttribute('open','');setTimeout(()=>byId('archiveName').select(),50);
   }
-  async function refreshRecovery(){
-    const list=byId('recoveryList');list.replaceChildren();
-    try{const items=await ScoreLibrary.recovery();byId('recoveryStatus').textContent=items.length?'共 '+items.length+' 个可恢复版本':'暂无历史版本。';
-      for(const item of items){const row=document.createElement('div');row.className='toolbar';const label=document.createElement('span');label.textContent=item.record.title+' · '+item.reason+' · '+new Date(item.at).toLocaleString();const restore=document.createElement('button');restore.textContent='恢复为副本';restore.onclick=async()=>{restore.disabled=true;try{const record=await ScoreLibrary.restoreRecovery(item.id);await refreshArchives();byId('recoveryStatus').textContent='已恢复「'+record.title+'」，可在我的存档中打开。'}catch(error){byId('recoveryStatus').textContent=error.message}finally{restore.disabled=false}};row.append(label,restore);list.append(row)}
-    }catch(error){byId('recoveryStatus').textContent=error.message}
+  const recoveryPanel=byId('recoveryPanel'), recoveryList=byId('recoveryList'), recoveryStatus=byId('recoveryStatus');
+  const recoveryTabs=[byId('recoveryTrash'),byId('recoveryHistory')];
+  let recoveryGroups=[[],[]], recoveryTab=0, recoveryRequest=0;
+  const restoredCopies=new Set(), pendingCopies=new Set();
+  function renderRecovery(){
+    recoveryTabs.forEach((button,index)=>{
+      button.setAttribute('aria-pressed',String(index===recoveryTab));
+      button.querySelector('span').textContent=recoveryGroups[index].length;
+    });
+    recoveryList.replaceChildren();
+    const visible=recoveryGroups[recoveryTab];
+    recoveryStatus.textContent=visible.length?'':(recoveryTab?'暂无历史版本。':'回收站是空的。');
+    byId('recoveryClear').hidden=!recoveryGroups.some(group=>group.length);
+    for(const item of visible){
+      const row=document.createElement('div'), info=document.createElement('div');
+      const title=document.createElement('strong'), meta=document.createElement('small'), restore=document.createElement('button');
+      row.className='recovery-row';row.setAttribute('role','listitem');
+      title.textContent=item.record.title;
+      meta.textContent=[new Date(item.at).toLocaleString(),item.reason].join(' · ');
+      restore.type='button';restore.className='small-btn';
+      restore.textContent=restoredCopies.has(item.id)?'已恢复':pendingCopies.has(item.id)?'恢复中…':'恢复为副本';
+      restore.disabled=restoredCopies.has(item.id)||pendingCopies.has(item.id);
+      restore.setAttribute('aria-label',restore.textContent+' · '+item.record.title);
+      restore.onclick=async()=>{
+        if(pendingCopies.has(item.id)||restoredCopies.has(item.id))return;
+        pendingCopies.add(item.id);restore.disabled=true;restore.textContent='恢复中…';
+        let message;
+        try{
+          const copy=await ScoreLibrary.restoreRecovery(item.id);
+          restoredCopies.add(item.id);await refreshArchives();
+          message='已恢复「'+copy.title+'」，可在「我的存档」中打开。';
+        }catch(error){message=error.message}
+        finally{pendingCopies.delete(item.id)}
+        renderRecovery();recoveryStatus.textContent=message;
+      };
+      info.append(title,meta);row.append(info,restore);recoveryList.append(row);
+    }
   }
-  byId('recoveryRefresh').onclick=refreshRecovery;
-  byId('recoveryPanel').ontoggle=()=>{if(byId('recoveryPanel').open)refreshRecovery()};
-  byId('recoveryClear').onclick=async()=>{if(!confirm('永久清空所有历史与回收站？当前存档会保留。'))return;try{await ScoreLibrary.clearRecovery();await refreshRecovery()}catch(error){byId('recoveryStatus').textContent=error.message}};
+  async function refreshRecovery(){
+    const request=++recoveryRequest;
+    byId('recoveryConfirm').hidden=true;byId('recoveryClear').hidden=true;
+    recoveryTabs.forEach(button=>{button.disabled=true});
+    recoveryList.replaceChildren();recoveryStatus.textContent='正在读取…';
+    try{
+      const items=await ScoreLibrary.recovery();
+      if(request!==recoveryRequest)return;
+      recoveryGroups=[[],[]];
+      for(const item of items)recoveryGroups[item.reason==='删除前版本'?0:1].push(item);
+      recoveryTab=recoveryGroups[0].length||!recoveryGroups[1].length?0:1;
+      renderRecovery();
+    }catch(error){if(request===recoveryRequest){recoveryGroups=[[],[]];renderRecovery();recoveryStatus.textContent=error.message}}
+    finally{if(request===recoveryRequest)recoveryTabs.forEach(button=>{button.disabled=false})}
+  }
+  recoveryPanel.addEventListener('sheetopen',()=>{restoredCopies.clear();refreshRecovery()});
+  recoveryTabs.forEach((button,index)=>{button.onclick=()=>{
+    recoveryTab=index;byId('recoveryConfirm').hidden=true;renderRecovery();recoveryList.scrollTop=0;
+  }});
+  byId('recoveryClear').onclick=()=>{byId('recoveryConfirm').hidden=false;byId('recoveryCancel').focus()};
+  byId('recoveryCancel').onclick=()=>{byId('recoveryConfirm').hidden=true;byId('recoveryClear').focus()};
+  byId('recoveryDelete').onclick=async()=>{
+    const button=byId('recoveryDelete');button.disabled=true;
+    try{await ScoreLibrary.clearRecovery();await refreshRecovery();recoveryTabs[0].focus()}
+    catch(error){recoveryStatus.textContent=error.message}
+    finally{button.disabled=false}
+  };
   let archiveBrowser=null,archivesRequest=0;
   const archiveOpen=new Set();
   // Links (or replaces) the original PDF / image of an archive, e.g. one received as a QR share. The app keeps its own
@@ -554,4 +610,4 @@
   window.PdfWorkbenchCore={parsePages,joinText,usableText,checkedRecord};
   syncControls();setLibraryView(true);
 })();
-// Modified by AI on 2026-12-07 18:00:40
+// Modified by AI on 2026-12-09 11:01:42
