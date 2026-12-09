@@ -549,6 +549,6 @@ async function writePdf(pages, rasterize) {
 }
 
 window.ImagePdf = {shapes, isMark, markGeometry, renderPageCanvas, PAPER_SIZES, TEXT_LINE_HEIGHT, TEXT_MAX_SIZE, pageSize, fullCrop, clamp, fit, keepOnPage, snapRect, resize,
- applyCrop, cropDrag, colorTable, drawWatermark, textFont, layoutText, drawPageText, readPhoto, readPdf, enhanceScore, mixScore, rotatePhoto, turned, writePdf, renderPage};
+ applyCrop, cropDrag, colorTable, drawWatermark, textFont, layoutText, drawPageText, readPhoto, readPdf, enhanceScore, mixScore, rotatePhoto, turned, writePdf, renderPage, jpeg};
 })();
-// Modified by AI on 2026-12-07 10:50:22
+// Modified by AI on 2026-12-10 00:58:34

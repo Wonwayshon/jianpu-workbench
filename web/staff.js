@@ -80,7 +80,8 @@ function toABC(lines,opts={}){
    const start=body.length;
    if(!tieFrom&&t.graces?.length)emit('{'+t.graces.map(g=>accidentalFor(g.p)+pitchText(g.p)).join('')+'}');
    if(!tieFrom)for(const o of t.orns||[])emit(DECOR[o]||(/^(?:p{1,3}|f{1,3}|m[pf])$/.test(o)?'!'+o+'!':''));
-   if(t.t==='rest'){emit('z'+durText(dur))}
+   if(t.multiRest)emit('Z'+t.multiRest);
+   else if(t.t==='rest'){emit('z'+durText(dur))}
    // B is only a vertical placement for the cross head, never a playback pitch.
    else if(t.t==='percussion')emit('!style=x!B'+durText(dur));
    else if(t.t==='chord')emit('['+t.ps.map(p=>accidentalFor(p)+pitchText(p)).join('')+']'+durText(dur));
@@ -137,6 +138,9 @@ function loadAbcjs(){if(window.ABCJS)return Promise.resolve();if(!loadPromise)lo
 // Renders into host; tokens get `_staffEls` (their SVG elements) for playback highlighting.
 async function render(host,lines,opts={}){
  await loadAbcjs();
+ if(opts.mergeRests){
+  const numbers=opts.measureNumbers||Jianpu.numberMeasures(lines);lines=Jianpu.mergeRestMeasures(lines,numbers);opts={...opts,measureNumbers:numbers};
+ }
  const {abc,ranges}=toABC(lines,opts);host.classList.add('staff-score');
  // abcjs rewrites the size styles of the element it draws into; keep the host (a scroll box) untouched.
  host.replaceChildren();const target=document.createElement('div');target.className='staff-inner';host.append(target);
@@ -190,14 +194,14 @@ async function render(host,lines,opts={}){
   if(el.el_type!=='note'||el.startChar==null)continue;
   // abcjs may start a note at a preceding '(' or space; match by overlap with the note's own text instead.
   const end=el.endChar??el.startChar+1,r=ranges.find(r=>r.start<end&&r.end>el.startChar&&!r.used);if(r)r.used=true;
-  if(r&&el.abselem?.elemset){r.token._staffEls.push(...el.abselem.elemset);if(!r.token._measureStaffEls.length)r.token._measureStaffEls.push(...el.abselem.elemset);for(const e of el.abselem.elemset)e._token=r.token}
+  if(r&&el.abselem?.elemset){r.token._staffEls.push(...el.abselem.elemset);if(!r.token._measureStaffEls.length)r.token._measureStaffEls.push(...el.abselem.elemset);for(const e of el.abselem.elemset)e._token=r.token.members?.[0]||r.token;for(const member of r.token.members||[])member._staffEls=r.token._staffEls}
   if(r?.measureToken&&el.abselem?.elemset)r.measureToken._measureStaffEls.push(...el.abselem.elemset);
  }
  // Use the same written-measure map as numbered notation, including on filtered/paginated pages.
  if(opts.measureEvery){
   const every=Math.max(1,Math.floor(opts.measureEvery)),numbers=opts.measureNumbers||Jianpu.numberMeasures(lines),firstPart=lines.find(l=>l.kind==='music')?.part;
   for(const line of lines.filter(l=>l.kind==='music'&&l.part===firstPart))for(const m of Jianpu.measureTimeline(line.tokens)){
-   const first=m.events[0]?.token,n=numbers.get(first);if(!n||(n-1)%every)continue;
+   const first=m.events[0]?.token,n=Jianpu.measureLabel(first,numbers,every);if(n===null)continue;
    const cells=first?._measureStaffEls||first?._staffEls||[],anchor=cells.find(e=>e.ownerSVGElement);if(!anchor)continue;
    const svg=anchor.ownerSVGElement,rects=cells.map(e=>e.getBoundingClientRect()),matrix=svg.getScreenCTM();if(!matrix)continue;
    const point=svg.createSVGPoint();point.x=Math.min(...rects.map(r=>r.left));point.y=Math.min(...rects.map(r=>r.top))-8;
@@ -210,4 +214,4 @@ async function render(host,lines,opts={}){
 
 window.Staff={toABC,render,loadAbcjs,abcKey,spell};
 })();
-// Modified by AI on 2026-12-09 23:48:26
+// Modified by AI on 2026-12-10 01:04:57

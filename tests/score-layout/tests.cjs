@@ -94,6 +94,30 @@ J.render(host,numbered.lines,{fit:false});assert.equal(host.querySelectorAll('.j
 const held=J.parse('1 - | - - | 2 - |');for(const t of held.notes)t.midi=60+t.degree;const heldRanges=S.toABC(held.lines).ranges;assert.ok(heldRanges.some(r=>r.measureToken===held.lines[0].tokens.find((t,i,ts)=>t.t==='dash'&&ts.slice(0,i).some(x=>x.t==='bar'))),'staff held-bar anchors retain the written dash token');
 console.log('PASS: small measure labels, configurable interval, full-score deduplication, repeat/page/filter continuity and disabled cleanup.');
 
+// Explicit numbers and visual long rests retain their written measures and source tokens.
+const extract=J.parse('@time 3/4\n@measure 0\n1 |\n@measure 18\n0 - - | 0 0 0 |\n0 - - ||\n@page 2\n2 - - |\n@measure 48\n3 - - |');
+const ordinals=J.numberMeasures(extract.lines);
+const display=J.mergeRestMeasures(extract.lines,ordinals);
+const longRest=display.flatMap(l=>l.tokens||[]).find(t=>t.multiRest);
+assert.equal(longRest.multiRest,3);assert.equal(longRest.duration,9);
+assert.equal(ordinals.get(extract.notes[1]),21);
+assert.equal(J.measureLabel(extract.notes[0],ordinals,4),0);
+assert.equal(J.measureLabel(extract.notes[2],ordinals,4),48);
+assert.match(J.serialize(extract.lines),/@measure 18/);
+assert.throws(()=>J.parse('@measure 2.5'));
+for(const t of extract.notes)t.midi=60;
+assert.match(S.toABC(display).abc,/Z3\|\|/);
+J.render(host,extract.lines,{fit:false,mergeRests:true,measureEvery:4});
+assert.equal(host.querySelectorAll('.jp-multirest').length,1);
+assert.ok(longRest.members.every(t=>t._cell===longRest.members[0]._cell));
+for(const fragment of ['0 - | 0 - - |','- - - | 0 - - |','0!p - - | 0 - - |','0 - - :| 0 - - |','0 - - |\n@measure 60\n0 - - |','0 - - |\n@time 2/4\n0 - |']){
+ const rows=J.parse('@time 3/4\n'+fragment).lines;
+ assert.ok(!J.mergeRestMeasures(rows,J.numberMeasures(rows)).some(l=>l.tokens?.some(t=>t.multiRest)),fragment);
+}
+const duet=J.parse('@time 2/4\n[A] 0 - | 0 - |\n[B] 0 - | 1 - |').lines;
+assert.equal(J.mergeRestMeasures(duet,J.numberMeasures(duet)),duet);
+const part=J.filterParts(duet,['A']);
+assert.ok(J.mergeRestMeasures(part,J.numberMeasures(duet)).some(l=>l.tokens?.some(t=>t.multiRest===2)));
 // Run actual numbered pagination against deterministic measured system heights.
 const controls=new Map(),$=id=>{if(!controls.has(id))controls.set(id,new El('div'));return controls.get(id)};
 c.$=$;c.document.body=new El('body');$('viewerBody').clientWidth=1000;$('viewerBody').clientHeight=420;
@@ -150,4 +174,4 @@ vm.runInContext(view.slice(view.indexOf('async function showPage('),view.indexOf
  assert.deepEqual($('viewerBody').children.map(e=>e.attrs['aria-label']),['第 3 页','第 4 页']);assert.match($('viewerPage').textContent,/3–4/);
  console.log('PASS: measured two-page available area, full-score pagination retains all 36 rows in intact systems; rapid page turns do not append stale pages.');
 })().catch(e=>{console.error(e);process.exitCode=1});
-// Modified by AI on 2026-12-09 15:54:24
+// Modified by AI on 2026-12-10 01:08:29

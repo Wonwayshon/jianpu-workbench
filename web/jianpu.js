@@ -47,6 +47,10 @@ function parseDirective(name,value,fail){
   const text=v.replace(/[(（]?\s*[♩=≈约\s]*\d+(?:\.\d+)?\s*[)）]?/g,'').replace(/[♩=≈]/g,'').trim();
   return {kind:'meta',name,value:n,text:text||null,exact:!!num};
  }
+ if(name==='measure'){
+  if(!/^\d{1,6}$/.test(value.trim()))fail('@measure 后写下一小节的编号，例如 @measure 17。');
+  return {kind:'meta',name,value:Number(value)};
+ }
  if(name==='page'){
   const page=value.trim();
   if(page&&(!/^[1-9]\d*$/.test(page)||!Number.isSafeInteger(Number(page))))fail('@page 应单独占一行，只写页码，例如 @page 1。请把音符或声部移到下一行。');
@@ -54,7 +58,7 @@ function parseDirective(name,value,fail){
  }
  // @part 简称 · 全名 (or "简称 全名" / "简称"): declares a part of a full score.
  if(name==='part'){const m=/^\s*([^\s·=:：]+)\s*[·=:：]?\s*(.*)$/.exec(value);if(!m)fail('@part 后写声部简称，如 @part 笛 · 竹笛。');return {kind:'meta',name:'part',value:{id:m[1],name:(m[2]||m[1]).trim()}}}
- fail(`不认识的指令 @${name}。可用：@title @key @octave @time @tempo @page @part。`);
+ fail(`不认识的指令 @${name}。可用：@title @key @octave @time @tempo @page @part @measure。`);
 }
 
 function parseMusic(src,lineNo,notes,fail,key={letter:0,pc0:0,octave:4},offset=0){
@@ -129,7 +133,7 @@ function parse(text){
   if(!src.trim()){lines.push({kind:'blank'});return}
   let m;
   if((m=src.match(/^\s*@([A-Za-z]+)\s*(.*)$/))){
-   const nested=/\s@(key|octave|time|part|page|tempo|title)\s+(?=\S)/i.exec(m[2]);
+   const nested=/\s@(key|octave|time|part|page|tempo|title|measure)\s+(?=\S)/i.exec(m[2]);
    if(nested)fail(`@${m[1]} 和 @${nested[1]} 挤在同一行，请在 @${nested[1]} 前换行，每条指令单独一行。`);
    const d=parseDirective(m[1],m[2],fail);lines.push(d);setKey(d);
    if(d.kind==='meta'&&d.name==='part')addPart(d.value.id,d.value.name);
@@ -218,14 +222,14 @@ function markSelection(text,start,end,mark){
 // Only rewrite pasted layout if the whole result parses. Editor token positions then
 // refer to the actual textarea, including the new lines and part brackets.
 function repairPastedLayout(text){
- if(!/(?:^|\s)@(title|key|time|tempo|octave|page|part)\b/im.test(text))return text;
+ if(!/(?:^|\s)@(title|key|time|tempo|octave|page|part|measure)\b/im.test(text))return text;
  const hasMusic=p=>p.lines.some(l=>l.kind==='music'&&l.tokens.some(t=>['note','rest','chord','percussion'].includes(t.t)));
  try{if(hasMusic(parse(text)))return text}catch{}
  const ids=new Set(),lines=[];
  for(const raw of text.split(/\r\n?|\n/)){
   const commentAt=raw.indexOf('%'),comment=commentAt<0?'':raw.slice(commentAt);
   const body=(commentAt<0?raw:raw.slice(0,commentAt)).replace(/\\[ \t]*$/,'');
-  for(const segment of body.split(/[ \t]+(?=@(?:title|key|octave|time|tempo|part|page)\b)/i)){
+  for(const segment of body.split(/[ \t]+(?=@(?:title|key|octave|time|tempo|part|page|measure)\b)/i)){
    const decl=/^\s*@part\s+([^\s·=:：]+)/i.exec(segment);
    if(decl){ids.add(decl[1]);lines.push(segment);continue}
    const page=/^(\s*@page\s+[1-9]\d*)[ \t]+(\S.*)$/i.exec(segment);
@@ -294,10 +298,12 @@ function groupSystems(lines){
 }
 // Retain system boundaries even when filtering removes the first or last instrument in a group.
 function filterParts(lines,ids){
- const selected=new Set(ids),out=[];
+ const selected=new Set(ids),out=[];let priorParts=[];
  for(const block of groupSystems(lines)){
   const kept=block.lines.filter(l=>l.kind!=='music'||!l.part||selected.has(l.part));
-  if(block.kind==='system'&&kept.length&&out.at(-1)?.kind==='music'&&out.at(-1).part)out.push({kind:'blank'});
+  if(!kept.length)continue;
+  if(block.kind==='system'&&priorParts.length&&!priorParts.includes(kept[0].part))out.push({kind:'blank'});
+  priorParts=block.kind==='system'?kept.map(line=>line.part):[];
   out.push(...kept);
  }
  return out;
@@ -315,7 +321,7 @@ function measureTimeline(tokens){
   if(t.t==='bar'){if(current.events.length){current.bar=t;measures.push(current);current={events:[],duration:0,bar:null}}continue}
   if(!['note','chord','rest','percussion','dash'].includes(t.t))continue;
   if(t.grace)continue;
-  const duration=(t.t==='dash'?1:2**-(t.under||0)*(2-2**-(t.dot||0)))*ratios.reduce((a,b)=>a*b,1);
+  const duration=t.duration??(t.t==='dash'?1:2**-(t.under||0)*(2-2**-(t.dot||0)))*ratios.reduce((a,b)=>a*b,1);
   current.events.push({token:t,start:current.duration,duration});current.duration+=duration;
  }
  if(current.events.length)measures.push(current);return measures;
@@ -357,18 +363,82 @@ function beatGuideMark({phase,beats}){
 // Written measures count once, independently in each voice. Pages, tempo changes and repeats do not reset them.
 function numberMeasures(lines){
  const numbers=new Map(),next=new Map();
- for(const line of lines){if(line.kind!=='music')continue;const part=line.part||'';let n=next.get(part)||1;
-  for(const measure of measureTimeline(line.tokens)){for(const e of measure.events)numbers.set(e.token,n);n++}
-  next.set(part,n);
+ numbers.anchors=new Set();numbers.meters=new Map();
+ let start=1,explicit=false,beats=4;
+ for(const line of lines){
+  if(line.name==='measure'){start=line.value;explicit=true;next.clear()}
+  if(line.name==='time'){const [n,d]=line.value.split('/').map(Number);beats=n*4/d}
+  if(line.kind!=='music')continue;
+  const part=line.part||'';let n=next.get(part)??start;
+  for(const m of measureTimeline(line.tokens)){
+   const first=m.events[0].token;
+   if(explicit&&!next.has(part))numbers.anchors.add(first);
+   numbers.meters.set(first,beats);
+   for(const e of m.events)numbers.set(e.token,n);
+   n+=first.multiRest||1;next.set(part,n);
+  }
  }
  return numbers;
+}
+function measureLabel(token,numbers,every){
+ const first=token?.members?.[0]||token,n=numbers.get(first);
+ return n!=null&&(numbers.anchors?.has(first)||token?.multiRest||(n-1)%every===0)?n:null;
+}
+// Only collapse complete, undecorated rests shared by every visible voice. The source
+// tokens stay in the playback timeline and point to the shared glyph for highlighting.
+function mergeRestMeasures(lines,numbers){
+ const replacements=new Map(),blocks=groupSystems(lines);
+ let run=[],voices=[];
+ function flush(){
+  if(run.length>1)for(let v=0;v<voices.length;v++){
+   const spans=run.map(col=>col[v]),members=spans.flatMap(m=>m.events.map(e=>e.token));
+   const proxy={...members[0],under:0,dot:0,multiRest:run.length,members,duration:spans.reduce((n,m)=>n+m.duration,0)};
+   for(const m of spans)for(const t of m.chunk)replacements.set(t,null);
+   replacements.set(members[0],proxy);
+   const bar=spans.at(-1).bar;
+   if(bar)replacements.set(spans[0].bar,bar);
+  }
+  run=[];
+ }
+ for(const block of blocks){
+  const rows=block.lines;
+  if(rows[0].kind!=='music'){flush();voices=[];continue}
+  const ids=rows.map(l=>l.part||'');
+  if(ids.length!==voices.length||ids.some((p,i)=>p!==voices[i]))flush();
+  voices=ids;
+  const tracks=rows.map(line=>{
+   let pos=0,depth=0;
+   return measureTimeline(line.tokens).map(m=>{
+    const end=m.bar?line.tokens.indexOf(m.bar,pos)+1:line.tokens.length;
+    const chunk=line.tokens.slice(pos,end);pos=end;
+    const bare=depth===0&&chunk.every(t=>t===m.bar||['space','rest','dash'].includes(t.t)&&!t.orns?.length&&!t.multiRest);
+    for(const t of chunk){if(t.t==='open'||t.t==='tupOpen')depth++;if(t.t==='close'||t.t==='tupClose')depth--}
+    const first=m.events[0].token;
+    return {...m,chunk,first,eligible:bare&&first.t==='rest'&&m.duration===numbers.meters?.get(first)};
+   });
+  });
+  if(tracks.some(t=>t.length!==tracks[0].length)){flush();continue}
+  for(let k=0;k<tracks[0].length;k++){
+   const col=tracks.map(t=>t[k]),n=numbers.get(col[0].first);
+   if(col.some(m=>!m.eligible||numbers.get(m.first)!==n||m.bar?.text!==col[0].bar?.text)){flush();continue}
+   if(run.length&&(numbers.anchors?.has(col[0].first)||n!==numbers.get(run.at(-1)[0].first)+1))flush();
+   run.push(col);if(col[0].bar?.text!=='|')flush();
+  }
+ }
+ flush();
+ if(!replacements.size)return lines;
+ return lines.flatMap(line=>{
+  if(line.kind!=='music'||!line.tokens.some(t=>replacements.has(t)))return [line];
+  const tokens=line.tokens.map(t=>replacements.has(t)?replacements.get(t):t).filter(Boolean);
+  return tokens.some(t=>t.t!=='space')?[{...line,tokens}]:[];
+ });
 }
 function prepareMeasureLabels(host,lines,opts){
  host._measureLabels=[];
  const every=Math.floor(Number(opts.measureEvery)||0);if(every<1)return;
  const numbers=opts.measureNumbers||numberMeasures(lines),rows=[...host.querySelectorAll(':scope>.jp-line'),...[...host.querySelectorAll('.jp-system')].map(s=>s.querySelector('.jp-line')).filter(Boolean)];
  for(const row of rows){const measures=measureTimeline(row._musicLine.tokens),containers=[...row.querySelectorAll(':scope>.jp-measure')];
-  measures.forEach((m,i)=>{const n=numbers.get(m.events[0]?.token);if(!n||(n-1)%every)return;
+  measures.forEach((m,i)=>{const n=measureLabel(m.events[0]?.token,numbers,every);if(n===null)return;
    host._measureLabels.push({number:n,row,anchor:containers[i]||m.events[0].token._cell});row.classList.add('jp-numbered-line');
   });
  }
@@ -482,7 +552,10 @@ function noteCell(t){
    one.append(d);stack.append(one);n._cell=cell}
   main.append(stack);
  }else if(t.t==='percussion'){main.append(el('span','jp-digit','X'));cell.classList.add('jp-percussion');cell.title='敲击音（无固定音高）'}
- else if(t.t==='rest')main.append(el('span','jp-digit','0'));
+ else if(t.multiRest){
+  const mark=el('span','jp-multirest'),count=el('span','jp-rest-count',String(t.multiRest));
+  mark.append(count);main.append(mark);cell.setAttribute('aria-label','休止 '+t.multiRest+' 小节');
+ }else if(t.t==='rest')main.append(el('span','jp-digit','0'));
  else if(t.t==='dash')main.append(el('span','jp-digit jp-dash','−'));
  else if(t.t==='bar'){cell.classList.add('jp-bar-cell');const bar=el('span','jp-bar'+(t.text.includes('||')?' jp-bar-double':''));main.append(bar);
   if(t.text.startsWith(':'))main.prepend(el('span','jp-repeat',':'));if(t.text.endsWith(':'))main.append(el('span','jp-repeat',':'))}
@@ -494,7 +567,7 @@ function noteCell(t){
   if(Object.hasOwn(LEVELS,o)){cell.append(el('span','jp-dynamic',o));continue}
   if(o==='breath')main.append(el('span','jp-breath','V'));else cell.append(ornamentMark(o))}
  for(let k=0;k<(t.under||0);k++)lines.append(el('i'));
- cell.prepend(up,main,lines,down);t._cell=cell;cell._token=t;return cell;
+ cell.prepend(up,main,lines,down);t._cell=cell;cell._token=t.members?.[0]||t;for(const member of t.members||[])member._cell=cell;return cell;
 }
 
 // Draws parsed lines as numbered notation: octave dots, beamed underlines, augmentation dots, slurs,
@@ -505,6 +578,7 @@ function render(host,lines,opts={}){
   const index=lines.indexOf(opts.implicitKey.before);
   if(index>=0&&!lines.slice(0,index).some(l=>l.kind==='meta'&&l.name==='key'))lines=[...lines.slice(0,index),opts.implicitKey.line,...lines.slice(index)];
  }
+ if(opts.mergeRests){const numbers=opts.measureNumbers||numberMeasures(lines);lines=mergeRestMeasures(lines,numbers);opts={...opts,measureNumbers:numbers}}
  const arcs=[],tuplets=[];
  let first=0,last=lines.length-1;while(first<=last&&lines[first].kind==='blank')first++;while(last>=first&&lines[last].kind==='blank')last--;
  let metaRow=null,system=null;const partNames=new Map();for(const l of lines)if(l.kind==='meta'&&l.name==='part')partNames.set(l.value.id,l.value.name||l.value.id);
@@ -518,7 +592,7 @@ function render(host,lines,opts={}){
   if(line.kind==='blank'){add(el('div','jp-gap'));continue}
   if(line.kind==='page'){add(el('div','jp-page',line.value?`第 ${line.value} 页`:'换页'));continue}
   if(line.kind==='meta'){
-   if(line.name==='part')continue;
+   if(line.name==='part'||line.name==='measure')continue;
    if(line.name==='title'){add(el('div','jp-title',line.value));continue}
    if(!metaRow){metaRow=add(el('div','jp-meta'))}else metaRow._src.push(line)
    const text=line.name==='key'?`1=${line.value}`:line.name==='origKey'?`原谱 1=${line.value}`:line.name==='note'?String(line.value):line.name==='time'?line.value:line.name==='tempo'?(line.value==null?line.text:`${line.text?line.text+' ':''}♩${line.exact||!line.text?'=':'≈'}${line.value}`):line.name==='octave'?`中音 1 在第 ${line.value} 组`:String(line.value);
@@ -715,6 +789,6 @@ function drawOverlay(host){
  for(const [row,L] of layers)row.append(L.svg);
 }
 
-window.Jianpu={parse,markSelection,repairPastedLayout,tempoWarnings,serialize,render,normalize,parseKey,ORNAMENTS,redraw:drawOverlay,fitWidth,justify,alignSystems,groupSystems,filterParts,staffIdentity,measureTimeline,beatGuides,numberMeasures};
+window.Jianpu={parse,markSelection,repairPastedLayout,tempoWarnings,serialize,render,normalize,parseKey,ORNAMENTS,redraw:drawOverlay,fitWidth,justify,alignSystems,groupSystems,filterParts,staffIdentity,measureTimeline,beatGuides,numberMeasures,measureLabel,mergeRestMeasures};
 })();
-// Modified by AI on 2026-12-09 11:17:05
+// Modified by AI on 2026-12-10 01:10:26

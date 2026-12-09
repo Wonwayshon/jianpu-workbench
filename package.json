@@ -27,7 +27,8 @@
     "@material/web": "2.5.0",
     "@tauri-apps/cli": "^2.0.0",
     "esbuild": "0.25.12",
-    "fake-indexeddb": "6.2.4"
+    "fake-indexeddb": "6.2.4",
+    "html-to-image": "1.11.13"
   },
   "license": "GPL-3.0-only",
   "dependencies": {

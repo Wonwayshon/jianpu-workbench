@@ -1266,6 +1266,18 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 #scanCount{color:var(--muted);font-variant-numeric:tabular-nums}
 .send-session :is(p,small):empty{display:none}
 #sendStage{display:grid;place-items:center;min-width:0;background:#111;border-radius:8px;overflow:hidden}
+[data-camera-state]{position:relative}
+[data-camera-state]:not([data-camera-state=ready]) video,[data-camera-state]:not([data-camera-state=ready]) .scan-frame{opacity:0}
+[data-camera-state] .camera-loading{display:none}
+[data-camera-state=loading]{background:var(--fill)}
+#sendStage[data-camera-state=loading]{min-height:min(180px,36dvh);background:var(--fill)}
+[data-camera-state=loading] .camera-loading{
+ display:inline-flex;position:absolute;inset:0;margin:auto;z-index:1;
+ --md-circular-progress-active-indicator-width:26;--md-circular-progress-active-indicator-color:var(--accent-text);
+ mask:url("icons/camera-wave.svg") center/contain no-repeat;
+ -webkit-mask:url("icons/camera-wave.svg") center/contain no-repeat
+}
+@media(prefers-reduced-motion:reduce){[data-camera-state=loading] .camera-loading{background:var(--accent-text)}}
 #sendStage canvas,#sendStage video{display:block;max-width:100%;width:auto;max-height:68dvh;object-fit:contain}
 #sendStage:has(canvas){position:relative;background:#eee}
 #sendStage canvas{position:absolute;inset:50% auto auto 50%;max-width:none;max-height:none;image-rendering:pixelated}
@@ -1346,13 +1358,17 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 .jp-guided .jp-n:has(>.jp-beat-guide){min-width:max(.62em,var(--jp-beat-width))}
 .jp-beat-guide{position:absolute;bottom:calc(100% + var(--jp-guide-gap));left:50%;transform:translateX(-50%);width:var(--jp-beat-width);height:.4em;overflow:visible;pointer-events:none;color:var(--accent-text)}
 .jp-beat-guide path{fill:none;stroke:currentColor;stroke-width:1.4;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}
+.jp-multirest{display:inline-grid;align-items:center;position:relative;width:2.2em;height:.44em;border-inline:.08em solid currentColor;margin-inline:.22em}
+.jp-multirest::before{content:"";border-top:.18em solid currentColor}
+.jp-rest-count{position:absolute;bottom:100%;width:100%;text-align:center;font-size:.64em;line-height:1.1}
+.jp-line:has(.jp-multirest){padding-top:.3em}
 /* Score export uses one logical paper width for typesetting, preview and print. */
 dialog.score-print-dialog{width:min(980px,calc(100vw - 24px));max-width:100%;padding:0;background:var(--paper);color:var(--ink)}
 .score-print-dialog[open]{display:flex;flex-direction:column;height:min(840px,90dvh);overflow:hidden}
 .score-print-head,.score-print-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;flex:none}
 .score-print-head h2{margin:0;font-size:20px}
 .score-print-foot span{color:var(--muted);font-size:13px}
-.score-print-work{display:grid;grid-template-columns:clamp(220px,25vw,268px) minmax(0,1fr);flex:1;min-height:0;border-block:1px solid var(--line)}
+.score-print-work{display:grid;grid-template-columns:clamp(248px,28vw,292px) minmax(0,1fr);flex:1;min-height:0;border-block:1px solid var(--line)}
 .score-print-work .print-settings{min-width:0;min-height:0;overflow:auto;margin:0;padding:14px;border:0;border-radius:0;background:var(--paper);box-shadow:none}
 .print-settings>.print-tabs{margin:0 0 16px}
 .print-settings .print-part-picker{margin:0 0 12px;padding:0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;color:var(--ink)}
@@ -1458,10 +1474,24 @@ dialog.score-print-dialog{width:min(980px,calc(100vw - 24px));max-width:100%;pad
  .print-edition select{width:100%;max-width:100%}
  .score-print-controls>.score-print-slider{align-content:center}
 }
-@page scoreExport{size:A4;margin:12mm}
+.print-settings .pdf-field:has(app-option-select){
+ display:grid;grid-template-columns:4em minmax(0,1fr);align-items:center;gap:12px;min-width:0
+}
+.print-settings .pdf-field app-option-select{width:100%;max-width:100%;box-sizing:border-box}
+.print-settings .print-font-parts{display:flex;width:100%;margin-bottom:12px}
+.print-settings .print-font-parts>md-outlined-segmented-button{flex:1;min-width:0;--md-outlined-segmented-button-spacing-leading:4px;--md-outlined-segmented-button-spacing-trailing:4px}
+.print-option-fields{grid-template-columns:minmax(0,1fr)}
+@media(max-width:640px){
+ .print-settings .print-edition,.score-print-controls>.score-print-slider{grid-column:1/-1}
+ .print-settings .print-font-parts{margin-bottom:0}
+}
+@media (pointer:coarse){html{touch-action:pan-x pan-y}}
+@page scoreExport{size:A4;margin:0;background:white}
 @media print{
- body.print-one #printArea{page:scoreExport}
- #printArea>.print-sheet+.print-sheet{break-before:page;page-break-before:always}
+ html:has(body.print-one),body.print-one{margin:0;padding:0;background:white!important;color-scheme:light!important;print-color-adjust:exact}
+ body.print-one #printArea{page:scoreExport;width:auto;margin:0}
+ #printArea>.score-print-page{width:auto;min-height:0;margin:0;box-shadow:none}
+ #printArea>.score-print-page+.score-print-page{break-before:page;page-break-before:always}
  #printArea .print-block{break-inside:avoid}
 }
 
@@ -1522,4 +1552,4 @@ dialog.fingering-sheet .fingering-detail-card {
 #pdfPanel .pdf-password .field {margin:2px 0 0;min-width:0}
 #pdfPanel .pdf-password input {width:100%;box-sizing:border-box}
 #pdfPanel .pdf-password button {margin:8px 0 4px}
-/* Modified by AI on 2026-12-10 00:10:29 */
+/* Modified by AI on 2026-12-10 01:12:15 */

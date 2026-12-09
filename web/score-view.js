@@ -15,8 +15,8 @@ const save=()=>ScorePlayer.saveSettings(settings);
 let partSel=(()=>{try{return localStorage.getItem('flute.partSel')||'all'}catch{return 'all'}})();
 let selectedParts=(()=>{try{const ids=JSON.parse(localStorage.getItem('flute.visibleParts')||'[]');return Array.isArray(ids)?ids.filter(x=>typeof x==='string'):[]}catch{return []}})();
 const scoreParts=()=>lastConverted?.source?.parts||[];
-let measureOn=false,measureEvery=4;
-try{measureOn=localStorage.getItem('flute.measureNumbers')==='1';measureEvery=Math.max(1,Math.min(100,Math.floor(Number(localStorage.getItem('flute.measureEvery'))||4)))}catch{}
+let measureOn=false,measureEvery=4,mergeRests=false;
+try{mergeRests=localStorage.getItem('flute.mergeRests')==='1';measureOn=localStorage.getItem('flute.measureNumbers')==='1';measureEvery=Math.max(1,Math.min(100,Math.floor(Number(localStorage.getItem('flute.measureEvery'))||4)))}catch{}
 const measureCache=new WeakMap(),beatGuideCache=new WeakMap();
 let beatGuideOn=false;
 try{beatGuideOn=localStorage.getItem('flute.beatGuide')==='1'}catch{}
@@ -33,7 +33,7 @@ for(const prefix of ['score','viewer']){
 }
 function scoreDisplayOptions(lines,v=view,staff=isStaff(v),showTuning=$('scoreErhuKey').selected){
  const whole=v==='source'?lastConverted?.source?.lines:v==='trans'?(transAllLines||lines):lastConverted?.lines;
- const source=whole||lines,options={measureEvery:measureOn?measureEvery:0};
+ const source=whole||lines,options={mergeRests,measureEvery:measureOn?measureEvery:0};
  if(showTuning){
   const tuning=selectedErhuTuning(Number($(v==='trans'?'transKey':'songKey').value));
   options.erhuKey=key=>'（'+ErhuFingering.stringDegrees(tuning,key).join('，')+'）';
@@ -49,13 +49,14 @@ function scoreDisplayOptions(lines,v=view,staff=isStaff(v),showTuning=$('scoreEr
   if(!beatGuideCache.has(source))beatGuideCache.set(source,Jianpu.beatGuides(source));
   options.beatGuides=beatGuideCache.get(source);
  }
- if(!measureOn)return options;
+ if(!measureOn&&!mergeRests)return options;
  let numbers=measureCache.get(source);if(!numbers){numbers=Jianpu.numberMeasures(source);measureCache.set(source,numbers)}
  return {...options,measureNumbers:numbers};
 }
 window.scoreDisplayOptions=scoreDisplayOptions;
 function syncMeasureControls(){
  for(const prefix of ['score','viewer']){
+  $(prefix+'MergeRests').selected=mergeRests;
   $(prefix+'MeasureNumbers').selected=measureOn;
   $(prefix+'MeasureEvery').value=measureEvery;
   $(prefix+'MeasureStep').hidden=!measureOn;
@@ -63,12 +64,12 @@ function syncMeasureControls(){
   $(prefix+'MeasureMore').disabled=measureEvery>=100;
  }
 }
-function changeMeasureControls(prefix){measureOn=$(prefix+'MeasureNumbers').selected;measureEvery=Math.max(1,Math.min(100,Math.floor(Number($(prefix+'MeasureEvery').value)||4)));
- try{localStorage.setItem('flute.measureNumbers',measureOn?'1':'0');localStorage.setItem('flute.measureEvery',String(measureEvery))}catch{}
+function changeMeasureControls(prefix){mergeRests=$(prefix+'MergeRests').selected;measureOn=$(prefix+'MeasureNumbers').selected;measureEvery=Math.max(1,Math.min(100,Math.floor(Number($(prefix+'MeasureEvery').value)||4)));
+ try{localStorage.setItem('flute.mergeRests',mergeRests?'1':'0');localStorage.setItem('flute.measureNumbers',measureOn?'1':'0');localStorage.setItem('flute.measureEvery',String(measureEvery))}catch{}
  syncMeasureControls();renderMain();if(viewerOpen)rebuild(vIndex);
 }
 for(const prefix of ['score','viewer']){
- for(const suffix of ['MeasureNumbers','MeasureEvery'])$(prefix+suffix).onchange=()=>changeMeasureControls(prefix);
+ for(const suffix of ['MeasureNumbers','MeasureEvery','MergeRests'])$(prefix+suffix).onchange=()=>changeMeasureControls(prefix);
  for(const [suffix,delta] of [['MeasureLess',-1],['MeasureMore',1]])$(prefix+suffix).onclick=()=>{
   $(prefix+'MeasureEvery').value=measureEvery+delta;changeMeasureControls(prefix);
  };
@@ -381,7 +382,7 @@ async function startPlayback(startToken,startSeconds,resume=false){
  const saved=idleSeek;idleSeek=null;pendingSeek=startSeconds??(!startToken&&saved!=null&&saved<pieceLength()?saved:undefined);pendingTempo=settings.tempo;
  resume=resume||pendingSeek!=null;
  syncTimingWarning(src);
- followHold=false;
+ clearTimeout(followTimer);followHold=false;
  const attempt=++playAttempt;
  try{const ok=await ScorePlayer.playReady(src,{...settings,startToken,startSeconds:pendingSeek,resume,countIn:!resume&&settings.countIn,followPart:partSel==='all'?undefined:visiblePartIds()[0],onBeat:showBeat,isScoreVisible:()=>!document.hidden&&(viewerOpen||!$('scorePanel').hidden),onPosition:(time,total)=>paintSeek(time,total),onPreparing:seconds=>{pendingSeek=seconds;setPlaying(true,true);$('playScore').title='正在准备音色…'}},()=>{if(attempt===playAttempt){setPlaying(false);clearViewerHighlight()}});
  if(attempt!==playAttempt)return;
@@ -531,7 +532,7 @@ document.addEventListener('scoreplay',e=>{
  const staff=isStaff(view),host=$(view==='trans'&&staff?'transStaff':VIEWS[view]==='transBox'?'transOutput':VIEWS[view]);
  if(staff)staffCursor(e.detail.token,host);
  const el=staff?e.detail.token._staffEls?.find(node=>host.contains(node)):e.detail.el;
- if(!el||!host.contains(el))return;
+ if(followHold||!el||!host.contains(el))return;
  if(e.detail.refresh){el.scrollIntoView({block:'nearest'});return}
  const r=el.getBoundingClientRect(),now=performance.now(),edge=host.getBoundingClientRect();
  const scrollY=r.top<70||r.bottom>innerHeight-110,scrollX=r.left<edge.left||r.right>edge.right;
@@ -874,6 +875,7 @@ function openPdfDialog(){
   +'<div class="pdf-field"><label for="pdfKey">调</label><app-option-select id="pdfKey"><select><option value="orig">原调</option><option value="fixed">音名谱（固定 1=C）</option><option value="trans">转调</option></select></app-option-select></div>'
   +'<p class="subtle pdf-trans-note"></p>'
   +'<label class="pdf-switch" title="忽略 @page，按纸面剩余空间换页">连续分页<md-switch id="pdfReflow"></md-switch></label>'
+  +'<label class="pdf-switch">合并空小节<md-switch id="pdfMergeRests"></md-switch></label>'
   +'<label class="pdf-switch">小节号<md-switch id="pdfMeasures"></md-switch></label>'
   +'<label class="pdf-field pdf-interval">每几小节标一次<md-filled-text-field id="pdfInterval" type="number" min="1" max="100" step="1"></md-filled-text-field></label>'
   +'<label class="pdf-switch">节拍线<md-switch id="pdfBeats"></md-switch></label>'
@@ -893,11 +895,11 @@ function openPdfDialog(){
  }
  options.dataset.n=isStaff(view)?'staff':'jp';
  field('pdfKey').value=view==='trans'?'trans':view==='flute'?'fixed':'orig';
- field('pdfReflow').selected=printReflow;field('pdfMeasures').selected=measureOn;field('pdfInterval').value=measureEvery;
+ field('pdfMergeRests').selected=mergeRests;field('pdfReflow').selected=printReflow;field('pdfMeasures').selected=measureOn;field('pdfInterval').value=measureEvery;
  field('pdfErhuKey').selected=keySwitch.selected;field('pdfBeats').selected=beatGuideOn;field('pdfErhu').selected=$('erhuFinger').selected;
  function sync(){
   const staff=options.dataset.n==='staff',key=field('pdfKey').value;
-  for(const button of options.querySelectorAll('[data-n]'))button.setAttribute('aria-pressed',String(options.dataset.n===button.dataset.n));
+  for(const button of options.querySelectorAll('[data-n]'))button.selected=options.dataset.n===button.dataset.n;
   field('pdfBeats').disabled=staff;field('pdfErhu').disabled=staff||key==='fixed';
   field('pdfInterval').parentElement.hidden=!field('pdfMeasures').selected;
   field('pdfInterval').value=Math.min(100,Math.max(1,Math.round(Number(field('pdfInterval').value)||measureEvery)));
@@ -918,6 +920,7 @@ function exportPdf(d){
  const printable=lines=>d.querySelector('#pdfReflow').selected?reflowLines(lines):lines;
  const parts=d.querySelector('fieldset')?[...d.querySelectorAll('fieldset md-checkbox')].filter(cb=>cb.checked).map(cb=>cb.value):undefined;
  const keepAll=transAllLines,keepMap=lastErhuMap;
+ const keepMerge=mergeRests;mergeRests=d.querySelector('#pdfMergeRests').selected;
  const keepEvery=measureEvery;measureEvery=Number(d.querySelector('#pdfInterval').value);
  const keepBeats=beatGuideOn;beatGuideOn=!staff&&d.querySelector('#pdfBeats').selected;
  const keepMeasure=measureOn,keepErhu=$('erhuFinger').selected;measureOn=d.querySelector('#pdfMeasures').selected;$('erhuFinger').selected=!staff&&key!=='fixed'&&d.querySelector('#pdfErhu').selected;
@@ -936,7 +939,7 @@ function exportPdf(d){
   }else{
    const lines=lastConverted.source.lines;return {lines:printable(lines),heading:`${name||'简谱'}`,kind:'jianpu',options:erhuOpts(lines,'source',{},parts,showTuning)};
   }
- }finally{measureEvery=keepEvery;beatGuideOn=keepBeats;transAllLines=keepAll;lastErhuMap=keepMap;measureOn=keepMeasure;$('erhuFinger').selected=keepErhu}
+ }finally{mergeRests=keepMerge;measureEvery=keepEvery;beatGuideOn=keepBeats;transAllLines=keepAll;lastErhuMap=keepMap;measureOn=keepMeasure;$('erhuFinger').selected=keepErhu}
 }
 $('printScore').onclick=openPdfDialog;
 
@@ -1007,7 +1010,7 @@ function buildEditor(){
   buildEditorFromText(text,true,position);const restoredTop=scroll.scrollTop;
   drawing.then(()=>{if(buildId===editorBuildId&&scroll.isConnected&&scroll.scrollTop===restoredTop)restoreEditorPosition(position,false)}).catch(error=>{left.textContent='五线谱无法显示：'+error.message});$('viewerEditStatus').textContent='修改谱文后，五线谱会自动重排';$('viewerEditStatus').classList.remove('error');return;
  }
- Jianpu.render(left,lines,erhuOpts(lines,v,{minFont:12}));
+ Jianpu.render(left,lines,{...erhuOpts(lines,v,{minFont:12}),mergeRests:false});
  if(lines!==src)for(const l of lines)if(l.kind==='music')for(const t of l.tokens){for(const n of t.t==='chord'?t.notes:[t])if(n.src)n.src._editCell=n._cell}
  // Blocks: each rendered row with the text lines it came from; lines that draw nothing join the block before them.
  const blocks=[...left.children].filter(el=>el._src&&!el.classList.contains('jp-overlay')).map(el=>({el,idx:el._src.map(indexOf).filter(i=>i>=0)})).filter(b=>b.idx.length).sort((a,b)=>Math.min(...a.idx)-Math.min(...b.idx));
@@ -1114,9 +1117,27 @@ let viewerOpen=false,vView='flute',vPages=[],vIndex=0,vHighlight=[],savedScroll=
 // Layout preference; "auto" shows two pages in landscape and one page in portrait. vLayout is the layout in use.
 let vLayoutPref=(()=>{try{return localStorage.getItem('flute.viewerLayout.v2')||'auto'}catch{return 'auto'}})(),vLayout='page';
 function applyLayout(){vLayout=vLayoutPref==='auto'?(innerWidth>innerHeight?'two':'page'):vLayoutPref}
-// Continuous layout ignores fixed pages; full-score separators still delimit systems. followHold pauses auto page turning after a
-// manual page turn until playback reaches the pages on screen.
+// Continuous layout ignores fixed pages; full-score separators still delimit systems.
 let vReflow=(()=>{try{return localStorage.getItem('flute.viewerReflow')!=='0'}catch{return true}})(),followHold=false;
+let followTimer;
+function holdScoreFollow(){
+ if(!ScorePlayer.isPlaying())return;
+ followHold=true;clearTimeout(followTimer);
+ followTimer=setTimeout(()=>{
+  followHold=false;
+  if(ScorePlayer.isPlaying()&&(viewerOpen||!$('scorePanel').hidden))ScorePlayer.refreshCursor();
+ },3000);
+}
+for(const surface of [$('scorePanel'),$('viewerBody')]){
+ for(const type of ['wheel','touchmove'])surface.addEventListener(type,holdScoreFollow,{passive:true});
+ surface.addEventListener('pointerdown',e=>{
+  const el=e.target,box=el.getBoundingClientRect();
+  if(el.scrollHeight>el.clientHeight&&e.clientX>=box.left+el.clientWidth)holdScoreFollow();
+ });
+}
+document.addEventListener('scroll',e=>{
+ if(followHold&&(e.target===document||$('scorePanel').contains(e.target)||$('viewerBody').contains(e.target)))holdScoreFollow();
+},{capture:true,passive:true});
 const vLines=()=>vView==='trans'?transLines:vView==='source'?F(lastConverted.source.lines):F(lastConverted.lines);
 function splitExplicit(lines){
  const pages=[[]];for(const l of lines){if(l.kind==='page'){const current=pages[pages.length-1];if(current.some(x=>x.kind==='music')){let last=current.length-1;while(last>=0&&current[last].kind!=='music')last--;pages.push(current.splice(last+1))}continue}pages[pages.length-1].push(l)}
@@ -1239,15 +1260,15 @@ function closeViewer(){
 function clearViewerHighlight(){for(const el of vHighlight)el.classList.remove('jp-playing');vHighlight=[]}
 function pageOf(token){
  const want=vView==='source'?token.src||token:token;
- return vPages.findIndex(p=>p.some(l=>l.kind==='music'&&l.tokens.includes(want)));
+ return vPages.findIndex(p=>p.some(l=>l.kind==='music'&&l.tokens.some(t=>t===want||t.members?.includes(want))));
 }
 let turning=false;
 async function followInViewer(token){
  if(vEdit){const el=[token._cell,token.src?._editCell,token.src?._cell].find(c=>c?.isConnected&&$('viewerBody').contains(c));clearViewerHighlight();if(el?.isConnected){el.classList.add('jp-playing');vHighlight.push(el);if(!followHold)el.scrollIntoView({block:'nearest'})}return}
- if(vLayout==='width'){const el=(vView==='source'?token.src?._cell:isStaff(vView)?token._staffEls?.[0]:token._cell);el?.scrollIntoView?.({block:'center',behavior:'smooth'});return}
+ if(vLayout==='width'){if(followHold)return;const el=(vView==='source'?token.src?._cell:isStaff(vView)?token._staffEls?.[0]:token._cell);el?.scrollIntoView?.({block:'center',behavior:'smooth'});return}
  const p=pageOf(token);if(p<0||turning)return;
  const step=vLayout==='two'?2:1,onScreen=p>=vIndex&&p<vIndex+step;
- if(followHold){if(onScreen)followHold=false;else{clearViewerHighlight();return}}
+ if(followHold&&!onScreen){clearViewerHighlight();return}
  if(!onScreen){turning=true;await showPage(p);turning=false}
  clearViewerHighlight();
  const els=isStaff(vView)?token._staffEls||[]:[vView==='source'?token.src?._cell:token._cell].filter(Boolean);
@@ -1282,7 +1303,7 @@ window.openScoreViewer=async()=>{setView('source');await openViewer()};
 $('fullView').onclick=openViewer;$('editView').onclick=openEditor;$('viewerClose').onclick=closeViewer;
 $('viewerTrans').onclick=()=>setViewerView('trans');$('viewerFlute').onclick=()=>setViewerView('flute');$('viewerSource').onclick=()=>setViewerView('source');$('viewerStaff').onclick=()=>setViewerView('staff');
 $('viewerLayout').onchange=()=>{vLayoutPref=$('viewerLayout').value;try{localStorage.setItem('flute.viewerLayout.v2',vLayoutPref)}catch{}applyLayout();rebuild(vIndex)};
-$('viewerPrev').onclick=()=>{followHold=ScorePlayer.isPlaying();showPage(vIndex-(vLayout==='two'?2:1))};$('viewerNext').onclick=()=>{followHold=ScorePlayer.isPlaying();showPage(vIndex+(vLayout==='two'?2:1))};
+$('viewerPrev').onclick=()=>{holdScoreFollow();showPage(vIndex-(vLayout==='two'?2:1))};$('viewerNext').onclick=()=>{holdScoreFollow();showPage(vIndex+(vLayout==='two'?2:1))};
 $('viewerReflow').selected=vReflow;$('viewerReflow').onchange=()=>{vReflow=$('viewerReflow').selected;try{localStorage.setItem('flute.viewerReflow',vReflow?'1':'0')}catch{}rebuild(0)};
 document.addEventListener('keydown',e=>{
  if(!viewerOpen||e.defaultPrevented||document.querySelector('dialog[open],md-dialog[open]'))return;
@@ -1308,4 +1329,4 @@ window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open
 
 setView(view);syncTempoLabel();if(lastConverted)window.onScoreConverted();
 })();
-// Modified by AI on 2026-12-10 00:08:25
+// Modified by AI on 2026-12-10 01:13:06

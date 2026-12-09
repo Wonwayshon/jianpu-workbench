@@ -43,6 +43,7 @@ const NOTATION_RULES=`【乐谱文本格式 v1】
 2. 以 @ 开头的行是指令，必须单独占一行：
    @title 曲名
    @key 1=F      调号；升降写 # 或 b，如 1=bB、1=#F。乐曲中途转调时在该处再写一行 @key
+   @measure 17   下一小节从 17 编号。分谱节选或跳号时单独写一行。
    @octave 4     中音 1 所在的八度组（中央 C 在第 4 组），可省略
    @time 2/4     拍号，中途变拍时再写一行
    @tempo 72     速度（每分钟四分音符数）；也可写速度术语：@tempo Andante、@tempo Allegro 132、@tempo 行板、@tempo 稍慢、@tempo 稍快、@tempo 突慢、@tempo 原速、@tempo 渐慢、@tempo 中板、@tempo 欢快地、@tempo 小快板、@tempo 快板
@@ -223,4 +224,4 @@ async function createScoreRecognizer(progress=()=>{}){
 window.ScoreOCR={DEEPSEEK,loadConfig,saveConfig,saveConfigAsync,profileName,newProfileId,testConnection,createScoreRecognizer,promptFor,cleanReply,check,NOTATION_RULES};
 window.createScoreRecognizer=createScoreRecognizer;
 })();
-// Modified by AI on 2026-12-09 15:24:36
+// Modified by AI on 2026-12-10 01:05:47

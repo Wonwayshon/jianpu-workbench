@@ -583,7 +583,7 @@ public final class MainActivity extends BridgeActivity {
                 PrintManager manager = (PrintManager) getSystemService(PRINT_SERVICE);
                 if (manager == null) { toast("当前设备不支持打印。"); return; }
                 manager.print(job, webView.createPrintDocumentAdapter(job),
-                        new PrintAttributes.Builder().build());
+                        new PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build());
             });
         }
     }
@@ -691,4 +691,4 @@ public final class MainActivity extends BridgeActivity {
         webView = null;
     }
 }
-// Modified by AI on 2026-12-04 18:01:40
+// Modified by AI on 2026-12-10 00:58:34

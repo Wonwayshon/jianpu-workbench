@@ -10,6 +10,7 @@
 | Capacitor 8.5.3 | `web/vendor/capacitor/LICENSE`（MIT）；AndroidX / Cordova 依赖由 Gradle 管理 |
 | markdown-it 15.0.3 | `web/vendor/markdown-it/LICENSE`（MIT） |
 | abcjs | `web/vendor/abcjs/LICENSE.md`（MIT） |
+| html-to-image 1.11.13（谱面 PDF 导出） | 发布包内的 `vendor/score-export/LICENSE`（MIT） |
 | PDF.js | `web/vendor/pdfjs/LICENSE`（Apache-2.0） |
 | PDF.js 字符映射、字体与 WASM 组件 | `web/vendor/pdfjs/cmaps/LICENSE`、`standard_fonts/LICENSE_*`、`wasm/LICENSE_*` |
 | jsQR | `web/vendor/jsQR.LICENSE`（Apache-2.0） |

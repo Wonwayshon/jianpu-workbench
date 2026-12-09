@@ -19,7 +19,7 @@ function csp(html,desktop=false){const inline=[...html.matchAll(/<script\s*>([\s
 function buildMaterialComponents(dest){
  const modules=['button/filled-button','button/filled-tonal-button','button/outlined-button','button/text-button',
   'iconbutton/filled-icon-button','tabs/tabs','tabs/secondary-tab','checkbox/checkbox','slider/slider',
-  'labs/navigationbar/navigation-bar','labs/navigationtab/navigation-tab','labs/navigationdrawer/navigation-drawer','select/outlined-select','select/select-option','menu/menu','menu/menu-item','switch/switch',
+  'labs/navigationbar/navigation-bar','labs/navigationtab/navigation-tab','labs/navigationdrawer/navigation-drawer','select/outlined-select','select/select-option','menu/menu','menu/menu-item','switch/switch','progress/circular-progress',
   'chips/filter-chip','labs/segmentedbutton/outlined-segmented-button','labs/segmentedbuttonset/outlined-segmented-button-set','list/list-item','dialog/dialog','ripple/ripple','iconbutton/icon-button','textfield/filled-text-field'];
  const dir=path.join(dest,'vendor/material');
  buildSync({stdin:{contents:modules.map(id=>`import '@material/web/${id}.js';`).concat("import './web/material-options.js';").join('\n'),resolveDir:root},
@@ -31,6 +31,9 @@ export function buildWeb(target='web'){
  if(!['web','android','desktop'].includes(target))throw Error('Unknown target');
  const dest=target==='web'?path.join(root,'dist/web'):path.join(root,'dist',target,target==='android'?'assets':'web');fs.rmSync(dest,{recursive:true,force:true});fs.mkdirSync(dest,{recursive:true});fs.cpSync(path.join(root,'web'),dest,{recursive:true});fs.cpSync(path.join(root,'platform'),path.join(dest,'platform'),{recursive:true});
  buildMaterialComponents(dest);
+ const captureDir=path.join(dest,'vendor/score-export');
+ buildSync({stdin:{contents:"export {toCanvas} from 'html-to-image'",resolveDir:root},bundle:true,minify:true,format:'esm',target:'es2020',outfile:path.join(captureDir,'capture.mjs')});
+ fs.copyFileSync(path.join(root,'node_modules/html-to-image/LICENSE'),path.join(captureDir,'LICENSE'));
  if(target!=='web')fs.copyFileSync(path.join(root,'android/localsend/upstream/LICENSE'),path.join(dest,'LocalSend-LICENSE.txt'));
  let html=read('web/index.html').replace(/([?&]v=)[0-9.]+/g,'$1'+project.version);const policy=csp(html,target==='desktop');
  for(const [name,value] of [['app-version',project.version],['app-platform',target==='desktop'?process.platform:target==='android'?'android':'browser'],['app-arch',process.arch]])html=html.replace(new RegExp('<meta name="'+name+'" content="[^"]*">'),'<meta name="'+name+'" content="'+value+'">');
@@ -88,4 +91,4 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
  switch(task){case 'web':buildWeb(process.argv.includes('--target')?target:'web');break;case 'check':check();break;case 'export-android':exportAndroid();break;case 'checker':buildChecker();break;case 'android':exportAndroid();run('zsh',['scripts/build-android.sh']);break;case 'source':run('python3',['scripts/export-source.py']);break;default:throw Error('Unknown build command: '+task)}
  }catch(e){console.error(e.message);process.exitCode=1}
 }
-// Modified by AI on 2026-12-09 16:10:39
+// Modified by AI on 2026-12-10 01:12:15

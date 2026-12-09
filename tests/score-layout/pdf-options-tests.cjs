@@ -3,16 +3,16 @@ const view=fs.readFileSync('web/score-view.js','utf8'),c=vm.createContext({windo
 vm.runInContext(fs.readFileSync('web/jianpu.js','utf8'),c);const J=c.window.Jianpu;
 vm.runInContext(view.slice(view.indexOf('function reflowLines('),view.indexOf('function paginateStaffLines(')),c);
 const original=J.parse("@title 连续导出\n@key 1=D\n@time 4/4\n@page 1\n(1 2) 3 4 |\n@page 2\n5 6 7 1' |\n@tempo 稍慢\n@page 3\n1 - - - |");
-const controls={pdfKey:{value:'orig'},pdfReflow:{selected:false},pdfMeasures:{selected:true},pdfInterval:{value:6},pdfBeats:{selected:true},pdfErhuKey:{selected:false},pdfErhu:{selected:true},erhuFinger:{selected:false},transKey:{value:'2'},transMode:{value:'keep'},conversionCaption:{textContent:'caption'}};
+const controls={pdfMergeRests:{selected:true},pdfKey:{value:'orig'},pdfReflow:{selected:false},pdfMeasures:{selected:true},pdfInterval:{value:6},pdfBeats:{selected:true},pdfErhuKey:{selected:false},pdfErhu:{selected:true},erhuFinger:{selected:false},transKey:{value:'2'},transMode:{value:'keep'},conversionCaption:{textContent:'caption'}};
 let optionsState;const annotations=new Map(original.notes.map(t=>[t,{finger:1}]));
-c.$=id=>controls[id];c.pdfDlg={dataset:{n:'jp'},querySelector:s=>controls[s.slice(1)]};c.measureEvery=4;c.beatGuideOn=false;c.measureOn=false;c.lastConverted={source:original,lines:original.lines,keyLabel:'D'};c.F=l=>l.slice();c.KEY_NAMES={2:'D'};c.sheetTitle=()=> '连续导出';c.scoreParts=()=>original.parts;c.buildTransposed=()=>original.lines.slice();c.transAllLines=[];c.scoreDisplayOptions=()=>{optionsState=[c.measureOn,c.beatGuideOn,controls.erhuFinger.selected];return {measureEvery:c.measureEvery}};const editorMap=new Map();c.lastErhuMap=editorMap;c.erhuOpts=()=>{c.lastErhuMap=annotations;return {...c.scoreDisplayOptions(),annotations}};
+c.$=id=>controls[id];c.pdfDlg={dataset:{n:'jp'},querySelector:s=>controls[s.slice(1)]};c.mergeRests=false;c.measureEvery=4;c.beatGuideOn=false;c.measureOn=false;c.lastConverted={source:original,lines:original.lines,keyLabel:'D'};c.F=l=>l.slice();c.KEY_NAMES={2:'D'};c.sheetTitle=()=> '连续导出';c.scoreParts=()=>original.parts;c.buildTransposed=()=>original.lines.slice();c.transAllLines=[];c.scoreDisplayOptions=()=>{optionsState=[c.measureOn,c.beatGuideOn,controls.erhuFinger.selected];return {measureEvery:c.measureEvery,mergeRests:c.mergeRests}};const editorMap=new Map();c.lastErhuMap=editorMap;c.erhuOpts=()=>{c.lastErhuMap=annotations;return {...c.scoreDisplayOptions(),annotations}};
 vm.runInContext(view.slice(view.indexOf('function exportPdf(d){'),view.indexOf("$('printScore').onclick",view.indexOf('function exportPdf(d){'))),c);
 const saved=J.serialize(original.lines),notes=Array.from(original.notes);
 for(const n of ['jp','staff'])for(const key of ['orig','fixed','trans'])for(const reflow of [false,true]){
  c.pdfDlg.dataset.n=n;controls.pdfKey.value=key;controls.pdfReflow.selected=reflow;const printed=c.exportPdf(c.pdfDlg);
  assert.equal(printed.kind,n==='staff'?'staff':'jianpu');assert.equal(printed.lines.some(l=>l.kind==='page'),!reflow,`${n}/${key}: checkbox controls fixed pages`);
  assert.deepEqual(Array.from(printed.lines.filter(l=>l.kind==='music').flatMap(l=>l.tokens.filter(t=>t.t==='note'))),notes,'notes retain identity for fingering and measure maps');
- assert.ok(printed.lines.some(l=>l.kind==='meta'&&l.name==='tempo'),'section headings retained');assert.deepEqual(optionsState,[true,n==='jp',n==='jp'&&key!=='fixed']);assert.equal(printed.options.measureEvery,6);assert.equal(c.measureEvery,4);assert.equal(c.beatGuideOn,false);assert.equal(c.lastErhuMap,editorMap);assert.equal(c.measureOn,false);assert.equal(controls.erhuFinger.selected,false);
+ assert.ok(printed.lines.some(l=>l.kind==='meta'&&l.name==='tempo'),'section headings retained');assert.deepEqual(optionsState,[true,n==='jp',n==='jp'&&key!=='fixed']);assert.equal(printed.options.measureEvery,6);assert.equal(printed.options.mergeRests,true);assert.equal(c.mergeRests,false);assert.equal(c.measureEvery,4);assert.equal(c.beatGuideOn,false);assert.equal(c.lastErhuMap,editorMap);assert.equal(c.measureOn,false);assert.equal(controls.erhuFinger.selected,false);
  if(n==='jp'&&key==='orig')assert.equal(printed.options.annotations,annotations);
  assert.equal(J.serialize(original.lines),saved,'reflow only changes exported layout, never archive/source text');
 }
@@ -39,7 +39,7 @@ assert.equal(c.clearNumberTop(20,8,12,6,2,[finger]),12,'exactly enough clearance
 // Printing may independently request either erhu marking, including with no selected fingering voice.
 vm.runInContext(fs.readFileSync('web/erhu-fingering.js','utf8'),c);
 c.Jianpu=J;c.ErhuFingering=c.window.ErhuFingering;c.selectedErhuTuning=()=>[62,69];
-controls.pdfBeats.selected=false;controls.pdfMeasures.selected=false;controls.songKey={value:'2'};controls.scoreErhuKey={selected:false};
+controls.pdfMergeRests.selected=false;controls.pdfBeats.selected=false;controls.pdfMeasures.selected=false;controls.songKey={value:'2'};controls.scoreErhuKey={selected:false};
 c.erhuFor=()=>controls.erhuFinger.selected?{map:annotations}:null;c.isStaff=v=>v==='staff';
 vm.runInContext(view.slice(view.indexOf('function scoreDisplayOptions('),view.indexOf('window.scoreDisplayOptions=')),c);
 vm.runInContext(view.slice(view.indexOf('function erhuOpts('),view.indexOf('function fillErhuParts(')),c);
@@ -51,4 +51,4 @@ for(const tuning of [false,true])for(const fingering of [false,true]){
  assert.equal(options.annotations,fingering?annotations:undefined);
  assert.equal(controls.scoreErhuKey.selected,false);
 }
-// Modified by AI on 2026-12-09 15:54:24
+// Modified by AI on 2026-12-10 01:08:29

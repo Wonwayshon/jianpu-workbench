@@ -136,6 +136,7 @@ u.setPerform(false);assert.equal($('floatPlayer').hidden,false);assert.equal(foc
 $('scoreViewer').classList.contains=x=>x==='editing';u.floatDismissed=false;u.setPlaying(true);assert.equal($('floatPlayer').hidden,true,'editor toolbar replaces floating controls');$('scoreViewer').classList.contains=()=>false;u.setPlaying(true);assert.equal($('floatPlayer').hidden,false);
 const all=[{part:'笛'},{part:'琴'}];u.lastConverted={hasMusic:true,notes:[60],lines:all};u.idleSeek=null;u.playAttempt=0;u.transAllLines=[{part:'笛',trans:true},{part:'琴',trans:true}];u.viewerOpen=false;u.view='source';u.F=lines=>lines.filter(l=>l.part==='笛');
 vm.runInContext(view.slice(view.indexOf('async function startPlayback('),view.indexOf('const toggle=')),u);
+u.followTimer=undefined;u.clearTimeout=clearTimeout;
 u.startPlayback();assert.equal(played,all);u.settings.partScope='visible';u.startPlayback();assert.equal(played.length,1);
 u.settings.partScope='all';u.viewerOpen=true;u.vView='trans';u.startPlayback();assert.equal(played,u.transAllLines);
 console.log('PASS: four scoped prompts; three-part simultaneous scheduling across systems; chords/percussion/live mute without restart; mixer controls; full/visible playback; performance floating-player lifecycle.');
@@ -262,4 +263,4 @@ const held=P.schedule(J.parse('@time 2/4\n0!fermata - | 0!fermata - |\n@time 3/4
 assert.ok(Math.abs(held.total-6.2)<1e-8);assert.equal(held.holds.length,1);
 assert.equal(held.timeChanges.at(-1).at,2);
 console.log('PASS: practice rest compression, ensemble sustain, repeats, metronome, fermata and seek mapping.');
-// Modified by AI on 2026-12-09 15:00:40
+// Modified by AI on 2026-12-10 01:14:07

@@ -194,6 +194,7 @@ function reset() {
   $('sendProgress').hidden = true;
   layoutActions();
   stage.style.removeProperty('height');
+  delete stage.dataset.cameraState;
   stage.replaceChildren();
   stage.hidden = true;
   received = null;
@@ -237,6 +238,7 @@ function namedMainLens(devices, currentTrack) {
     && !/ultra|超广|tele|长焦|macro|微距/i.test(d.label));
 }
 async function useCamera(session, video, wanted, fallback, remember = false) {
+  stage.dataset.cameraState = 'loading';
   session.switching = true;
   const picker = $('sendCamera');
   picker.disabled = true;
@@ -273,6 +275,7 @@ async function useCamera(session, video, wanted, fallback, remember = false) {
     video.srcObject = stream;
     await video.play();
     if (active !== session) return;
+    stage.dataset.cameraState = 'ready';
     const devices = (await navigator.mediaDevices.enumerateDevices().catch(() => [])).filter(d => d.kind === 'videoinput' && d.deviceId);
     if (active !== session) return;
     const current = track.getSettings().deviceId || devices.find(d => d.label && d.label === track.label)?.deviceId || '';
@@ -354,7 +357,9 @@ async function optical(file) {
       if (!navigator.mediaDevices?.getUserMedia) throw Error('此页面无法访问摄像头，请使用 App 或通过 HTTPS 打开。');
       video = session.video = document.createElement('video');
       video.autoplay = video.muted = video.playsInline = true;
-      stage.replaceChildren(video);
+      const loading = document.createElement('md-circular-progress');
+      loading.className = 'camera-loading';loading.indeterminate = true;loading.setAttribute('aria-label','正在打开摄像头');
+      stage.replaceChildren(video, loading);
       stage.hidden = false;
       await useCamera(session, video, preferredCamera(), '');
       if (active !== session) return;
@@ -492,4 +497,4 @@ new MutationObserver(() => { if (panel.hidden && active) { reset(); say('传输�
 window.addEventListener('pagehide', () => { closeLan(); reset(); });
 select(method);
 })();
-// Modified by AI on 2026-12-08 22:42:51
+// Modified by AI on 2026-12-10 01:12:15

@@ -145,7 +145,7 @@ async function saveQrPng(svg,title){
 }
 
 // ---------- scanning ----------
-let stream=null,raf=0,jsqrLoad=null,detector=null;
+let cameraTicket=0,stream=null,raf=0,jsqrLoad=null,detector=null;
 function loadJsQR(){return jsqrLoad||(jsqrLoad=new Promise((ok,no)=>{if(window.jsQR)return ok();const s=document.createElement('script');s.src='vendor/jsQR.js';s.onload=ok;s.onerror=()=>no(new Error('扫码组件加载失败。'));document.head.append(s)}))}
 async function detectIn(source,w,h){
  if(detector===null){try{detector='BarcodeDetector' in window&&(await BarcodeDetector.getSupportedFormats()).includes('qr_code')?new BarcodeDetector({formats:['qr_code']}):false}catch{detector=false}}
@@ -160,15 +160,35 @@ async function handle(text){
  try{const data=await decode(text);stopCamera();$('scanDialog').close();await onCode(data)}
  catch(e){$('scanStatus').textContent=e.message;$('scanStatus').classList.add('error')}
 }
-function stopCamera(){cancelAnimationFrame(raf);raf=0;if(stream){for(const t of stream.getTracks())t.stop();stream=null}$('scanVideo').srcObject=null}
+function stopCamera(){
+ cameraTicket++;cancelAnimationFrame(raf);raf=0;
+ stream?.getTracks().forEach(t=>t.stop());stream=null;
+ const video=$('scanVideo');video.parentElement.dataset.cameraState='idle';video.srcObject=null;
+}
 async function startCamera(){
- $('scanStatus').classList.remove('error');$('scanStatus').textContent='正在打开相机…';
- try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}},audio:false})}
- catch{$('scanStatus').textContent='无法打开相机：可以改用「从图片识别」或「粘贴分享码」。';$('scanStatus').classList.add('error');return}
- const v=$('scanVideo');v.srcObject=stream;await v.play().catch(()=>{});$('scanStatus').textContent='把二维码放进取景框内。';
+ stopCamera();
+ const ticket=cameraTicket,v=$('scanVideo'),stage=v.parentElement,status=$('scanStatus');
+ stage.dataset.cameraState='loading';status.classList.remove('error');status.textContent='正在打开相机…';
+ try{
+  const next=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}},audio:false});
+  if(ticket!==cameraTicket){next.getTracks().forEach(t=>t.stop());return}
+  stream=next;v.srcObject=next;await v.play();
+ }catch{
+  if(ticket!==cameraTicket)return;
+  stopCamera();status.textContent='无法打开相机：可以改用「从图片识别」或「粘贴分享码」。';status.classList.add('error');return;
+ }
+ if(ticket!==cameraTicket)return;
  let busy=false,last=0;
- const loop=async t=>{if(!stream)return;raf=requestAnimationFrame(loop);if(busy||t-last<180||!v.videoWidth)return;busy=true;last=t;
-  try{const code=await detectIn(v,v.videoWidth,v.videoHeight);if(code){if(code.includes(PREFIX)||code.includes(TEXT_PREFIX))await handle(code);else $('scanStatus').textContent='扫到的不是笛调之间的分享码。'}}finally{busy=false}};
+ const loop=async t=>{
+  if(ticket!==cameraTicket)return;
+  raf=requestAnimationFrame(loop);if(v.readyState<2||!v.videoWidth)return;
+  if(stage.dataset.cameraState==='loading'){stage.dataset.cameraState='ready';status.textContent='把二维码放进取景框内。'}
+  if(busy||t-last<180)return;busy=true;last=t;
+  try{
+   const code=await detectIn(v,v.videoWidth,v.videoHeight);
+   if(code&&ticket===cameraTicket){if(code.includes(PREFIX)||code.includes(TEXT_PREFIX))await handle(code);else status.textContent='扫到的不是笛调之间的分享码。'}
+  }finally{busy=false}
+ };
  raf=requestAnimationFrame(loop);
 }
 function scan(callback){
@@ -184,4 +204,4 @@ function bind(){
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind);else bind();
 window.ScoreShare={encode,decode,show,scan,qrSvg,b45encode,b45decode,splitMarks,joinMarks,pack,unpack,prepare,strongDeflate,capacity:{maxCharacters:MAX_L,maxCompressedBytes:2860,maxModules:177}};
 })();
-// Modified by AI on 2026-12-09 15:24:36
+// Modified by AI on 2026-12-10 01:12:15
