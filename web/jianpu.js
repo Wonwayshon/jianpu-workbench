@@ -516,7 +516,7 @@ function wrapMeasures(sheet,printing=false){
   return node.getBoundingClientRect().width+(parseFloat(style.marginLeft)||0)+(parseFloat(style.marginRight)||0);
  };
  function measureBlocks(){
-  alignSystems(sheet);
+  alignSystems(sheet,!printing);
   return [...sheet.children].filter(block=>block.matches('.jp-system,.jp-line')).map(block=>{
    const ensemble=block.matches('.jp-system');
    const rows=ensemble?[...block.children]:[block];
@@ -560,28 +560,69 @@ function wrapMeasures(sheet,printing=false){
    sheet.style.fontSize=sheet._flowFont;blocks=measureBlocks();
   }
  }
- for(const {block,ensemble,voices,columns,available} of blocks){
-  if(columns.length<2){block.classList.toggle('print-single-measure',columns.length===1);continue}
+ // Keep the original measures and their intrinsic widths for subsequent window sizes.
+ const measuredWidth=sheet.clientWidth;
+ const css=getComputedStyle(sheet);
+ const horizontalPadding=()=>parseFloat(css.paddingLeft||0)+parseFloat(css.paddingRight||0);
+ const initialPadding=horizontalPadding(),initialFont=css.fontSize;
+ const compactLabels=window.matchMedia?.('(max-width:600px)');
+ const measuredCompact=compactLabels?.matches;
+ for(const b of blocks)b.mounted=[b.block];
+ function arrange(b,available){
+  const {block,ensemble,voices,columns}=b;
+  if(columns.length<2){block.classList.toggle('print-single-measure',columns.length===1);return}
   const breaks=measureBreaks(columns,available);
-  if(breaks.length===2)continue;
-  const replacement=document.createDocumentFragment();
+  const previous=b.breaks||[0,columns.length],old=b.mounted;
+  if(breaks.length===previous.length&&breaks.every((n,i)=>n===previous[i]))return;
+  b.breaks=breaks;
+  const retained=new Set(),next=[];
+  for(const voice of voices)voice.continuations=[];
+  let oldIndex=0;
   for(let i=0;i<breaks.length-1;i++){
-   const system=ensemble?block.cloneNode(false):null;
-   for(const {row,prefix,measures,continuations} of voices){
-    const part=row.cloneNode(false);
-    (system||part).classList.toggle('print-single-measure',breaks[i+1]-breaks[i]===1);
-    part._musicLine=row._musicLine;part._printLines=continuations;continuations.push(part);
-    for(const item of prefix)if(!i||item.matches('.jp-part-label'))part.append(item.cloneNode(true));
-    for(const m of measures.slice(breaks[i],breaks[i+1]))part.append(...m.nodes);
-    (system||replacement).append(part);
+   const start=breaks[i],end=breaks[i+1];
+   while(previous[oldIndex]<start)oldIndex++;
+   const existing=previous[oldIndex]===start&&previous[oldIndex+1]===end?old[oldIndex]:null;
+   if(existing)retained.add(existing);
+   const system=ensemble?(existing||block.cloneNode(false)):null;
+   for(const [v,{row,prefix,measures,continuations}] of voices.entries()){
+    const part=existing?(ensemble?existing.children[v]:existing):row.cloneNode(false);
+    part._printLines=continuations;continuations.push(part);
+    if(!existing){
+     (system||part).classList.toggle('print-single-measure',end-start===1);
+     part._musicLine=row._musicLine;
+     for(const item of prefix)if(!i||item.matches('.jp-part-label'))part.append(item.cloneNode(true));
+     for(const m of measures.slice(start,end))part.append(...m.nodes);
+     if(system)system.append(part);
+    }
+    if(!ensemble)next.push(part);
    }
-   if(system)replacement.append(system);
+   if(system)next.push(system);
   }
-  block.replaceWith(replacement);
+  // Rows with identical breaks stay mounted, including their active playback cells.
+  const parent=old[0].parentNode;
+  let anchor=old.at(-1).nextSibling;
+  for(let i=next.length-1;i>=0;i--){
+   if(!retained.has(next[i]))parent.insertBefore(next[i],anchor);
+   anchor=next[i];
+  }
+  for(const node of old)if(!retained.has(node))node.remove();
+  b.mounted=next;
  }
+ for(const b of blocks)arrange(b,b.available);
  // Printed numbers use local clearance instead of a permanent lane above every wrapped row.
  if(printing)for(const row of sheet.querySelectorAll('.jp-numbered-line'))row.classList.remove('jp-numbered-line');
- for(const label of sheet._measureLabels)label.row=label.anchor.closest('.jp-line')||label.row;
+ function attachLabels(){
+  for(const label of sheet._measureLabels)label.row=label.anchor.closest('.jp-line')||label.row;
+ }
+ attachLabels();
+ if(!printing)return width=>{
+  const delta=width-measuredWidth-horizontalPadding()+initialPadding;
+  if(css.fontSize!==initialFont||compactLabels?.matches!==measuredCompact||sheet._flowFont||
+   blocks.some(b=>b.columns.some(column=>column>b.available+delta)))return false;
+  for(const b of blocks)arrange(b,b.available+delta);
+  attachLabels();
+  return true;
+ };
 }
 
 function prepareMeasureLabels(host,lines,opts){
@@ -737,7 +778,8 @@ function render(host,lines,opts={}){
  }
  const reflow=!!opts.reflowPreview;
  host._observer?.disconnect();
- if(host._resizeTimer)clearTimeout(host._resizeTimer);
+ if(host._resizeFrame)cancelAnimationFrame(host._resizeFrame);
+ host._resizeFrame=0;
  host._flowFont='';host.classList.toggle('jp-flow-preview',!!reflow);
  if(reflow)host.style.fontSize='';
  host.replaceChildren();host.classList.add('jp-score');host.classList.toggle('jp-annotated',!!opts.annotations);host._fit=opts.fit!==false;host._minFont=opts.minFont||11;
@@ -826,32 +868,33 @@ function render(host,lines,opts={}){
  compactStaves(host,partNames);
  prepareMeasureLabels(host,lines,opts);
  spaceAnnotations(host);
- if((reflow||opts.printFlow)&&host.clientWidth)wrapMeasures(host,!!opts.printFlow);
- host._arcs=arcs;host._tuplets=tuplets;fitWidth(host);justify(host);drawOverlay(host);
+ const rewrap=(reflow||opts.printFlow)&&host.clientWidth?wrapMeasures(host,!!opts.printFlow):null;
+ host._arcs=arcs;host._tuplets=tuplets;
+ if(!rewrap)fitWidth(host);
+ justify(host,host._endsPiece!==false,!rewrap);drawOverlay(host);
  if('ResizeObserver' in window){
   let layoutWidth=host.clientWidth;
-  const firstRow=host.firstChild;
+  let firstRow=host.firstChild;
   function resize(){
-   host._resizeTimer=0;
+   host._resizeFrame=0;
    const width=host.clientWidth;
    if(!host.isConnected||!width||host.firstChild!==firstRow)return;
    if(width!==layoutWidth){
     layoutWidth=width;
-    if(reflow){
+    if(reflow&&rewrap?.(width)){
+     firstRow=host.firstChild;
+     justify(host,host._endsPiece!==false,false);
+    }else if(reflow){
      render(host,originalLines,originalOpts);
      originalOpts.onReflow?.();
      return;
-    }
-    fitWidth(host);justify(host);
+    }else{fitWidth(host);justify(host)}
    }
    drawOverlay(host);
   }
   host._observer=new ResizeObserver(()=>{
    if(!originalOpts.reflowPreview){resize();return}
-   // A desktop window drag can deliver a new width every frame. Keep the
-   // sounding cells attached until the final width needs to be engraved.
-   clearTimeout(host._resizeTimer);
-   if(host.clientWidth&&host.clientWidth!==layoutWidth)host._resizeTimer=setTimeout(resize,160);
+   if(!host._resizeFrame&&host.clientWidth&&host.clientWidth!==layoutWidth)host._resizeFrame=requestAnimationFrame(resize);
   });
   host._observer.observe(host);
  }
@@ -860,8 +903,8 @@ function render(host,lines,opts={}){
 // Engraved look: every music line is stretched edge to edge except a very short final line (under 25% of the width),
 // so lines full of rests line up with the others.
 // endsPiece=false when the host shows only part of the score (a viewer page that is not the last).
-function justify(host,endsPiece=host._endsPiece!==false){
- alignSystems(host);
+function justify(host,endsPiece=host._endsPiece!==false,align=true){
+ if(align)alignSystems(host);
  const rows=[...host.querySelectorAll(':scope>.jp-line')];if(!rows.length)return;
  for(const r of rows){r.classList.remove('jp-justify');r.style.minWidth=''}
  const cs=getComputedStyle(host),avail=host.clientWidth-parseFloat(cs.paddingLeft||0)-parseFloat(cs.paddingRight||0);
@@ -886,13 +929,14 @@ function spaceAnnotations(host){
  }
 }
 // Size each column from its densest part before fitting the complete system.
-function alignSystems(host){
+function alignSystems(host,intrinsic=false){
  let widest=0;
  // Reset every system before measuring any of them, then apply all column
  // widths together so each row does not force another synchronous layout.
+ const naturalFlex=intrinsic?'0 0 max-content':'0 0 auto';
  const systems=Array.from(host.querySelectorAll('.jp-system'),sys=>{
   const rows=[...sys.querySelectorAll(':scope>.jp-line')],measures=rows.map(r=>[...r.querySelectorAll(':scope>.jp-measure')]);
-  for(const ms of measures)for(const m of ms)m.style.flex='0 0 auto';
+  for(const ms of measures)for(const m of ms)m.style.flex=naturalFlex;
   return {sys,rows,measures};
  });
  for(const system of systems){
@@ -937,24 +981,30 @@ function drawOverlay(host){
  for(const old of host.querySelectorAll('svg.jp-slurs'))old.remove();
  const arcs=host._arcs||[],tuplets=host._tuplets||[],wedges=host.querySelectorAll('[data-wedge]');if(!arcs.length&&!tuplets.length&&!wedges.length)return;
  const ns='http://www.w3.org/2000/svg',layers=new Map();
+ const bounds=new Map();
+ const rect=node=>{
+  let value=bounds.get(node);
+  if(!value){value=node.getBoundingClientRect();bounds.set(node,value)}
+  return value;
+ };
  const rowOf=cell=>cell.closest?.('.jp-line')||host;
  // Each curve belongs to its music row, so it travels with the notes through
  // native print pagination. A score-wide SVG cannot follow page/row breaks.
  const layer=row=>{
   if(layers.has(row))return layers.get(row);
-  const box=row.getBoundingClientRect(),svg=document.createElementNS(ns,'svg');
+  const box=rect(row),svg=document.createElementNS(ns,'svg');
   svg.setAttribute('class','jp-slurs jp-overlay');svg.setAttribute('aria-hidden','true');
   svg.setAttribute('width',row.clientWidth);svg.setAttribute('height',row.clientHeight);
   const em=parseFloat(getComputedStyle(row).fontSize)||20;
   const X=r=>r.left+r.width/2-box.left+row.scrollLeft,Y=v=>v-box.top+row.scrollTop;
-  const top=cell=>{const heads=[...cell.querySelectorAll('.jp-orn'),...cell.querySelectorAll('.jp-up i'),...cell.querySelectorAll('.jp-digit')];return Y(Math.min(...(heads.length?heads:[cell]).map(e=>e.getBoundingClientRect().top)))-0.12*em};
+  const top=cell=>{const heads=[...cell.querySelectorAll('.jp-orn'),...cell.querySelectorAll('.jp-up i'),...cell.querySelectorAll('.jp-digit')];return Y(Math.min(...(heads.length?heads:[cell]).map(e=>rect(e).top)))-0.12*em};
   const value={svg,em,X,top};layers.set(row,value);return value;
  };
- const sameRow=(a,b)=>rowOf(a)===rowOf(b)&&Math.abs(a.getBoundingClientRect().top-b.getBoundingClientRect().top)<4;
+ const sameRow=(a,b)=>rowOf(a)===rowOf(b)&&Math.abs(rect(a).top-rect(b).top)<4;
  const spanTop=(a,b,L)=>{
   if(!sameRow(a,b))return Math.min(L.top(a),L.top(b));
-  const lane=a.closest?.('.jp-voice-lane')||rowOf(a),left=Math.min(L.X(a.getBoundingClientRect()),L.X(b.getBoundingClientRect())),right=Math.max(L.X(a.getBoundingClientRect()),L.X(b.getBoundingClientRect()));
-  const cells=[...lane.querySelectorAll('.jp-n')].filter(c=>sameRow(a,c)&&L.X(c.getBoundingClientRect())>=left&&L.X(c.getBoundingClientRect())<=right);
+  const lane=a.closest?.('.jp-voice-lane')||rowOf(a),left=Math.min(L.X(rect(a)),L.X(rect(b))),right=Math.max(L.X(rect(a)),L.X(rect(b)));
+  const cells=[...lane.querySelectorAll('.jp-n')].filter(c=>sameRow(a,c)&&L.X(rect(c))>=left&&L.X(rect(c))<=right);
   return Math.min(L.top(a),L.top(b),...cells.map(L.top));
  };
  const arc=(L,x1,x2,y)=>{const p=document.createElementNS(ns,'path'),h=Math.min(0.45*L.em,0.12*Math.abs(x2-x1)+0.2*L.em);p.setAttribute('d',`M${x1} ${y} Q${(x1+x2)/2} ${y-h*2} ${x2} ${y}`);L.svg.append(p)};
@@ -996,4 +1046,4 @@ function drawOverlay(host){
 
 window.Jianpu={editions,parse,markSelection,repairPastedLayout,tempoWarnings,serialize,render,normalize,parseKey,ORNAMENTS,redraw:drawOverlay,fitWidth,justify,alignSystems,groupSystems,filterParts,staffIdentity,measureTimeline,beatGuides,numberMeasures,measureLabel,mergeRestMeasures,flowSolo,measureBreaks,flowPreviewLines};
 })();
-// Modified by AI on 2026-12-10 17:28:28
+// Modified by AI on 2026-12-10 17:45:06

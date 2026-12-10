@@ -142,7 +142,7 @@ function loadAbcjs(){if(window.ABCJS)return Promise.resolve();if(!loadPromise)lo
 async function render(host,lines,opts={}){
  await loadAbcjs();
  const sourceLines=lines,sourceOptions=opts;
- host._staffObserver?.disconnect();clearTimeout(host._staffResizeTimer);
+ host._staffObserver?.disconnect();clearTimeout(host._staffResizeTimer);host._staffResizeTimer=0;
  if(opts.mergeRests){
   const numbers=opts.measureNumbers||Jianpu.numberMeasures(lines);lines=Jianpu.mergeRestMeasures(lines,numbers);opts={...opts,measureNumbers:numbers};
  }
@@ -221,13 +221,13 @@ async function render(host,lines,opts={}){
  if(opts.reflowPreview&&window.ResizeObserver){
   const renderedWidth=host.clientWidth;
   host._staffObserver=new ResizeObserver(()=>{
-   clearTimeout(host._staffResizeTimer);
-   if(host.clientWidth&&host.clientWidth!==renderedWidth){
+   if(!host._staffResizeTimer&&host.clientWidth&&host.clientWidth!==renderedWidth){
     host._staffResizeTimer=setTimeout(async()=>{
+     host._staffResizeTimer=0;
      if(!host.isConnected||!host.clientWidth||host.clientWidth===renderedWidth||target.parentNode!==host)return;
      await render(host,sourceLines,sourceOptions);
      sourceOptions.onReflow?.();
-    },160);
+    },90);
    }
   });
   host._staffObserver.observe(host);
@@ -237,4 +237,4 @@ async function render(host,lines,opts={}){
 
 window.Staff={toABC,render,loadAbcjs,abcKey,spell};
 })();
-// Modified by AI on 2026-12-10 17:28:28
+// Modified by AI on 2026-12-10 17:37:19
