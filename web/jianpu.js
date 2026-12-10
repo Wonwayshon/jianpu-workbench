@@ -2,6 +2,12 @@
 // 乐谱文本格式 v1 — parser, serializer and renderer. The format itself is documented for people and for
 // vision models in score-ocr.js (NOTATION_RULES); keep both in step when changing the syntax.
 (() => {
+// Spacing is in engraving units for abcjs and CSS pixels between printed systems.
+const editions={
+ classic:{name:'出版刻谱',gap:12,systemSep:52,staffSep:26,staffScale:1,minSpacing:1.15,stroke:0},
+ compact:{name:'紧凑合奏',gap:2,systemSep:36,staffSep:15,staffScale:.88,minSpacing:1,stroke:-.08},
+ reading:{name:'舒展视奏',gap:28,systemSep:68,staffSep:32,staffScale:1.18,minSpacing:1.55,stroke:.12}
+};
 const ACC={'#':1,'♯':1,'b':-1,'♭':-1,'♮':0};
 const LEVELS={ppp:.27,pp:.39,p:.54,mp:.72,mf:.9,f:1.12,ff:1.34,fff:1.55};
 const HAIRPINS=['cresc','dim','endcresc','enddim'];
@@ -574,9 +580,10 @@ function drawMeasureLabels(host){
  for(const e of host.querySelectorAll('.jp-measure-numbers'))e.remove();if(!host._measureLabels?.length)return;
  const overlays=new Map();
  for(const {number,row,anchor} of host._measureLabels){const a=anchor.getBoundingClientRect(),r=row.getBoundingClientRect(),label=el('span','jp-measure-number',String(number));
-  let overlay=overlays.get(row);if(!overlay){overlay=el('div','jp-measure-numbers');overlay.setAttribute('aria-label','小节号');overlays.set(row,overlay);row.append(overlay)}
+  let overlay=overlays.get(row);if(!overlay){overlay=el('div','jp-measure-numbers');overlay.setAttribute('aria-label','小节号');overlays.set(row,overlay)}
   label.style.left=(a.left-r.left)+'px';label.style.top='0px';label.title='第 '+number+' 小节';overlay.append(label);
  }
+ for(const [row,overlay] of overlays)row.append(overlay);
 }
 function silentMeasure(m){return m.events.length>0&&m.events.every(e=>['rest','dash'].includes(e.token.t)&&!e.token.orns?.length)}
 function mainHeight(tokens){return Math.max(1.1,...tokens.filter(t=>t.t==='chord').map(t=>t.notes.reduce((h,n)=>h+1.1+(n.octave?Math.abs(n.octave)*.18+.04:0),0)))}
@@ -702,8 +709,17 @@ function noteCell(t){
 // tuplet numbers, grace notes, ornaments, meta rows (title / key / time / tempo) and page separators.
 function render(host,lines,opts={}){
  const originalLines=lines,originalOpts=opts;
+ if(opts.engraving){
+  const {edition,names,rules,gap}=opts.engraving;
+  host.classList.add('screen-engraving');
+  host.dataset.edition=edition;
+  host.classList.toggle('hide-part-names',!names);
+  host.classList.toggle('hide-system-rules',!rules);
+  host.style.setProperty('--system-gap',gap+'px');
+ }
  const reflow=reflowPreview(lines,opts);
- host._reflowOnResize=reflow?()=>render(host,originalLines,originalOpts):null;
+ host._observer?.disconnect();
+ if(host._resizeTimer)clearTimeout(host._resizeTimer);
  host._flowFont='';host.classList.toggle('jp-flow-preview',!!reflow);
  if(reflow)host.style.fontSize='';
  host.replaceChildren();host.classList.add('jp-score');host.classList.toggle('jp-annotated',!!opts.annotations);host._fit=opts.fit!==false;host._minFont=opts.minFont||11;
@@ -792,16 +808,32 @@ function render(host,lines,opts={}){
  spaceAnnotations(host);
  if((reflow||opts.printFlow)&&host.clientWidth)wrapMeasures(host,!!opts.printFlow);
  host._arcs=arcs;host._tuplets=tuplets;fitWidth(host);justify(host);drawOverlay(host);
- host._layoutWidth=host.clientWidth;
- if(!host._observer&&'ResizeObserver' in window){
-  host._observer=new ResizeObserver(()=>{
-   if(host.clientWidth!==host._layoutWidth){
-    host._layoutWidth=host.clientWidth;
-    if(host.clientWidth&&host._reflowOnResize){host._reflowOnResize();return}
+ if('ResizeObserver' in window){
+  let layoutWidth=host.clientWidth;
+  const firstRow=host.firstChild;
+  function resize(){
+   host._resizeTimer=0;
+   const width=host.clientWidth;
+   if(!host.isConnected||!width||host.firstChild!==firstRow)return;
+   if(width!==layoutWidth){
+    layoutWidth=width;
+    if(reflow){
+     render(host,originalLines,originalOpts);
+     originalOpts.onReflow?.();
+     return;
+    }
     fitWidth(host);justify(host);
    }
    drawOverlay(host);
-  });host._observer.observe(host);
+  }
+  host._observer=new ResizeObserver(()=>{
+   if(!originalOpts.reflowPreview){resize();return}
+   // A desktop window drag can deliver a new width every frame. Keep the
+   // sounding cells attached until the final width needs to be engraved.
+   clearTimeout(host._resizeTimer);
+   if(host.clientWidth&&host.clientWidth!==layoutWidth)host._resizeTimer=setTimeout(resize,160);
+  });
+  host._observer.observe(host);
  }
 }
 
@@ -836,9 +868,15 @@ function spaceAnnotations(host){
 // Size each column from its densest part before fitting the complete system.
 function alignSystems(host){
  let widest=0;
- for(const sys of host.querySelectorAll('.jp-system')){
+ // Reset every system before measuring any of them, then apply all column
+ // widths together so each row does not force another synchronous layout.
+ const systems=Array.from(host.querySelectorAll('.jp-system'),sys=>{
   const rows=[...sys.querySelectorAll(':scope>.jp-line')],measures=rows.map(r=>[...r.querySelectorAll(':scope>.jp-measure')]);
   for(const ms of measures)for(const m of ms)m.style.flex='0 0 auto';
+  return {sys,rows,measures};
+ });
+ for(const system of systems){
+  const {sys,rows,measures}=system;
   const count=Math.max(0,...measures.map(ms=>ms.length));
   const widths=Array.from({length:count},(_,k)=>Math.max(0,...measures.map(ms=>ms[k]?.getBoundingClientRect().width||0)));
   const insets=el=>{
@@ -855,7 +893,10 @@ function alignSystems(host){
    const width=widths.slice(0,measures[i].length).reduce((a,b)=>a+b,fixed);
    widest=Math.max(widest,width+insets(row)+systemInset);
   });
-  // Never compress a measure below its contents. An unusually wide system remains horizontally scrollable.
+  system.widths=widths;
+ }
+ // Never compress a measure below its contents. An unusually wide system remains horizontally scrollable.
+ for(const {measures,widths} of systems){
   for(const ms of measures)ms.forEach((m,i)=>{m.style.flex=`1 0 ${widths[i]}px`});
  }
  return widest;
@@ -933,6 +974,6 @@ function drawOverlay(host){
  for(const [row,L] of layers)row.append(L.svg);
 }
 
-window.Jianpu={parse,markSelection,repairPastedLayout,tempoWarnings,serialize,render,normalize,parseKey,ORNAMENTS,redraw:drawOverlay,fitWidth,justify,alignSystems,groupSystems,filterParts,staffIdentity,measureTimeline,beatGuides,numberMeasures,measureLabel,mergeRestMeasures,flowSolo,measureBreaks,reflowPreview};
+window.Jianpu={editions,parse,markSelection,repairPastedLayout,tempoWarnings,serialize,render,normalize,parseKey,ORNAMENTS,redraw:drawOverlay,fitWidth,justify,alignSystems,groupSystems,filterParts,staffIdentity,measureTimeline,beatGuides,numberMeasures,measureLabel,mergeRestMeasures,flowSolo,measureBreaks,reflowPreview};
 })();
-// Modified by AI on 2026-12-10 08:37:24
+// Modified by AI on 2026-12-10 14:12:34

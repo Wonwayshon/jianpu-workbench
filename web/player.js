@@ -454,8 +454,13 @@ function play(lines,opts,onEnd){
   ahead();aheadClicks();
  };
  session.timer=setInterval(audioPulse,50);
- let idx=0,bi=0;const current=new Map(),active=new Map(),leadPart=all.parts.includes(s.followPart)?s.followPart:(all.parts[0]??'');
+ let idx=0,bi=0;const current=new Map(),active=new Map();
+ const followPart=()=>{
+  const id=s.getFollowPart?.()??s.followPart;
+  return all.parts.includes(id)?id:(all.parts[0]??'');
+ };
  const paint=(latest,refresh=false)=>{
+  const leadPart=followPart();
   for(const [part,ev] of latest){const els=visibleTargets(ev.token);
    for(const c of current.get(part)||[]){c.classList.remove('jp-playing');cells.delete(c)}current.set(part,els);
    for(const c of els){c.classList.add('jp-playing');cells.add(c)}
@@ -463,7 +468,7 @@ function play(lines,opts,onEnd){
   }
  };
  session.refresh=()=>paint(active,true);
- session.currentToken=()=>active.get(leadPart)?.token;
+ session.currentToken=()=>active.get(followPart())?.token;
  let wasVisible=true,lastFrameTime,lastAudioTime,displayTime=session.offset;
  // Android may deliver one audio-clock update across several display frames.
  // Interpolate only the slider. Notes and clicks stay on the audio clock.
@@ -635,4 +640,4 @@ function position(){
 function duration(lines,opts){const s=normalizeSettings(opts);return schedule(lines,s).total*60/s.tempo}
 window.ScorePlayer={refreshCursor:()=>playing?.refresh(),currentToken:()=>playing?.currentToken(),startMetronome,metronomeSoundId,previewMetronomeSound,METRONOME_SOUNDS,paintBeatDots,position,duration,normalizeSettings,metronomeGrid,timingWarnings,setPartMute,setBalance,setPlaybackSound,referenceTone,previewTimbre,PREVIEW_PHRASES,TIMBRE_LIST,play,playReady,stop,schedule,isPlaying:()=>!!playing||preparing!=null,PATTERNS,loadSettings,saveSettings,tempoName,patternIcon,fillPatternGrid,meter};
 })();
-// Modified by AI on 2026-12-09 23:43:06
+// Modified by AI on 2026-12-10 14:21:56

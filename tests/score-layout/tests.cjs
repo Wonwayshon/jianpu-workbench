@@ -118,6 +118,28 @@ const duet=J.parse('@time 2/4\n[A] 0 - | 0 - |\n[B] 0 - | 1 - |').lines;
 assert.equal(J.mergeRestMeasures(duet,J.numberMeasures(duet)),duet);
 const part=J.filterParts(duet,['A']);
 assert.ok(J.mergeRestMeasures(part,J.numberMeasures(duet)).some(l=>l.tokens?.some(t=>t.multiRest===2)));
+// Window drags must keep the sounding cells alive until the final width is known.
+{
+ const pane=new El('div'),timers=new Map();let sequence=0,reflows=0,observe;
+ pane.isConnected=true;pane.clientWidth=0;
+ Object.defineProperty(pane,'firstChild',{get:()=>pane.children[0]});
+ El.prototype.matches=function(){return false}; // This fixture contains just a title.
+ c.window.ResizeObserver=c.ResizeObserver=class{
+  constructor(callback){observe=callback}
+  observe(){} disconnect(){}
+ };
+ c.setTimeout=fn=>{timers.set(++sequence,fn);return sequence};c.clearTimeout=id=>timers.delete(id);
+ const settle=()=>{const jobs=[...timers.values()];timers.clear();for(const job of jobs)job()};
+ const title=J.parse('@title Resize').lines,options={reflowPreview:true,mergeRests:true,onReflow:()=>reflows++};
+ J.render(pane,title,options);
+ const first=pane.firstChild;
+ for(const width of [760,850,900]){pane.clientWidth=width;observe()}
+ assert.equal(pane.firstChild,first);assert.equal(timers.size,1);settle();
+ assert.equal(reflows,1);assert.notEqual(pane.firstChild,first);
+ pane.clientWidth=850;observe();pane.clientWidth=900;observe();settle();assert.equal(reflows,1);
+ pane.clientWidth=810;observe();pane.replaceChildren();settle();assert.equal(pane.children.length,0);
+ delete El.prototype.matches;delete c.window.ResizeObserver;delete c.ResizeObserver;
+}
 // Run actual numbered pagination against deterministic measured system heights.
 const controls=new Map(),$=id=>{if(!controls.has(id))controls.set(id,new El('div'));return controls.get(id)};
 c.$=$;c.document.body=new El('body');$('viewerBody').clientWidth=1000;$('viewerBody').clientHeight=420;
@@ -174,4 +196,4 @@ vm.runInContext(view.slice(view.indexOf('async function showPage('),view.indexOf
  assert.deepEqual($('viewerBody').children.map(e=>e.attrs['aria-label']),['第 3 页','第 4 页']);assert.match($('viewerPage').textContent,/3–4/);
  console.log('PASS: measured two-page available area, full-score pagination retains all 36 rows in intact systems; rapid page turns do not append stale pages.');
 })().catch(e=>{console.error(e);process.exitCode=1});
-// Modified by AI on 2026-12-10 01:08:29
+// Modified by AI on 2026-12-10 14:04:48

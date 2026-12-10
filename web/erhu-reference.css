@@ -1,25 +1,48 @@
+.erhu-reference {
+ --ref-paper:var(--paper,#fff);--ref-ink:var(--ink,#1b1c22);--ref-muted:var(--muted,#585e6b);
+ --ref-fill:var(--fill,#f1f2f6);--ref-line:var(--line-soft,#e4e6ed);
+ --ref-key-bg:var(--accent-soft,#eeedff);--ref-key-ink:var(--accent-ink,#403781);
+ color:var(--ref-ink);background:var(--ref-paper);font:14px/1.35 system-ui,sans-serif;
+}
+[data-theme=dark] .erhu-reference {
+ --ref-paper:var(--paper,#1c1f26);--ref-ink:var(--ink,#eceef5);--ref-muted:var(--muted,#b1b7c5);
+ --ref-fill:var(--fill,#282d37);--ref-line:var(--line-soft,#353a46);
+ --ref-key-bg:var(--accent-soft,#34324b);--ref-key-ink:var(--accent-ink,#dcd8ff);
+}
 #erhuReference {
- --ref-paper:#fff;--ref-ink:#17191f;--ref-line:#d8dce4;
  position:fixed;z-index:110;inset:16px 12px auto auto;width:188px;max-width:calc(100vw - 12px);
  box-sizing:border-box;display:flex;flex-direction:column;max-height:calc(100dvh - 16px);overflow:hidden;
- color:var(--ref-ink);background:var(--ref-paper);border:1px solid var(--ref-line);border-radius:var(--app-panel-radius,16px);
- box-shadow:0 4px 18px #0003;font:14px/1.35 system-ui,sans-serif
+ border:1px solid var(--ref-line);border-radius:var(--app-panel-radius,16px);box-shadow:0 4px 18px #0003;
 }
-#erhuReference[hidden]{display:none}
-[data-theme=dark] #erhuReference{--ref-paper:#21242c;--ref-ink:#eef0f5;--ref-line:#444954}
-#erhuReference header{display:flex;align-items:center;justify-content:space-between;padding-inline:12px 2px;cursor:grab;touch-action:none;user-select:none}
-#erhuReference header button{background:transparent;color:inherit;border:0;border-radius:50%;font:22px/1 system-ui;width:40px;height:40px;cursor:pointer}
+#erhuReference[hidden],#erhuReference [hidden],#erhuReference [role=status]:empty{display:none}
+#erhuReference header{display:flex;align-items:center;padding-inline:12px 2px;background:var(--ref-paper);border:0;cursor:grab;touch-action:none;user-select:none}
 #erhuReference header strong{margin-right:auto}
-#erhuReference [hidden],#erhuReference [role=status]:empty{display:none}
+.erhu-reference button{display:grid;place-items:center;background:transparent;color:var(--ref-muted);border:0;border-radius:50%;padding:0;cursor:pointer}
+#erhuReference header button{width:36px;height:36px}
+@media(any-pointer:coarse){#erhuReference header button{width:48px;height:48px}}
+.erhu-reference button:hover{background:var(--ref-fill);color:var(--ref-ink)}
+.erhu-reference button:focus-visible{outline:2px solid var(--ref-key-ink);outline-offset:-2px}
 #erhuReference [role=status]{padding:0 10px 4px}
-#erhuReference>div{overflow:auto}
-#erhuReference table{width:100%;border-collapse:separate;border-spacing:0;text-align:center;table-layout:fixed;font:inherit;color:inherit}
-#erhuReference :is(td,th){background:transparent;color:inherit;text-align:center;padding:5px 0;border:0;border-top:1px solid var(--ref-line)}
-#erhuReference thead th{position:sticky;top:0;z-index:1;background:var(--ref-paper);font-size:12px;font-weight:550}
-#erhuReference tbody tr:nth-child(even){background:color-mix(in srgb,var(--ref-line) 25%,var(--ref-paper))}
-#erhuReference tbody td{font-variant-numeric:tabular-nums}
-#erhuReference>div{overscroll-behavior:contain;scrollbar-width:thin}
+#erhuReference>div{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.erhu-reference table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;text-align:center;font:inherit;color:inherit}
+.erhu-reference table :is(th,td){box-sizing:border-box;height:var(--ref-row,34px);padding:0 3px;border:0;text-align:center;background:transparent;white-space:nowrap}
+.erhu-reference table thead th{position:sticky;top:0;z-index:1;height:var(--ref-head,28px);background:var(--ref-fill);color:var(--ref-muted);font-size:12px;font-weight:550}
+.erhu-reference table tr>:first-child{width:38%;text-align:start;padding-inline-start:10px}
+.erhu-reference tbody tr+tr>:is(td,th){border-top:1px solid var(--ref-line)}
+.erhu-reference tbody td{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.erhu-reference .tuning-key{display:inline-block;padding:1px 7px;border-radius:999px;background:var(--ref-key-bg);color:var(--ref-key-ink);font:600 12px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
 html[data-erhu-pip] body{margin:0}
 html[data-erhu-pip] #erhuReference{position:static;width:100%;max-width:none;max-height:100dvh;border-radius:0;box-shadow:none;border:0}
 html[data-erhu-pip] #erhuReference header{display:none}
-/* Modified by AI on 2026-12-10 00:09:44 */
+
+/* Native desktop window dimensions follow these row heights in show_erhu_overlay. */
+body.erhu-reference{margin:0;padding:8px 8px 10px;--ref-head:34px}
+body.erhu-reference thead th:first-child{border-start-start-radius:8px;border-end-start-radius:8px}
+body.erhu-reference thead th:last-child{border-start-end-radius:8px;border-end-end-radius:8px}
+#closeOverlay{display:none}
+[data-compact] body.erhu-reference{padding:0 4px 3px;--ref-head:25px;--ref-row:25px}
+[data-compact] .erhu-reference thead{cursor:grab;user-select:none}
+[data-compact] .erhu-reference thead th:first-child{padding-inline-start:26px}
+[data-compact] .erhu-reference table tbody tr>:first-child{padding-inline-start:4px}
+[data-compact] #closeOverlay{display:grid;position:absolute;inset:1px auto 1px 0;width:24px}
+/* Modified by AI on 2026-12-10 12:26:56 */

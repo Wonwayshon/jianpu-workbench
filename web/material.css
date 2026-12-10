@@ -614,12 +614,31 @@ md-icon-button.sheet-close {flex:none;width:var(--app-hit);height:var(--app-hit)
 @media(any-pointer:coarse) {#fingeringPanel .chart-reading summary {min-height:48px;box-sizing:border-box;padding-block:12px}}
 @media(max-width:599px) {#fingeringPanel .chart-page-head {align-items:stretch;flex-direction:column}}
 
-:is(#dispMenu,#viewerDispMenu) {width:min(320px,calc(100vw - 24px));max-width:100%;box-sizing:border-box;padding:12px 16px;gap:8px}
-.score-menu-sheet :is(#dispMenu,#viewerDispMenu) {width:100%}
+#scoreDisplayDialog{width:min(460px,calc(100% - 32px));max-height:min(85dvh,760px);margin:auto;padding:0;background:var(--paper);color:var(--ink);overflow:hidden}
+#scoreDisplayDialog[open]{display:flex;flex-direction:column}
+#scoreDisplayDialog>.sheet-head{flex:none;margin:0;padding:12px 16px 8px 20px;border-bottom:1px solid var(--line)}
+.score-display-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding:8px 20px 16px}
+.score-display-fields:not([hidden]){display:grid;min-width:0;gap:6px}
+#displayPartsSection{margin:0;padding:4px 0 8px;border-bottom:1px solid var(--line)}
+.display-parts-head{display:flex;align-items:center;gap:8px}
+.display-parts-head h3{margin:0;font-size:15px}
+#displayPartsCount{color:var(--muted);font-variant-numeric:tabular-nums}
+#displayAllParts{margin-inline-start:auto}
+#partDisplayChoices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:2px 8px}
+#partDisplayChoices label{display:flex;align-items:center;gap:4px;min-height:var(--app-hit);margin:0;overflow-wrap:anywhere;cursor:pointer}
+#partDisplayChoices md-checkbox{flex:none}
+@media(max-width:599px){
+ #scoreDisplayDialog{inset:auto 0 0;width:100%;max-width:100%;max-height:92dvh;margin:0;border-radius:22px 22px 0 0}
+ #scoreDisplayDialog>.sheet-head{padding-block-start:4px}
+ .score-display-body{padding-bottom:max(16px,env(safe-area-inset-bottom))}
+}
 #dispMenu #fluteBar {padding:0;margin:0}
 :is(#dispMenu,#viewerDispMenu) .switch-row {display:flex;align-items:center;justify-content:flex-start;width:100%;min-height:var(--app-hit);margin:0;padding:0;color:var(--ink);text-align:start}
 :is(#dispMenu,#viewerDispMenu) .switch-row md-switch {order:2;margin:0 0 0 auto}
 :is(#dispMenu,#viewerDispMenu) .switch-row small {color:var(--muted)}
+.score-appearance{display:grid;width:100%;min-width:0;gap:2px;padding-block-end:4px;border-bottom:1px solid var(--line)}
+.score-appearance .score-edition-field{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;margin:0;padding:0;min-height:var(--app-hit);color:var(--ink)}
+.score-edition-field app-option-select{width:100%}
 #dispMenu .measure-controls,#viewerDispMenu .measure-controls {display:grid;width:100%;gap:0}
 .measure-step:not([hidden]) {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 6px 6px 12px;margin:0 0 4px;border-radius:12px;background:var(--fill)}
 .measure-step>label {margin:0;color:var(--muted);font-size:13px}
@@ -658,4 +677,4 @@ md-icon-button.sheet-close {flex:none;width:var(--app-hit);height:var(--app-hit)
 .lib-sheet .sheet-head:has(#davHelp) {justify-content:flex-start;gap:4px}
 .lib-sheet #davHelp {margin-inline-end:auto}
 #davPanel #davStatus {margin:0}
-/* Modified by AI on 2026-12-10 09:46:36 */
+/* Modified by AI on 2026-12-10 14:20:39 */

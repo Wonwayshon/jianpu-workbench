@@ -33,6 +33,8 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.WindowMetrics;
+import android.widget.FrameLayout;
+import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -162,13 +164,18 @@ public final class ErhuOverlayService extends Service {
         return view;
     }
 
-    private TextView control(String label, int color) {
-        TextView button = text(label, 13, color, true);
-        button.setGravity(Gravity.CENTER);
-        button.setMinWidth(dp(48));
-        button.setMinHeight(dp(48));
-        button.setFocusable(true);
-        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x267770D0), null, null));
+    private ImageButton control(int icon, String label, int color) {
+        ImageButton button = new ImageButton(windowContext);
+        button.setImageResource(icon);
+        button.setImageTintList(ColorStateList.valueOf(color));
+        button.setPadding(0, 0, 0, 0);
+        button.setContentDescription(label);
+        button.setMinimumWidth(dp(48));
+        button.setMinimumHeight(dp(48));
+        GradientDrawable mask = new GradientDrawable();
+        mask.setShape(GradientDrawable.OVAL);
+        mask.setColor(0xFFFFFFFF);
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(dark ? 0x33FFFFFF : 0x22000000), null, mask));
         return button;
     }
 
@@ -191,15 +198,15 @@ public final class ErhuOverlayService extends Service {
             windows = windowContext.getSystemService(WindowManager.class);
         }
         int ink = dark ? 0xFFE8EAF0 : 0xFF181B25;
-        int line = dark ? 0xFF3C4150 : 0xFFD8DBE5;
+        int line = dark ? 0xFF353A46 : 0xFFE4E6ED;
         removeCard();
         collapsed = keepCollapsed;
         this.dark = dark;
         card = new LinearLayout(windowContext);
         card.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable background = new GradientDrawable();
-        background.setColor(dark ? 0xFF20232E : 0xFFFCFCFF);
-        background.setCornerRadius(dp(14));
+        background.setColor(dark ? 0xFF1C1F26 : 0xFFFFFFFF);
+        background.setCornerRadius(dp(16));
         background.setStroke(dp(1), line);
         card.setBackground(background);
         card.setClipToOutline(true);
@@ -210,13 +217,16 @@ public final class ErhuOverlayService extends Service {
         title.setMinHeight(dp(48));
         title.setPadding(dp(12), 0, 0, 0);
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView fold = control(collapsed ? "展开" : "收起", ink), close = control("关闭", ink);
+        ImageButton fold = control(R.drawable.overlay_fold, collapsed ? "展开弦法" : "收起弦法", ink);
+        fold.setRotation(collapsed ? 180 : 0);
+        ImageButton close = control(R.drawable.overlay_close, "关闭弦法悬浮窗", ink);
         header.addView(fold);
         header.addView(close);
         card.addView(header);
 
         int muted = dark ? 0xFFB4B9C8 : 0xFF535B6A;
         LinearLayout columns = row("调号", "内弦", "外弦", muted, false);
+        columns.setBackgroundColor(dark ? 0xFF282D37 : 0xFFF1F2F6);
         columns.setVisibility(collapsed ? View.GONE : View.VISIBLE);
         card.addView(columns);
         table = new LinearLayout(windowContext);
@@ -268,7 +278,8 @@ public final class ErhuOverlayService extends Service {
             collapsed = !collapsed;
             columns.setVisibility(collapsed ? View.GONE : View.VISIBLE);
             scroll.setVisibility(collapsed ? View.GONE : View.VISIBLE);
-            fold.setText(collapsed ? "展开" : "收起");
+            fold.setContentDescription(collapsed ? "展开弦法" : "收起弦法");
+            fold.setRotation(collapsed ? 180 : 0);
             title.setText(collapsed ? "弦法" : "二胡弦法");
             position.width = Math.min(dp(collapsed ? 148 : 194), screen().x);
             reposition(estimatedHeight());
@@ -279,7 +290,6 @@ public final class ErhuOverlayService extends Service {
     private void renderRows(JSONArray rows) throws JSONException {
         int ink = dark ? 0xFFE8EAF0 : 0xFF181B25;
         int muted = dark ? 0xFFB4B9C8 : 0xFF535B6A;
-        int stripe = dark ? 0xFF292B37 : 0xFFF1F2F8;
         table.removeAllViews();
         for (int i = 0; i < rows.length(); i++) {
             JSONArray values = rows.getJSONArray(i);
@@ -287,7 +297,11 @@ public final class ErhuOverlayService extends Service {
             boolean erquan = key.equals("二泉调");
             LinearLayout entry = row(key, values.getString(1), values.getString(2), ink, true);
             if (erquan) entry.setContentDescription("二泉调，内弦 G3，外弦 D4");
-            if (i % 2 == 0) entry.setBackgroundColor(stripe);
+            if (i > 0) {
+                View divider = new View(windowContext);
+                divider.setBackgroundColor(dark ? 0xFF353A46 : 0xFFE4E6ED);
+                table.addView(divider, new LinearLayout.LayoutParams(-1, dp(1)));
+            }
             table.addView(entry);
             if (erquan) table.addView(row("空弦", "G3", "D4", muted, false));
         }
@@ -295,13 +309,25 @@ public final class ErhuOverlayService extends Service {
 
     private LinearLayout row(String key, String inner, String outer, int color, boolean notes) {
         LinearLayout row = new LinearLayout(windowContext);
-        row.setPadding(dp(12), notes ? dp(4) : 0, dp(6), notes ? dp(4) : 0);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(8), 0, dp(6), 0);
         row.setMinimumHeight(dp(notes ? 34 : 24));
-        row.addView(text(key, notes ? 15 : 12, color, notes), new LinearLayout.LayoutParams(0, -1, 1.6f));
+        FrameLayout keyColumn = new FrameLayout(windowContext);
+        TextView label = text(key, 12, color, notes);
+        label.setPadding(dp(7), dp(1), dp(7), dp(1));
+        if (notes) {
+            GradientDrawable chip = new GradientDrawable();
+            chip.setCornerRadius(dp(16));
+            chip.setColor(dark ? 0xFF34324B : 0xFFEEEDFF);
+            label.setBackground(chip);
+            label.setTextColor(dark ? 0xFFDCD8FF : 0xFF403781);
+        }
+        keyColumn.addView(label, new FrameLayout.LayoutParams(-2, -2));
+        row.addView(keyColumn, new LinearLayout.LayoutParams(0, -2, 1.25f));
         for (String value : new String[]{inner, outer}) {
             TextView note = text(value, notes ? 17 : 12, color, notes);
             note.setGravity(Gravity.CENTER);
-            row.addView(note, new LinearLayout.LayoutParams(0, -1, 1));
+            row.addView(note, new LinearLayout.LayoutParams(0, -2, 1));
         }
         return row;
     }
@@ -365,4 +391,4 @@ public final class ErhuOverlayService extends Service {
         super.onDestroy();
     }
 }
-// Modified by AI on 2026-12-09 22:27:56
+// Modified by AI on 2026-12-10 12:27:41

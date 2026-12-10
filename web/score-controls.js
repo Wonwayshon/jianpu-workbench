@@ -9,9 +9,26 @@ const notationTabs=$('scoreNotationTabs');
 
 // ---------- pop-over menus ----------
 const closeMenus = window.AppControls.closeMenu;
-for (const [trigger, panel] of [['exportBtn','exportMenu'], ['keyBtn','keyMenu'], ['dispBtn','dispMenu']]) {
+for (const [trigger, panel] of [['exportBtn','exportMenu'], ['keyBtn','keyMenu']]) {
   window.AppControls.bindMenu($(trigger), $(panel));
 }
+const displayDialog=$('scoreDisplayDialog');
+$('closeScoreDisplay').onclick=()=>displayDialog.close();
+function bindDisplay(trigger,fields){
+ const body=displayDialog.querySelector('.score-display-body');
+ fields.className='score-display-fields';body.append(fields);
+ trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-controls',displayDialog.id);
+ trigger.onclick=()=>{
+  closeMenus();
+  fields.hidden=false;fields.querySelector('.score-appearance').after($('displayPartsSection'));
+  trigger.setAttribute('aria-expanded','true');
+  displayDialog.addEventListener('close',()=>{
+   fields.hidden=true;trigger.setAttribute('aria-expanded','false');
+  },{once:true});
+  displayDialog.showModal();
+ };
+}
+bindDisplay($('dispBtn'),$('dispMenu'));
 $('helpBtn').onclick=()=>$('helpMenu').show();
 $('closeSyntaxHelp').onclick=()=>$('helpMenu').close();
 $('fExample').addEventListener('click',()=>$('helpMenu').close());
@@ -187,7 +204,13 @@ bindSymbols(symBar,button=>{
  });
 })();
 const transport=document.querySelector('#scorePanel .play-bar');
-new ResizeObserver(()=>transport.classList.toggle('compact-transport',transport.offsetWidth<600)).observe(transport);
+new ResizeObserver(()=>{
+ // Switching modes also changes the observed height. Apply that change after
+ // this resize delivery, and only when the width crosses the breakpoint.
+ if(transport.classList.contains('compact-transport')!==(transport.offsetWidth<600)){
+  requestAnimationFrame(()=>transport.classList.toggle('compact-transport',transport.offsetWidth<600));
+ }
+}).observe(transport);
 
 // ---------- full-screen viewer: display options in one pop-over (design: 「显示：小节号 · 二胡」) ----------
 (() => {
@@ -196,7 +219,7 @@ if (!opts) return;
 const wrap = document.createElement('div'); wrap.className = 'menu-wrap viewer-disp';
 const btn = document.createElement('md-text-button'); btn.type = 'button'; btn.id = 'viewerDispBtn'; btn.setAttribute('aria-haspopup', 'true'); btn.setAttribute('aria-expanded', 'false');
 const menu = document.createElement('div'); menu.id = 'viewerDispMenu'; menu.className = 'pop-menu viewer-disp-menu'; menu.hidden = true;
-for (const el of [opts.querySelector('.viewer-layout-controls'), document.querySelector('.viewer-measures'), $('viewerErhuWrap'), $('viewerErhuKeyWrap'), $('viewerBeatWrap'), $('viewerErhuParts'), $('viewerParts')]) if (el) menu.append(el);
+for (const el of [opts.querySelector('.viewer-layout-controls'), opts.querySelector('.score-appearance'), $('viewerMergeRests').closest('label'), document.querySelector('.viewer-measures'), $('viewerErhuWrap'), $('viewerErhuKeyWrap'), $('viewerBeatWrap'), $('viewerErhuParts')]) if (el) menu.append(el);
 wrap.append(btn, menu); opts.append(wrap);
 function label() {
 const on = [$('viewerReflow') && $('viewerReflow').selected && '连续排版', $('viewerMeasureNumbers') && $('viewerMeasureNumbers').selected && '小节号', $('viewerErhu') && $('viewerErhu').selected && !$('viewerErhuWrap').hidden && '二胡指法', $('viewerErhuKey').selected && '二胡定调', $('viewerBeatGuide').selected && !$('viewerBeatWrap').hidden && '节拍线'].filter(Boolean);
@@ -205,7 +228,7 @@ btn.classList.toggle('on', on.length > 0);
 btn.title = on.length ? '已开启：' + on.join('、') : '谱面显示选项';
 btn.setAttribute('aria-label', '显示，' + btn.title);
 }
-window.AppControls.bindMenu(btn, menu);
+bindDisplay(btn,menu);
 menu.addEventListener('change', label);
 btn.addEventListener('click', label);
 const observer = new MutationObserver(label);
@@ -397,4 +420,4 @@ const ver = (document.querySelector('meta[name="app-version"]') || {}).content |
 if ($('navVersion') && /^\d+\.\d+/.test(ver)) $('navVersion').textContent = ver.match(/^\d+\.\d+/)[0];
 })();
 })();
-// Modified by AI on 2026-12-10 00:18:42
+// Modified by AI on 2026-12-10 14:20:39

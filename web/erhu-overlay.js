@@ -8,8 +8,13 @@ function renderTuning() {
     const row = document.createElement('tr');
     values.forEach((value, index) => {
       const cell = document.createElement(index === 0 ? 'th' : 'td');
-      if (index === 0) cell.scope = 'row';
-      cell.textContent = value;
+      if (index === 0) {
+        cell.scope = 'row';
+        const key = document.createElement('span');
+        key.className = 'tuning-key';
+        key.textContent = value;
+        cell.append(key);
+      } else cell.textContent = value;
       row.append(cell);
     });
     return row;
@@ -24,7 +29,7 @@ function overlayAction(action) {
 const closeButton = document.querySelector('#closeOverlay');
 closeButton.addEventListener('click', () => overlayAction('close'));
 document.querySelector('thead').addEventListener('mousedown', (event) => {
-  if (document.documentElement.hasAttribute('data-compact') && event.button === 0 && event.target !== closeButton) {
+  if (document.documentElement.hasAttribute('data-compact') && event.button === 0 && !event.target.closest('button')) {
     overlayAction('drag');
   }
 });
@@ -34,4 +39,4 @@ document.addEventListener('keydown', (event) => {
 
 window.addEventListener('erhu-tuning', renderTuning);
 renderTuning();
-// Modified by AI on 2026-12-09 22:27:56
+// Modified by AI on 2026-12-10 12:26:56

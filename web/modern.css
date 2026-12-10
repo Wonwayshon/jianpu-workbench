@@ -652,6 +652,18 @@ body[data-tab=score] #floatPlayer{display:none!important}
  #scorePanel .play-bar{bottom:0}
  #scorePanel .output-card>.score{min-height:240px}
 }
+/* Keep the desktop and tablet score workspace inside the viewport even when
+   resizing across the rail breakpoint. Only the notation pane scrolls. */
+@media screen and (min-width:600px) and (min-height:400px){
+ html:has(body[data-tab=score] #scorePanel[data-pane=score]){overflow:clip}
+ body[data-tab=score]:has(#scorePanel[data-pane=score]) main{height:100dvh;min-height:0;box-sizing:border-box}
+ #scorePanel[data-pane=score]:not([hidden]),#scorePanel[data-pane=score] .score-work,
+ #scorePanel[data-pane=score] .score-work>.output-card{display:flex;flex-direction:column;min-height:0;min-width:0}
+ #scorePanel[data-pane=score]{height:100%}
+ #scorePanel[data-pane=score] .score-work,#scorePanel[data-pane=score] .score-work>.output-card{flex:1;position:relative;top:auto;height:auto}
+ #scorePanel[data-pane=score] .output-card>:is(.score,#transBox),#scorePanel[data-pane=score] #transBox>.score{flex:1 1 0;min-height:0;overflow:auto;overscroll-behavior:contain}
+ #scorePanel[data-pane=score] .output-card>.play-bar{flex:none}
+}
 /* 练习 header (design): title + one-line hint on the left, score pill + reset on the right; settings sit on the page. */
 .practice-top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;margin-bottom:16px}
 .practice-settings{padding:0;background:transparent;box-shadow:none;border-radius:0}
@@ -1377,6 +1389,8 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
  .jp-flow-preview:not(.jp-full-score) .jp-part-label{flex:0 0 auto;width:auto;min-width:0;max-width:6em}
 }
 .jp-inline-meter{display:inline-block;margin-inline:.2em;font-size:.72em;font-weight:650;white-space:nowrap}
+/* Include the raised count in the same playback highlight as the rest bar. */
+.jp-main:has(>.jp-multirest){padding-block-start:.75em}
 .jp-multirest{display:inline-grid;align-items:center;position:relative;width:2.2em;height:.44em;border-inline:.08em solid currentColor;margin-inline:.22em}
 .jp-multirest::before{content:"";border-top:.18em solid currentColor}
 .jp-rest-count{position:absolute;bottom:100%;width:100%;text-align:center;font-size:.64em;line-height:1.1}
@@ -1452,25 +1466,29 @@ dialog.score-print-dialog{width:min(980px,calc(100vw - 24px));max-width:100%;pad
 .print-sheet .staff-measure-number{font-size:var(--print-number);stroke:var(--number-stroke-color);stroke-width:var(--number-stroke-width)}
 .score-print-page .jp-anno{color:#74400e}.score-print-page .anno-string{color:#244b65}
 /* Engraving styles use black ink. Measure widths are taken with these rules already applied. */
-.print-sheet[data-edition]{--note-face:"Times New Roman",serif;--note-weight:500;--note-space:.19em;--beam-space:.12em;--under-stroke:.07em;--dot-size:.15em;--arc-stroke:1.4}
-.print-sheet[data-edition="compact"]{--note-face:"Arial Narrow","Helvetica Neue",Arial,sans-serif;--note-weight:450;--note-space:.09em;--beam-space:.07em;--under-stroke:.055em;--dot-size:.135em;--arc-stroke:1.15}
-.print-sheet[data-edition="reading"]{--note-face:"Helvetica Neue",Arial,sans-serif;--note-weight:650;--note-space:.32em;--beam-space:.21em;--under-stroke:.095em;--dot-size:.18em;--arc-stroke:1.8}
-.print-sheet[data-edition] .jp-digit{font-family:var(--print-face-size);font-weight:var(--note-weight);font-variant-numeric:lining-nums tabular-nums}
-.print-sheet[data-edition] .jp-line>:is(.jp-n,.jp-beam,.jp-grace-group),.print-sheet[data-edition] .jp-measure>:is(.jp-n,.jp-beam,.jp-grace-group){margin-inline:var(--note-space)}
-.print-sheet[data-edition] .jp-beam:not(.jp-beat-beam)>.jp-n{padding-inline:var(--beam-space)}
-.print-sheet[data-edition] .jp-beam:not(.jp-beat-beam)>.jp-n>.jp-lines{width:calc(100% + 2 * var(--beam-space))}
-.print-sheet[data-edition] .jp-lines i{height:var(--under-stroke);min-height:1px}
-.print-sheet[data-edition] :is(.jp-up,.jp-down) i{width:var(--dot-size);height:var(--dot-size)}
-.print-sheet[data-edition] .jp-slurs path{stroke-width:var(--arc-stroke)}
-.print-sheet[data-edition="reading"] .jp-n:not(.jp-grace):not(:has(.jp-beat-guide)){min-width:.78em}
+:is(.print-sheet,.screen-engraving)[data-edition]{--note-face:"Times New Roman",serif;--note-weight:500;--note-space:.19em;--beam-space:.12em;--under-stroke:.07em;--dot-size:.15em;--arc-stroke:1.4}
+:is(.print-sheet,.screen-engraving)[data-edition="compact"]{--note-face:"Arial Narrow","Helvetica Neue",Arial,sans-serif;--note-weight:450;--note-space:.09em;--beam-space:.07em;--under-stroke:.055em;--dot-size:.135em;--arc-stroke:1.15}
+:is(.print-sheet,.screen-engraving)[data-edition="reading"]{--note-face:"Helvetica Neue",Arial,sans-serif;--note-weight:650;--note-space:.32em;--beam-space:.21em;--under-stroke:.095em;--dot-size:.18em;--arc-stroke:1.8}
+:is(.print-sheet,.screen-engraving)[data-edition] .jp-digit{font-family:var(--print-face-size,var(--note-face));font-weight:var(--note-weight);font-variant-numeric:lining-nums tabular-nums}
+:is(.print-sheet,.screen-engraving)[data-edition] .jp-line>:is(.jp-n,.jp-beam,.jp-grace-group),:is(.print-sheet,.screen-engraving)[data-edition] .jp-measure>:is(.jp-n,.jp-beam,.jp-grace-group){margin-inline:var(--note-space)}
+:is(.print-sheet,.screen-engraving)[data-edition] .jp-beam:not(.jp-beat-beam)>.jp-n{padding-inline:var(--beam-space)}
+:is(.print-sheet,.screen-engraving)[data-edition] .jp-beam:not(.jp-beat-beam)>.jp-n>.jp-lines{width:calc(100% + 2 * var(--beam-space))}
+:is(.print-sheet,.screen-engraving)[data-edition] .jp-lines i{height:var(--under-stroke);min-height:1px}
+:is(.print-sheet,.screen-engraving)[data-edition] :is(.jp-up,.jp-down) i{width:var(--dot-size);height:var(--dot-size)}
+:is(.print-sheet,.screen-engraving)[data-edition] .jp-slurs path{stroke-width:var(--arc-stroke)}
+:is(.print-sheet,.screen-engraving)[data-edition="reading"] .jp-n:not(.jp-grace):not(:has(.jp-beat-guide)){min-width:.78em}
 :is(.print-sheet,.jp-flow-preview) .print-single-measure .jp-measure{flex-grow:0!important}
 :is(.print-sheet,.jp-flow-preview).jp-score .jp-line.print-single-measure{justify-content:flex-start}
 .print-sheet[data-edition] .jp-system{margin-block:0;background:white;border:0;border-left:1px solid transparent;border-radius:0}
+.screen-engraving.jp-score>:is(.jp-system,.jp-line){margin-block:0 var(--system-gap)}
+.screen-engraving.jp-score .jp-system{border:0;border-radius:0}
+.screen-engraving.hide-part-names .jp-part-label{display:none}
+.screen-engraving:not(.hide-system-rules) .jp-system::before,
 .print-sheet[data-rule-style]:not(.print-hide-rules) .jp-system::before{content:"";position:absolute;inset-block:clamp(3px,.18em,7px);left:-1px;border-left:1px solid currentColor;pointer-events:none}
 .print-sheet[data-rule-style="bracket"] .jp-system::before{width:.19em;border-block:1px solid currentColor}
 .print-sheet[data-edition] .jp-system>.jp-line{background:white!important;border:0!important}
 .print-sheet[data-edition] :is(.jp-part-label,.jp-measure-number){color:var(--ink)}
-.print-sheet[data-edition="compact"] .jp-part-label{flex-basis:4.6em;width:4.6em;min-width:4.6em}
+:is(.print-sheet,.screen-engraving)[data-edition="compact"] .jp-part-label{flex-basis:4.6em;width:4.6em;min-width:4.6em}
 .print-sheet.print-hide-names .jp-part-label{display:none}
 .print-sheet.print-hide-rules :is(.jp-system,.jp-title,.jp-system>.jp-line){border:0!important}
 .print-sheet.print-hide-rules .jp-system>.jp-line{background:transparent!important}
@@ -1571,4 +1589,4 @@ dialog.fingering-sheet .fingering-detail-card {
 #pdfPanel .pdf-password .field {margin:2px 0 0;min-width:0}
 #pdfPanel .pdf-password input {width:100%;box-sizing:border-box}
 #pdfPanel .pdf-password button {margin:8px 0 4px}
-/* Modified by AI on 2026-12-10 09:45:09 */
+/* Modified by AI on 2026-12-10 14:12:34 */

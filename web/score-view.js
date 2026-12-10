@@ -17,6 +17,37 @@ let selectedParts=(()=>{try{const ids=JSON.parse(localStorage.getItem('flute.vis
 const scoreParts=()=>lastConverted?.source?.parts||[];
 let measureOn=false,measureEvery=4,mergeRests=false;
 try{mergeRests=localStorage.getItem('flute.mergeRests')==='1';measureOn=localStorage.getItem('flute.measureNumbers')==='1';measureEvery=Math.max(1,Math.min(100,Math.floor(Number(localStorage.getItem('flute.measureEvery'))||4)))}catch{}
+const appearance={edition:'classic',names:true,rules:true};
+try{
+ const stored=JSON.parse(localStorage.getItem('flute.scoreAppearance'));
+ if(stored&&Object.hasOwn(Jianpu.editions,stored.edition))appearance.edition=stored.edition;
+ for(const key of ['names','rules'])if(typeof stored?.[key]==='boolean')appearance[key]=stored[key];
+}catch{}
+const appearanceGroups=['score','viewer'].map(prefix=>{
+ const group=document.createElement('div');
+ group.className='score-appearance';
+ group.innerHTML='<label class="score-edition-field">谱面样式<app-option-select aria-label="谱面样式"></app-option-select></label>'
+  +'<label class="ui-switch switch-row">乐器名称<md-switch data-field="names" aria-label="乐器名称"></md-switch></label>'
+  +'<label class="ui-switch switch-row">段落线<md-switch data-field="rules" aria-label="段落线"></md-switch></label>';
+ const select=group.querySelector('app-option-select');
+ for(const [id,{name}] of Object.entries(Jianpu.editions))select.add(new Option(name,id));
+ select.onchange=()=>changeAppearance('edition',select.value);
+ for(const toggle of group.querySelectorAll('md-switch'))toggle.onchange=()=>changeAppearance(toggle.dataset.field,toggle.selected);
+ $(prefix+'MergeRests').closest('label').before(group);
+ return group;
+});
+function syncAppearance(){
+ for(const group of appearanceGroups){
+  group.querySelector('app-option-select').value=appearance.edition;
+  for(const toggle of group.querySelectorAll('md-switch'))toggle.selected=appearance[toggle.dataset.field];
+ }
+}
+function changeAppearance(key,value){
+ appearance[key]=value;syncAppearance();
+ try{localStorage.setItem('flute.scoreAppearance',JSON.stringify(appearance))}catch{}
+ renderMain();if(viewerOpen)rebuild(vIndex,true);else ScorePlayer.refreshCursor();
+}
+syncAppearance();
 const measureCache=new WeakMap(),beatGuideCache=new WeakMap();
 let beatGuideOn=false;
 try{beatGuideOn=localStorage.getItem('flute.beatGuide')==='1'}catch{}
@@ -33,7 +64,7 @@ for(const prefix of ['score','viewer']){
 }
 function scoreDisplayOptions(lines,v=view,staff=isStaff(v),showTuning=$('scoreErhuKey').selected){
  const whole=v==='source'?lastConverted?.source?.lines:v==='trans'?(transAllLines||lines):lastConverted?.lines;
- const source=whole||lines,options={mergeRests,measureEvery:measureOn?measureEvery:0};
+ const source=whole||lines,options={mergeRests,measureEvery:measureOn?measureEvery:0,engraving:{...Jianpu.editions[appearance.edition],...appearance}};
  if(showTuning){
   const tuning=selectedErhuTuning(Number($(v==='trans'?'transKey':'songKey').value));
   options.erhuKey=key=>'（'+ErhuFingering.stringDegrees(tuning,key).join('，')+'）';
@@ -77,11 +108,26 @@ for(const prefix of ['score','viewer']){
 syncMeasureControls();
 const visiblePartIds=()=>partSel==='all'?scoreParts().map(p=>p.id):partSel==='__custom'?selectedParts:[partSel];
 const F=lines=>!lines||partSel==='all'?lines:Jianpu.filterParts(lines,visiblePartIds());
+let choiceParts=null;
 function syncPartBar(){
- const parts=scoreParts();$('partBar').hidden=$('viewerParts').hidden=parts.length<2;
+ const parts=scoreParts();$('partBar').hidden=$('displayPartsSection').hidden=parts.length<2;
  if(partSel==='__custom'){selectedParts=selectedParts.filter(id=>parts.some(p=>p.id===id));if(!selectedParts.length)partSel='all'}
  else if(!parts.some(p=>p.id===partSel))partSel='all';
  $('partSelect').replaceChildren(new Option('全部声部（总谱）','all'),...parts.map(p=>new Option(p.name===p.id?p.id:`${p.id} · ${p.name}`,p.id)),new Option(partSel==='__custom'?`已选 ${selectedParts.length} 个声部`:'自选多个声部…','__custom'));$('partSelect').value=partSel;
+ const choices=$('partDisplayChoices'),selected=new Set(visiblePartIds());
+ if(choiceParts!==parts){
+  choiceParts=parts;
+  choices.replaceChildren(...parts.map(part=>{
+   const label=document.createElement('label'),box=document.createElement('md-checkbox');
+   box.value=part.id;box.setAttribute('aria-label',part.name||part.id);
+   label.append(box,document.createTextNode(part.name===part.id?part.id:part.id+' · '+part.name));return label;
+  }));
+ }
+ for(const box of choices.querySelectorAll('md-checkbox')){
+  box.checked=selected.has(box.value);box.disabled=box.checked&&selected.size===1;
+ }
+ $('displayPartsCount').textContent=selected.size+' / '+parts.length;
+ $('displayAllParts').disabled=selected.size===parts.length;
  $('scorePartPlayback').hidden=parts.length<2;fillPartMixer();
 }
 function applyVisibleParts(ids){
@@ -89,24 +135,19 @@ function applyVisibleParts(ids){
  if(!selectedParts.length)return false;
  partSel=selectedParts.length===parts.length?'all':selectedParts.length===1?selectedParts[0]:'__custom';
  try{localStorage.setItem('flute.partSel',partSel);localStorage.setItem('flute.visibleParts',JSON.stringify(selectedParts))}catch{}
- idleSeek=null;if(ScorePlayer.isPlaying())ScorePlayer.stop();renderMain();if(viewerOpen)rebuild(0);return true;
+ renderMain();if(viewerOpen)rebuild(vIndex,true);else ScorePlayer.refreshCursor();
+ if(settings.partScope==='visible')resumeWithSettings();
+ return true;
 }
 function chooseParts(){
- const box=$('partDisplayChoices'),visible=new Set(visiblePartIds());box.replaceChildren();$('partDisplayError').hidden=true;
- for(const part of scoreParts()){
-  const label=document.createElement('label');label.className='switch-row';
-  const cb=document.createElement('md-checkbox');cb.value=part.id;cb.checked=visible.has(part.id);
-  label.append(cb,part.name===part.id?part.id:`${part.id} · ${part.name}`);box.append(label);
- }
- const d=$('partDisplayDialog');d.showModal?d.showModal():d.setAttribute('open','');
+ $('dispBtn').click();$('displayPartsSection').scrollIntoView({block:'nearest'});
 }
 $('partSelect').onchange=()=>{const id=$('partSelect').value;if(id==='__custom'){chooseParts();$('partSelect').value=partSel}else applyVisibleParts(id==='all'?scoreParts().map(p=>p.id):[id])};
-$('chooseParts').onclick=$('viewerParts').onclick=chooseParts;
-for(const [id,checked] of [['displayAllParts',true],['displayNoParts',false]])$(id).onclick=()=>{for(const cb of $('partDisplayChoices').querySelectorAll('md-checkbox'))cb.checked=checked};
-$('applyDisplayParts').onclick=()=>{
- const ids=[...$('partDisplayChoices').querySelectorAll('md-checkbox')].filter(cb=>cb.checked).map(cb=>cb.value);
- if(!ids.length){$('partDisplayError').textContent='至少选择一个乐器。';$('partDisplayError').hidden=false;return}
- if(applyVisibleParts(ids))$('partDisplayDialog').close();
+$('chooseParts').onclick=chooseParts;
+$('displayAllParts').onclick=()=>applyVisibleParts(scoreParts().map(p=>p.id));
+$('partDisplayChoices').onchange=()=>{
+ const boxes=$('partDisplayChoices').querySelectorAll('md-checkbox');
+ applyVisibleParts(Array.from(boxes).filter(box=>box.checked).map(box=>box.value));
 };
 
 // ---------- custom transposition ----------
@@ -156,13 +197,14 @@ function refreshTransLines(){
  }
  transLines=F(transAllLines);
 }
+const previewLayout={reflowPreview:true,onReflow:()=>{if(!viewerOpen)ScorePlayer.refreshCursor()}};
 async function renderTrans(){
  refreshTransLines();if(!transLines)return;
  $('transOutput').hidden=transStaff();$('transStaff').hidden=!transStaff();
  if(transStaff()){
   try{await Staff.render($('transStaff'),transLines,{keyLabel:staffKey('trans'),partNames:scoreParts(),...scoreDisplayOptions(transLines,'trans'),reflowPreview:true})}
   catch(e){$('transStaff').textContent='五线谱无法显示：'+e.message}
- }else Jianpu.render($('transOutput'),transLines,erhuOpts(transLines,'trans',{reflowPreview:true}));
+ }else Jianpu.render($('transOutput'),transLines,erhuOpts(transLines,'trans',previewLayout));
  if(!viewerOpen&&view==='trans')ScorePlayer.refreshCursor();
 }
 $('transKey').onchange=$('transMode').onchange=()=>{
@@ -285,13 +327,13 @@ async function renderStaff(host,lines){
 }
 function renderMain(){
  if(!lastConverted&&$('scoreOutput').closest('.output-card')?.classList.contains('stale'))return; // keep the last good score visible while the text has a parse error
- if(!lastConverted?.hasMusic){$('scoreOutput').replaceChildren('输入音符后在这里显示');$('scorePreview').replaceChildren();$('staffOutput').replaceChildren();return}
+ if(!lastConverted?.hasMusic){$('displayPartsSection').hidden=$('partBar').hidden=true;$('scoreOutput').replaceChildren('输入音符后在这里显示');$('scorePreview').replaceChildren();$('staffOutput').replaceChildren();return}
  syncPartBar();fillErhuParts();
  // The editor is the visible score. Defer the three background card engravings until it closes.
  if(viewerOpen&&vEdit){staffDirty=true;return}
- const flute=F(lastConverted.lines);Jianpu.render($('scoreOutput'),flute,{...scoreDisplayOptions(flute,'flute'),reflowPreview:true});const so=erhuOpts(F(lastConverted.source.lines),'source',{reflowPreview:true});Jianpu.render($('scorePreview'),F(lastConverted.source.lines),so);renderTrans();
+ const flute=F(lastConverted.lines);Jianpu.render($('scoreOutput'),flute,{...scoreDisplayOptions(flute,'flute'),...previewLayout});const so=erhuOpts(F(lastConverted.source.lines),'source',previewLayout);Jianpu.render($('scorePreview'),F(lastConverted.source.lines),so);renderTrans();
  const summary=(view==='trans'?erhuFor(transLines,'trans'):so.summary);$('erhuSummary').textContent=summary?`推算：换把 ${summary.shifts} 次${summary.unplayable?`，${summary.unplayable} 个音无法推算（音域或颤音手型，标 ?）`:''}；仅供参考`:'';
- staffDirty=true;if(view==='staff')showStaff();
+ staffDirty=true;if(view==='staff')showStaff().then(()=>{if(!viewerOpen&&view==='staff')ScorePlayer.refreshCursor()});
 }
 function showStaff(){
  if(!staffDirty||!lastConverted)return Promise.resolve();
@@ -384,7 +426,7 @@ async function startPlayback(startToken,startSeconds,resume=false){
  syncTimingWarning(src);
  clearTimeout(followTimer);followHold=false;
  const attempt=++playAttempt;
- try{const ok=await ScorePlayer.playReady(src,{...settings,startToken,startSeconds:pendingSeek,resume,countIn:!resume&&settings.countIn,followPart:partSel==='all'?undefined:visiblePartIds()[0],onBeat:showBeat,isScoreVisible:()=>!document.hidden&&(viewerOpen||!$('scorePanel').hidden),onPosition:(time,total)=>paintSeek(time,total),onPreparing:seconds=>{pendingSeek=seconds;setPlaying(true,true);$('playScore').title='正在准备音色…'}},()=>{if(attempt===playAttempt){setPlaying(false);clearViewerHighlight()}});
+ try{const ok=await ScorePlayer.playReady(src,{...settings,startToken,startSeconds:pendingSeek,resume,countIn:!resume&&settings.countIn,getFollowPart:()=>partSel==='all'?undefined:visiblePartIds()[0],onBeat:showBeat,isScoreVisible:()=>!document.hidden&&(viewerOpen||!$('scorePanel').hidden),onPosition:(time,total)=>paintSeek(time,total),onPreparing:seconds=>{pendingSeek=seconds;setPlaying(true,true);$('playScore').title='正在准备音色…'}},()=>{if(attempt===playAttempt){setPlaying(false);clearViewerHighlight()}});
  if(attempt!==playAttempt)return;
  if(ok)setPlaying(true);else if(!ScorePlayer.isPlaying())setPlaying(false);
  }catch{if(attempt===playAttempt){setPlaying(false);$('copyStatus').textContent='音色准备失败，请切换到现有音色后重试。'}}
@@ -533,8 +575,21 @@ document.addEventListener('scoreplay',e=>{
  if(staff)staffCursor(e.detail.token,host);
  const el=staff?e.detail.token._staffEls?.find(node=>host.contains(node)):e.detail.el;
  if(followHold||!el||!host.contains(el))return;
- if(e.detail.refresh){el.scrollIntoView({block:'nearest'});return}
  const r=el.getBoundingClientRect(),now=performance.now(),edge=host.getBoundingClientRect();
+ // When the score has its own scrollport, keep the toolbar and transport stationary.
+ if(host.scrollHeight>host.clientHeight&&edge.top>=0&&edge.bottom<=innerHeight+1){
+  const top=edge.top+host.clientTop,left=edge.left+host.clientLeft;
+  const dy=r.top<top?r.top-top:Math.max(0,r.bottom-top-host.clientHeight);
+  const dx=r.left<left?r.left-left:Math.max(0,r.right-left-host.clientWidth);
+  if((dx||dy)&&(e.detail.refresh||now-lastScroll>400)){
+   lastScroll=now;
+   const centerNote=dy!==0&&!e.detail.refresh;
+   const offset=centerNote?r.top-top+(r.height-host.clientHeight)/2:dy;
+   host.scrollBy({top:offset,left:dx,behavior:e.detail.refresh?'instant':'smooth'});
+  }
+  return;
+ }
+ if(e.detail.refresh){el.scrollIntoView({block:'nearest',inline:'nearest'});return}
  const scrollY=r.top<70||r.bottom>innerHeight-110,scrollX=r.left<edge.left||r.right>edge.right;
  if((scrollY||scrollX)&&now-lastScroll>400){
   lastScroll=now;el.scrollIntoView({block:scrollY?'center':'nearest',inline:'nearest',behavior:'smooth'});
@@ -912,7 +967,7 @@ function openPdfDialog(){
   options.dataset.n=button.dataset.n;options.dispatchEvent(new Event('change'));
  };
  sync();options.addEventListener('change',sync);
- openScorePrintPreview(()=>exportPdf(options),options,partSel==='all'?undefined:[...visiblePartIds(),'']);
+ openScorePrintPreview(()=>exportPdf(options),options,partSel==='all'?undefined:[...visiblePartIds(),''],appearance);
 }
 function exportPdf(d){
  const staff=d.dataset.n==='staff',key=d.querySelector('#pdfKey').value,name=sheetTitle(lastConverted.source,'');
@@ -1323,10 +1378,10 @@ document.addEventListener('keydown',e=>{
 let swipe=null;$('viewerBody').addEventListener('touchstart',e=>{swipe=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null},{passive:true});
 $('viewerBody').addEventListener('touchend',e=>{if(!swipe||vLayout==='width'||vEdit)return;const t=e.changedTouches[0],dx=t.clientX-swipe.x,dy=t.clientY-swipe.y;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)(dx<0?$('viewerNext'):$('viewerPrev')).click();swipe=null});
 // In edit mode only a width change re-lays out (the on-screen keyboard changes the height while typing).
-let resizeTimer=0,lastW=innerWidth;addEventListener('resize',()=>{if(!viewerOpen)return;if(vEdit&&innerWidth===lastW)return;lastW=innerWidth;clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{applyLayout();rebuild(vIndex)},250)});
+let resizeTimer=0,lastW=innerWidth;addEventListener('resize',()=>{if(!viewerOpen)return;if(vEdit&&innerWidth===lastW)return;lastW=innerWidth;clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{applyLayout();rebuild(vIndex,!followHold&&ScorePlayer.isPlaying())},250)});
 // Android back button closes the viewer first.
-window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open],md-dialog[open]')].at(-1);if(modal){modal.close();return true}if($('erhuPartDialog').open){$('erhuPartDialog').close();return true}if($('partDisplayDialog').open){$('partDisplayDialog').close();return true}if(dialog.open){dialog.close();return true}if(viewerOpen&&perform){setPerform(false);return true}if(viewerOpen){closeViewer();return true}if(!$('startHere').hidden){$('startHere').hidden=true;return true}return false};
+window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open],md-dialog[open]')].at(-1);if(modal){modal.close();return true}if($('erhuPartDialog').open){$('erhuPartDialog').close();return true}if(dialog.open){dialog.close();return true}if(viewerOpen&&perform){setPerform(false);return true}if(viewerOpen){closeViewer();return true}if(!$('startHere').hidden){$('startHere').hidden=true;return true}return false};
 
 setView(view);syncTempoLabel();if(lastConverted)window.onScoreConverted();
 })();
-// Modified by AI on 2026-12-10 08:33:08
+// Modified by AI on 2026-12-10 14:21:56

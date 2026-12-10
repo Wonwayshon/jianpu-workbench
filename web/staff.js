@@ -49,9 +49,10 @@ function toABC(lines,opts={}){
  const voiceOf=id=>partIds.indexOf(id)+1;
  const percussionPart=id=>{const ts=lines.filter(l=>l.kind==='music'&&(l.part??'')===id).flatMap(l=>l.tokens);return ts.some(t=>t.t==='percussion')&&!ts.some(t=>t.t==='note'||t.t==='chord')};
  const percussionOnly=!partIds.length&&percussionPart('');
+ const engraving=opts.printLayout||opts.engraving;
  let voices='';
  if(partIds.length){
-  const ids=partIds.map(voiceOf).join(' '),layout=opts.printLayout;
+  const ids=partIds.map(voiceOf).join(' '),layout=engraving;
   voices=`%%score ${layout?.rules===false?ids:'['+ids+']'}\n%%systemsep ${layout?.systemSep??50}\n%%sysstaffsep ${layout?.staffSep??22}\n`;
   for(const id of partIds){
    const ms=lines.filter(l=>l.kind==='music'&&l.part===id).flatMap(l=>l.tokens).flatMap(t=>t.t==='note'?[t.midi]:t.t==='chord'?t.notes.map(n=>n.midi):[]).filter(m=>m!=null).sort((a,b)=>a-b);
@@ -60,6 +61,7 @@ function toABC(lines,opts={}){
    voices+=`V:${voiceOf(id)}${label}${percussionPart(id)?' clef=perc':median<57?' clef=bass':''}\n`;
   }
  }
+ if(!partIds.length&&engraving?.systemSep)voices=`%%systemsep ${engraving.systemSep}\n`;
  let head=`X:1\n${title?`T:${title.replace(/\n/g,' ')}\n`:''}M:${time||'none'}\nL:1/32\n${tempo?`Q:${abcTempo(tempo)}\n`:''}${voices}K:${percussionOnly?'C clef=perc':key}\n`;
  let body='';const ranges=[];let pending='',pendingVoice={};let barAlt={},sig=signature(key);
  let markedKey=null;
@@ -147,8 +149,9 @@ async function render(host,lines,opts={}){
  const {abc,ranges}=toABC(lines,opts);host.classList.add('staff-score');
  // abcjs rewrites the size styles of the element it draws into; keep the host (a scroll box) untouched.
  host.replaceChildren();const target=document.createElement('div');target.className='staff-inner';host.append(target);
- const width=Math.max(320,(opts.width||host.clientWidth||700)-10);
- const layout=opts.printLayout,scale=opts.scale||1;
+ const engraving=opts.printLayout||opts.engraving;
+ const width=Math.max(320,(opts.width||host.clientWidth||700)-10)/(opts.engraving?.staffScale||1);
+ const layout=opts.printLayout,scale=opts.scale||opts.engraving?.staffScale||1;
  const printOptions=layout?{oneSvgPerLine:true,wrap:{minSpacing:layout.minSpacing??1.1},lineThickness:(layout.ink-100)/100+(layout.stroke??0)}: {};
  const fonts=layout?{titlefont:`"PingFang SC",sans-serif ${layout.title*18/layout.size}`,tempofont:`serif ${layout.meta*18/layout.size} bold`,annotationfont:`sans-serif ${layout.meta*18/layout.size}`}:{};
  if(layout?.faces){
@@ -156,7 +159,7 @@ async function render(host,lines,opts={}){
   Object.assign(fonts,{titlefont:title+' '+layout.title*18/layout.size,tempofont:meta+' '+layout.meta*18/layout.size+' bold',
    annotationfont:meta+' '+layout.meta*18/layout.size,voicefont:body+' 13',gchordfont:body+' 12',vocalfont:body+' 12'});
  }
- const [tune]=ABCJS.renderAbc(target,abc,{add_classes:true,responsive:opts.responsive===false?undefined:'resize',staffwidth:width,paddingtop:opts.measureEvery&&!layout?24:8,paddingbottom:8,paddingleft:4,paddingright:4,scale,...(flow?{wrap:{minSpacing:1.1}}:{}),...printOptions,format:{titlefont:'"PingFang SC",sans-serif 16',gchordfont:'sans-serif 12',vocalfont:'sans-serif 12',...fonts}});
+ const [tune]=ABCJS.renderAbc(target,abc,{add_classes:true,responsive:opts.responsive===false?undefined:'resize',staffwidth:width,paddingtop:opts.measureEvery&&!layout?24:8,paddingbottom:8,paddingleft:4,paddingright:4,scale,...(flow?{wrap:{minSpacing:engraving?.minSpacing??1.1}}:{}),lineThickness:engraving?.stroke??0,...printOptions,format:{titlefont:'"PingFang SC",sans-serif 16',gchordfont:'sans-serif 12',vocalfont:'sans-serif 12',...fonts}});
  // abcjs places a wedge and its endpoint dynamic at the same horizontal note anchor.
  for(const svg of target.querySelectorAll('svg')){
   const labels=Array.from(svg.querySelectorAll('.abcjs-dynamics:not([highlight="stroke"])'),el=>el.getBBox());
@@ -174,16 +177,16 @@ async function render(host,lines,opts={}){
   }
  }
  // Keep the engraver's bracket gutter and staff alignment, with the same short ends as numbered notation.
- if(layout?.rules&&layout.ruleStyle)for(const bracket of target.querySelectorAll('path.abcjs-bracket')){
+ if(engraving?.rules&&(engraving.ruleStyle||opts.engraving))for(const bracket of target.querySelectorAll('path.abcjs-bracket')){
   const staves=bracket.parentNode.querySelectorAll(':scope > .abcjs-staff');
   if(staves.length<2)continue;
   const first=staves[0].getBBox(),last=staves[staves.length-1].getBBox(),x=bracket.getBBox().x;
-  const top=first.y+3,bottom=last.y+last.height-3,cap=layout.ruleStyle==='bracket'?3.5:0;
+  const top=first.y+3,bottom=last.y+last.height-3,cap=engraving.ruleStyle==='bracket'?3.5:0;
   bracket.setAttribute('d',`M ${x+cap} ${top} H ${x} V ${bottom} H ${x+cap}`);
   bracket.setAttribute('fill','none');bracket.setAttribute('stroke','currentColor');bracket.setAttribute('stroke-width','1');
  }
  // abcjs draws an unlabelled system-start line even with an unbracketed %%score.
- if(layout?.rules===false)for(const system of target.querySelectorAll('.abcjs-staff-wrapper')){
+ if(engraving?.rules===false)for(const system of target.querySelectorAll('.abcjs-staff-wrapper')){
   const staves=system.querySelectorAll(':scope > .abcjs-staff');
   if(staves.length<2)continue;
   const top=staves[0].getBBox(),bottom=staves[staves.length-1].getBBox();
@@ -217,4 +220,4 @@ async function render(host,lines,opts={}){
 
 window.Staff={toABC,render,loadAbcjs,abcKey,spell};
 })();
-// Modified by AI on 2026-12-10 08:37:24
+// Modified by AI on 2026-12-10 14:12:34

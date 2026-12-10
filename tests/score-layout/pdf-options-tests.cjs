@@ -60,7 +60,7 @@ assert.equal(c.clearNumberTop(40,8,18,7,2,[slur,finger]),18,'a marking elsewhere
 assert.equal(c.clearNumberTop(20,8,12,6,2,[finger]),12,'exactly enough clearance does not move the number');
 // Printing may independently request either erhu marking, including with no selected fingering voice.
 vm.runInContext(fs.readFileSync('web/erhu-fingering.js','utf8'),c);
-c.Jianpu=J;c.ErhuFingering=c.window.ErhuFingering;c.selectedErhuTuning=()=>[62,69];
+c.Jianpu=J;c.appearance={edition:"compact",names:false,rules:false};c.ErhuFingering=c.window.ErhuFingering;c.selectedErhuTuning=()=>[62,69];
 controls.pdfMergeRests.selected=false;controls.pdfBeats.selected=false;controls.pdfMeasures.selected=false;controls.songKey={value:'2'};controls.scoreErhuKey={selected:false};
 c.erhuFor=()=>controls.erhuFinger.selected?{map:annotations}:null;c.isStaff=v=>v==='staff';
 vm.runInContext(view.slice(view.indexOf('function scoreDisplayOptions('),view.indexOf('window.scoreDisplayOptions=')),c);
@@ -69,8 +69,10 @@ c.pdfDlg.dataset.n='jp';controls.pdfKey.value='orig';
 for(const tuning of [false,true])for(const fingering of [false,true]){
  controls.pdfErhuKey.selected=tuning;controls.pdfErhu.selected=fingering;
  const {options}=c.exportPdf(c.pdfDlg);
+ assert.equal(options.engraving.systemSep,J.editions.compact.systemSep);
+ assert.equal(options.engraving.names,false);assert.equal(options.engraving.rules,false);
  assert.equal(options.erhuKey?.(2),tuning?'（1，5）':undefined);
  assert.equal(options.annotations,fingering?annotations:undefined);
  assert.equal(controls.scoreErhuKey.selected,false);
 }
-// Modified by AI on 2026-12-10 08:37:24
+// Modified by AI on 2026-12-10 14:12:34

@@ -1,5 +1,5 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-function setup(){
+function setup(hash=''){
  const classes=new Set(),media={matches:true,addEventListener(type,fn){this.changed=fn}},body={dataset:{},classList:{contains:name=>classes.has(name)}};
  const listeners={},document={body,activeElement:null,addEventListener(type,fn){listeners[type]=fn}},elements={},sub={hidden:true};
  const compact=()=>!media.matches||classes.has('nav-collapsed');
@@ -21,8 +21,9 @@ function setup(){
  for(const name of ['instrument','score','practice','fingering','metronome','tuner','scoreSend','erhu','imagePdf','pdf','settings'])elements[name+'Panel']={hidden:true};
  document.getElementById=id=>elements[id];document.querySelector=()=>sub;
  document.querySelectorAll=selector=>selector.startsWith('nav')?main:children;
- const window={matchMedia:()=>media,scrollTo(){}};const c=vm.createContext({window,document});
- vm.runInContext(fs.readFileSync('web/navigation.js','utf8'),c);window.AppNavigation.init();window.showTab('score');
+ const location={hash};
+ const window={location,history:{state:null,replaceState(_state,_title,hash){location.hash=hash}},addEventListener(type,fn){listeners[type]=fn},matchMedia:()=>media,scrollTo(){}};const c=vm.createContext({window,document});
+ vm.runInContext(fs.readFileSync('web/navigation.js','utf8'),c);window.AppNavigation.init();
  function key(b,name,extra={}){let prevented=false;b.onkeydown({key:name,currentTarget:b,preventDefault(){prevented=true},...extra});return prevented}
  function blurHidden(){if(document.activeElement?.getClientRects&&!document.activeElement.getClientRects().length)document.activeElement=body}
  function resize(wide){media.matches=wide;blurHidden();media.changed()}
@@ -35,8 +36,13 @@ function setup(){
  }
  return {window,body,e:elements,main,children,sub,key,resize,collapse,current,document};
 }
-const s=setup();s.current('score');
+const html=fs.readFileSync('web/index.html','utf8');
+for(const panel of html.matchAll(/<section\b[^>]*role="tabpanel"[^>]*>/g))assert.match(panel[0],/\bhidden\b/,'no tab is painted before the route is selected');
+setup().current('instrument');setup('#unknown').current('instrument');
+for(const name of ['pdf','metronome','erhu','settings'])setup('#'+name).current(name);
+const s=setup('#score');s.current('score');
 // Expanded keyboard navigation follows the visible DOM order, including 谱库, rather than hidden proxies.
+s.e.pdfTab.click();assert.equal(s.window.location.hash,'#pdf');setup(s.window.location.hash).current('pdf');s.e.scoreTab.click();
 s.e.scoreTab.focus();s.key(s.e.scoreTab,'ArrowDown');s.current('pdf');assert.equal(s.document.activeElement,s.e.pdfTab);
 s.key(s.e.pdfTab,'End');s.current('settings');s.key(s.e.settingsTab,'Home');s.current('score');
 s.e.fingeringTab.click();s.e.fingeringTab.focus();s.current('fingering');assert.equal(s.sub.hidden,true);
@@ -70,4 +76,4 @@ assert.equal(strip.scrollLeft,178);
 stripCase.window.showTab('instrument');
 assert.equal(strip.scrollLeft,0);
 console.log('PASS: expanded/collapsed/phone/tablet tool access, visible keyboard order, remembered tool, selected panels, focus recovery and resize transitions.');
-// Modified by AI on 2026-12-09 23:40:44
+// Modified by AI on 2026-12-10 14:31:20

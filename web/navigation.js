@@ -41,10 +41,18 @@ function sync(){
  const focus=active?.closest?.(navigationSelector)?active:active===document.body?lastFocus:null;
  if(focus&&!focus.getClientRects().length)selected?.focus();
 }
-function showTab(name){
+function tabFromLocation(){
+ const name=window.location.hash.slice(1);
+ return names.includes(name)?name:'instrument';
+}
+function showTab(name,updateLocation=true){
  if(!names.includes(name))return;
  if(document.body.dataset.tab!==name)window.AppControls?.closeMenu();
  for(const n of names){const panel=$(n+'Panel');if(panel.hidden!==(n!==name))panel.hidden=n!==name}
+ if(updateLocation&&window.location.hash!=='#'+name){
+  // Keep reloads on this view without adding a history entry for every tab click.
+  window.history.replaceState(window.history.state,'','#'+name);
+ }
  if(tools.includes(name))lastTool=name;
  document.body.dataset.tab=name;sync();window.scrollTo(0,0);
 }
@@ -117,7 +125,7 @@ function mountNavigation(){
   navBtn.title = collapsed ? '展开侧栏' : '收起侧栏';
   navBtn.setAttribute('aria-label', navBtn.title);
   navBtn.setAttribute('aria-expanded', String(!collapsed));
-  sync();
+  if(document.body.dataset.tab)sync();
  }
  navBtn.onclick = () => {
   preferred = !preferred;
@@ -148,8 +156,11 @@ function init(){
  const strip=document.querySelector('.tool-subtabs');
  if('ontouchstart' in window)tools.forEach((name,index)=>bindToolSwipe($(name+'Panel'),index,strip));
  if(window.ResizeObserver)new ResizeObserver(()=>revealTool(strip)).observe(strip);
- desktop.addEventListener('change',sync);sync();
+ desktop.addEventListener('change',sync);
+ window.addEventListener('hashchange',()=>showTab(tabFromLocation(),false));
+ showTab(tabFromLocation(),false);
 }
 window.AppNavigation={names,init,sync};window.showTab=showTab;
+init();
 })();
-// Modified by AI on 2026-12-10 00:19:03
+// Modified by AI on 2026-12-10 14:31:20

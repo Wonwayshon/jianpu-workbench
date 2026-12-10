@@ -69,7 +69,10 @@ async function showErhuOverlay(rows,dark,onlyIfOpen=false){
  body.replaceChildren();
  for(const values of rows){
   const row=body.insertRow();
-  for(const value of values)row.insertCell().textContent=value;
+  const heading=document.createElement('th'),key=document.createElement('span');
+  heading.scope='row';key.className='tuning-key';key.textContent=values[0];
+  heading.append(key);row.append(heading);
+  for(const value of values.slice(1))row.insertCell().textContent=value;
  }
  reference.hidden=false;
  if(pipWindow)return 'pip';
@@ -79,4 +82,4 @@ async function showErhuOverlay(rows,dark,onlyIfOpen=false){
 }
 registry.browser={kind:'browser',showErhuOverlay,available:()=>true,ready:Promise.resolve(),request,copyText,readClipboard:()=>navigator.clipboard.readText(),saveBlob,printScore:async title=>withTitle(title,()=>window.print()),setImmersive:async()=>{},openExternal:async url=>window.open(url,'_blank','noopener')};
 })();
-// Modified by AI on 2026-12-09 22:29:02
+// Modified by AI on 2026-12-10 12:26:56
