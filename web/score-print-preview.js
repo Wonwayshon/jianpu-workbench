@@ -46,106 +46,6 @@ function sections(lines,staff){
  return result;
 }
 
-// A solo part can continue across source systems. Keep tempo, key, page and repeat boundaries.
-function flowSolo(lines){
- if(new Set(lines.filter(l=>l.kind==='music').map(l=>l.part)).size!==1)return lines;
- const out=[];let previous=null,blanks=[];
- for(const line of lines){
-  if(line.kind==='blank'){blanks.push(line);continue}
-  const first=line.tokens?.find(t=>t.t!=='space');
-  if(line.kind==='music'&&previous&&first?.t!=='bar'&&first?.t!=='volta'
-     &&previous.tokens.findLast(t=>t.t!=='space')?.text==='|'&&previous.tokens.length+line.tokens.length<=2048){
-   // Limit each run so live slider changes also work for book-length scores.
-   previous.tokens=previous.tokens.concat(line.tokens);
-  }else{
-   out.push(...blanks);
-   previous=line.kind==='music'?{...line}:null;
-   out.push(previous||line);
-  }
-  blanks=[];
- }
- return out;
-}
-
-// Choose the fewest feasible rows, then distribute their spare space as evenly as possible.
-function measureBreaks(columns,available){
- const count=columns.length,plans=Array(count+1);
- plans[count]={rows:0,cost:0};
- for(let start=count-1;start>=0;start--){
-  let used=0;
-  for(let end=start+1;end<=count;end++){
-   used+=columns[end-1];
-   if(end>start+1&&used>available)break;
-   const rows=1+plans[end].rows,spare=Math.max(0,available-used);
-   const singlePenalty=end===start+1?spare*spare:0;
-   const cost=spare*spare+singlePenalty+plans[end].cost,best=plans[start];
-   if(!best||rows<best.rows||rows===best.rows&&cost<best.cost)plans[start]={rows,cost,end};
-  }
- }
- const breaks=[0];
- while(breaks.at(-1)<count)breaks.push(plans[breaks.at(-1)].end);
- return breaks;
-}
-
-// Work with engraved cells so beams, grace groups and compact ensemble staves stay intact.
-function wrapMeasures(sheet){
- const sizeOf=node=>{
-  const style=getComputedStyle(node);
-  return node.getBoundingClientRect().width+(parseFloat(style.marginLeft)||0)+(parseFloat(style.marginRight)||0);
- };
- Jianpu.alignSystems(sheet);
- for(const block of [...sheet.children]){
-  const ensemble=block.matches('.jp-system');
-  if(!ensemble&&!block.matches('.jp-line'))continue;
-  const rows=ensemble?[...block.children]:[block];
-  const voices=rows.map(row=>{
-   const prefix=[],measures=[];
-   if(ensemble){
-    for(const node of row.children){
-     if(node.matches('.jp-measure'))measures.push({nodes:[node],width:parseFloat(node.style.flexBasis)||sizeOf(node)});
-     else prefix.push(node);
-    }
-   }else{
-    let nodes=[],hasNote=false,extent=0;
-    const finish=()=>{measures.push({nodes,width:extent});nodes=[];hasNote=false;extent=0};
-    for(const node of row.children){
-     const bar=node.matches('.jp-bar-cell');
-     if(bar&&node._token?.text==='|:'&&hasNote)finish();
-     nodes.push(node);extent+=sizeOf(node);
-     if(!bar)hasNote=true;
-     if(bar&&hasNote)finish();
-    }
-    if(nodes.length)finish();
-   }
-   return {row,prefix,measures,continuations:[]};
-  });
-  const count=Math.max(...voices.map(v=>v.measures.length));
-  if(count<2){block.classList.toggle('print-single-measure',count===1);continue}
-  const inset=node=>{const css=getComputedStyle(node);return ['paddingLeft','paddingRight','borderLeftWidth','borderRightWidth'].reduce((n,key)=>n+(parseFloat(css[key])||0),0)};
-  const available=sheet.clientWidth-(ensemble?inset(block):0)-Math.max(...voices.map(v=>inset(v.row)+v.prefix.reduce((n,item)=>n+sizeOf(item),0)));
-  const columns=Array.from({length:count},(_,i)=>Math.max(...voices.map(v=>v.measures[i]?.width||0)));
-  const breaks=measureBreaks(columns,available);
-  if(breaks.length===2)continue;
-  const replacement=document.createDocumentFragment();
-  for(let i=0;i<breaks.length-1;i++){
-   const system=ensemble?block.cloneNode(false):null;
-   for(const {row,prefix,measures,continuations} of voices){
-    const part=row.cloneNode(false);
-    (system||part).classList.toggle('print-single-measure',breaks[i+1]-breaks[i]===1);
-    part._musicLine=row._musicLine;part._printLines=continuations;continuations.push(part);
-    for(const item of prefix)if(!i||item.matches('.jp-part-label'))part.append(item.cloneNode(true));
-    for(const m of measures.slice(breaks[i],breaks[i+1]))part.append(...m.nodes);
-    (system||replacement).append(part);
-   }
-   if(system)replacement.append(system);
-  }
-  block.replaceWith(replacement);
- }
- // Printed numbers use local clearance instead of a permanent lane above every wrapped row.
- for(const row of sheet.querySelectorAll('.jp-numbered-line'))row.classList.remove('jp-numbered-line');
- for(const label of sheet._measureLabels)label.row=label.anchor.closest('.jp-line')||label.row;
-}
-
 function clearNumberTop(left,width,top,height,gap,obstacles){
  // Work upwards: a note may push the label into a slur or fingering immediately above it.
  const nearby=obstacles.filter(b=>b.right+gap>left&&b.left-gap<left+width).sort((a,b)=>b.bottom-a.bottom);
@@ -230,7 +130,7 @@ async function layoutPages(source,kind,keyLabel,values,stage){
    let lines=group;
    const key=source.opts.implicitKey,index=key?group.indexOf(key.before):-1;
    if(index>=0&&!group.slice(0,index).some(l=>l.kind==='meta'&&l.name==='key'))lines=[...group.slice(0,index),key.line,...group.slice(index)];
-   Jianpu.render(sheet,flowSolo(lines),{...source.opts,implicitKey:null,fit:false,wrapMeasures});
+   Jianpu.render(sheet,lines,{...source.opts,implicitKey:null,fit:false,printFlow:true});
    sheet._observer?.disconnect();rows=[...sheet.children];
   }
   // Pack headings with the next music row and keep each ensemble system intact.
@@ -521,4 +421,4 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds){
  d.showModal();status.textContent='正在排版…';queue();
 };
 })();
-// Modified by AI on 2026-12-10 01:08:29
+// Modified by AI on 2026-12-10 08:32:37

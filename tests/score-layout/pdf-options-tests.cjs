@@ -22,15 +22,37 @@ const flowing=c.reflowLines(full.lines);assert.ok(!flowing.some(l=>l.kind==='pag
 assert.equal(J.groupSystems(flowing).filter(b=>b.kind==='system').length,2,'page removal must not merge adjacent full-score systems');
 console.log('PASS: PDF reflow toggle reaches all notation/key export routes; keeps notes, headings, fingering and source intact; full-score boundaries retained');
 const preview=fs.readFileSync('web/score-print-preview.js','utf8');
-vm.runInContext(preview.slice(preview.indexOf('function flowSolo('),preview.indexOf('// Work with engraved cells')),c);
-assert.deepEqual(Array.from(c.measureBreaks([25,25,25,25,25,25,25],100)),[0,3,7]);
-assert.deepEqual(Array.from(c.measureBreaks([20,150,20],100)),[0,1,2,3]);
+
+assert.deepEqual(Array.from(J.measureBreaks([25,25,25,25,25,25,25],100)),[0,3,7]);
+assert.deepEqual(Array.from(J.measureBreaks([20,150,20],100)),[0,1,2,3]);
 const solo=J.parse('@part A · 胡\n[A] 1 2 |\n\n[A] 3 4 |\n@tempo rit.\n[A] 5 6 :|\n[A] |: 1 2 |');
-const sourceText=J.serialize(solo.lines),flows=c.flowSolo(solo.lines).filter(l=>l.kind==='music');
+const sourceText=J.serialize(solo.lines),flows=J.flowSolo(solo.lines).filter(l=>l.kind==='music');
 assert.equal(flows.length,3,'regular bars can share a system across source rows, while tempo and repeat boundaries stay separate');
 assert.equal(flows[0].tokens.filter(t=>t.t==='bar').length,2);
 assert.equal(J.serialize(solo.lines),sourceText);
-assert.equal(c.flowSolo(full.lines),full.lines,'never pool measures across ensemble voices');
+assert.equal(J.flowSolo(full.lines),full.lines,'never pool measures across ensemble voices');
+// A short first ending changes meter for one bar and returns to 4/4 at the second ending.
+const endingScore=J.parse([
+ '@part A · 胡','@time 4/4','@page 1','@measure 34','[A] 0 - - - |','% rehearsal note','',
+ '[A] 0 - - - | 0 - - - | [1. 1 2 3 4 | 4 3 2 1 |','@time 2/4',
+ '[A] 1//2//3//4// 5//4//3//2// :|','@time 4/4','[A] [2. 1 2 3 4 |',
+ '@page 2','[A] 0 - - - |','@measure 50','[A] 0 - - - |'
+].join('\n'));
+const endingText=J.serialize(endingScore.lines),numbers=J.numberMeasures(endingScore.lines);
+const display=J.flowSolo(J.mergeRestMeasures(endingScore.lines,numbers));
+const music=display.filter(l=>l.kind==='music');
+assert.equal(music.length,3,'page and explicit measure number start new groups');
+const sequence=music[0].tokens,rest=sequence.find(t=>t.multiRest);
+assert.equal(rest.multiRest,3,'comments and blank source lines allow a continuous multirest');
+assert.deepEqual(Array.from(J.measureTimeline(sequence),m=>J.measureLabel(m.events[0].token,numbers,1)),[34,37,38,39,40]);
+assert.deepEqual(Array.from(sequence.filter(t=>['volta','meter'].includes(t.t)),t=>t.text),['1.','2/4','4/4','2.']);
+assert.ok(sequence.some(t=>t.t==='bar'&&t.text===':|'));
+assert.equal(J.measureTimeline(sequence)[3].events.length,8);
+assert.equal(J.measureTimeline(sequence)[3].duration,2);
+assert.equal(J.serialize(endingScore.lines),endingText);
+assert.equal(J.reflowPreview(endingScore.lines,{reflowPreview:true}),true);
+assert.equal(J.reflowPreview(solo.lines,{reflowPreview:true}),false);
+assert.equal(J.reflowPreview(solo.lines,{reflowPreview:true,mergeRests:true}),true);
 vm.runInContext(preview.slice(preview.indexOf('function clearNumberTop('),preview.indexOf('function placePrintNumbers(')),c);
 const slur={left:22,right:36,top:8,bottom:11},finger={left:18,right:28,top:20,bottom:24};
 assert.equal(c.clearNumberTop(20,8,18,7,2,[slur,finger]),-1,'keep clearance when avoiding the finger also brings the number close to a slur');
@@ -51,4 +73,4 @@ for(const tuning of [false,true])for(const fingering of [false,true]){
  assert.equal(options.annotations,fingering?annotations:undefined);
  assert.equal(controls.scoreErhuKey.selected,false);
 }
-// Modified by AI on 2026-12-10 01:08:29
+// Modified by AI on 2026-12-10 08:37:24

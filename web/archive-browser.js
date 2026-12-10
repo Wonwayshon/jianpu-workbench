@@ -70,7 +70,8 @@ function create({byId,makeRow,now=()=>new Date()}){
   const pages=Math.max(1,Math.ceil(filtered.length/pageSize));page=Math.min(page,pages);
   const start=(page-1)*pageSize,visible=filtered.slice(start,start+pageSize);
   const active=['range','dateField','type','status','order'].filter(k=>filters[k]!==defaults[k]).length;
-  toggle.textContent=active?'筛选 · '+active:'筛选';
+  toggle.ariaLabel=toggle.title=active?'筛选存档（已启用 '+active+' 项）':'筛选存档';
+  toggle.classList.toggle('has-filters',active>0);
   byId('archiveReset').hidden=!active&&!filters.search;
   byId('archiveCollapse').hidden=byId('archiveExpand').hidden=!filtered.length;
   byId('archiveCount').hidden=!records.length;
@@ -105,4 +106,4 @@ function create({byId,makeRow,now=()=>new Date()}){
 }
 window.ArchiveBrowser={query,fileType,reviewStatus,monthKey,dateBounds,create};
 })();
-// Modified by AI on 2026-12-09 15:16:00
+// Modified by AI on 2026-12-10 09:46:36

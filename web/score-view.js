@@ -160,9 +160,9 @@ async function renderTrans(){
  refreshTransLines();if(!transLines)return;
  $('transOutput').hidden=transStaff();$('transStaff').hidden=!transStaff();
  if(transStaff()){
-  try{await Staff.render($('transStaff'),transLines,{keyLabel:staffKey('trans'),partNames:scoreParts(),...scoreDisplayOptions(transLines,'trans')})}
+  try{await Staff.render($('transStaff'),transLines,{keyLabel:staffKey('trans'),partNames:scoreParts(),...scoreDisplayOptions(transLines,'trans'),reflowPreview:true})}
   catch(e){$('transStaff').textContent='五线谱无法显示：'+e.message}
- }else Jianpu.render($('transOutput'),transLines,erhuOpts(transLines,'trans'));
+ }else Jianpu.render($('transOutput'),transLines,erhuOpts(transLines,'trans',{reflowPreview:true}));
  if(!viewerOpen&&view==='trans')ScorePlayer.refreshCursor();
 }
 $('transKey').onchange=$('transMode').onchange=()=>{
@@ -281,7 +281,7 @@ $('erhuFinger').onchange=$('erhuTuning').onchange=()=>{try{localStorage.setItem(
 
 // ---------- rendering ----------
 async function renderStaff(host,lines){
- try{await Staff.render(host,lines,{keyLabel:lastConverted.keyLabel,partNames:scoreParts(),...scoreDisplayOptions(lines,'staff')})}catch(error){host.textContent='五线谱无法显示：'+error.message}
+ try{await Staff.render(host,lines,{keyLabel:lastConverted.keyLabel,partNames:scoreParts(),...scoreDisplayOptions(lines,'staff'),reflowPreview:true})}catch(error){host.textContent='五线谱无法显示：'+error.message}
 }
 function renderMain(){
  if(!lastConverted&&$('scoreOutput').closest('.output-card')?.classList.contains('stale'))return; // keep the last good score visible while the text has a parse error
@@ -289,7 +289,7 @@ function renderMain(){
  syncPartBar();fillErhuParts();
  // The editor is the visible score. Defer the three background card engravings until it closes.
  if(viewerOpen&&vEdit){staffDirty=true;return}
- const flute=F(lastConverted.lines);Jianpu.render($('scoreOutput'),flute,scoreDisplayOptions(flute,'flute'));const so=erhuOpts(F(lastConverted.source.lines),'source');Jianpu.render($('scorePreview'),F(lastConverted.source.lines),so);renderTrans();
+ const flute=F(lastConverted.lines);Jianpu.render($('scoreOutput'),flute,{...scoreDisplayOptions(flute,'flute'),reflowPreview:true});const so=erhuOpts(F(lastConverted.source.lines),'source',{reflowPreview:true});Jianpu.render($('scorePreview'),F(lastConverted.source.lines),so);renderTrans();
  const summary=(view==='trans'?erhuFor(transLines,'trans'):so.summary);$('erhuSummary').textContent=summary?`推算：换把 ${summary.shifts} 次${summary.unplayable?`，${summary.unplayable} 个音无法推算（音域或颤音手型，标 ?）`:''}；仅供参考`:'';
  staffDirty=true;if(view==='staff')showStaff();
 }
@@ -1329,4 +1329,4 @@ window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open
 
 setView(view);syncTempoLabel();if(lastConverted)window.onScoreConverted();
 })();
-// Modified by AI on 2026-12-10 01:13:06
+// Modified by AI on 2026-12-10 08:33:08

@@ -116,6 +116,7 @@ function toABC(lines,opts={}){
     const t=it.t;
     if(t.t==='space')emit(' ');
     else if(t.t==='bar'){emit(t.text===':||:'?'::':t.text);barAlt={}}
+    else if(t.t==='meter')emit(`[M:${t.text}]`);
     else if(t.t==='volta')emit(`[${t.text.replace('.','')} `);
     else if(t.t==='open')emit('(');
     else if(t.t==='close')emit(')');
@@ -141,6 +142,8 @@ async function render(host,lines,opts={}){
  if(opts.mergeRests){
   const numbers=opts.measureNumbers||Jianpu.numberMeasures(lines);lines=Jianpu.mergeRestMeasures(lines,numbers);opts={...opts,measureNumbers:numbers};
  }
+ const flow=!!opts.printLayout||Jianpu.reflowPreview(lines,opts)&&new Set(lines.filter(l=>l.kind==='music').map(l=>l.part)).size===1;
+ if(flow)lines=Jianpu.flowSolo(lines);
  const {abc,ranges}=toABC(lines,opts);host.classList.add('staff-score');
  // abcjs rewrites the size styles of the element it draws into; keep the host (a scroll box) untouched.
  host.replaceChildren();const target=document.createElement('div');target.className='staff-inner';host.append(target);
@@ -153,7 +156,7 @@ async function render(host,lines,opts={}){
   Object.assign(fonts,{titlefont:title+' '+layout.title*18/layout.size,tempofont:meta+' '+layout.meta*18/layout.size+' bold',
    annotationfont:meta+' '+layout.meta*18/layout.size,voicefont:body+' 13',gchordfont:body+' 12',vocalfont:body+' 12'});
  }
- const [tune]=ABCJS.renderAbc(target,abc,{add_classes:true,responsive:opts.responsive===false?undefined:'resize',staffwidth:width,paddingtop:opts.measureEvery&&!layout?24:8,paddingbottom:8,paddingleft:4,paddingright:4,scale,...printOptions,format:{titlefont:'"PingFang SC",sans-serif 16',gchordfont:'sans-serif 12',vocalfont:'sans-serif 12',...fonts}});
+ const [tune]=ABCJS.renderAbc(target,abc,{add_classes:true,responsive:opts.responsive===false?undefined:'resize',staffwidth:width,paddingtop:opts.measureEvery&&!layout?24:8,paddingbottom:8,paddingleft:4,paddingright:4,scale,...(flow?{wrap:{minSpacing:1.1}}:{}),...printOptions,format:{titlefont:'"PingFang SC",sans-serif 16',gchordfont:'sans-serif 12',vocalfont:'sans-serif 12',...fonts}});
  // abcjs places a wedge and its endpoint dynamic at the same horizontal note anchor.
  for(const svg of target.querySelectorAll('svg')){
   const labels=Array.from(svg.querySelectorAll('.abcjs-dynamics:not([highlight="stroke"])'),el=>el.getBBox());
@@ -214,4 +217,4 @@ async function render(host,lines,opts={}){
 
 window.Staff={toABC,render,loadAbcjs,abcKey,spell};
 })();
-// Modified by AI on 2026-12-10 01:04:57
+// Modified by AI on 2026-12-10 08:37:24

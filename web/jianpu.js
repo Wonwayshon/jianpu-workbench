@@ -402,6 +402,7 @@ function mergeRestMeasures(lines,numbers){
  }
  for(const block of blocks){
   const rows=block.lines;
+  if(rows[0].kind==='blank')continue;
   if(rows[0].kind!=='music'){flush();voices=[];continue}
   const ids=rows.map(l=>l.part||'');
   if(ids.length!==voices.length||ids.some((p,i)=>p!==voices[i]))flush();
@@ -433,6 +434,132 @@ function mergeRestMeasures(lines,numbers){
   return tokens.some(t=>t.t!=='space')?[{...line,tokens}]:[];
  });
 }
+function reflowPreview(lines,opts){
+ if(!opts.reflowPreview)return false;
+ if(opts.mergeRests)return true;
+ const first=lines.findIndex(l=>l.kind==='music');
+ return first>=0&&lines.slice(first+1).some(l=>l.name==='time')&&new Set(lines.filter(l=>l.kind==='music').map(l=>l.part)).size===1;
+}
+// A solo part can continue across source systems. Keep tempo, key, page and repeat boundaries.
+function flowSolo(lines){
+ if(new Set(lines.filter(l=>l.kind==='music').map(l=>l.part)).size!==1)return lines;
+ const out=[];let previous=null,pending=[];
+ for(const line of lines){
+  if(line.kind==='blank'||(previous&&line.kind==='meta'&&line.name==='time')){
+   pending.push(line);continue;
+  }
+  const meter=pending.findLast(l=>l.name==='time');
+  const first=line.tokens?.find(t=>t.t!=='space'),end=previous?.tokens.findLast(t=>t.t!=='space');
+  const join=line.kind==='music'&&previous&&first?.t!=='bar'&&end?.t==='bar'&&
+   (end.text==='|'||end.text===':|'&&first?.t==='volta')&&previous.tokens.length+line.tokens.length<=2048;
+  if(join){
+   const prefix=meter?[{t:'meter',text:meter.value}]:[];
+   previous.tokens=previous.tokens.concat(prefix,line.tokens);
+  }else{
+   out.push(...pending);
+   previous=line.kind==='music'?{...line}:null;out.push(previous||line);
+  }
+  pending=[];
+ }
+ out.push(...pending.filter(l=>l.kind!=='blank'));
+ return out;
+}
+
+// Choose the fewest feasible rows, then distribute their spare space as evenly as possible.
+function measureBreaks(columns,available){
+ const count=columns.length,plans=Array(count+1);
+ plans[count]={rows:0,cost:0};
+ for(let start=count-1;start>=0;start--){
+  let used=0;
+  for(let end=start+1;end<=count;end++){
+   used+=columns[end-1];
+   if(end>start+1&&used>available)break;
+   const rows=1+plans[end].rows,spare=Math.max(0,available-used);
+   const singlePenalty=end===start+1?spare*spare:0;
+   const cost=spare*spare+singlePenalty+plans[end].cost,best=plans[start];
+   if(!best||rows<best.rows||rows===best.rows&&cost<best.cost)plans[start]={rows,cost,end};
+  }
+ }
+ const breaks=[0];
+ while(breaks.at(-1)<count)breaks.push(plans[breaks.at(-1)].end);
+ return breaks;
+}
+
+// Work with engraved cells so beams, grace groups and compact ensemble staves stay intact.
+function wrapMeasures(sheet,printing=false){
+ const sizeOf=node=>{
+  const style=getComputedStyle(node);
+  return node.getBoundingClientRect().width+(parseFloat(style.marginLeft)||0)+(parseFloat(style.marginRight)||0);
+ };
+ function measureBlocks(){
+  alignSystems(sheet);
+  return [...sheet.children].filter(block=>block.matches('.jp-system,.jp-line')).map(block=>{
+   const ensemble=block.matches('.jp-system');
+   const rows=ensemble?[...block.children]:[block];
+   const voices=rows.map(row=>{
+    const prefix=[],measures=[];
+    if(ensemble){
+     for(const node of row.children){
+      if(node.matches('.jp-measure'))measures.push({nodes:[node],width:parseFloat(node.style.flexBasis)||sizeOf(node)});
+      else prefix.push(node);
+     }
+    }else{
+     let nodes=[],hasNote=false,extent=0;
+     const finish=()=>{measures.push({nodes,width:extent});nodes=[];hasNote=false;extent=0};
+     for(const node of row.children){
+      const bar=node.matches('.jp-bar-cell');
+      if(bar&&node._token?.text==='|:'&&hasNote)finish();
+      nodes.push(node);extent+=sizeOf(node);
+      if(!bar)hasNote=true;
+      if(bar&&hasNote)finish();
+     }
+     if(nodes.length)finish();
+    }
+    return {row,prefix,measures,continuations:[]};
+   });
+   const count=Math.max(...voices.map(v=>v.measures.length));
+   const inset=node=>{const css=getComputedStyle(node);return ['paddingLeft','paddingRight','borderLeftWidth','borderRightWidth'].reduce((n,key)=>n+(parseFloat(css[key])||0),0)};
+   const css=getComputedStyle(sheet);
+   const available=sheet.clientWidth-(parseFloat(css.paddingLeft)||0)-(parseFloat(css.paddingRight)||0)-(ensemble?inset(block):0)-Math.max(...voices.map(v=>inset(v.row)+v.prefix.reduce((n,item)=>n+sizeOf(item),0)));
+   const columns=Array.from({length:count},(_,i)=>Math.max(...voices.map(v=>v.measures[i]?.width||0)));
+   return {block,ensemble,voices,columns,available};
+  });
+ }
+ let blocks=measureBlocks();
+ if(!printing){
+  // Pick a readable size that accommodates the widest indivisible bar before
+  // packing rows. Measuring in the oversized base font wastes space on phones.
+  const ratios=blocks.filter(b=>b.columns.length).map(b=>b.available/Math.max(1,...b.columns));
+  const scale=Math.min(1,...ratios);
+  if(scale<1){
+   sheet._flowFont=Math.max(sheet._minFont,Math.floor(parseFloat(getComputedStyle(sheet).fontSize)*scale*10)/10)+'px';
+   sheet.style.fontSize=sheet._flowFont;blocks=measureBlocks();
+  }
+ }
+ for(const {block,ensemble,voices,columns,available} of blocks){
+  if(columns.length<2){block.classList.toggle('print-single-measure',columns.length===1);continue}
+  const breaks=measureBreaks(columns,available);
+  if(breaks.length===2)continue;
+  const replacement=document.createDocumentFragment();
+  for(let i=0;i<breaks.length-1;i++){
+   const system=ensemble?block.cloneNode(false):null;
+   for(const {row,prefix,measures,continuations} of voices){
+    const part=row.cloneNode(false);
+    (system||part).classList.toggle('print-single-measure',breaks[i+1]-breaks[i]===1);
+    part._musicLine=row._musicLine;part._printLines=continuations;continuations.push(part);
+    for(const item of prefix)if(!i||item.matches('.jp-part-label'))part.append(item.cloneNode(true));
+    for(const m of measures.slice(breaks[i],breaks[i+1]))part.append(...m.nodes);
+    (system||replacement).append(part);
+   }
+   if(system)replacement.append(system);
+  }
+  block.replaceWith(replacement);
+ }
+ // Printed numbers use local clearance instead of a permanent lane above every wrapped row.
+ if(printing)for(const row of sheet.querySelectorAll('.jp-numbered-line'))row.classList.remove('jp-numbered-line');
+ for(const label of sheet._measureLabels)label.row=label.anchor.closest('.jp-line')||label.row;
+}
+
 function prepareMeasureLabels(host,lines,opts){
  host._measureLabels=[];
  const every=Math.floor(Number(opts.measureEvery)||0);if(every<1)return;
@@ -557,6 +684,7 @@ function noteCell(t){
   mark.append(count);main.append(mark);cell.setAttribute('aria-label','休止 '+t.multiRest+' 小节');
  }else if(t.t==='rest')main.append(el('span','jp-digit','0'));
  else if(t.t==='dash')main.append(el('span','jp-digit jp-dash','−'));
+ else if(t.t==='meter'){const meter=el('span','jp-inline-meter',t.text);meter.setAttribute('aria-label','拍号 '+t.text);main.append(meter)}
  else if(t.t==='bar'){cell.classList.add('jp-bar-cell');const bar=el('span','jp-bar'+(t.text.includes('||')?' jp-bar-double':''));main.append(bar);
   if(t.text.startsWith(':'))main.prepend(el('span','jp-repeat',':'));if(t.text.endsWith(':'))main.append(el('span','jp-repeat',':'))}
  else if(t.t==='volta')main.append(el('span','jp-volta',t.text));
@@ -573,12 +701,18 @@ function noteCell(t){
 // Draws parsed lines as numbered notation: octave dots, beamed underlines, augmentation dots, slurs,
 // tuplet numbers, grace notes, ornaments, meta rows (title / key / time / tempo) and page separators.
 function render(host,lines,opts={}){
+ const originalLines=lines,originalOpts=opts;
+ const reflow=reflowPreview(lines,opts);
+ host._reflowOnResize=reflow?()=>render(host,originalLines,originalOpts):null;
+ host._flowFont='';host.classList.toggle('jp-flow-preview',!!reflow);
+ if(reflow)host.style.fontSize='';
  host.replaceChildren();host.classList.add('jp-score');host.classList.toggle('jp-annotated',!!opts.annotations);host._fit=opts.fit!==false;host._minFont=opts.minFont||11;
  if(opts.implicitKey){
   const index=lines.indexOf(opts.implicitKey.before);
   if(index>=0&&!lines.slice(0,index).some(l=>l.kind==='meta'&&l.name==='key'))lines=[...lines.slice(0,index),opts.implicitKey.line,...lines.slice(index)];
  }
  if(opts.mergeRests){const numbers=opts.measureNumbers||numberMeasures(lines);lines=mergeRestMeasures(lines,numbers);opts={...opts,measureNumbers:numbers}}
+ if(reflow||opts.printFlow)lines=flowSolo(lines);
  const arcs=[],tuplets=[];
  let first=0,last=lines.length-1;while(first<=last&&lines[first].kind==='blank')first++;while(last>=first&&lines[last].kind==='blank')last--;
  let metaRow=null,system=null;const partNames=new Map();for(const l of lines)if(l.kind==='meta'&&l.name==='part')partNames.set(l.value.id,l.value.name||l.value.id);
@@ -656,9 +790,19 @@ function render(host,lines,opts={}){
  compactStaves(host,partNames);
  prepareMeasureLabels(host,lines,opts);
  spaceAnnotations(host);
- opts.wrapMeasures?.(host);
+ if((reflow||opts.printFlow)&&host.clientWidth)wrapMeasures(host,!!opts.printFlow);
  host._arcs=arcs;host._tuplets=tuplets;fitWidth(host);justify(host);drawOverlay(host);
- if(!host._observer&&'ResizeObserver' in window){let lastWidth=0;host._observer=new ResizeObserver(()=>{if(host.clientWidth!==lastWidth){lastWidth=host.clientWidth;fitWidth(host);justify(host)}drawOverlay(host)});host._observer.observe(host)}
+ host._layoutWidth=host.clientWidth;
+ if(!host._observer&&'ResizeObserver' in window){
+  host._observer=new ResizeObserver(()=>{
+   if(host.clientWidth!==host._layoutWidth){
+    host._layoutWidth=host.clientWidth;
+    if(host.clientWidth&&host._reflowOnResize){host._reflowOnResize();return}
+    fitWidth(host);justify(host);
+   }
+   drawOverlay(host);
+  });host._observer.observe(host);
+ }
 }
 
 // Engraved look: every music line is stretched edge to edge except a very short final line (under 25% of the width),
@@ -719,7 +863,7 @@ function alignSystems(host){
 // Use the aligned system width, since the densest measure can come from a different part in each column.
 function fitWidth(host){
  if(!host._fit)return;
- host.style.fontSize='';const base=parseFloat(getComputedStyle(host).fontSize)||24;
+ host.style.fontSize=host._flowFont||'';const base=parseFloat(getComputedStyle(host).fontSize)||24;
  const style=getComputedStyle(host),avail=host.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
  if(avail<=0)return;
  const solos=[...host.querySelectorAll(':scope>.jp-line')];
@@ -789,6 +933,6 @@ function drawOverlay(host){
  for(const [row,L] of layers)row.append(L.svg);
 }
 
-window.Jianpu={parse,markSelection,repairPastedLayout,tempoWarnings,serialize,render,normalize,parseKey,ORNAMENTS,redraw:drawOverlay,fitWidth,justify,alignSystems,groupSystems,filterParts,staffIdentity,measureTimeline,beatGuides,numberMeasures,measureLabel,mergeRestMeasures};
+window.Jianpu={parse,markSelection,repairPastedLayout,tempoWarnings,serialize,render,normalize,parseKey,ORNAMENTS,redraw:drawOverlay,fitWidth,justify,alignSystems,groupSystems,filterParts,staffIdentity,measureTimeline,beatGuides,numberMeasures,measureLabel,mergeRestMeasures,flowSolo,measureBreaks,reflowPreview};
 })();
-// Modified by AI on 2026-12-10 01:10:26
+// Modified by AI on 2026-12-10 08:37:24

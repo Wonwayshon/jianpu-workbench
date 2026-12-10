@@ -217,7 +217,10 @@ md-filled-text-field[maxlength]:not([type=textarea],[supporting-text],[error],[a
 }
 #imagePdfFilename {width:clamp(128px,15vw,210px);min-width:0}
 @media(max-width:440px){#imagePdfFilename {grid-column:span 2;width:100%}}
-.archive-filters .archive-search {flex:1 1 8rem;max-width:none}
+.archive-search-tools {display:flex;align-items:center;width:100%;gap:4px}
+.archive-search-tools .archive-search {flex:1 1 0;min-width:0;max-width:none}
+.archive-search-tools #archiveFilterToggle:is(.has-filters,[aria-expanded=true]) {background:var(--accent-soft);color:var(--accent-ink);border-radius:50%}
+#archiveFilterPanel #archiveReset {margin-top:6px}
 #archiveSearch {
  width:100%;border-radius:24px;
  --md-filled-text-field-container-shape:24px;--md-filled-text-field-container-shape-end-start:24px;--md-filled-text-field-container-shape-end-end:24px;
@@ -228,8 +231,15 @@ md-filled-text-field[maxlength]:not([type=textarea],[supporting-text],[error],[a
 }
 #archiveSearch:focus-within {outline:2px solid var(--accent-text);outline-offset:1px}
 #archiveSearch svg {width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
-.archive-filters #pdfRefresh {flex:none;width:var(--app-hit);height:var(--app-hit)}
-.archive-list-toolbar:has(#archiveCount[hidden]):has(#archiveReset[hidden]):has(#archiveCollapse[hidden]) {display:none}
+.archive-filters :is(#archiveFilterToggle,#pdfRefresh,#archiveCollapse,#archiveExpand) {flex:none;width:var(--app-hit);height:var(--app-hit)}
+@media(max-width:480px){
+ .archive-search-tools{gap:0}
+ #archiveSearch{--md-filled-text-field-with-leading-icon-leading-space:6px;--md-filled-text-field-trailing-space:8px}
+}
+@media(max-width:359px){
+ #archiveSearch{--md-filled-text-field-leading-icon-size:0px}
+ #archiveSearch svg{display:none}
+}
 .conv-cta {
  --md-sys-color-primary:#fff;--md-sys-color-on-surface:#fff;--md-outlined-button-label-text-color:#fff;
  --md-outlined-button-outline-color:#9398a5;
@@ -648,4 +658,4 @@ md-icon-button.sheet-close {flex:none;width:var(--app-hit);height:var(--app-hit)
 .lib-sheet .sheet-head:has(#davHelp) {justify-content:flex-start;gap:4px}
 .lib-sheet #davHelp {margin-inline-end:auto}
 #davPanel #davStatus {margin:0}
-/* Modified by AI on 2026-12-10 00:17:55 */
+/* Modified by AI on 2026-12-10 09:46:36 */

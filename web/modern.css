@@ -402,6 +402,10 @@ body[data-tab=score]{--score-pane-gap:12px}
 .archive-entry-date{flex:none;width:84px;text-align:right;font-size:12px;color:var(--faint)}
 .archive-entry-body{display:flex;flex-wrap:wrap;gap:8px;padding:4px 14px 14px}
 .archive-entry-body .grow{flex-basis:100%}
+.archive-metadata{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:baseline;gap:5px 16px;margin:0;font-size:13px;line-height:1.5}
+.archive-metadata dt{color:var(--muted)}
+.archive-metadata dd{margin:0;color:var(--ink);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.archive-metadata+.archive-note{margin-top:8px}
 .archive-entry-body p{margin:2px 0}
 .archive-entry-body .archive-delete{min-height:44px;background:transparent;border:1px solid color-mix(in srgb,var(--danger) 55%,var(--line));color:var(--danger)}
 .archive-entry-body .archive-delete:hover,.archive-entry-body .archive-delete:active{background:var(--danger-bg)}
@@ -672,12 +676,12 @@ body[data-tab=score] #floatPlayer{display:none!important}
 .archive-filters .archive-filter-grid>div{display:flex;align-items:center;gap:2px;padding-left:12px;border-radius:10px;background:var(--fill);margin:0}
 .archive-filters .archive-filter-grid label{margin:0;font-size:12px;color:var(--faint);white-space:nowrap}
 .archive-filters .archive-filter-grid select{min-height:38px;height:38px;background-color:transparent;font-size:13px;font-weight:600;width:auto;padding-left:6px}
-.archive-filters .archive-custom-dates,.archive-filters .archive-list-toolbar,.archive-filters #archiveFilterError{flex-basis:100%;margin:0}
-.archive-filters .archive-list-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.archive-filters .archive-list-toolbar .toolbar{margin:0;gap:4px}
-.archive-filters .archive-list-toolbar button{min-height:30px;height:30px;padding:0 10px;font-size:12px;background:transparent;color:var(--muted)}
+.archive-filters .archive-custom-dates,.archive-filters #archiveFilterError{flex-basis:100%;margin:0}
 .archive-split-list>.pdf-archive-list{padding:6px 10px 12px}
-.archive-split-list>.archive-pagination{padding:0 16px 12px}
+.archive-page-info{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;padding:5px 16px;color:var(--muted);font-size:13px}
+.archive-page-info:has(>#archiveCount[hidden]){display:none}
+.archive-page-info .archive-pagination{margin:0 0 0 auto;gap:6px}
+.archive-page-info #archiveCount{font-size:inherit}
 .library-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 20px;border-top:1px solid var(--line-soft);font-size:12px;color:var(--faint)}
 .link-btn{background:transparent;border:0;box-shadow:none;padding:0;min-height:0;height:auto;color:var(--accent-text);font-size:12px;font-weight:500}
 .lib-sheet{width:min(640px,calc(100vw - 32px))}
@@ -728,16 +732,23 @@ body[data-tab=score] #floatPlayer{display:none!important}
 .editor-wrap>.line-gutter,.editor-wrap>#scoreInput{position:relative}
 /* Chip-like selects size to their current value (design), not to their longest option. */
 .practice-fields select,.archive-filter-grid select,.viewer-bar select{field-sizing:content;max-width:240px}
-/* 谱库 list (design): date groups as small grey labels; flat rows, selected row tinted. */
-.archive-month{border:0;margin:0;background:transparent;border-radius:0}
-.archive-month>summary{padding:12px 10px 6px;background:transparent!important;border:0!important;border-radius:0!important;font-size:12px;font-weight:600;color:var(--faint);list-style:none}
-.archive-month>summary::-webkit-details-marker{display:none}
-.archive-month-grid{padding:0;gap:2px}
+/* Keep each month header and its entries inside a single disclosure outline. */
+#pdfArchiveList{display:grid;align-content:start;gap:8px;margin-top:4px}
+.archive-month{margin:0;border:1px solid var(--line-soft);border-radius:var(--app-panel-radius,16px);background:var(--paper);box-shadow:none}
+.archive-month>summary{
+ min-height:var(--app-hit,40px);padding:6px 14px;border:0;border-radius:var(--app-panel-radius,16px);
+ background:var(--fill);color:var(--ink);font-size:13px;line-height:1.4;font-weight:600;cursor:pointer;
+}
+.archive-month[open]>summary{border-radius:var(--app-panel-radius,16px) var(--app-panel-radius,16px) 0 0;border-bottom:1px solid var(--line-soft)}
+.archive-month>summary::after{width:8px;height:8px;margin-inline-end:2px}
+.archive-month>summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+@media(hover:hover){.archive-month>summary:hover{background:var(--fill-2)}}
+@media(prefers-reduced-motion:reduce){.archive-month>summary::after{transition:none}}
+.archive-month-grid{padding:4px;gap:2px}
 .archive-entry{box-shadow:none;background:transparent;border-radius:var(--app-panel-radius,16px)}
 .archive-entry:hover{background:#F7F8FA}
 .archive-entry>summary::before{display:none}
 .archive-entry>summary{grid-template-columns:none}
-.archive-filters .archive-list-toolbar button{min-width:0}
 @media(max-width:599px){
  .library-head{gap:10px}
  .library-actions{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}
@@ -747,9 +758,6 @@ body[data-tab=score] #floatPlayer{display:none!important}
 
  .archive-filters .archive-filter-grid::-webkit-scrollbar{display:none}
  .archive-filters .archive-filter-grid>div{flex:none}
- .archive-filters .archive-list-toolbar{flex-wrap:wrap}
- .archive-filters .archive-list-toolbar .toolbar{width:auto}
- .archive-filters .archive-list-toolbar button{flex:none}
 }
 /* 练习 on phones (design): compact header with the score as a subtitle, settings as one scrolling chip row above the exercise. */
 @media(max-width:899px){
@@ -771,7 +779,6 @@ body[data-tab=score] #floatPlayer{display:none!important}
 .practice-actions{display:flex;align-items:center;gap:var(--control-gap);flex-wrap:wrap}
 .practice-actions #practiceNext{margin-left:auto}
 .archive-entry,.archive-month-grid,.pdf-archive-list{border:0!important}
-.archive-month>summary::after{opacity:.5;transform:scale(.8)}
 @media(max-width:599px){
  .practice-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
  .practice-actions .chips-seg{grid-column:1/-1;width:100%}
@@ -930,10 +937,17 @@ body[data-tab=score] #floatPlayer{display:none!important}
 .erhu-keys .erhu-card.selected{box-shadow:none}
 .erhu-tuning .erhu-current span,.erhu-tuning .erhu-tone span{background:none;padding:0;border-radius:0}
 /* 谱库 desktop (design): list and detail cards fill the window and scroll inside. */
-@media screen and (min-width:1100px) and (min-height:560px){
- #pdfLibraryView .archive-split{height:calc(100dvh - 150px);align-items:stretch}
- #pdfLibraryView .archive-split-list{display:flex;flex-direction:column;min-height:0}
- #pdfLibraryView .archive-split-list>.pdf-archive-list{flex:1;min-height:0;overflow-y:auto}
+@media screen and (min-width:1100px){
+ main:where(:has(>#pdfPanel:not([hidden]) #pdfLibraryView:not([hidden]))){height:100dvh;padding-bottom:20px}
+ #pdfPanel:not([hidden]):has(#pdfLibraryView:not([hidden])){height:100%;display:grid;grid-template-rows:auto minmax(0,1fr)}
+ #pdfPanel>.pdf-stack:has(#pdfLibraryView:not([hidden])){grid-template-rows:minmax(0,1fr)}
+ #pdfLibraryView{min-height:0}
+ #pdfLibraryView .library-view{height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto}
+ #pdfArchiveStatus{max-height:20dvh;overflow-y:auto}
+ #pdfArchiveStatus:empty{margin:0;min-height:0}
+ #pdfLibraryView .archive-split{min-height:0;grid-template-rows:minmax(0,1fr);align-items:stretch}
+ #pdfLibraryView .archive-split-list{display:flex;flex-direction:column;min-height:0;overflow-y:auto}
+ #pdfLibraryView .archive-split-list>.pdf-archive-list{flex:1;min-height:4rem;overflow-y:auto}
  #pdfLibraryView .archive-detail{position:static;min-height:0;overflow-y:auto}
 }
 /* 转谱 header on phones (design): icon import, short save label, one row. */
@@ -1359,6 +1373,10 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 .jp-guided .jp-n:has(>.jp-beat-guide){min-width:max(.62em,var(--jp-beat-width))}
 .jp-beat-guide{position:absolute;bottom:calc(100% + var(--jp-guide-gap));left:50%;transform:translateX(-50%);width:var(--jp-beat-width);height:.4em;overflow:visible;pointer-events:none;color:var(--accent-text)}
 .jp-beat-guide path{fill:none;stroke:currentColor;stroke-width:1.4;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}
+@media (max-width:600px){
+ .jp-flow-preview:not(.jp-full-score) .jp-part-label{flex:0 0 auto;width:auto;min-width:0;max-width:6em}
+}
+.jp-inline-meter{display:inline-block;margin-inline:.2em;font-size:.72em;font-weight:650;white-space:nowrap}
 .jp-multirest{display:inline-grid;align-items:center;position:relative;width:2.2em;height:.44em;border-inline:.08em solid currentColor;margin-inline:.22em}
 .jp-multirest::before{content:"";border-top:.18em solid currentColor}
 .jp-rest-count{position:absolute;bottom:100%;width:100%;text-align:center;font-size:.64em;line-height:1.1}
@@ -1445,8 +1463,8 @@ dialog.score-print-dialog{width:min(980px,calc(100vw - 24px));max-width:100%;pad
 .print-sheet[data-edition] :is(.jp-up,.jp-down) i{width:var(--dot-size);height:var(--dot-size)}
 .print-sheet[data-edition] .jp-slurs path{stroke-width:var(--arc-stroke)}
 .print-sheet[data-edition="reading"] .jp-n:not(.jp-grace):not(:has(.jp-beat-guide)){min-width:.78em}
-.print-sheet .print-single-measure .jp-measure{flex-grow:0!important}
-.print-sheet.jp-score .jp-line.print-single-measure{justify-content:flex-start}
+:is(.print-sheet,.jp-flow-preview) .print-single-measure .jp-measure{flex-grow:0!important}
+:is(.print-sheet,.jp-flow-preview).jp-score .jp-line.print-single-measure{justify-content:flex-start}
 .print-sheet[data-edition] .jp-system{margin-block:0;background:white;border:0;border-left:1px solid transparent;border-radius:0}
 .print-sheet[data-rule-style]:not(.print-hide-rules) .jp-system::before{content:"";position:absolute;inset-block:clamp(3px,.18em,7px);left:-1px;border-left:1px solid currentColor;pointer-events:none}
 .print-sheet[data-rule-style="bracket"] .jp-system::before{width:.19em;border-block:1px solid currentColor}
@@ -1553,4 +1571,4 @@ dialog.fingering-sheet .fingering-detail-card {
 #pdfPanel .pdf-password .field {margin:2px 0 0;min-width:0}
 #pdfPanel .pdf-password input {width:100%;box-sizing:border-box}
 #pdfPanel .pdf-password button {margin:8px 0 4px}
-/* Modified by AI on 2026-12-10 01:25:59 */
+/* Modified by AI on 2026-12-10 09:45:09 */
