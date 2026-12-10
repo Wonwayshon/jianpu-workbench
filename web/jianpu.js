@@ -440,14 +440,8 @@ function mergeRestMeasures(lines,numbers){
   return tokens.some(t=>t.t!=='space')?[{...line,tokens}]:[];
  });
 }
-function reflowPreview(lines,opts){
- if(!opts.reflowPreview)return false;
- if(opts.mergeRests)return true;
- const first=lines.findIndex(l=>l.kind==='music');
- return first>=0&&lines.slice(first+1).some(l=>l.name==='time')&&new Set(lines.filter(l=>l.kind==='music').map(l=>l.part)).size===1;
-}
-// A solo part can continue across source systems. Keep tempo, key, page and repeat boundaries.
-function flowSolo(lines){
+// Preserve explicit sections while letting screen previews pack an opening repeat with its bar.
+function flowSolo(lines,joinRepeats=false){
  if(new Set(lines.filter(l=>l.kind==='music').map(l=>l.part)).size!==1)return lines;
  const out=[];let previous=null,pending=[];
  for(const line of lines){
@@ -456,7 +450,7 @@ function flowSolo(lines){
   }
   const meter=pending.findLast(l=>l.name==='time');
   const first=line.tokens?.find(t=>t.t!=='space'),end=previous?.tokens.findLast(t=>t.t!=='space');
-  const join=line.kind==='music'&&previous&&first?.t!=='bar'&&end?.t==='bar'&&
+  const join=line.kind==='music'&&previous&&(first?.t!=='bar'||joinRepeats&&first.text==='|:')&&end?.t==='bar'&&
    (end.text==='|'||end.text===':|'&&first?.t==='volta')&&previous.tokens.length+line.tokens.length<=2048;
   if(join){
    const prefix=meter?[{t:'meter',text:meter.value}]:[];
@@ -468,6 +462,30 @@ function flowSolo(lines){
   pending=[];
  }
  out.push(...pending.filter(l=>l.kind!=='blank'));
+ return out;
+}
+
+function flowPreviewLines(lines,joinRepeats=false){
+ if(new Set(lines.filter(l=>l.kind==='music').map(l=>l.part)).size<=1)return flowSolo(lines,joinRepeats);
+ const out=[];let previous=null;
+ for(const block of groupSystems(lines)){
+  if(block.kind!=='system'){
+   out.push(...block.lines);
+   if(block.lines[0].kind!=='blank')previous=null;
+   continue;
+  }
+  const rows=block.lines,counts=rows.map(row=>measureTimeline(row.tokens).length);
+  const aligned=counts[0]>0&&counts.every(n=>n===counts[0]);
+  if(aligned&&previous?.length===rows.length&&rows.every((r,i)=>
+   r.part===previous[i].part&&previous[i].tokens.findLast(t=>t.t!=='space')?.text==='|'&&
+   r.tokens.find(t=>t.t!=='space')?.t!=='bar'&&previous[i].tokens.length+r.tokens.length<=2048)){
+   while(out.at(-1)?.kind==='blank')out.pop();
+   rows.forEach((r,i)=>{previous[i].tokens=previous[i].tokens.concat(r.tokens)});
+  }else{
+   const group=rows.map(row=>({...row}));
+   out.push(...group);previous=aligned?group:null;
+  }
+ }
  return out;
 }
 
@@ -717,7 +735,7 @@ function render(host,lines,opts={}){
   host.classList.toggle('hide-system-rules',!rules);
   host.style.setProperty('--system-gap',gap+'px');
  }
- const reflow=reflowPreview(lines,opts);
+ const reflow=!!opts.reflowPreview;
  host._observer?.disconnect();
  if(host._resizeTimer)clearTimeout(host._resizeTimer);
  host._flowFont='';host.classList.toggle('jp-flow-preview',!!reflow);
@@ -728,7 +746,8 @@ function render(host,lines,opts={}){
   if(index>=0&&!lines.slice(0,index).some(l=>l.kind==='meta'&&l.name==='key'))lines=[...lines.slice(0,index),opts.implicitKey.line,...lines.slice(index)];
  }
  if(opts.mergeRests){const numbers=opts.measureNumbers||numberMeasures(lines);lines=mergeRestMeasures(lines,numbers);opts={...opts,measureNumbers:numbers}}
- if(reflow||opts.printFlow)lines=flowSolo(lines);
+ if(reflow)lines=flowPreviewLines(lines,true);
+ else if(opts.printFlow)lines=flowSolo(lines);
  const arcs=[],tuplets=[];
  let first=0,last=lines.length-1;while(first<=last&&lines[first].kind==='blank')first++;while(last>=first&&lines[last].kind==='blank')last--;
  let metaRow=null,system=null;const partNames=new Map();for(const l of lines)if(l.kind==='meta'&&l.name==='part')partNames.set(l.value.id,l.value.name||l.value.id);
@@ -797,7 +816,8 @@ function render(host,lines,opts={}){
    const kids=[...row.childNodes],label=el('span','jp-part-label',partNames.get(line.part)||line.part);label.title=line.part;row.replaceChildren(label);row.classList.add('jp-part-line');
    let measure=null;kids.forEach((k,idx)=>{const isBar=k.classList?.contains('jp-bar-cell');
     if(isBar&&idx===0){row.append(k);return}
-    if(!measure){measure=el('span','jp-measure');row.append(measure)}measure.append(k);if(isBar)measure=null});
+    const openingRepeat=isBar&&!measure&&k._token?.text==='|:';
+    if(!measure){measure=el('span','jp-measure');row.append(measure)}measure.append(k);if(isBar&&!openingRepeat)measure=null});
    if(!system||systemStarts.has(line)){system=el('div','jp-system');system._src=[];system.setAttribute('role','group');system.setAttribute('aria-label','总谱谱组');host.append(system)}
    system.append(row);system._src.push(line);continue;
   }
@@ -974,6 +994,6 @@ function drawOverlay(host){
  for(const [row,L] of layers)row.append(L.svg);
 }
 
-window.Jianpu={editions,parse,markSelection,repairPastedLayout,tempoWarnings,serialize,render,normalize,parseKey,ORNAMENTS,redraw:drawOverlay,fitWidth,justify,alignSystems,groupSystems,filterParts,staffIdentity,measureTimeline,beatGuides,numberMeasures,measureLabel,mergeRestMeasures,flowSolo,measureBreaks,reflowPreview};
+window.Jianpu={editions,parse,markSelection,repairPastedLayout,tempoWarnings,serialize,render,normalize,parseKey,ORNAMENTS,redraw:drawOverlay,fitWidth,justify,alignSystems,groupSystems,filterParts,staffIdentity,measureTimeline,beatGuides,numberMeasures,measureLabel,mergeRestMeasures,flowSolo,measureBreaks,flowPreviewLines};
 })();
-// Modified by AI on 2026-12-10 14:12:34
+// Modified by AI on 2026-12-10 17:28:28

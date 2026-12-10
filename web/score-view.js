@@ -17,16 +17,17 @@ let selectedParts=(()=>{try{const ids=JSON.parse(localStorage.getItem('flute.vis
 const scoreParts=()=>lastConverted?.source?.parts||[];
 let measureOn=false,measureEvery=4,mergeRests=false;
 try{mergeRests=localStorage.getItem('flute.mergeRests')==='1';measureOn=localStorage.getItem('flute.measureNumbers')==='1';measureEvery=Math.max(1,Math.min(100,Math.floor(Number(localStorage.getItem('flute.measureEvery'))||4)))}catch{}
-const appearance={edition:'classic',names:true,rules:true};
+const appearance={edition:'classic',names:true,rules:true,autoWrap:true};
 try{
  const stored=JSON.parse(localStorage.getItem('flute.scoreAppearance'));
  if(stored&&Object.hasOwn(Jianpu.editions,stored.edition))appearance.edition=stored.edition;
- for(const key of ['names','rules'])if(typeof stored?.[key]==='boolean')appearance[key]=stored[key];
+ for(const key of ['names','rules','autoWrap'])if(typeof stored?.[key]==='boolean')appearance[key]=stored[key];
 }catch{}
 const appearanceGroups=['score','viewer'].map(prefix=>{
  const group=document.createElement('div');
  group.className='score-appearance';
  group.innerHTML='<label class="score-edition-field">谱面样式<app-option-select aria-label="谱面样式"></app-option-select></label>'
+  +(prefix==='score'?'<label class="ui-switch switch-row">按宽度自动换行<md-switch data-field="autoWrap" aria-label="按宽度自动换行"></md-switch></label>':'')
   +'<label class="ui-switch switch-row">乐器名称<md-switch data-field="names" aria-label="乐器名称"></md-switch></label>'
   +'<label class="ui-switch switch-row">段落线<md-switch data-field="rules" aria-label="段落线"></md-switch></label>';
  const select=group.querySelector('app-option-select');
@@ -197,12 +198,12 @@ function refreshTransLines(){
  }
  transLines=F(transAllLines);
 }
-const previewLayout={reflowPreview:true,onReflow:()=>{if(!viewerOpen)ScorePlayer.refreshCursor()}};
+const previewLayout={get reflowPreview(){return appearance.autoWrap},onReflow:()=>{if(!viewerOpen)ScorePlayer.refreshCursor()}};
 async function renderTrans(){
  refreshTransLines();if(!transLines)return;
  $('transOutput').hidden=transStaff();$('transStaff').hidden=!transStaff();
  if(transStaff()){
-  try{await Staff.render($('transStaff'),transLines,{keyLabel:staffKey('trans'),partNames:scoreParts(),...scoreDisplayOptions(transLines,'trans'),reflowPreview:true})}
+  try{await Staff.render($('transStaff'),transLines,{keyLabel:staffKey('trans'),partNames:scoreParts(),...scoreDisplayOptions(transLines,'trans'),...previewLayout})}
   catch(e){$('transStaff').textContent='五线谱无法显示：'+e.message}
  }else Jianpu.render($('transOutput'),transLines,erhuOpts(transLines,'trans',previewLayout));
  if(!viewerOpen&&view==='trans')ScorePlayer.refreshCursor();
@@ -323,7 +324,7 @@ $('erhuFinger').onchange=$('erhuTuning').onchange=()=>{try{localStorage.setItem(
 
 // ---------- rendering ----------
 async function renderStaff(host,lines){
- try{await Staff.render(host,lines,{keyLabel:lastConverted.keyLabel,partNames:scoreParts(),...scoreDisplayOptions(lines,'staff'),reflowPreview:true})}catch(error){host.textContent='五线谱无法显示：'+error.message}
+ try{await Staff.render(host,lines,{keyLabel:lastConverted.keyLabel,partNames:scoreParts(),...scoreDisplayOptions(lines,'staff'),...previewLayout})}catch(error){host.textContent='五线谱无法显示：'+error.message}
 }
 function renderMain(){
  if(!lastConverted&&$('scoreOutput').closest('.output-card')?.classList.contains('stale'))return; // keep the last good score visible while the text has a parse error
@@ -1384,4 +1385,4 @@ window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open
 
 setView(view);syncTempoLabel();if(lastConverted)window.onScoreConverted();
 })();
-// Modified by AI on 2026-12-10 14:21:56
+// Modified by AI on 2026-12-10 17:28:28

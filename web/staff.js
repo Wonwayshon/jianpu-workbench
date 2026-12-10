@@ -141,11 +141,14 @@ function loadAbcjs(){if(window.ABCJS)return Promise.resolve();if(!loadPromise)lo
 // Renders into host; tokens get `_staffEls` (their SVG elements) for playback highlighting.
 async function render(host,lines,opts={}){
  await loadAbcjs();
+ const sourceLines=lines,sourceOptions=opts;
+ host._staffObserver?.disconnect();clearTimeout(host._staffResizeTimer);
  if(opts.mergeRests){
   const numbers=opts.measureNumbers||Jianpu.numberMeasures(lines);lines=Jianpu.mergeRestMeasures(lines,numbers);opts={...opts,measureNumbers:numbers};
  }
- const flow=!!opts.printLayout||Jianpu.reflowPreview(lines,opts)&&new Set(lines.filter(l=>l.kind==='music').map(l=>l.part)).size===1;
- if(flow)lines=Jianpu.flowSolo(lines);
+ const flow=!!opts.printLayout||opts.reflowPreview;
+ if(opts.reflowPreview)lines=Jianpu.flowPreviewLines(lines);
+ else if(opts.printLayout)lines=Jianpu.flowSolo(lines);
  const {abc,ranges}=toABC(lines,opts);host.classList.add('staff-score');
  // abcjs rewrites the size styles of the element it draws into; keep the host (a scroll box) untouched.
  host.replaceChildren();const target=document.createElement('div');target.className='staff-inner';host.append(target);
@@ -215,9 +218,23 @@ async function render(host,lines,opts={}){
    label.setAttribute('x',at.x);label.setAttribute('y',at.y);label.setAttribute('class','staff-measure-number');label.textContent=n;svg.append(label);
   }
  }
+ if(opts.reflowPreview&&window.ResizeObserver){
+  const renderedWidth=host.clientWidth;
+  host._staffObserver=new ResizeObserver(()=>{
+   clearTimeout(host._staffResizeTimer);
+   if(host.clientWidth&&host.clientWidth!==renderedWidth){
+    host._staffResizeTimer=setTimeout(async()=>{
+     if(!host.isConnected||!host.clientWidth||host.clientWidth===renderedWidth||target.parentNode!==host)return;
+     await render(host,sourceLines,sourceOptions);
+     sourceOptions.onReflow?.();
+    },160);
+   }
+  });
+  host._staffObserver.observe(host);
+ }
  host._abc=abc;return abc;
 }
 
 window.Staff={toABC,render,loadAbcjs,abcKey,spell};
 })();
-// Modified by AI on 2026-12-10 14:12:34
+// Modified by AI on 2026-12-10 17:28:28

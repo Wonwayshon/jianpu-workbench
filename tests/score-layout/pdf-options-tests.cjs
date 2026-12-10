@@ -50,9 +50,12 @@ assert.ok(sequence.some(t=>t.t==='bar'&&t.text===':|'));
 assert.equal(J.measureTimeline(sequence)[3].events.length,8);
 assert.equal(J.measureTimeline(sequence)[3].duration,2);
 assert.equal(J.serialize(endingScore.lines),endingText);
-assert.equal(J.reflowPreview(endingScore.lines,{reflowPreview:true}),true);
-assert.equal(J.reflowPreview(solo.lines,{reflowPreview:true}),false);
-assert.equal(J.reflowPreview(solo.lines,{reflowPreview:true,mergeRests:true}),true);
+const repeat=J.parse('[A] 1 | 2 | 3 |\n[A] |: 4 | 5 :|').lines;
+const continuous=J.flowPreviewLines(repeat,true).find(l=>l.kind==='music');
+assert.deepEqual(Array.from(J.measureTimeline(continuous.tokens),m=>m.events[0].token.degree),[1,2,3,4,5]);
+assert.equal(continuous.tokens.filter(t=>t.text==='|:').length,1);
+const ensemble=J.parse('[A] 1 | 2 |\n[B] 3 | 4 |\n\n[A] 5 |\n[B] 6 |\n@page 2\n[A] 7 |\n[B] 1 |').lines;
+assert.deepEqual(Array.from(J.flowPreviewLines(ensemble).filter(l=>l.kind==='music'),l=>J.measureTimeline(l.tokens).length),[3,3,1,1]);
 vm.runInContext(preview.slice(preview.indexOf('function clearNumberTop('),preview.indexOf('function placePrintNumbers(')),c);
 const slur={left:22,right:36,top:8,bottom:11},finger={left:18,right:28,top:20,bottom:24};
 assert.equal(c.clearNumberTop(20,8,18,7,2,[slur,finger]),-1,'keep clearance when avoiding the finger also brings the number close to a slur');
@@ -75,4 +78,4 @@ for(const tuning of [false,true])for(const fingering of [false,true]){
  assert.equal(options.annotations,fingering?annotations:undefined);
  assert.equal(controls.scoreErhuKey.selected,false);
 }
-// Modified by AI on 2026-12-10 14:12:34
+// Modified by AI on 2026-12-10 17:28:28
