@@ -1,26 +1,9 @@
 #metronomePanel>.page-head{justify-content:space-between}
 .metro-tool{display:grid;gap:10px;max-width:560px}
-.metro-controls,.metro-options,.metro-sound{display:flex;align-items:end;gap:8px}
-.metro-options{flex-wrap:wrap}
-.metro-sound{flex-wrap:nowrap;min-width:0}
-.metro-sound>label{flex:1}
 #metronomePanel [data-tempo-range]{width:100%;min-width:0;margin:0;accent-color:var(--accent)}
 .metro-main-actions{display:flex;align-items:center;gap:8px}
-#metronomePanel .metro-options [data-play]{margin-inline-start:auto;min-width:54px}
 #metronomePanel .metro-tool {container-type:inline-size;width:100%}
-#metronomePanel .metro-options {
-  display:grid;
-  grid-template-columns:minmax(59px, .7fr) minmax(88px, 1.2fr) auto auto;
-  gap:var(--control-gap);
-}
-#metronomePanel .metro-options select {width:100%;min-width:0}
-#metronomePanel .metro-options .ui-switch {min-height:var(--row-height)}
-@container (max-width:305px) {
-  #metronomePanel .metro-options {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-}
 #metronomePanel .metro-tool .tap-btn{min-height:var(--row-height);font-weight:700}
-#metronomePanel .tempo-steps button{padding-inline:0;font-variant-numeric:tabular-nums}
-#metronomePanel .tempo-steps input{font-weight:500}
 #metronomePanel .metro-lights{justify-content:center;gap:clamp(4px,2%,9px);min-height:42px;padding-inline:4px;border-radius:10px;background:var(--bg)}
 #metronomePanel .metro-lights i{width:clamp(10px,5%,16px);height:auto;aspect-ratio:1;border:1px solid var(--line)}
 #metronomePanel .metro-lights i.first{width:clamp(14px,6%,20px);border-color:var(--faint)}
@@ -29,11 +12,9 @@
 .metro-tool label{display:grid;gap:3px;min-width:0;margin:0;font-size:12px;font-weight:500;color:var(--muted)}
 .metro-tool .metro-tempo{width:88px}
 .metro-tool :is(input[type=number],select,button){min-height:38px;font:inherit}
-.metro-tool input[type=number]{font-weight:700;font-variant-numeric:tabular-nums;width:100%;padding:0 8px}
 .metro-tool select{max-width:100%;padding-inline:8px}
 .metro-tool button{padding:0 12px}
 .metro-tool .metro-accent{display:flex;align-items:center;gap:5px;min-height:38px;white-space:nowrap}
-.metro-tool .metro-accent input{accent-color:var(--accent)}
 .metro-patterns{border-top:1px solid var(--line);padding-top:12px}
 .metro-pattern-heading{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:8px}
 .metro-patterns h2{font-size:14px;margin:0}
@@ -53,8 +34,6 @@
 .metro-overlay *{box-sizing:border-box}
 .metro-window-head{display:flex;align-items:center;gap:2px;padding:0 10px;border-bottom:1px solid var(--line);cursor:grab;touch-action:none;user-select:none}
 .metro-window-head strong{margin-right:auto;font-size:13px}
-.metro-window-head button{display:grid;place-items:center;height:max(var(--control-compact),var(--control-hit-floor));width:max(var(--control-compact),var(--control-hit-floor));padding:0;border:0;border-radius:7px;background:transparent;color:var(--muted)}
-.metro-window-head button[aria-expanded=true]{background:var(--fill-2);color:var(--ink)}
 .metro-window-head svg{width:16px;height:16px;stroke:currentColor;stroke-width:2;fill:none}
 .metro-overlay .metro-tool{grid-template-columns:minmax(0,1fr);padding:6px 10px 8px;gap:6px;--accent-text:var(--ink);--fill:var(--fill-2)}
 [data-theme=dark] .metro-overlay{--on-accent:#151939}
@@ -79,6 +58,5 @@
 .metro-overlay .metro-lights i.first{box-shadow:0 0 0 1px var(--muted)}
 .metro-overlay .metro-tool label{font-size:12px}
 .metro-overlay .metro-accent{align-self:stretch;min-height:0;gap:6px;color:var(--ink)}
-.metro-overlay .metro-accent input{width:16px;height:16px;margin:0}
 .metro-overlay :focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-/* Modified by AI on 2026-12-09 22:50:45 */
+/* Modified by AI on 2026-12-11 17:15:19 */

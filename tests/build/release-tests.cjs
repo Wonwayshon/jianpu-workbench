@@ -21,7 +21,7 @@ const assert=require('node:assert/strict');
  verifyAssets(assets,files);assert.throws(()=>verifyAssets(assets.slice(1),files));assert.throws(()=>verifyAssets(assets.map((a,i)=>i? a:{...a,digest:'bad'}),files));assert.throws(()=>verifyAssets(assets.map((a,i)=>i? a:{...a,size:9}),files));
  const releases=[{tag_name:'v1.21.3'},{tag_name:'v1.21.4'},{tag_name:'v1.22.0'},{tag_name:'v2.0.0'},{tag_name:'v1.20.0',draft:true},{tag_name:'v1.20.1',prerelease:true},{tag_name:'nightly'}];
  assert.deepEqual(obsoleteReleases(releases,'v1.21.4').map(x=>x.tag_name),['v1.21.3']);
- assert.deepEqual(obsoleteReleases([{tag_name:'v1.23.45'},{tag_name:'v1.23.46'}],'v1.23.47').map(r=>r.tag_name),['v1.23.45']);
+ assert.deepEqual(obsoleteReleases([{tag_name:'v1.23.46'},{tag_name:'v1.23.47'},{tag_name:'v1.23.48'}],'v1.23.48').map(r=>r.tag_name),['v1.23.46','v1.23.47']);
  console.log('PASS: tag/version mismatch fails; all asset counts/sizes/digests required; only strictly older stable releases removed');
 })().catch(e=>{console.error(e);process.exitCode=1});
-// Modified by AI on 2026-12-11 16:32:07
+// Modified by AI on 2026-12-11 17:15:19

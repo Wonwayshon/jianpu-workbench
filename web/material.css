@@ -202,12 +202,6 @@ nav[aria-label="工具"] button:has(md-ripple) {position:relative}
 }
 #settingsPanel md-list-item+md-list-item {border-top:1px solid var(--line)}
 #settingsPanel md-list-item svg {width:18px;height:18px;fill:none;stroke:var(--muted);stroke-width:2}
-#metronomePanel .metro-options {grid-template-columns:minmax(55px,.75fr) minmax(80px,1fr) max-content max-content}
-#metronomePanel .tempo-steps {grid-template-columns:1fr 1fr minmax(54px,1.15fr) 1fr 1fr}
-@container (max-width:380px) {
-  #metronomePanel .metro-options {grid-template-columns:1fr 1fr}
-  #metronomePanel .metro-options [data-play] {justify-self:end}
-}
 /* Use a shared field surface for text, numeric and multiline controls in either theme. */
 md-filled-text-field {
  --md-filled-text-field-container-color:var(--fill);
@@ -271,7 +265,6 @@ md-dialog [slot=actions] {display:flex;justify-content:flex-end;gap:8px}
 md-dialog md-filled-text-field {width:100%}
 @media(max-width:899px) {
   #metronomePanel .metro-tool {grid-template-columns:minmax(0,1fr)}
-  #metronomePanel .tempo-steps {display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) minmax(44px,1fr) repeat(2,minmax(0,1fr))}
   #metronomePanel .tempo-steps md-outlined-button {min-width:0;padding-inline:4px}
 }
 
@@ -355,10 +348,9 @@ md-outlined-segmented-button[label]::after {
  #scorePanel #openScoreDrills>span {display:none}
 }
 
-#drillTempo,#pdfPage,#pdfInterval,#scoreMeasureEvery,#viewerMeasureEvery,#imagePdfNib,#imagePdfTextSize,.tempo-steps [data-field=tempo] {width:5.5em;min-width:0}
+#drillTempo,#pdfPage,#pdfInterval,#scoreMeasureEvery,#viewerMeasureEvery,#imagePdfNib,#imagePdfTextSize {width:5.5em;min-width:0}
 #pdfPassword,#pdfPages,#archiveNote,#llmExtra,#imagePdfTextValue {width:100%}
 .metro-tempo md-filled-text-field {width:64px;min-width:0}
-.metro-overlay .tempo-steps md-filled-text-field {width:100%}
 :is(.metro-overlay,#metronomePanel) app-option-select {width:100%}
 .metro-window-head md-icon-button {width:32px;height:32px;--md-icon-button-icon-size:18px}
 .sym-bar md-text-button small,.sym-bar md-text-button b {display:block}
@@ -735,4 +727,4 @@ md-icon-button.sheet-close {flex:none;width:var(--app-hit);height:var(--app-hit)
 .lib-sheet .sheet-head:has(#davHelp) {justify-content:flex-start;gap:4px}
 .lib-sheet #davHelp {margin-inline-end:auto}
 #davPanel #davStatus {margin:0}
-/* Modified by AI on 2026-12-11 17:04:34 */
+/* Modified by AI on 2026-12-11 17:15:19 */

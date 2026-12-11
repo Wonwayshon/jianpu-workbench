@@ -24,7 +24,6 @@ const tapButton='<md-outlined-button type="button" class="tap-btn" data-tap aria
 function optionField(field,label){
  return `<label>${label}<app-option-select aria-label="${label}" data-field="${field}"><select></select></app-option-select></label>`;
 }
-const soundField=`<div class="metro-sound" data-controls="compact">${optionField('sound','节拍音色')}</div>`;
 const layout=inWindow?`
  <div class="metro-controls" data-controls="compact">
   <label class="metro-tempo">${tempoInput}<span aria-hidden="true">BPM</span></label>${playButton}
@@ -55,7 +54,7 @@ const layout=inWindow?`
   <div class="metro-transport">${accentSwitch}${lightsMarkup}${playButton}</div>
  </div>
  <div class="metro-rhythm">
-  <div class="metro-options" data-controls="compact" id="metronomeOptions">${optionField('time','拍号')}${soundField}</div>
+  <div class="metro-options" data-controls="compact" id="metronomeOptions">${optionField('time','拍号')}${optionField('sound','节拍音色')}</div>
   <section class="metro-patterns" aria-labelledby="metroPatternTitle">
    <header class="metro-pattern-heading"><h2 id="metroPatternTitle">分拍</h2><span data-pattern-name></span></header>
    <div class="pattern-grid" role="radiogroup" aria-labelledby="metroPatternTitle"></div>
@@ -222,4 +221,4 @@ if(inWindow){
 window.addEventListener('pagehide',stop);
 render();
 })();
-// Modified by AI on 2026-12-09 22:32:34
+// Modified by AI on 2026-12-11 17:15:19
