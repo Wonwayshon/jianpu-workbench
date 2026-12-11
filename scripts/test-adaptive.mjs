@@ -54,8 +54,13 @@ try {
     }
   }
   await page.locator('#navCollapse').click();
+  const rail = page.locator('#compactNavigation');
+  const topInset = () => rail.evaluate(el => parseFloat(getComputedStyle(el).paddingTop));
+  assert.equal(await topInset(),0,'menu row already provides the top inset');
   await resize(700,800);
+  assert.ok(await topInset() > 0,'fixed rail keeps its top inset');
   await resize(1366,820);
+  assert.equal(await topInset(),0,'returning to a collapsible rail clears the inset');
   assert.equal(await page.locator('#mainDrawer').isVisible(), false);
   await page.locator('#navCollapse').click();
   await page.locator('#scorePanel .play-bar').evaluate(el => el.style.width='360px');
@@ -70,6 +75,16 @@ try {
   await page.locator('#playScore').click();
   await page.waitForFunction(() => window.ScorePlayer.position()?.elapsed > 0.1);
   const elapsed = await page.evaluate(() => ScorePlayer.position().elapsed);
+  for (const width of [320,390,599]) {
+    await resize(width,844);
+    const scoreBar = await page.locator('#scorePanel .play-bar').boundingBox();
+    const playKey = await page.locator('#playScore').boundingBox();
+    await page.evaluate(() => showTab('erhu'));
+    assert.deepEqual(await page.locator('#floatPlayer').boundingBox(), scoreBar, 'same floating bar bounds at '+width);
+    assert.deepEqual(await page.locator('#floatStop').boundingBox(), playKey, 'play key stays anchored');
+    await page.evaluate(() => showTab('score'));
+    await page.locator('#playSeek').click({trial:true});
+  }
   for (const width of [1024,760,390,840,1366]) await resize(width,800);
   await page.waitForFunction(start => window.ScorePlayer.position()?.elapsed > start+0.5,elapsed);
   await page.locator('#playScore').click();
@@ -105,4 +120,4 @@ try {
   await browser?.close();
   preview.kill();
 }
-// Modified by AI on 2026-12-11 15:57:03
+// Modified by AI on 2026-12-11 16:05:16

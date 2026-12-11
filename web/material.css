@@ -149,7 +149,6 @@ md-outlined-select {min-width:0;max-width:100%;--md-outlined-field-top-space:8px
 }
 #scorePanel .ui-menu-trigger[aria-expanded=true] {--md-outlined-button-outline-color:var(--accent)}
 @media(max-width:599px) {
-  #scorePanel .output-card>.play-bar {inset-inline:16px}
   #scorePanel>.ws-head {flex-wrap:wrap;row-gap:4px}
   #scorePanel .ws-actions {width:100%!important;flex:1 1 100%;flex-wrap:wrap;justify-content:flex-start}
   #scorePanel .ws-actions>.score-save-group {margin-left:auto}
@@ -415,9 +414,23 @@ md-outlined-segmented-button-set.compact-octs {display:flex;background:transpare
 #floatPlayer #floatStop {width:var(--transport-key-width);--md-filled-icon-button-container-width:var(--transport-key-width)}
 #floatStop svg {width:24px;height:24px;fill:currentColor}
 #floatBeats {display:none}
-@media(max-width:599px){
- #floatPlayer{inset:auto 16px calc(69px + env(safe-area-inset-bottom));width:auto;cursor:auto;touch-action:auto}
+@media screen and (max-width:599px){
+ #scorePanel .output-card>.play-bar,#floatPlayer {
+  position:fixed;inset:auto 16px calc(69px + env(safe-area-inset-bottom));width:auto;
+  box-sizing:border-box;height:calc(var(--app-hit) + 10px);margin:0;padding:4px 6px;gap:4px;
+  background:var(--paper);border:1px solid var(--line);border-radius:var(--app-panel-radius);box-shadow:0 5px 20px #10182820;
+ }
+ #scorePanel .play-pos {position:relative;height:var(--app-hit);justify-content:flex-end}
+ #scorePanel .play-pos-top {position:absolute;inset:0 auto auto 0;line-height:14px;pointer-events:none}
+ #scorePanel #playTime {line-height:14px}
+ #scorePanel #playSeek {height:calc(100% - 6px)}
+ #floatPlayer{cursor:auto;touch-action:auto}
  #floatPlayer #floatInfo{flex:1}
+}
+@keyframes player-controls-in {from {opacity:0} to {opacity:1}}
+@media screen and (max-width:599px) and (prefers-reduced-motion:no-preference) {
+ #scorePanel .play-bar :is(.play-pos,.play-actions,#playSettings,#playSettingsPhone),
+ #floatPlayer>:not(#floatStop) {animation:player-controls-in 160ms ease-out}
 }
 #playSettingsPhone {display:none}
 @container transport (max-width:459.98px){
@@ -483,11 +496,13 @@ md-icon-button.sheet-close {flex:none;width:var(--app-hit);height:var(--app-hit)
 }
 @media screen and (min-width:600px) {
  body.nav-collapsed nav[aria-label="工具"] {padding:0;gap:0;align-items:stretch}
- #compactNavigation {flex:1;min-height:0;padding-top:clamp(14px,2vh,22px);writing-mode:vertical-lr;--md-navigation-bar-container-height:100%}
+ #compactNavigation {flex:1;min-height:0;writing-mode:vertical-lr;--md-navigation-bar-container-height:100%}
  #compactNavigation md-navigation-tab {writing-mode:horizontal-tb;height:60px;width:100%;flex:none}
  #compactNavigation #compactSettingsTab {position:absolute;bottom:6px;left:0;margin:0}
+ @media (min-height:361px) {
+  nav:has(#navCollapse[hidden]) #compactNavigation {padding-top:clamp(14px,2vh,22px)}
+ }
  @media (max-height:360px) {
-  #compactNavigation {padding-top:0}
   #compactNavigation md-navigation-tab {height:clamp(48px,21dvh,60px)}
   #compactNavigation #compactSettingsTab {position:static}
  }
@@ -720,4 +735,4 @@ md-icon-button.sheet-close {flex:none;width:var(--app-hit);height:var(--app-hit)
 .lib-sheet .sheet-head:has(#davHelp) {justify-content:flex-start;gap:4px}
 .lib-sheet #davHelp {margin-inline-end:auto}
 #davPanel #davStatus {margin:0}
-/* Modified by AI on 2026-12-11 15:57:03 */
+/* Modified by AI on 2026-12-11 16:05:16 */

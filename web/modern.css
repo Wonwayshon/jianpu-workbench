@@ -1020,7 +1020,7 @@ body[data-tab=score] #floatPlayer{display:none!important}
 .archive-progress-bar{height:6px;border-radius:3px;background:var(--fill-2);overflow:hidden}
 .archive-progress-bar i{display:block;height:100%;background:#2E9D5B;border-radius:3px}
 @media(max-width:599px){
- #scorePanel .output-card>.play-bar{position:fixed!important;left:10px;right:10px;bottom:calc(69px + env(safe-area-inset-bottom));z-index:25;margin:0}
+ #scorePanel .output-card>.play-bar{z-index:25}
  #scorePanel[data-pane]{padding-bottom:90px}
  #scorePanel .output-card .score{padding:14px 10px;min-height:0}
  #scorePanel .jp-full-score .jp-beam{margin-inline:.12em}
@@ -1584,4 +1584,4 @@ dialog.fingering-sheet .fingering-detail-card {
 #pdfPanel .pdf-password .field {margin:2px 0 0;min-width:0}
 #pdfPanel .pdf-password input {width:100%;box-sizing:border-box}
 #pdfPanel .pdf-password button {margin:8px 0 4px}
-/* Modified by AI on 2026-12-11 15:57:03 */
+/* Modified by AI on 2026-12-11 16:05:16 */
