@@ -48,7 +48,6 @@
 :root[data-theme=dark] .type-pdf{background:var(--danger-bg);color:var(--danger)}
 :root[data-theme=dark] :is(.pdf-preview,.pdf-result-image){background:#292E38}
 /* Real document images, camera previews and QR codes retain their original colours. */
-:root[data-theme=dark] .share-qr{background:#fff;color:#000}
 :root[data-theme=dark] .practice-pad .piano-key.white{background:linear-gradient(#D7DBE4,#B6BFCD);color:#17202E;border-color:#8995A6}
 :root[data-theme=dark] .practice-pad .piano-key.white:active{background:var(--accent-soft-2);color:var(--ink)}
 :root[data-theme=dark] .practice-pad .piano-key.black{background:linear-gradient(#353C49,#11151D);color:#E8EAF0}
@@ -72,4 +71,4 @@
 /* Printed scores remain legible regardless of the on-screen selection and accent colour. */
 #printArea{--ink:#0F1115;--muted:#5B616E;--faint:#6B7180;--line:#D9DCE2;--line-soft:#E7E9EE;--paper:#fff;--bg:#fff;--accent-ink:#47328B;color:#000;background:#fff;color-scheme:light}
 @media print{html{color-scheme:light!important}body{color:#000!important}#printArea .jp-system{background:#fff}#printArea .jp-part-label{color:#333}}
-/* Modified by AI on 2026-12-09 23:48:40 */
+/* Modified by AI on 2026-12-11 17:38:46 */

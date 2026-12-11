@@ -65,7 +65,7 @@ function qrSvg(code,{level=code.length>MAX_M?'L':'M'}={}){
  qr=qrcode(0,level);qr.addData(code,'Alphanumeric');qr.make();
  const n=qr.getModuleCount(),q=4;let d='';
  for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(qr.isDark(r,c))d+=`M${c+q} ${r+q}h1v1h-1z`;
- return {svg:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n+2*q} ${n+2*q}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`,modules:n,level};
+ return {svg:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n+2*q} ${n+2*q}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`,modules:n,level,path:d};
 }
 
 // Workers are local and bounded. Closing the sheet aborts every pending compression attempt.
@@ -117,31 +117,92 @@ async function prepare(record,{onProgress,signal,compressor=strongDeflate,budget
 const $=id=>document.getElementById(id);let shareTicket=0,shareAbort=null;const shareCloseBound=new WeakSet();
 async function show(record){
  shareAbort?.abort();const controller=shareAbort=new AbortController(),ticket=++shareTicket,dlg=$('shareDialog');
- let short=$('shareCopyShort');if(!short){short=document.createElement('md-outlined-button');short.id='shareCopyShort';short.type='button';short.textContent='复制短分享码';$('shareCopy').after(short)}
- $('shareTitle').textContent=`分享「${record.title}」`;$('shareStatus').textContent='正在生成二维码…';$('shareStatus').setAttribute('aria-live','polite');$('shareQr').replaceChildren();$('shareInfo').textContent='';
+ const short=$('shareCopyShort'),details=$('shareDetails');
+ details.open=false;details.hidden=true;
+ $('shareTitle').textContent='分享曲谱';$('shareStatus').textContent='正在生成二维码…';$('shareQr').replaceChildren();$('shareInfo').textContent='';
  for(const b of [$('shareCopy'),$('shareSave'),short]){b.hidden=false;b.disabled=true} $('shareSave').hidden=true;
  if(!shareCloseBound.has(dlg)){shareCloseBound.add(dlg);dlg.addEventListener('close',()=>{if(!dlg.open)shareAbort?.abort()})}if(!dlg.open)dlg.showModal?dlg.showModal():dlg.setAttribute('open','');
  const current=()=>ticket===shareTicket&&dlg.open&&!controller.signal.aborted;
  let result;
- try{result=await prepare(record,{signal:controller.signal,onProgress:({stage,result:r})=>{if(!current())return;if(r.qr)$('shareQr').innerHTML=r.qr.svg;$('shareStatus').textContent=stage==='fast'?'正在检查二维码容量…':stage==='strong'?'数据较大，正在尝试加强压缩…':'正在尝试更充分的压缩…'}})}
+ try{result=await prepare(record,{signal:controller.signal,onProgress:({stage})=>{if(!current())return;$('shareStatus').textContent=stage==='fast'?'正在检查二维码容量…':stage==='strong'?'数据较大，正在尝试加强压缩…':'正在尝试更充分的压缩…'}})}
  catch(e){if(current()){$('shareInfo').textContent=e.message;$('shareStatus').textContent='';for(const b of [$('shareCopy'),$('shareSave'),short])b.hidden=true}return}
  if(!current())return;const {code,shortCode,qr:q}=result;
- const raw=new TextEncoder().encode(JSON.stringify(record.results.map(r=>r.text))).length;
- const marked=record.results.reduce((n,r)=>n+splitMarks(r.text).marks.length,0),erhu=marked?` 含 ${marked} 处手改的二胡标记。`:'';
- if(q){$('shareQr').innerHTML=q.svg;$('shareInfo').textContent=`${record.results.length} 页文字 · 压缩后 ${code.length} 字符（原文约 ${(raw/1024).toFixed(1)} KB）· ${q.modules}×${q.modules} 码点。用本 App「谱库 → 扫码导入」扫描。`+erhu+(q.modules>121?' 码点较密，扫描时让屏幕亮一些、镜头离近一点。':'')}
- else{$('shareQr').replaceChildren();$('shareInfo').textContent=`压缩后仍超过单张二维码容量（${code.length} 字符，最多 ${MAX_L}）。请复制分享码发送，或用「导出备份」。`+erhu}
- $('shareStatus').textContent=result.savedBytes?`已自动加强压缩，减少 ${result.savedBytes} 字节${result.fastModules&&q&&q.modules<result.fastModules?`，二维码从 ${result.fastModules}×${result.fastModules} 减至 ${q.modules}×${q.modules}`:''}。`:result.attempted?'已保留最小的有效压缩结果。':'';
- for(const b of [$('shareCopy'),$('shareSave'),short])b.disabled=false;$('shareSave').hidden=!q;
- $('shareCopy').onclick=()=>{copy(code);$('shareStatus').textContent='分享码已复制。对方在「谱库 → 扫码导入 → 粘贴分享码」导入。'};
- short.onclick=async()=>{try{await Platform.copyText(shortCode);$('shareStatus').textContent=`短分享码已复制（${shortCode.length} 字符），接收方需要支持短码的新版 App。`}catch(e){$('shareStatus').textContent=e.message}};
- $('shareSave').onclick=()=>saveQrPng(q.svg,record.title);
+ const pages=record.results.filter(row=>row.text.trim()).length;
+ const marked=record.results.reduce((n,row)=>n+splitMarks(row.text).marks.length,0);
+ const card=q?await shareCard(q,record.title,pages):null;
+ if(!current())return;
+ if(card)$('shareQr').replaceChildren(card);
+ else $('shareInfo').textContent='这份曲谱超出单张二维码容量，请复制分享码发送。';
+ const metrics=[pages+' 页文字',code.length+' 个分享码字符'];
+ if(q)metrics.push(q.modules+' × '+q.modules+' 码点');
+ if(marked)metrics.push(marked+' 处二胡标记');
+ if(result.savedBytes)metrics.push('加强压缩节省 '+result.savedBytes+' 字节');
+ $('shareMetrics').textContent=metrics.join(' · ');details.hidden=false;
+ $('shareStatus').textContent='';
+ for(const b of [$('shareCopy'),$('shareSave'),short])b.disabled=false;$('shareSave').hidden=!card;
+ async function copy(value,message){
+  try{await Platform.copyText(value);if(current())$('shareStatus').textContent=message}
+  catch(error){if(current())$('shareStatus').textContent=error.message}
+ }
+ $('shareCopy').onclick=()=>copy(code,'已复制，可在「谱库 → 扫码导入」粘贴分享码。');
+ short.onclick=()=>copy(shortCode,'短分享码已复制，请用支持短码的新版 App 导入。');
+ $('shareSave').onclick=async()=>{
+  const button=$('shareSave');button.disabled=true;
+  try{
+   const png=await new Promise(resolve=>card.toBlob(resolve,'image/png'));
+   if(!png)throw new Error('图片生成失败，请重试。');
+   const saved=await ScoreLibrary.saveBlob(png,record.title+'-分享码.png','image/png');
+   if(current())$('shareStatus').textContent=saved===false?'':'分享图片已导出。';
+  }catch(error){if(current())$('shareStatus').textContent=error.message}
+  finally{if(current())button.disabled=false}
+ };
 }
-function copy(text){Platform.copyText(text).catch(()=>{})}
-async function saveQrPng(svg,title){
- const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);await img.decode();
- const size=1200,c=document.createElement('canvas');c.width=c.height=size;const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(img,0,0,size,size);
- const blob=await new Promise(r=>c.toBlob(r,'image/png'));await ScoreLibrary.saveBlob(blob,`${title}-分享码.png`,'image/png');
- $('shareStatus').textContent='二维码图片已生成，请选择保存位置。';
+async function shareCard(qr,title,pages){
+ const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
+ const width=1080,margin=48,modules=qr.modules+8;
+ // Draw whole modules at integer coordinates. The SVG path includes the quiet zone.
+ const scale=Math.floor((width-margin*2)/modules),size=modules*scale;
+ const font='system-ui, "PingFang SC", sans-serif';
+ const titleFont='bold 78px "Songti SC", "Noto Serif CJK SC", "Noto Serif CJK", serif';
+ g.font=titleFont;
+ const lines=[''];
+ for(const char of title){
+  const i=lines.length-1;
+  if(g.measureText(lines[i]+char).width<=width-margin*2){lines[i]+=char;continue}
+  if(!i){lines.push(char);continue}
+  const letters=Array.from(lines[i]);
+  while(letters.length&&g.measureText(letters.join('')+'…').width>width-margin*2)letters.pop();
+  lines[i]=letters.join('')+'…';break;
+ }
+ const header=238+(lines.length-1)*92,qrTop=header+24,stub=qrTop+size+30;
+ canvas.width=width;canvas.height=stub+170;
+ canvas.setAttribute('role','img');
+ canvas.setAttribute('aria-label',title+'，'+pages+' 页曲谱。用笛调之间的「谱库 → 扫码导入」打开。');
+ g.fillStyle='#fff9ec';g.fillRect(0,0,width,header);
+ // Five engraved staff lines curve out of the corner, clear of the title and QR.
+ g.save();g.beginPath();g.rect(0,0,width,112);g.clip();g.strokeStyle='#c9ad78';g.lineWidth=2.5;
+ for(let i=0;i<5;i++){
+  const y=14*i;
+  g.beginPath();g.moveTo(width-360,-56+y);g.bezierCurveTo(width-210,162+y,width-84,-28+y,width+36,34+y);g.stroke();
+ }
+ g.restore();
+ const logo=new Image();logo.src='assets/logo-light.png';
+ let brandX=margin;
+ try{await logo.decode();g.drawImage(logo,margin-8,26,72,72);brandX+=76}catch{}
+ g.fillStyle='#273a35';g.font='600 39px '+font;g.fillText('笛调之间',brandX,76);
+ g.fillStyle='#22302a';g.font=titleFont;
+ lines.forEach((line,i)=>g.fillText(line,margin,194+i*92));
+ g.fillStyle='#fff';g.fillRect(0,header,width,stub-header);
+ g.save();g.translate(Math.floor((width-size)/2),qrTop);g.scale(scale,scale);g.fillStyle='#000';g.fill(new Path2D(qr.path));g.restore();
+ g.fillStyle='#213e35';g.fillRect(0,stub,width,canvas.height-stub);
+ g.strokeStyle='#cbbd9c';g.lineWidth=3;g.setLineDash([12,9]);g.beginPath();g.moveTo(0,stub);g.lineTo(width,stub);g.stroke();g.setLineDash([]);
+ g.fillStyle='#fff9ec';g.font='600 44px '+font;g.fillText('用笛调之间打开',margin,stub+73);
+ g.fillStyle='#e1e7d8';g.font='35px '+font;g.fillText('谱库  →  扫码导入',margin,stub+131);
+ const count=String(pages),countX=width-94;
+ g.strokeStyle='#648477';g.lineWidth=2;g.beginPath();g.moveTo(width-194,stub+32);g.lineTo(width-194,stub+139);g.stroke();
+ g.textAlign='center';g.fillStyle='#fff9ec';g.font='56px Georgia, serif';g.fillText(count,countX,stub+81);
+ g.fillStyle='#e1e7d8';g.font='31px '+font;g.fillText('页曲谱',countX,stub+129);
+ return canvas;
 }
 
 // ---------- scanning ----------
@@ -204,4 +265,4 @@ function bind(){
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind);else bind();
 window.ScoreShare={encode,decode,show,scan,qrSvg,b45encode,b45decode,splitMarks,joinMarks,pack,unpack,prepare,strongDeflate,capacity:{maxCharacters:MAX_L,maxCompressedBytes:2860,maxModules:177}};
 })();
-// Modified by AI on 2026-12-10 01:12:15
+// Modified by AI on 2026-12-11 17:42:25

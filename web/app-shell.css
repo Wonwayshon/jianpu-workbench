@@ -460,8 +460,13 @@ body.viewer-open>main,body.viewer-open>header,body.viewer-open>nav{display:none!
 .part-row select{min-height:36px;font-size:14px;width:auto}.part-name{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Share codes */
 .share-sheet{width:min(560px,94vw)}
-.share-qr{display:grid;place-items:center;background:#fff;border-radius:12px;padding:8px;margin:6px 0}
-.share-qr:empty{display:none}.share-qr svg{width:min(420px,80vw);height:auto}
+.share-qr{display:grid;place-items:center}
+.share-qr canvas{display:block;width:min(100%,420px,52dvh);height:auto;border:1px solid var(--line);border-radius:14px}
+.share-qr:empty,#shareInfo:empty,#shareStatus:empty{display:none}
+.share-actions{justify-content:center;gap:6px}
+#shareDetails{box-shadow:none;background:transparent;border-top:1px solid var(--line);border-radius:0;padding:0}
+#shareDetails summary{min-height:44px;padding-inline:4px 8px;font-size:14px;color:var(--muted)}
+#shareMetrics,#shareInfo,#shareStatus{margin:0;font-size:13px;line-height:1.6;color:var(--muted)}
 .scan-view{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:4/3;max-height:60vh;margin:6px 0}
 .scan-view video{width:100%;height:100%;object-fit:cover;display:block}
 .scan-frame{position:absolute;inset:12%;border:3px solid rgba(255,255,255,.85);border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.25)}
@@ -655,4 +660,4 @@ body.viewer-open:has(.viewer.editing) .float-player{display:none!important}
 .viewer.editing .viewer-options{display:none}.viewer.editing .viewer-bar{grid-template-columns:minmax(0,1fr) auto}
 @media(max-width:1200px){.viewer-bar{grid-template-columns:minmax(0,1fr) auto}.viewer-middle{grid-column:1 / -1;grid-row:2}.viewer-tools{grid-column:2;grid-row:1}.viewer-tabs{justify-self:start}.viewer.editing .viewer-middle{grid-column:1;grid-row:1}}
 @media(max-width:680px){.viewer-bar{gap:8px;padding:8px!important}.viewer-bar .viewer-tabs{grid-column:1 / -1;justify-self:stretch}.viewer-bar .viewer-tools{grid-column:1 / -1;grid-row:3;justify-content:flex-end}.viewer-middle{grid-row:2}.viewer-bar .app-segments button{padding:0 6px;font-size:13px}.viewer-bar select{max-width:190px}.viewer.editing .viewer-tools{grid-row:1;grid-column:2}.viewer.editing .viewer-middle{grid-column:1}}
-/* Modified by AI on 2026-12-11 16:12:52 */
+/* Modified by AI on 2026-12-11 17:38:46 */

@@ -189,6 +189,7 @@ try {
   await page.locator('.finger-split > #fingerDetail').waitFor();
   assert.equal(await page.locator('.fingering-sheet[open]').count(),0);
   await page.evaluate(() => showTab('imagePdf'));
+  await page.locator('#imagePdfCreate').click();
   await page.locator('#imagePdfNew').click();
   await page.locator('#imagePdfWork').waitFor();
   await page.locator('#imagePdfAddPage').click();
@@ -237,6 +238,7 @@ try {
   await choose('#metronomeOptions [data-field=sound]','wood');
   await resize(1323,820);
   await page.evaluate(() => showTab('imagePdf'));
+  await page.locator('#imagePdfCreate').click();
   await page.locator('#imagePdfNew').click();
   await checkTrigger('#imagePdfSize');
   const paper = page.locator('#imagePdfSize');
@@ -267,4 +269,4 @@ try {
   await browser?.close();
   preview.kill();
 }
-// Modified by AI on 2026-12-11 17:09:31
+// Modified by AI on 2026-12-11 17:36:54

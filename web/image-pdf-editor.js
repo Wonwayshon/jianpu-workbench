@@ -18,7 +18,7 @@ const button = (text, action) => {
  return node;
 };
 const element = (tag, className) => Object.assign(document.createElement(tag), {className});
-const actionBar = $('Open').parentElement;
+const actionBar = $('Create').closest('.image-pdf-actions');
 const editorHeader = actionBar.parentElement;
 const workspace = $('Work').querySelector('.image-pdf-workspace');
 const paper = $('Paper');
@@ -443,7 +443,7 @@ function paint() {
  if (actionBar.parentElement !== actionsParent) actionsParent.append(actionBar);
  $('Empty').hidden = hasPages; $('Work').hidden = !hasPages;
  refreshSave();
- $('Filename').hidden = $('Save').hidden = !hasPages;
+ $('Rename').hidden = $('Save').hidden = !hasPages;
  if (hasPages) { paintPages(); paintLayers(); paintPaper(); }
 }
 
@@ -486,7 +486,7 @@ function setBusy(value) {
  if (value) stopMarkTool();
  busy = value;
  syncHistory();
- for (const id of ['Fast', 'New', 'Open', 'AddPhoto', 'AddText', 'DeletePage', 'Size', 'Rotation', 'Magnify', 'InsertContent', 'More', 'Watermark', 'WatermarkPanel']) $(id).disabled = value;
+ for (const id of ['Create', 'Rename', 'AddPhoto', 'AddText', 'DeletePage', 'Size', 'Rotation', 'Magnify', 'InsertContent', 'More', 'Watermark', 'WatermarkPanel']) $(id).disabled = value;
  for (const control of $('TextSelection').querySelectorAll('textarea, input, app-option-select, md-filled-text-field, button, md-outlined-select, md-outlined-button, md-text-button')) control.disabled = value;
  if (current) syncLayers();
  refreshSave();
@@ -510,7 +510,7 @@ function replaceProject(firstPages, name) {
  prunePhotos(); syncHistory();
  current = pages[0]; selected = null; zoom = 1;
  watermark = watermarkDefaults(); syncWatermarkControls(); setWatermarkOpen(false); closeMenus();
- $('Filename').value = name;
+ $('Filename').textContent = name;
  $('Zoom').value = 100;
  paint(); $('Scroll').scrollTo(0, 0);
 }
@@ -561,12 +561,12 @@ async function addPdf(file, mode) {
 async function addFiles(files, mode) {
  if (!files.length || busy || drag) return;
  const target = current;
- let capacity = MAX_PHOTOS - photoCount();
- if (mode === 'quick') capacity = Math.min(capacity, MAX_PAGES - pages.length);
+ const capacity = mode === 'quick' ? Math.min(MAX_PHOTOS, MAX_PAGES) : MAX_PHOTOS - photoCount();
  if (capacity < 1) { status('已达到 120 页或 160 张图片的上限'); return; }
  const loaded = [], failed = [];
  setBusy(true);
  try {
+  if (mode === 'quick' && target && !await AppDialogs.confirm({title:'从图片新建 PDF', message:'新建会替换当前排版。需要保留的话，请先导出 PDF。', accept:'新建'})) return;
   const batch = files.slice(0, capacity);
   for (const [i, file] of batch.entries()) {
    showImportProgress(`正在导入图片 · ${i + 1} / ${batch.length}`, i + 1, batch.length);
@@ -574,21 +574,21 @@ async function addFiles(files, mode) {
    catch (error) { failed.push(`${file.name}（${error.message}）`); }
   }
   if (loaded.length) {
-   if (target) rememberEdit(mode === 'quick' ? '插入图片页面' : '插入图片');
-   if (!pages.length) $('Filename').value = loaded[0].file.name.replace(/\.[^.]+$/, '').slice(0, 100);
+   const name = loaded[0].file.name.replace(/\.[^.]+$/, '').slice(0, 100) || '乐谱图片';
    if (mode === 'quick') {
     const added = loaded.map(photo => {
-     const page = makePage(target || undefined); page.items = placePhotos(page, [photo], true); return page;
+     const page = makePage(); page.items = placePhotos(page, [photo], true); return page;
     });
-    const first = target ? pages.indexOf(target) + 1 : pages.length;
-    pages.splice(first, 0, ...added); current = added[0]; selected = null;
+    replaceProject(added, name);
    } else {
+    if (target) rememberEdit('插入图片');
+    else $('Filename').textContent = name;
     current = target || makePage();
     if (!target) pages.push(current);
     const items = placePhotos(current, loaded, false);
     current.items.push(...items); selected = items.length === 1 ? items[0] : null;
+    paint(); $('Scroll').scrollTo(0, 0);
    }
-   paint(); $('Scroll').scrollTo(0, 0);
   }
   const extra = files.length > capacity ? `，${files.length - capacity} 张超过容量` : '';
   status(`${loaded.length ? `已添加 ${loaded.length} 张` : '无法添加图片'}${failed.length ? `，有 ${failed.length} 张没读入：${failed.slice(0, 2).join('、')}` : ''}${extra}`);
@@ -923,6 +923,14 @@ for (const [fileId, buttonId, mode] of [
   addPdf(file, mode);
  };
 }
+window.AppControls.bindMenu($('Create'), $('CreateMenu'), {focusFirst:true});
+$('CreateMenu').addEventListener('click', event => {
+ if (event.target.closest('md-list-item')) window.AppControls.closeMenu(true);
+}, true);
+$('Rename').onclick = async () => {
+ const name = await AppDialogs.askName($('Filename').textContent, {title:'修改 PDF 文件名', label:'文件名', accept:'确定', maxLength:100});
+ if (name) $('Filename').textContent = name;
+};
 $('Fast').onclick = () => $('QuickFile').click();
 $('Empty').ondragover = event => {
  if (!busy && event.dataTransfer.types.includes('Files')) { event.preventDefault(); $('Empty').classList.add('drop-target'); }
@@ -1208,7 +1216,7 @@ $('Save').onclick = async () => {
  if ($('Save').disabled) return;
  const mark = {...watermark};
  const snapshot = pages.map(page => ({...page, watermark: mark, items: page.items.map(item => ({...item}))}));
- const name = ($('Filename').value.trim().replace(/[\\/:*?"<>|\x00-\x1f]/g, ' ').trim().replace(/\.pdf$/i, '') || '乐谱图片') + '.pdf';
+ const name = ($('Filename').textContent.trim().replace(/[\\/:*?"<>|\x00-\x1f]/g, ' ').trim().replace(/\.pdf$/i, '') || '乐谱图片') + '.pdf';
  setBusy(true);
  try {
   const blob = await writePdf(snapshot, (page, index) => {
@@ -1503,4 +1511,4 @@ syncWatermarkControls();
 syncHistory();
 paint();
 })();
-// Modified by AI on 2026-12-09 23:48:26
+// Modified by AI on 2026-12-11 17:36:54

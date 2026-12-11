@@ -2,7 +2,8 @@
 .image-pdf-actions, .image-pdf-toolbar, .image-pdf-selection, .image-pdf-zoom, .image-pdf-order, .image-pdf-edit-actions {
  display: flex; align-items: center; flex-wrap: wrap; gap: var(--control-gap);
 }
-.image-pdf-actions input { width: min(180px, 100%); min-height: 40px; }
+.image-pdf-head:has(#imagePdfRename:not([hidden])) .intro { display: none; }
+#imagePdfCreateMenu { width: min(16rem, calc(100vw - 24px)); min-width: 0; }
 .image-pdf-empty {
  display: flex; align-items: center; gap: 22px; min-height: 230px; padding: 28px;
  background: var(--paper); border: 1px dashed var(--line); border-radius: var(--app-panel-radius,16px);
@@ -226,10 +227,6 @@
 }
 @container pdf-editor (max-width: 680px) {
  .image-pdf-head .image-pdf-actions { width: 100%; gap: 6px; }
- .image-pdf-head .image-pdf-actions :is(button,input[type=text]) {
-  min-height: var(--control-compact); padding: 5px 9px; font-size: 13px; line-height: 1.25; white-space: nowrap;
- }
- .image-pdf-head .image-pdf-actions input[type=text] { flex: 1 1 68px; min-width: 68px; font-size: 16px; }
  .image-pdf-work { grid-template-columns: minmax(0, 1fr); }
  .image-pdf-sidebar { display: grid; grid-template-columns: 1fr auto; border-inline-end: 0; border-bottom: 1px solid var(--line); }
  .image-pdf-order { padding: 5px 8px; }
@@ -264,17 +261,8 @@
  .image-pdf-toolbar, .image-pdf-selection { padding: 6px 8px; gap: 5px; }
  .image-pdf-watermark-panel { padding: 7px 8px; }
  .image-pdf-watermark-text { gap: 5px; }
- .image-pdf-head:has(~ #imagePdfWork:not([hidden])) .intro { display: none; }
  .image-pdf-sidebar-head, .image-pdf-order { gap: 4px; }
  .image-pdf-sidebar :is(.image-pdf-page-actions,.image-pdf-order) button { padding-inline: 6px; }
- .image-pdf-head .image-pdf-actions {
-  display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr);
-  --md-outlined-button-leading-space: 6px; --md-outlined-button-trailing-space: 6px;
-  --md-filled-tonal-button-leading-space: 6px; --md-filled-tonal-button-trailing-space: 6px;
-  --md-filled-button-leading-space: 6px; --md-filled-button-trailing-space: 6px;
- }
- #imagePdfPanel .image-pdf-head .image-pdf-actions > :is(md-filled-button,md-filled-tonal-button,md-outlined-button) { padding-inline: 0; }
- .image-pdf-head .image-pdf-actions input[type=text] { width: 100%; grid-column: span 2; }
  .image-pdf-crop-controls { grid-template-columns: 1fr; }
 }
 @media (any-pointer: coarse) {
@@ -311,4 +299,4 @@
  position: absolute; right: 5px; bottom: 5px; padding: 0 5px; border-radius: 4px;
  background: #242830; color: white; font: 600 11px/18px system-ui, sans-serif;
 }
-/* Modified by AI on 2026-12-11 17:06:04 */
+/* Modified by AI on 2026-12-11 17:36:54 */

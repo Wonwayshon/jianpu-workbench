@@ -39,6 +39,10 @@
   --md-switch-selected-handle-width:20px;
   --md-switch-selected-handle-height:20px;
 }
+md-filled-button.destructive-action {
+  --md-sys-color-primary:#b42318;
+  --md-sys-color-on-primary:#fff;
+}
 @media screen {
  #scorePanel>.ws-head {container:score-header / inline-size;flex-wrap:wrap}
  #scorePanel .out-bar {container:score-tools / inline-size}
@@ -66,9 +70,9 @@
 #scoreViewHelp,#davHelp {flex:none;width:var(--app-hit);height:var(--app-hit);--md-icon-button-icon-size:20px;--md-icon-button-icon-color:var(--muted)}
 
 #scorePanel .ws-actions md-filled-tonal-button {white-space:nowrap}
-#scorePanel #renameScore {min-width:0;max-width:100%;justify-content:flex-start;height:var(--app-hit);--md-text-button-container-height:var(--app-hit);--md-text-button-leading-space:2px;--md-text-button-with-trailing-icon-leading-space:2px;--md-text-button-trailing-space:6px;--md-text-button-label-text-size:clamp(17px,2vw,21px);--md-text-button-label-text-weight:650;--md-text-button-label-text-color:var(--ink)}
-#renameScore .ws-piece {display:block;max-width:min(46vw,30ch)}
-#renameScore svg {width:15px;height:15px;color:var(--muted)}
+:is(#scorePanel #renameScore,#imagePdfPanel #imagePdfRename) {min-width:0;max-width:100%;justify-content:flex-start;height:var(--app-hit);--md-text-button-container-height:var(--app-hit);--md-text-button-leading-space:2px;--md-text-button-with-trailing-icon-leading-space:2px;--md-text-button-trailing-space:6px;--md-text-button-label-text-size:clamp(17px,2vw,21px);--md-text-button-label-text-weight:650;--md-text-button-label-text-color:var(--ink)}
+:is(#renameScore,#imagePdfRename) .ws-piece {display:block;max-width:min(46vw,30ch)}
+:is(#renameScore,#imagePdfRename) svg {width:15px;height:15px;color:var(--muted)}
 #scorePanel #archiveScore {font-size:14px}
 #scorePanel #archiveScore::after {content:none}
 .score-save-group:has(#archiveSaveOptions:not([hidden])) {
@@ -117,11 +121,10 @@ md-outlined-select {min-width:0;max-width:100%;--md-outlined-field-top-space:8px
 }
 #scorePanel .play-actions md-filled-tonal-button {white-space:nowrap}
 #scorePanel #playSettings {
-  flex:none;min-width:0;gap:2px;font-variant-numeric:tabular-nums;
-  --md-outlined-button-outline-color:var(--muted);
-  --md-outlined-button-leading-space:10px;--md-outlined-button-trailing-space:10px;
-  --md-outlined-button-with-leading-icon-leading-space:10px;--md-outlined-button-with-leading-icon-trailing-space:10px;
+  flex:none;min-width:0;height:var(--app-hit);font-variant-numeric:tabular-nums;
+  --md-outlined-button-with-trailing-icon-leading-space:10px;--md-outlined-button-with-trailing-icon-trailing-space:8px;
 }
+#playSettings .tempo-reading {display:inline-flex;align-items:center;gap:2px}
 #scorePanel #playSettings .tempo-note {height:20px;width:12px}
 /* The phone bar floats above navigation. Its contents depend on the bar's own width. */
 #scorePanel .output-card>.play-bar {container:transport / inline-size;flex-wrap:nowrap;column-gap:6px}
@@ -229,13 +232,11 @@ md-filled-text-field:is([type=text],[type=url],[type=password],:not([type])):foc
 md-filled-text-field[maxlength]:not([type=textarea],[supporting-text],[error],[aria-invalid=true],:invalid) {
  --md-filled-text-field-supporting-text-size:0px;--md-filled-text-field-supporting-text-line-height:0px;--md-filled-field-supporting-text-top-space:0px;
 }
-#imagePdfFilename {width:clamp(128px,15vw,210px);min-width:0}
-@media(max-width:440px){#imagePdfFilename {grid-column:span 2;width:100%}}
 .archive-search-tools {display:flex;align-items:center;width:100%;gap:4px}
 .archive-search-tools .archive-search {flex:1 1 0;min-width:0;max-width:none}
 .archive-search-tools #archiveFilterToggle:is(.has-filters,[aria-expanded=true]) {background:var(--accent-soft);color:var(--accent-ink);border-radius:50%}
 #archiveFilterPanel #archiveReset {margin-top:6px}
-#archiveSearch {
+:is(#archiveSearch,#recoverySearch) {
  width:100%;border-radius:24px;
  --md-filled-text-field-container-shape:24px;--md-filled-text-field-container-shape-end-start:24px;--md-filled-text-field-container-shape-end-end:24px;
  --md-filled-text-field-container-color:var(--fill);--md-filled-text-field-input-text-size:15px;
@@ -243,8 +244,8 @@ md-filled-text-field[maxlength]:not([type=textarea],[supporting-text],[error],[a
  --md-filled-text-field-top-space:12px;--md-filled-text-field-bottom-space:12px;
  --md-filled-text-field-active-indicator-height:0px;--md-filled-text-field-hover-active-indicator-height:0px;--md-filled-text-field-focus-active-indicator-height:0px;
 }
-#archiveSearch:focus-within {outline:2px solid var(--accent-text);outline-offset:1px}
-#archiveSearch svg {width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+:is(#archiveSearch,#recoverySearch):focus-within {outline:2px solid var(--accent-text);outline-offset:1px}
+:is(#archiveSearch,#recoverySearch) svg {width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 .archive-filters :is(#archiveFilterToggle,#pdfRefresh,#archiveCollapse,#archiveExpand) {flex:none;width:var(--app-hit);height:var(--app-hit)}
 @media(max-width:480px){
  .archive-search-tools{gap:0}
@@ -727,4 +728,4 @@ md-icon-button.sheet-close {flex:none;width:var(--app-hit);height:var(--app-hit)
 .lib-sheet .sheet-head:has(#davHelp) {justify-content:flex-start;gap:4px}
 .lib-sheet #davHelp {margin-inline-end:auto}
 #davPanel #davStatus {margin:0}
-/* Modified by AI on 2026-12-11 17:15:19 */
+/* Modified by AI on 2026-12-11 17:39:14 */

@@ -396,6 +396,7 @@
     dlg.showModal?dlg.showModal():dlg.setAttribute('open','');setTimeout(()=>byId('archiveName').select(),50);
   }
   const recoveryPanel=byId('recoveryPanel'), recoveryList=byId('recoveryList'), recoveryStatus=byId('recoveryStatus');
+  const recoverySearch=byId('recoverySearch');
   const recoveryTabs=[byId('recoveryTrash'),byId('recoveryHistory')];
   let recoveryGroups=[[],[]], recoveryTab=0, recoveryRequest=0;
   const restoredCopies=new Set(), pendingCopies=new Set();
@@ -426,12 +427,15 @@
   });
   function renderRecovery(){
     recoveryTabs.forEach((button,index)=>{
-      button.setAttribute('aria-pressed',String(index===recoveryTab));
+      button.selected=index===recoveryTab;
+      button.setAttribute('aria-pressed',String(button.selected));
       button.setAttribute('label',(index?'历史版本':'回收站')+' '+recoveryGroups[index].length);
     });
     recoveryList.replaceChildren();
-    const visible=recoveryGroups[recoveryTab];
-    recoveryStatus.textContent=visible.length?'':(recoveryTab?'暂无历史版本。':'回收站是空的。');
+    const query=recoverySearch.value.trim().toLocaleLowerCase();
+    const records=recoveryGroups[recoveryTab];
+    const visible=query?records.filter(item=>(item.record.title||'').toLocaleLowerCase().includes(query)):records;
+    recoveryStatus.textContent=visible.length?'':records.length?'没有匹配的曲谱。':recoveryTab?'暂无历史版本。':'回收站是空的。';
     byId('recoveryClear').hidden=!recoveryGroups.some(group=>group.length);
     for(const item of visible){
       const row=document.createElement('div'), info=document.createElement('div');
@@ -464,6 +468,7 @@
   async function refreshRecovery(){
     const request=++recoveryRequest;
     byId('recoveryConfirm').hidden=true;byId('recoveryClear').hidden=true;
+    recoverySearch.disabled=true;
     recoveryTabs.forEach(button=>{button.disabled=true});
     recoveryList.replaceChildren();recoveryStatus.textContent='正在读取…';
     try{
@@ -474,9 +479,12 @@
       recoveryTab=recoveryGroups[0].length||!recoveryGroups[1].length?0:1;
       renderRecovery();
     }catch(error){if(request===recoveryRequest){recoveryGroups=[[],[]];renderRecovery();recoveryStatus.textContent=error.message}}
-    finally{if(request===recoveryRequest)recoveryTabs.forEach(button=>{button.disabled=false})}
+    finally{if(request===recoveryRequest){recoverySearch.disabled=false;recoveryTabs.forEach(button=>{button.disabled=false})}}
   }
-  recoveryPanel.addEventListener('sheetopen',()=>{restoredCopies.clear();refreshRecovery()});
+  recoveryPanel.addEventListener('sheetopen',()=>{restoredCopies.clear();recoverySearch.value='';refreshRecovery()});
+  recoverySearch.addEventListener('input',()=>{
+    byId('recoveryConfirm').hidden=true;renderRecovery();recoveryList.scrollTop=0;
+  });
   recoveryTabs.forEach((button,index)=>{button.onclick=()=>{
     recoveryTab=index;byId('recoveryConfirm').hidden=true;renderRecovery();recoveryList.scrollTop=0;
   }});
@@ -534,7 +542,7 @@
         if(record.results.length)actions.push(['导出文字',()=>exportFile(record.title+'.txt','text/plain',archiveText(record))]);
         actions.push(['删除',async()=>{if(!await AppDialogs.confirm({message:`将「${record.title}」移至本机回收站？删除状态也会通过 WebDAV 同步，原文件暂保留供恢复。`}))return;await ScoreLibrary.removeRecord(record.id);if(state.archiveId===record.id){state.archiveId=null;state.createdAt=null;state.fileMeta=null;markDirty();}await refreshArchives();},'archive-delete']);
         for(const [label,action,style] of actions){
-          const button=document.createElement(label===actions[0][0]?'md-filled-button':'md-outlined-button');button.type='button';button.textContent=label;if(style)button.classList.add(style);button.onclick=()=>Promise.resolve().then(action).catch(error=>report('pdfArchiveStatus',error.message,true));body.append(button);
+          const button=document.createElement(label===actions[0][0]||style==='archive-delete'?'md-filled-button':'md-outlined-button');button.type='button';button.textContent=label;if(style)button.classList.add(style,'destructive-action');button.onclick=()=>Promise.resolve().then(action).catch(error=>report('pdfArchiveStatus',error.message,true));body.append(button);
         }
     row.append(body);return row;
   }
@@ -655,4 +663,4 @@
   window.PdfWorkbenchCore={parsePages,joinText,usableText,checkedRecord};
   syncControls();setLibraryView(true);
 })();
-// Modified by AI on 2026-12-10 09:45:09
+// Modified by AI on 2026-12-11 17:35:20

@@ -408,8 +408,6 @@ body[data-tab=score]{--score-pane-gap:12px}
 .archive-metadata dd{margin:0;color:var(--ink);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .archive-metadata+.archive-note{margin-top:8px}
 .archive-entry-body p{margin:2px 0}
-.archive-entry-body .archive-delete{min-height:44px;background:transparent;border:1px solid color-mix(in srgb,var(--danger) 55%,var(--line));color:var(--danger)}
-.archive-entry-body .archive-delete:hover,.archive-entry-body .archive-delete:active{background:var(--danger-bg)}
 .archive-split{display:grid;gap:16px;align-items:start}
 .archive-detail{display:none}
 #pdfLibraryView{container:library / inline-size}
@@ -1114,17 +1112,16 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 .backup-card{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:18px;border:1px solid var(--line);border-radius:var(--app-panel-radius,16px);background:var(--fill)}
 
 .backup-card h3{margin:0;font-size:17px}
-.backup-card p{font-size:13px;color:var(--muted);line-height:1.6;min-height:42px;flex:none}
+.backup-card>p{font-size:13px;color:var(--muted);line-height:1.6;min-height:42px;flex:none}
 .backup-card #pdfBackup,.backup-choose{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;box-sizing:border-box;margin:4px 0 0;padding:10px 12px;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer}
 .backup-choose{position:relative;background:var(--paper,#fff);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink)}
 .backup-choose:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 .backup-file{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%)}
 .backup-file-name{max-width:100%;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
-.backup-note{margin:10px 0 0;font-size:12px;color:var(--muted);line-height:1.7}
 .lib-sheet .sheet-head h2{background:transparent;color:var(--ink);box-shadow:none;user-select:none}
-.lib-sheet details.lib-help{margin:14px 0 0;color:var(--muted);font-size:13px}
-.lib-sheet details.lib-help>summary{display:list-item;width:fit-content;padding:4px 0;cursor:pointer;font-weight:500}
-.lib-help p{margin:8px 0;line-height:1.6}
+.lib-sheet .backup-rules{width:100%;margin:0;border-top:1px solid var(--line);border-radius:0}
+.backup-rules>summary{min-height:44px;padding:0 6px 0 0;cursor:pointer;font-size:14px}
+.backup-rules>p{margin:0 0 6px;font-size:13px;color:var(--muted);line-height:1.6}
 .lib-sheet #davPanel .dav-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .dav-form .dav-wide{grid-column:1/-1}
 .dav-form .field{min-width:0}
@@ -1137,7 +1134,9 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 @media(max-width:500px){.lib-sheet #davPanel .dav-form{grid-template-columns:minmax(0,1fr)}}
 /* Library recovery sheet */
 .recovery-sheet .sheet-body{padding:clamp(16px,3vw,26px)}
-.recovery-sheet .recovery-filters{display:inline-grid;grid-template-columns:1fr 1fr;margin:0 0 12px}
+.recovery-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-bottom:12px}
+.recovery-tools #recoverySearch{flex:1 1 180px;min-width:0}
+.recovery-sheet .recovery-filters{display:inline-grid;grid-template-columns:1fr 1fr;margin:0}
 .recovery-filters button span{margin-inline-start:4px;font-variant-numeric:tabular-nums}
 .recovery-list{max-height:min(48dvh,440px);overflow:auto;overscroll-behavior:contain}
 .recovery-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 2px;border-bottom:1px solid var(--line)}
@@ -1152,7 +1151,6 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 .recovery-confirm{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 .recovery-confirm p{margin:0 0 8px}
 .recovery-confirm div{display:flex;justify-content:flex-end;gap:8px}
-.recovery-sheet #recoveryDelete{color:var(--danger,#b63a35)}
 .backup-sheet #pdfBackupStatus{padding:10px 12px;border-radius:10px;background:var(--accent-soft);font-size:13px}
 @media(max-width:599px){
  .practice-top{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center}
@@ -1584,4 +1582,4 @@ dialog.fingering-sheet .fingering-detail-card {
 #pdfPanel .pdf-password .field {margin:2px 0 0;min-width:0}
 #pdfPanel .pdf-password input {width:100%;box-sizing:border-box}
 #pdfPanel .pdf-password button {margin:8px 0 4px}
-/* Modified by AI on 2026-12-11 17:08:09 */
+/* Modified by AI on 2026-12-11 17:35:20 */
