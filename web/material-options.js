@@ -13,9 +13,8 @@ class MaterialOptions extends HTMLElement {
   this.chevron.part.add('chevron');
   this.chevron.setAttribute('aria-hidden','true');
   const root = this.attachShadow({mode:'open',delegatesFocus:true});
-  const style = document.createElement('style');
-  style.textContent = ':host{display:inline-flex;min-width:0;max-width:100%;vertical-align:middle}:host([hidden]){display:none}md-outlined-select{width:100%;min-width:0;max-width:100%}';
-  root.append(style,this.field);
+  this.field.part.add('field');
+  root.append(this.field);
   this.observer = new MutationObserver(() => this.refresh());
   for (const type of ['input','change']) this.field.addEventListener(type, event => {
    event.stopPropagation();
@@ -101,4 +100,4 @@ window.withNetworkProgress = async (button, operation) => {
   button.removeAttribute('aria-busy');
  }
 };
-// Modified by AI on 2026-12-10 01:25:59
+// Modified by AI on 2026-12-11 17:04:34

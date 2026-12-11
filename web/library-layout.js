@@ -91,9 +91,9 @@ return () => { if (!panel.open) panel.open = true; if (!dlg.open) { dlg.showModa
 const openRecovery = sheet('recoveryPanel', '回收站与历史版本');
 const openBackup = sheet('backupPanel', '备份 / 恢复');
 const openDav = sheet('davPanel', 'WebDAV 同步');
-window.AppControls.bindMenu($('libraryMenuButton'), $('libraryManageMenu'));
+window.AppControls.bindMenu($('libraryMenuButton'), $('libraryManageMenu'), {focusFirst:true});
 $('libraryManageMenu').addEventListener('click', event => {
- if (event.target.closest('button,md-outlined-button,md-text-button,md-filled-button')) window.AppControls.closeMenu(true);
+ if (event.target.closest('md-list-item')) window.AppControls.closeMenu(true);
 }, true);
 if ($('libRecovery') && openRecovery) $('libRecovery').onclick = openRecovery;
 if ($('libBackup') && openBackup) $('libBackup').onclick = openBackup;
@@ -111,4 +111,4 @@ $('davPanel').closest('dialog').addEventListener('close', davState);
 davState();
 }
 })();
-// Modified by AI on 2026-12-11 16:12:52
+// Modified by AI on 2026-12-11 17:08:09

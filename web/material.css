@@ -277,7 +277,9 @@ md-dialog md-filled-text-field {width:100%}
 
 #playSeek {display:block;width:100%;margin:0;--md-slider-active-track-height:4px;--md-slider-inactive-track-height:4px;--md-slider-handle-height:18px}
 #scorePanel .play-pos {gap:0}
-app-option-select {min-width:0;max-width:100%}
+app-option-select {display:inline-flex;min-width:0;max-width:100%;vertical-align:middle}
+app-option-select[hidden] {display:none}
+app-option-select::part(field) {width:100%;min-width:0;max-width:100%}
 .field>app-option-select {width:100%}
 .select-chevron,app-option-select::part(chevron) {display:grid;place-items:center;pointer-events:none}
 .select-chevron::before,app-option-select::part(chevron)::before {
@@ -733,4 +735,4 @@ md-icon-button.sheet-close {flex:none;width:var(--app-hit);height:var(--app-hit)
 .lib-sheet .sheet-head:has(#davHelp) {justify-content:flex-start;gap:4px}
 .lib-sheet #davHelp {margin-inline-end:auto}
 #davPanel #davStatus {margin:0}
-/* Modified by AI on 2026-12-11 16:32:07 */
+/* Modified by AI on 2026-12-11 17:04:34 */

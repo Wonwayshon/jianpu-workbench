@@ -206,10 +206,65 @@ try {
   await page.emulateMedia({colorScheme:'dark'});
   await page.evaluate(() => showTab('erhu'));
   assert.ok(await page.locator('.erhu-tone').first().isVisible());
+  // Packaged Tauri pages nonce their style elements. A runtime <style> would be ignored.
+  await page.route('**/index.html',async route => {
+    const response = await route.fetch();
+    await route.fulfill({response,
+      headers:{...response.headers(),'content-security-policy':"style-src 'self' 'nonce-dGVzdA=='"},
+      body:(await response.text()).replaceAll('<style>','<style nonce="dGVzdA==">')});
+  });
+  await page.goto(url+'/index.html#metronome');
+  async function checkTrigger(selector) {
+    const host = page.locator(selector);
+    const trigger = host.locator('md-outlined-select');
+    await trigger.waitFor();
+    const outer = await host.boundingBox(), inner = await trigger.boundingBox();
+    assert.ok(Math.abs(inner.x-outer.x)<1 && Math.abs(inner.width-outer.width)<1,selector+' must fit its allocated width');
+  }
+  async function choose(selector,value) {
+    const host = page.locator(selector);
+    await host.locator('md-outlined-select').click();
+    const label = await host.evaluate((el,val)=>Array.from(el.options).find(option=>option.value===val)?.label,value);
+    assert.ok(label);
+    await host.locator('md-select-option').getByText(label,{exact:true}).click();
+    assert.equal(await host.evaluate(el=>el.value),value);
+  }
+  for (const width of [1323,840,390,320]) {
+    await resize(width,820);
+    for (const field of ['time','sound']) await checkTrigger('#metronomeOptions [data-field='+field+']');
+  }
+  await choose('#metronomeOptions [data-field=time]','6/8');
+  await choose('#metronomeOptions [data-field=sound]','wood');
+  await resize(1323,820);
+  await page.evaluate(() => showTab('imagePdf'));
+  await page.locator('#imagePdfNew').click();
+  await checkTrigger('#imagePdfSize');
+  const paper = page.locator('#imagePdfSize');
+  await choose('#imagePdfSize',await paper.evaluate(el=>el.options[1].value));
+  await page.locator('#imagePdfWatermark').click();
+  await page.locator('#imagePdfWatermarkPanel').waitFor();
+  await page.locator('#imagePdfDeletePage').click({trial:true});
+  for (const name of ['imagePdf','pdf','score']) {
+    await page.evaluate(n => showTab(n),name);
+    assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).overflowY),'hidden',name+' uses inner scrolling');
+  }
+  await page.evaluate(()=>showTab('pdf'));
+  const manage = page.locator('#libraryMenuButton');
+  for (const [entry,panel] of [['libDav','davPanel'],['libBackup','backupPanel']]) {
+    await manage.focus();
+    await page.keyboard.press('ArrowDown');
+    const action = page.locator('#libraryManageMenu md-list-item#'+entry);
+    await action.click();
+    await page.locator('dialog[open] #'+panel).waitFor();
+    assert.equal(await page.locator('#libraryManageMenu').isVisible(),false);
+    await page.keyboard.press('Escape');
+  }
+  await page.evaluate(()=>showTab('fingering'));
+  assert.ok(await page.evaluate(()=>{window.scrollTo(0,document.documentElement.scrollHeight);return window.scrollY>0}),'long fingering table remains scrollable');
   assert.deepEqual(errors,[]);
   console.log('All destinations, adaptive workspaces, score playback and library list/detail passed.');
 } finally {
   await browser?.close();
   preview.kill();
 }
-// Modified by AI on 2026-12-11 16:32:07
+// Modified by AI on 2026-12-11 17:09:31

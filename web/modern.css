@@ -640,6 +640,7 @@ body[data-tab=score] #floatPlayer{display:none!important}
 }
 /* Workbench fills the window (design): text and score scroll inside their own panes, the page itself does not. */
 @media screen and (min-width:900px) and (min-height:560px){
+ html:has(body[data-tab=score]){overflow:hidden}
  body[data-tab=score] main{height:100dvh;padding:28px 36px 8px}
  #scorePanel:not([hidden]){display:flex;flex-direction:column;height:100%;min-height:0}
  #scorePanel>.ws-head{flex:none}
@@ -654,7 +655,7 @@ body[data-tab=score] #floatPlayer{display:none!important}
 /* Keep the desktop and tablet score workspace inside the viewport even when
    resizing across the rail breakpoint. Only the notation pane scrolls. */
 @media screen and (min-width:600px) and (min-height:400px), screen and (min-width:700px) and (min-height:300px){
- html:has(body[data-tab=score] #scorePanel[data-pane=score]){overflow:clip}
+ html:has(body[data-tab=score] #scorePanel[data-pane=score]){overflow:hidden}
  body[data-tab=score]:has(#scorePanel[data-pane=score]) main{height:100dvh;min-height:0;box-sizing:border-box}
  #scorePanel[data-pane=score]:not([hidden]),#scorePanel[data-pane=score] .score-work,
  #scorePanel[data-pane=score] .score-work>.output-card{display:flex;flex-direction:column;min-height:0;min-width:0}
@@ -675,7 +676,6 @@ body[data-tab=score] #floatPlayer{display:none!important}
 .library-actions{display:flex;gap:var(--control-gap);flex-wrap:wrap}
 .library-actions button{height:38px;min-height:38px;padding:0 12px;border-radius:10px;background:#fff;box-shadow:0 0 0 1px var(--line);font-weight:500}
 .library-actions button.primary{background:var(--accent);color:var(--on-accent,#fff);box-shadow:none;padding:0 16px;font-weight:600}
-#libDav{display:flex;align-items:center;gap:8px}
 .dav-dot{width:8px;height:8px;border-radius:50%;background:#A3A8B3}
 #libDav.on .dav-dot{background:#2E9D5B}
 .archive-split-list{background:#fff;border-radius:var(--app-panel-radius,16px);box-shadow:0 0 0 1px var(--line-soft);overflow:hidden;min-width:0}
@@ -949,6 +949,7 @@ body[data-tab=score] #floatPlayer{display:none!important}
 .erhu-tuning .erhu-current span,.erhu-tuning .erhu-tone span{background:none;padding:0;border-radius:0}
 /* The archive workspace has one viewport in both list and list/detail layouts. */
 @media screen {
+ html:has(body[data-tab=pdf] #pdfLibraryView:not([hidden])){overflow:hidden}
  body[data-tab=pdf] main:has(>#pdfPanel #pdfLibraryView:not([hidden])){box-sizing:border-box;height:100dvh;min-height:0;padding-bottom:var(--library-bottom,16px)}
  body[data-tab=pdf]:has(#floatPlayer:not([hidden])){--library-bottom:calc(var(--app-hit) + 36px)}
  #pdfPanel:not([hidden]):has(#pdfLibraryView:not([hidden])){height:100%;display:grid;grid-template-rows:auto minmax(0,1fr)}
@@ -959,8 +960,8 @@ body[data-tab=score] #floatPlayer{display:none!important}
  #pdfArchiveStatus:empty{margin:0;min-height:0}
  #pdfLibraryView .archive-split{min-height:0;grid-template-rows:minmax(0,1fr);align-items:stretch}
  #pdfLibraryView .archive-split-list{display:flex;flex-direction:column;min-height:0;overflow-y:auto}
- #pdfLibraryView .archive-split-list>.pdf-archive-list{flex:1;min-height:4rem;overflow-y:auto}
- #pdfLibraryView .archive-detail{min-height:0;overflow-y:auto}
+ #pdfLibraryView .archive-split-list>.pdf-archive-list{flex:1;min-height:4rem;overflow-y:auto;overscroll-behavior-y:contain}
+ #pdfLibraryView .archive-detail{min-height:0;overflow-y:auto;overscroll-behavior-y:contain}
 }
 @media screen and (max-width:599px){
  body[data-tab=pdf]{--library-bottom:calc(72px + env(safe-area-inset-bottom))}
@@ -1192,9 +1193,7 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 .viewer.perform .perform-page:empty{display:none}
 
 .library-more{margin:0;padding:0;background:none;box-shadow:none}
-.library-more .pop-menu{min-width:0;width:max-content}
-.library-more .pop-menu button{width:100%;box-shadow:none;text-align:start}
-.library-more .pop-menu button:hover{background:var(--fill-2)}
+.library-more .pop-menu{min-width:0;width:13rem;max-width:var(--menu-available,calc(100vw - 16px))}
 .library-actions :is(#libImport,#pdfScan){margin:0}
 #pdfPanel:has(#pdfImportTab[aria-pressed=true]) #libImport{display:none}
 .practice-options{margin:0;padding:0;box-shadow:none;background:none}
@@ -1585,4 +1584,4 @@ dialog.fingering-sheet .fingering-detail-card {
 #pdfPanel .pdf-password .field {margin:2px 0 0;min-width:0}
 #pdfPanel .pdf-password input {width:100%;box-sizing:border-box}
 #pdfPanel .pdf-password button {margin:8px 0 4px}
-/* Modified by AI on 2026-12-11 16:32:07 */
+/* Modified by AI on 2026-12-11 17:08:09 */
