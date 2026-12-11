@@ -22,7 +22,7 @@ const head = document.createElement('div'); head.className = 'archive-detail-hea
 const icon = r.querySelector('.archive-icon'), title = r.querySelector('.archive-head'), status = r.querySelector('.archive-status');
 for (const n of [icon, title, status]) if (n) head.append(n.cloneNode(true));
 // Multi-page archives: how many recognised pages have been checked against the original (design: 校对进度).
-const m = ((title && title.textContent) || '').match(/(\d+) 页 · (\d+) 页已校对/);
+const m = (title?.querySelector('small')?.textContent || '').match(/^(\d+) 页 · (\d+) 页已校对/);
 const parts = [head];
 if (m && Number(m[1]) > 1) {
 const prog = document.createElement('div'); prog.className = 'archive-progress';
@@ -64,7 +64,7 @@ function syncLayout() {
  }
  if (focused !== document.body && focused?.isConnected && focused.getClientRects().length) focused.focus({preventScroll:true});
 }
-new ResizeObserver(syncLayout).observe(split);
+new ResizeObserver(()=>requestAnimationFrame(syncLayout)).observe(split);
 syncLayout();
 wire();
 })();
@@ -111,4 +111,4 @@ $('davPanel').closest('dialog').addEventListener('close', davState);
 davState();
 }
 })();
-// Modified by AI on 2026-12-11 15:57:03
+// Modified by AI on 2026-12-11 16:12:52

@@ -414,7 +414,7 @@ body[data-tab=score]{--score-pane-gap:12px}
 #pdfLibraryView{container:library / inline-size}
 @container library (min-width:800px){
  .archive-split{--archive-panes:2;grid-template-columns:minmax(0,1fr) clamp(300px,36cqi,380px)}
- .archive-detail{display:flex;flex-direction:column;gap:12px;position:sticky;top:24px;background:#fff;border-radius:var(--app-panel-radius,16px);box-shadow:0 0 0 1px var(--line-soft);padding:20px}
+ .archive-detail{display:flex;flex-direction:column;gap:12px;background:#fff;border-radius:var(--app-panel-radius,16px);box-shadow:0 0 0 1px var(--line-soft);padding:20px}
  .archive-detail-empty{margin:0;color:var(--muted);font-size:14px}
  .archive-detail-head{display:flex;align-items:center;gap:12px}
  .archive-detail-head .archive-head strong{white-space:normal;font-size:17px}
@@ -950,11 +950,12 @@ body[data-tab=score] #floatPlayer{display:none!important}
 @media(max-width:899px){.erhu-tuning{grid-template-columns:1fr 1fr}.erhu-current{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:4px 12px}.erhu-board{grid-template-columns:1fr}}
 .erhu-keys .erhu-card.selected{box-shadow:none}
 .erhu-tuning .erhu-current span,.erhu-tuning .erhu-tone span{background:none;padding:0;border-radius:0}
-/* 谱库 desktop (design): list and detail cards fill the window and scroll inside. */
-@media screen and (min-width:1100px){
- main:where(:has(>#pdfPanel:not([hidden]) #pdfLibraryView:not([hidden]))){height:100dvh;padding-bottom:20px}
+/* The archive workspace has one viewport in both list and list/detail layouts. */
+@media screen {
+ body[data-tab=pdf] main:has(>#pdfPanel #pdfLibraryView:not([hidden])){box-sizing:border-box;height:100dvh;min-height:0;padding-bottom:var(--library-bottom,16px)}
+ body[data-tab=pdf]:has(#floatPlayer:not([hidden])){--library-bottom:calc(var(--app-hit) + 36px)}
  #pdfPanel:not([hidden]):has(#pdfLibraryView:not([hidden])){height:100%;display:grid;grid-template-rows:auto minmax(0,1fr)}
- #pdfPanel>.pdf-stack:has(#pdfLibraryView:not([hidden])){grid-template-rows:minmax(0,1fr)}
+ #pdfPanel>.pdf-stack:has(#pdfLibraryView:not([hidden])){min-height:0;display:grid;grid-template-rows:minmax(0,1fr)}
  #pdfLibraryView{min-height:0}
  #pdfLibraryView .library-view{height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto}
  #pdfArchiveStatus{max-height:20dvh;overflow-y:auto}
@@ -962,7 +963,11 @@ body[data-tab=score] #floatPlayer{display:none!important}
  #pdfLibraryView .archive-split{min-height:0;grid-template-rows:minmax(0,1fr);align-items:stretch}
  #pdfLibraryView .archive-split-list{display:flex;flex-direction:column;min-height:0;overflow-y:auto}
  #pdfLibraryView .archive-split-list>.pdf-archive-list{flex:1;min-height:4rem;overflow-y:auto}
- #pdfLibraryView .archive-detail{position:static;min-height:0;overflow-y:auto}
+ #pdfLibraryView .archive-detail{min-height:0;overflow-y:auto}
+}
+@media screen and (max-width:599px){
+ body[data-tab=pdf]{--library-bottom:calc(72px + env(safe-area-inset-bottom))}
+ body[data-tab=pdf]:has(#floatPlayer:not([hidden])){--library-bottom:calc(89px + var(--app-hit) + env(safe-area-inset-bottom))}
 }
 /* 转谱 header on phones (design): icon import, short save label, one row. */
 @media(max-width:599px){
@@ -1003,7 +1008,6 @@ body[data-tab=score] #floatPlayer{display:none!important}
  /* keypad and actions sit at the bottom, near the thumb */
  .practice-main>#practicePadBox{order:1}.practice-main>.practice-actions{order:2;margin:10px 0 0}
 }
-/* 转谱 phone play bar (design): dark floating bar above the tab bar — play, tempo · timbre, full-screen icon. */
 /* Collapsed sidebar (toggle next to 设置): the 72px icon rail of the design — 转谱 / 谱库 / 工具 / 设置. */
 @media screen and (min-width:900px){
  body.nav-collapsed{--rail-width:72px}
@@ -1584,4 +1588,4 @@ dialog.fingering-sheet .fingering-detail-card {
 #pdfPanel .pdf-password .field {margin:2px 0 0;min-width:0}
 #pdfPanel .pdf-password input {width:100%;box-sizing:border-box}
 #pdfPanel .pdf-password button {margin:8px 0 4px}
-/* Modified by AI on 2026-12-11 16:05:16 */
+/* Modified by AI on 2026-12-11 16:12:52 */

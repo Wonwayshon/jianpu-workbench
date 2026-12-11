@@ -75,6 +75,12 @@ try {
   await page.locator('#playScore').click();
   await page.waitForFunction(() => window.ScorePlayer.position()?.elapsed > 0.1);
   const elapsed = await page.evaluate(() => ScorePlayer.position().elapsed);
+  const heights = [];
+  for (const width of [600,680,743,744,780]) {
+    await resize(width,820);
+    heights.push((await page.locator('#scorePanel .play-bar').boundingBox()).height);
+  }
+  assert.ok(Math.max(...heights)-Math.min(...heights)<1,'stable height between phone and full toolbar');
   for (const width of [320,390,599]) {
     await resize(width,844);
     const scoreBar = await page.locator('#scorePanel .play-bar').boundingBox();
@@ -82,6 +88,18 @@ try {
     await page.evaluate(() => showTab('erhu'));
     assert.deepEqual(await page.locator('#floatPlayer').boundingBox(), scoreBar, 'same floating bar bounds at '+width);
     assert.deepEqual(await page.locator('#floatStop').boundingBox(), playKey, 'play key stays anchored');
+    await page.locator('#floatPlayer #playSeek').waitFor();
+    if (width === 390) {
+      await page.locator('#floatStop').click();
+      const seek = page.locator('#floatPlayer #playSeek');
+      const track = await seek.boundingBox();
+      await seek.click({position:{x:Math.floor(track.width*0.5),y:Math.floor(track.height/2)}});
+      const target = await seek.evaluate(el=>el.value);
+      assert.ok(target>3);
+      await page.evaluate(() => showTab('pdf'));
+      await page.locator('#floatStop').click();
+      await page.waitForFunction(t=>ScorePlayer.position()?.elapsed>=t,target);
+    }
     await page.evaluate(() => showTab('score'));
     await page.locator('#playSeek').click({trial:true});
   }
@@ -114,10 +132,25 @@ try {
   await constrain(799);
   await last.locator('.archive-entry-body').waitFor();
   assert.equal(await last.evaluate(el=>el.open),true);
+  await library.evaluate(el=>el.style.removeProperty('width'));
+  for (const width of [390,840,1020,1099,1100,1366]) {
+    await resize(width,800);
+    const geometry = await page.evaluate(() => {
+      const bottom = selector => document.querySelector(selector).getBoundingClientRect().bottom;
+      return {outer:document.scrollingElement.scrollHeight-innerHeight, foot:bottom('.archive-split-list'),
+        free:innerHeight-bottom('.archive-split-list'),detail:bottom('#archiveDetail')};
+    });
+    assert.ok(geometry.outer<=1 && geometry.free>=0 && geometry.free<160,'library fills window at '+width+' '+JSON.stringify(geometry));
+    if (geometry.detail) assert.ok(Math.abs(geometry.foot-geometry.detail)<=1);
+  }
+  await resize(390,800);
+  await page.locator('#floatClose').click();
+  await page.evaluate(() => showTab('erhu'));
+  assert.equal(await page.locator('#floatPlayer').isVisible(),false);
   assert.deepEqual(errors,[]);
   console.log('Adaptive navigation, score playback and library list/detail passed.');
 } finally {
   await browser?.close();
   preview.kill();
 }
-// Modified by AI on 2026-12-11 16:05:16
+// Modified by AI on 2026-12-11 16:12:52

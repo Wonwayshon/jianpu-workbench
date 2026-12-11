@@ -129,7 +129,7 @@ md-outlined-select {min-width:0;max-width:100%;--md-outlined-field-top-space:8px
  #scorePanel .output-card>.play-bar {width:100%;max-width:none;margin-inline:0;padding:8px 12px}
 }
 #scorePanel .play-actions {gap:4px;--md-filled-tonal-button-with-leading-icon-leading-space:12px;--md-filled-tonal-button-with-leading-icon-trailing-space:12px}
-@container transport (min-width:600px) {
+@media screen and (min-width:600px) {
  #scorePanel .play-pos {flex-direction:row;align-items:center}
  #scorePanel .play-pos-top {flex:none;flex-direction:column;align-items:flex-start}
  #scorePanel #beatDots:empty {display:none}
@@ -139,7 +139,6 @@ md-outlined-select {min-width:0;max-width:100%;--md-outlined-field-top-space:8px
  #scorePanel .play-transport {flex:1 1 0;min-width:0;gap:4px}
  #scorePanel .play-pos {flex:1;min-width:0;gap:0}
  #scorePanel #playTime {font-size:12px;white-space:nowrap}
- #scorePanel #playSeek {margin-block-start:-5px}
  #scorePanel #beatDots,.play-actions md-filled-tonal-button>span {display:none}
  #scorePanel :is(#editView,#fullView) {
   width:var(--app-hit);min-width:var(--app-hit);height:var(--app-hit);padding:0;gap:0;
@@ -276,7 +275,7 @@ md-dialog md-filled-text-field {width:100%}
   #metronomePanel .tempo-steps md-outlined-button {min-width:0;padding-inline:4px}
 }
 
-#scorePanel #playSeek {display:block;width:100%;margin:0;--md-slider-active-track-height:4px;--md-slider-inactive-track-height:4px;--md-slider-handle-height:18px}
+#playSeek {display:block;width:100%;margin:0;--md-slider-active-track-height:4px;--md-slider-inactive-track-height:4px;--md-slider-handle-height:18px}
 #scorePanel .play-pos {gap:0}
 app-option-select {min-width:0;max-width:100%}
 .field>app-option-select {width:100%}
@@ -413,19 +412,18 @@ md-outlined-segmented-button-set.compact-octs {display:flex;background:transpare
 #floatPlayer :is(md-icon-button,md-filled-icon-button) {flex:none;width:var(--app-hit);height:var(--app-hit);padding:0;--md-filled-icon-button-container-width:var(--app-hit);--md-filled-icon-button-container-height:var(--app-hit);--md-icon-button-icon-size:19px;--md-icon-button-icon-color:var(--muted)}
 #floatPlayer #floatStop {width:var(--transport-key-width);--md-filled-icon-button-container-width:var(--transport-key-width)}
 #floatStop svg {width:24px;height:24px;fill:currentColor}
-#floatBeats {display:none}
 @media screen and (max-width:599px){
  #scorePanel .output-card>.play-bar,#floatPlayer {
   position:fixed;inset:auto 16px calc(69px + env(safe-area-inset-bottom));width:auto;
   box-sizing:border-box;height:calc(var(--app-hit) + 10px);margin:0;padding:4px 6px;gap:4px;
   background:var(--paper);border:1px solid var(--line);border-radius:var(--app-panel-radius);box-shadow:0 5px 20px #10182820;
  }
- #scorePanel .play-pos {position:relative;height:var(--app-hit);justify-content:flex-end}
- #scorePanel .play-pos-top {position:absolute;inset:0 auto auto 0;line-height:14px;pointer-events:none}
- #scorePanel #playTime {line-height:14px}
- #scorePanel #playSeek {height:calc(100% - 6px)}
+ :is(#scorePanel,#floatPlayer) .play-pos {display:flex;flex:1;min-width:0;flex-direction:column;position:relative;height:var(--app-hit);justify-content:flex-end}
+ #floatPlayer .play-pos~#floatInfo,#floatPlayer #beatDots {display:none}
+ :is(#scorePanel,#floatPlayer) .play-pos-top {position:absolute;inset:0 auto auto 0;line-height:14px;pointer-events:none}
+ :is(#scorePanel,#floatPlayer) #playTime {font-size:12px;line-height:14px}
+ :is(#scorePanel,#floatPlayer) #playSeek {height:calc(100% - 6px);margin:0}
  #floatPlayer{cursor:auto;touch-action:auto}
- #floatPlayer #floatInfo{flex:1}
 }
 @keyframes player-controls-in {from {opacity:0} to {opacity:1}}
 @media screen and (max-width:599px) and (prefers-reduced-motion:no-preference) {
@@ -735,4 +733,4 @@ md-icon-button.sheet-close {flex:none;width:var(--app-hit);height:var(--app-hit)
 .lib-sheet .sheet-head:has(#davHelp) {justify-content:flex-start;gap:4px}
 .lib-sheet #davHelp {margin-inline-end:auto}
 #davPanel #davStatus {margin:0}
-/* Modified by AI on 2026-12-11 16:05:16 */
+/* Modified by AI on 2026-12-11 16:12:52 */

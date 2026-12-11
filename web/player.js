@@ -475,7 +475,7 @@ function play(lines,opts,onEnd){
  function reportPosition(now){
   if(!s.onPosition)return;
   const frameTime=performance.now(),elapsed=Math.max(session.offset,now-session.start);
-  if(lastFrameTime===undefined||!wasVisible||elapsed===session.offset||Math.abs(elapsed-displayTime)>.15)displayTime=elapsed;
+  if(lastFrameTime===undefined||elapsed===session.offset||Math.abs(elapsed-displayTime)>.15)displayTime=elapsed;
   else{
    const next=displayTime+(frameTime-lastFrameTime)/1000;
    const correction=now===lastAudioTime?0:(elapsed-next)*.25;
@@ -490,14 +490,14 @@ function play(lines,opts,onEnd){
   const now=ctx.currentTime,visible=s.isScoreVisible?.()??true,latest=visible?new Map():null;
   // When returning to the foreground, render only each part's current note, not every missed frame.
   while(idx<events.length&&Math.max(musicStart,start+events[idx].start*spb)<=now){const ev=events[idx++];latest?.set(ev.part,ev);active.set(ev.part,ev)}
-  if(visible){
-   paint(wasVisible?latest:active);
-   reportPosition(now);
-  }
+  if(visible)paint(wasVisible?latest:active);
+  const drawProgress=visible||s.isProgressVisible?.();
+  if(drawProgress)reportPosition(now);
+  else lastFrameTime=undefined;
   wasVisible=visible;
   let beat=null;while(bi<beats.length&&beats[bi].time<=now)beat=beats[bi++];if(beat&&s.metronome)s.onBeat?.(beat.index,beat.count,beat.signature);
   if(now>=end+0.05){stop();return}
-  if(visible)session.raf=requestAnimationFrame(tick);
+  if(drawProgress)session.raf=requestAnimationFrame(tick);
  };
  session.raf=requestAnimationFrame(tick);
  return true;
@@ -640,4 +640,4 @@ function position(){
 function duration(lines,opts){const s=normalizeSettings(opts);return schedule(lines,s).total*60/s.tempo}
 window.ScorePlayer={refreshCursor:()=>playing?.refresh(),currentToken:()=>playing?.currentToken(),startMetronome,metronomeSoundId,previewMetronomeSound,METRONOME_SOUNDS,paintBeatDots,position,duration,normalizeSettings,metronomeGrid,timingWarnings,setPartMute,setBalance,setPlaybackSound,referenceTone,previewTimbre,PREVIEW_PHRASES,TIMBRE_LIST,play,playReady,stop,schedule,isPlaying:()=>!!playing||preparing!=null,PATTERNS,loadSettings,saveSettings,tempoName,patternIcon,fillPatternGrid,meter};
 })();
-// Modified by AI on 2026-12-10 14:21:56
+// Modified by AI on 2026-12-11 16:12:52
