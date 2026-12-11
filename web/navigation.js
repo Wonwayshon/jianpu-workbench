@@ -2,7 +2,8 @@
 (() => {
 const names=['instrument','score','practice','fingering','metronome','tuner','scoreSend','erhu','imagePdf','pdf','settings'];
 const tools=['instrument','practice','fingering','metronome','tuner','scoreSend','erhu','imagePdf'];
-const desktop=window.matchMedia('(min-width:900px)');
+// A permanent drawer needs space beside the score and enough height for its destinations.
+const drawerSpace=window.matchMedia('(min-width:1200px) and (min-height:600px)');
 const $=id=>document.getElementById(id);
 const mainTabs=()=>Array.from(document.querySelectorAll('nav[aria-label="工具"] [data-destination]'));
 const toolTabs=()=>Array.from(document.querySelectorAll('.tool-subtabs [data-tool]'));
@@ -18,7 +19,7 @@ function revealTool(strip) {
 }
 function sync(){
  const name=document.body.dataset.tab||'instrument',tool=tools.includes(name);
- const compact=!desktop.matches||document.body.classList.contains('nav-collapsed');
+ const compact=!drawerSpace.matches||document.body.classList.contains('nav-collapsed');
  const bar=$('compactNavigation'),drawer=$('mainDrawer');
  drawer.hidden=compact;
  $('settingsTab').hidden=compact;
@@ -115,24 +116,22 @@ function mountNavigation(){
  if(!template)return;
  template.replaceWith(template.content);
  const navBtn=$('navCollapse');
- const narrow = matchMedia('(min-width:900px) and (max-width:1099px), (min-width:900px) and (max-width:1366px) and (orientation:portrait)');
  let preferred = false;
  try { preferred = localStorage.getItem('flute.navCollapsed') === '1'; } catch {}
  function syncRail() {
-  const collapsed = narrow.matches || preferred;
+  const collapsed = !drawerSpace.matches || preferred;
   document.body.classList.toggle('nav-collapsed', collapsed);
-  navBtn.hidden = narrow.matches;
+  navBtn.hidden = !drawerSpace.matches;
   navBtn.title = collapsed ? '展开侧栏' : '收起侧栏';
   navBtn.setAttribute('aria-label', navBtn.title);
   navBtn.setAttribute('aria-expanded', String(!collapsed));
-  if(document.body.dataset.tab)sync();
  }
  navBtn.onclick = () => {
   preferred = !preferred;
   try { localStorage.setItem('flute.navCollapsed', preferred ? '1' : '0'); } catch {}
-  syncRail();
+  syncRail();sync();
  };
- narrow.addEventListener('change', syncRail);
+ drawerSpace.addEventListener('change',syncRail);
  syncRail();
 }
 function init(){
@@ -156,11 +155,11 @@ function init(){
  const strip=document.querySelector('.tool-subtabs');
  if('ontouchstart' in window)tools.forEach((name,index)=>bindToolSwipe($(name+'Panel'),index,strip));
  if(window.ResizeObserver)new ResizeObserver(()=>revealTool(strip)).observe(strip);
- desktop.addEventListener('change',sync);
+ drawerSpace.addEventListener('change',sync);
  window.addEventListener('hashchange',()=>showTab(tabFromLocation(),false));
  showTab(tabFromLocation(),false);
 }
 window.AppNavigation={names,init,sync};window.showTab=showTab;
 init();
 })();
-// Modified by AI on 2026-12-10 14:31:20
+// Modified by AI on 2026-12-11 15:57:03

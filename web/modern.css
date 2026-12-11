@@ -411,8 +411,9 @@ body[data-tab=score]{--score-pane-gap:12px}
 .archive-entry-body .archive-delete:hover,.archive-entry-body .archive-delete:active{background:var(--danger-bg)}
 .archive-split{display:grid;gap:16px;align-items:start}
 .archive-detail{display:none}
-@media screen and (min-width:1100px){
- .archive-split{grid-template-columns:minmax(0,1fr) 360px}
+#pdfLibraryView{container:library / inline-size}
+@container library (min-width:800px){
+ .archive-split{--archive-panes:2;grid-template-columns:minmax(0,1fr) clamp(300px,36cqi,380px)}
  .archive-detail{display:flex;flex-direction:column;gap:12px;position:sticky;top:24px;background:#fff;border-radius:var(--app-panel-radius,16px);box-shadow:0 0 0 1px var(--line-soft);padding:20px}
  .archive-detail-empty{margin:0;color:var(--muted);font-size:14px}
  .archive-detail-head{display:flex;align-items:center;gap:12px}
@@ -497,10 +498,11 @@ body[data-tab=score]{--score-pane-gap:12px}
 
 /* Tablet (600–899px): icon rail instead of the bottom bar; 转谱 stacks score over text */
 @media screen and (min-width:600px) and (max-width:899px){
- body nav[aria-label="工具"]{top:0;bottom:0;left:0;right:auto;width:84px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:20px 8px calc(16px + env(safe-area-inset-bottom));border-top:0;border-right:1px solid var(--line)}
+ body{--rail-width:72px}
+ body nav[aria-label="工具"]{top:0;bottom:0;left:0;right:auto;width:var(--rail-width);display:flex;flex-direction:column;align-items:center;gap:6px;padding:20px 8px calc(16px + env(safe-area-inset-bottom));border-top:0;border-right:1px solid var(--line)}
  body nav[aria-label="工具"] button{width:66px;min-height:60px;flex:none;border-radius:12px}
  body nav[aria-label="工具"] button[aria-selected=true]{background:var(--accent-soft)}
- main{margin-left:84px;padding:24px 24px 40px}
+ main{margin-left:var(--rail-width);padding:24px 24px 40px}
  body[data-tab=score] main{display:flex;flex-direction:column;min-height:100dvh;padding-bottom:var(--score-pane-gap)}
  .tool-subtabs{margin:-24px -24px 18px;padding:10px 24px 0}
  .conv-grid .result{bottom:16px}
@@ -654,7 +656,7 @@ body[data-tab=score] #floatPlayer{display:none!important}
 }
 /* Keep the desktop and tablet score workspace inside the viewport even when
    resizing across the rail breakpoint. Only the notation pane scrolls. */
-@media screen and (min-width:600px) and (min-height:400px){
+@media screen and (min-width:600px) and (min-height:400px), screen and (min-width:700px) and (min-height:300px){
  html:has(body[data-tab=score] #scorePanel[data-pane=score]){overflow:clip}
  body[data-tab=score]:has(#scorePanel[data-pane=score]) main{height:100dvh;min-height:0;box-sizing:border-box}
  #scorePanel[data-pane=score]:not([hidden]),#scorePanel[data-pane=score] .score-work,
@@ -1002,11 +1004,6 @@ body[data-tab=score] #floatPlayer{display:none!important}
  .practice-main>#practicePadBox{order:1}.practice-main>.practice-actions{order:2;margin:10px 0 0}
 }
 /* 转谱 phone play bar (design): dark floating bar above the tab bar — play, tempo · timbre, full-screen icon. */
- #scorePanel .output-card>.play-bar.compact-transport{background:var(--paper);box-shadow:0 4px 16px #0F11151a,0 0 0 1px var(--line);border-radius:18px;padding:6px 8px;gap:8px;flex-wrap:nowrap}
- #scorePanel .compact-transport .play-transport{flex-basis:0;gap:8px}
- #scorePanel .play-bar.compact-transport #beatDots{display:none}
-#scorePanel .play-bar.compact-transport .play-actions{gap:4px}
-#scorePanel .play-bar:not(.compact-transport){flex-wrap:nowrap}
 /* Collapsed sidebar (toggle next to 设置): the 72px icon rail of the design — 转谱 / 谱库 / 工具 / 设置. */
 @media screen and (min-width:900px){
  body.nav-collapsed{--rail-width:72px}
@@ -1054,8 +1051,6 @@ main header.page-head{position:static;background:transparent;border:0;z-index:au
 #playTime{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink)}
 .play-bar #beatDots{max-width:100%;gap:3px}
 .play-bar #beatDots i{height:auto;aspect-ratio:1}
- #scorePanel .play-bar.compact-transport .play-pos{flex:1;min-width:50px;gap:4px}
- #scorePanel .play-bar.compact-transport #playTime{color:var(--ink);font-size:12px}
 /* Erhu labels sit centred over their note without widening it (overlaps are spaced out in jianpu.js). */
 .jp-erhu-line .jp-n{min-width:.62em}
 .jp-erhu-line .jp-n>.jp-anno{width:0;overflow:visible}
@@ -1589,4 +1584,4 @@ dialog.fingering-sheet .fingering-detail-card {
 #pdfPanel .pdf-password .field {margin:2px 0 0;min-width:0}
 #pdfPanel .pdf-password input {width:100%;box-sizing:border-box}
 #pdfPanel .pdf-password button {margin:8px 0 4px}
-/* Modified by AI on 2026-12-10 14:12:34 */
+/* Modified by AI on 2026-12-11 15:57:03 */

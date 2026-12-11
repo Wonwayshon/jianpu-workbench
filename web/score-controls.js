@@ -203,15 +203,6 @@ bindSymbols(symBar,button=>{
   line.focus({preventScroll:true});line.dispatchEvent(new Event('input',{bubbles:true}));range=null;
  });
 })();
-const transport=document.querySelector('#scorePanel .play-bar');
-new ResizeObserver(()=>{
- // Switching modes also changes the observed height. Apply that change after
- // this resize delivery, and only when the width crosses the breakpoint.
- if(transport.classList.contains('compact-transport')!==(transport.offsetWidth<600)){
-  requestAnimationFrame(()=>transport.classList.toggle('compact-transport',transport.offsetWidth<600));
- }
-}).observe(transport);
-
 // ---------- full-screen viewer: display options in one pop-over (design: 「显示：小节号 · 二胡」) ----------
 (() => {
 const opts = document.querySelector('.viewer-options');
@@ -420,4 +411,4 @@ const ver = (document.querySelector('meta[name="app-version"]') || {}).content |
 if ($('navVersion') && /^\d+\.\d+/.test(ver)) $('navVersion').textContent = ver.match(/^\d+\.\d+/)[0];
 })();
 })();
-// Modified by AI on 2026-12-10 14:20:39
+// Modified by AI on 2026-12-11 15:57:03

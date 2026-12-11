@@ -4,7 +4,8 @@
 (() => {
 const list = document.getElementById('pdfArchiveList'), pane = document.getElementById('archiveDetail');
 if (!list || !pane) return;
-const wide = matchMedia('(min-width:1100px)');
+const split = pane.closest('.archive-split');
+let twoPanes = false;
 const empty = pane.firstElementChild;
 let row = null, id = null;
 const bodyOf = (r) => r._body || (r._body = r.querySelector('.archive-entry-body'));
@@ -34,9 +35,9 @@ pane.replaceChildren(...parts, bodyOf(r));
 function wire() {
 for (const r of list.querySelectorAll('details.archive-entry')) {
 if (r._wired) continue; r._wired = true; bodyOf(r);
-r.querySelector('summary').addEventListener('click', (e) => { if (!wide.matches) return; e.preventDefault(); select(r); });
+r.querySelector('summary').addEventListener('click', (e) => { if (twoPanes) { e.preventDefault(); select(r); } else if (!r.open) id = r.archiveId; });
 }
-if (!wide.matches) return;
+if (!twoPanes) return;
 if (row && row.isConnected) return;
 row = null;
 const again = id && [...list.querySelectorAll('details.archive-entry')].find((r) => r.archiveId === id);
@@ -44,7 +45,27 @@ if (again) select(again);
 else { const first = list.querySelector('details.archive-entry'); if (first) select(first); else pane.replaceChildren(empty); }
 }
 new MutationObserver(wire).observe(list, { childList: true, subtree: true });
-wide.addEventListener('change', () => { if (wide.matches) wire(); else { release(); pane.replaceChildren(empty); } });
+function syncLayout() {
+ if (!split.clientWidth) return;
+ const next = getComputedStyle(split).getPropertyValue('--archive-panes').trim() === '2';
+ if (next === twoPanes) return;
+ twoPanes = next;
+ const focused = document.activeElement;
+ if (twoPanes) {
+  const openedRows = [...list.querySelectorAll('details.archive-entry[open]')];
+  const opened = openedRows.find(r => r.archiveId === id) || openedRows[0];
+  if (opened) id = opened.archiveId;
+  wire();
+ } else {
+  const selected = row;
+  release();
+  pane.replaceChildren(empty);
+  if (selected?.isConnected) selected.open = true;
+ }
+ if (focused !== document.body && focused?.isConnected && focused.getClientRects().length) focused.focus({preventScroll:true});
+}
+new ResizeObserver(syncLayout).observe(split);
+syncLayout();
 wire();
 })();
 // Header actions (design): recycle bin, backup and WebDAV open as sheets (also from 设置); their original <details> move inside intact.
@@ -90,4 +111,4 @@ $('davPanel').closest('dialog').addEventListener('close', davState);
 davState();
 }
 })();
-// Modified by AI on 2026-12-10 00:07:18
+// Modified by AI on 2026-12-11 15:57:03

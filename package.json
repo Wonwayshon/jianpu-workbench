@@ -11,6 +11,7 @@
     "export:android": "node scripts/build.mjs export-android",
     "build:checker": "node scripts/build.mjs checker",
     "test": "node scripts/test.mjs",
+    "test:adaptive": "node scripts/test-adaptive.mjs",
     "check": "node scripts/build.mjs check",
     "release:source": "node scripts/build.mjs source",
     "package:mac": "node scripts/package-mac.mjs",
@@ -28,7 +29,8 @@
     "@tauri-apps/cli": "^2.0.0",
     "esbuild": "0.25.12",
     "fake-indexeddb": "6.2.4",
-    "html-to-image": "1.11.13"
+    "html-to-image": "1.11.13",
+    "playwright-core": "1.60.0"
   },
   "license": "GPL-3.0-only",
   "dependencies": {

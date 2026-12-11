@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {createInterface} from 'node:readline';
+import {chromium, webkit} from 'playwright-core';
+
+const preview = spawn(process.execPath, ['scripts/serve.mjs', '--port', '0'], {stdio:['ignore', 'pipe', 'inherit']});
+let browser;
+try {
+  let url;
+  for await (const line of createInterface({input:preview.stdout})) {
+    url = line.match(/^Preview: (http:\/\/\S+)/)?.[1];
+    if (url) break;
+  }
+  assert.ok(url, 'Preview server failed to start');
+  const engine = process.env.BROWSER === 'webkit' ? webkit : chromium;
+  const executablePath = process.env.BROWSER_EXECUTABLE_PATH;
+  browser = await engine.launch(executablePath ? {executablePath} : engine === chromium ? {channel:'chrome'} : {});
+  const page = await browser.newPage({viewport:{width:1366,height:820}, hasTouch:true});
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(url + '/#score');
+  await page.locator('#playScore').waitFor();
+  const resize = async (width, height) => {
+    await page.setViewportSize({width,height});
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  };
+  for (const [width,height] of [[320,700],[390,844],[599,780],[600,780],[740,320],[839,730],[840,730],[900,700],[1199,800],[1200,800],[1280,500],[1366,820]]) {
+    await resize(width,height);
+    const drawer = width >= 1200 && height >= 600;
+    assert.equal(await page.locator('#mainDrawer').isVisible(), drawer, 'drawer at '+width+'×'+height);
+    const layout = await page.evaluate(() => {
+      const rect = selector => document.querySelector(selector).getBoundingClientRect();
+      const nav = rect('nav[aria-label="工具"]'), player = rect('#scorePanel .play-bar');
+      const play = rect('#playScore'), end = rect('#fullView'), seek = rect('#playSeek');
+      return {navBottom:nav.top > innerHeight/2, overflow:document.documentElement.scrollWidth-innerWidth,
+        controlsFit:play.left >= player.left && end.right <= player.right+1 && play.top < end.bottom && end.top < play.bottom,
+        seek:seek.width, aboveNav:player.bottom <= nav.top+1};
+    });
+    assert.equal(layout.navBottom,width < 600, 'navigation position at '+width);
+    assert.ok(layout.overflow <= 1 && layout.controlsFit && layout.seek >= 32, width+'×'+height+' '+JSON.stringify(layout));
+    if (width < 600) assert.ok(layout.aboveNav);
+    if (height === 320) {
+      const score = await page.locator('#scorePreview').boundingBox();
+      const bar = await page.locator('#scorePanel .play-bar').boundingBox();
+      assert.ok(score.height >= 80 && score.y + score.height <= bar.y + 1, 'landscape score remains readable');
+    }
+    if (width === 390 || width === 840) {
+      await page.locator('#exportBtn').click();
+      await page.locator('#printScore').click({trial:true});
+      await page.keyboard.press('Escape');
+      const title = await page.locator('.ws-title').boundingBox();
+      const actions = await page.locator('.ws-actions').boundingBox();
+      assert.equal(actions.y < title.y + title.height, width === 840);
+    }
+  }
+  await page.locator('#navCollapse').click();
+  await resize(700,800);
+  await resize(1366,820);
+  assert.equal(await page.locator('#mainDrawer').isVisible(), false);
+  await page.locator('#navCollapse').click();
+  await page.locator('#scorePanel .play-bar').evaluate(el => el.style.width='360px');
+  assert.ok(await page.locator('#playSettingsPhone').isVisible());
+  await page.locator('#scorePanel .play-bar').evaluate(el => el.style.removeProperty('width'));
+  assert.ok(await page.locator('#playSettings').isVisible());
+
+  await page.evaluate(() => {
+    scoreInput.value='@title 自适应练习\n@time 4/4\n@tempo 80\n'+('1 2 3 4 | ').repeat(12);
+    updateScore();
+  });
+  await page.locator('#playScore').click();
+  await page.waitForFunction(() => window.ScorePlayer.position()?.elapsed > 0.1);
+  const elapsed = await page.evaluate(() => ScorePlayer.position().elapsed);
+  for (const width of [1024,760,390,840,1366]) await resize(width,800);
+  await page.waitForFunction(start => window.ScorePlayer.position()?.elapsed > start+0.5,elapsed);
+  await page.locator('#playScore').click();
+
+  await page.evaluate(async () => {
+    for (const title of ['转谱测试甲','转谱测试乙']) {
+      const now=new Date().toISOString();
+      await ScoreLibrary.putRecord({id:title,title,updatedAt:now,createdAt:now,results:[],pageCount:0,settings:{}});
+    }
+    showTab('pdf');
+  });
+  await page.locator('#pdfLibraryTab').click();
+  await page.locator('#pdfRefresh').click();
+  const library = page.locator('#pdfLibraryView'), details = page.locator('#archiveDetail');
+  const entries = page.locator('#pdfArchiveList details.archive-entry');
+  await entries.nth(1).waitFor();
+  const constrain = width => library.evaluate((el,w) => el.style.width=w+'px', width);
+  await constrain(799);
+  await details.waitFor({state:'hidden'});
+  for (const row of await entries.all()) {
+    if (!await row.evaluate(el=>el.open)) await row.locator('summary').click();
+  }
+  const last = entries.last(), title = await last.locator('.archive-head strong').innerText();
+  await constrain(800);
+  await details.locator('.archive-entry-body').waitFor();
+  assert.equal(await details.locator('.archive-head strong').innerText(),title);
+  await constrain(799);
+  await last.locator('.archive-entry-body').waitFor();
+  assert.equal(await last.evaluate(el=>el.open),true);
+  assert.deepEqual(errors,[]);
+  console.log('Adaptive navigation, score playback and library list/detail passed.');
+} finally {
+  await browser?.close();
+  preview.kill();
+}
+// Modified by AI on 2026-12-11 15:57:03
