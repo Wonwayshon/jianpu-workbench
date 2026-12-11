@@ -603,7 +603,7 @@ md-icon-button.sheet-close {flex:none;width:var(--app-hit);height:var(--app-hit)
 
 #metronomePanel .metro-pattern-heading {padding:0;align-items:center}
 #metronomePanel .pattern-btn {min-height:var(--app-hit);border-radius:10px}
-@media(min-width:960px) {
+@container tool (min-width:780px) {
  #metronomePanel .metro-tool {grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:clamp(20px,2.5vw,32px)}
  #metronomePanel .metro-rhythm {border-top:0;border-inline-start:1px solid var(--line);padding:0 0 0 clamp(20px,2.5vw,32px)}
  #metronomePanel .metro-playback {gap:16px}
@@ -626,7 +626,7 @@ md-icon-button.sheet-close {flex:none;width:var(--app-hit);height:var(--app-hit)
 .tuner-a4 md-icon-button[disabled] {opacity:.45}
 #tunerPanel .tuner-side {gap:var(--tool-gap)}
 #tunerPanel .tool-help {justify-self:stretch;text-align:start;border-top:1px solid var(--line);margin-top:4px}
-@media(min-width:800px) {#tunerPanel .tuner-layout {grid-template-columns:minmax(0,1.5fr) minmax(240px,1fr)}}
+
 #scoreSendPanel .send-method {padding:0;background:transparent;margin:0}
 #scoreSendPanel .send-columns {gap:var(--tool-gap)}
 #scoreSendPanel .send-columns .send-block {background:var(--bg);border:0;border-radius:var(--app-panel-radius);padding:var(--tool-pad);gap:10px}
@@ -733,4 +733,4 @@ md-icon-button.sheet-close {flex:none;width:var(--app-hit);height:var(--app-hit)
 .lib-sheet .sheet-head:has(#davHelp) {justify-content:flex-start;gap:4px}
 .lib-sheet #davHelp {margin-inline-end:auto}
 #davPanel #davStatus {margin:0}
-/* Modified by AI on 2026-12-11 16:12:52 */
+/* Modified by AI on 2026-12-11 16:32:07 */

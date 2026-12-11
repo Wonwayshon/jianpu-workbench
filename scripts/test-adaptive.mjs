@@ -147,10 +147,69 @@ try {
   await page.locator('#floatClose').click();
   await page.evaluate(() => showTab('erhu'));
   assert.equal(await page.locator('#floatPlayer').isVisible(),false);
+  const destinations = ['instrument','score','practice','fingering','metronome','tuner','scoreSend','erhu','imagePdf','pdf','settings'];
+  for (const width of [320,390,600,840,1199,1200,1366]) {
+    await resize(width,820);
+    for (const name of destinations) {
+      await page.evaluate(name => showTab(name),name);
+      const panel = page.locator('#'+name+'Panel');
+      assert.ok(await panel.isVisible(),name+' at '+width);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1),name+' overflows at '+width);
+    }
+  }
+  await resize(390,844);
+  const category = page.locator('.settings-index [href="#settings/setPlay"]');
+  await category.click();
+  await page.locator('#category-setPlay').waitFor();
+  assert.equal(await page.locator('.settings-index').isVisible(),false);
+  await resize(1366,820);
+  assert.ok(await category.isVisible());
+  await page.reload();
+  await page.locator('#category-setPlay').waitFor();
+  await resize(390,844);
+  await page.locator('#settingsBack').click();
+  await category.waitFor();
+  await page.evaluate(() => showTab('instrument'));
+  await page.locator('#chooseTool').click();
+  const directory = page.locator('#toolDirectory');
+  assert.equal(await directory.locator('md-list-item').count(),8);
+  await directory.locator('[data-tool=practice]').focus();
+  await page.keyboard.press('Enter');
+  await page.locator('#practicePanel').waitFor();
+  await page.locator('#practiceOptionsOpen').click();
+  await page.locator('#practiceOptionsDone').click();
+  await page.locator('#practiceNext').click();
+  assert.ok(await page.locator('#practiceStaff svg').count());
+  assert.ok(await page.locator('#practiceCompact').isVisible());
+  await page.evaluate(() => showTab('fingering'));
+  const row = page.locator('.chart-fingering:visible').first();
+  await row.click();
+  await page.locator('dialog.fingering-sheet[open]').waitFor();
+  await resize(1366,820);
+  await page.locator('.finger-split > #fingerDetail').waitFor();
+  assert.equal(await page.locator('.fingering-sheet[open]').count(),0);
+  await page.evaluate(() => showTab('imagePdf'));
+  await page.locator('#imagePdfNew').click();
+  await page.locator('#imagePdfWork').waitFor();
+  await page.locator('#imagePdfAddPage').click();
+  for (const width of [600,1024,390]) {
+    await resize(width,800);
+    assert.ok(await page.locator('#imagePdfPageCount').isVisible());
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1),'PDF editor at '+width);
+  }
+  await resize(1366,820);
+  await page.evaluate(() => showTab('score'));
+  await page.locator('#exportBtn').click();
+  await resize(1365,820);
+  assert.ok(await page.locator('#printScore').isVisible(),'open menu follows its anchor when resized');
+  await page.keyboard.press('Escape');
+  await page.emulateMedia({colorScheme:'dark'});
+  await page.evaluate(() => showTab('erhu'));
+  assert.ok(await page.locator('.erhu-tone').first().isVisible());
   assert.deepEqual(errors,[]);
-  console.log('Adaptive navigation, score playback and library list/detail passed.');
+  console.log('All destinations, adaptive workspaces, score playback and library list/detail passed.');
 } finally {
   await browser?.close();
   preview.kill();
 }
-// Modified by AI on 2026-12-11 16:12:52
+// Modified by AI on 2026-12-11 16:32:07

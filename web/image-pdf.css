@@ -223,7 +223,7 @@
 @media screen and (min-width: 900px) and (min-height: 540px) {
  body[data-tab=imagePdf]:has(#floatPlayer:not([hidden])) main { padding-bottom: 48px; }
 }
-@media (max-width: 720px) {
+@container pdf-editor (max-width: 680px) {
  .image-pdf-head .image-pdf-actions { width: 100%; gap: 6px; }
  .image-pdf-head .image-pdf-actions :is(button,input[type=text]) {
   min-height: var(--control-compact); padding: 5px 9px; font-size: 13px; line-height: 1.25; white-space: nowrap;
@@ -310,4 +310,4 @@
  position: absolute; right: 5px; bottom: 5px; padding: 0 5px; border-radius: 4px;
  background: #242830; color: white; font: 600 11px/18px system-ui, sans-serif;
 }
-/* Modified by AI on 2026-12-10 00:09:44 */
+/* Modified by AI on 2026-12-11 16:32:07 */

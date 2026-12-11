@@ -20,7 +20,7 @@ function buildMaterialComponents(dest){
  const modules=['button/filled-button','button/filled-tonal-button','button/outlined-button','button/text-button',
   'iconbutton/filled-icon-button','tabs/tabs','tabs/secondary-tab','checkbox/checkbox','slider/slider',
   'labs/navigationbar/navigation-bar','labs/navigationtab/navigation-tab','labs/navigationdrawer/navigation-drawer','select/outlined-select','select/select-option','menu/menu','menu/menu-item','switch/switch','progress/circular-progress',
-  'chips/filter-chip','labs/segmentedbutton/outlined-segmented-button','labs/segmentedbuttonset/outlined-segmented-button-set','list/list-item','dialog/dialog','ripple/ripple','iconbutton/icon-button','textfield/filled-text-field'];
+  'chips/filter-chip','labs/segmentedbutton/outlined-segmented-button','labs/segmentedbuttonset/outlined-segmented-button-set','list/list','list/list-item','dialog/dialog','ripple/ripple','iconbutton/icon-button','textfield/filled-text-field'];
  const dir=path.join(dest,'vendor/material');
  buildSync({stdin:{contents:modules.map(id=>`import '@material/web/${id}.js';`).concat("import './web/material-options.js';").join('\n'),resolveDir:root},
   bundle:true,minify:true,format:'iife',target:'es2020',outfile:path.join(dir,'components.js')});
@@ -91,4 +91,4 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
  switch(task){case 'web':buildWeb(process.argv.includes('--target')?target:'web');break;case 'check':check();break;case 'export-android':exportAndroid();break;case 'checker':buildChecker();break;case 'android':exportAndroid();run('zsh',['scripts/build-android.sh']);break;case 'source':run('python3',['scripts/export-source.py']);break;default:throw Error('Unknown build command: '+task)}
  }catch(e){console.error(e.message);process.exitCode=1}
 }
-// Modified by AI on 2026-12-10 01:12:15
+// Modified by AI on 2026-12-11 16:32:07

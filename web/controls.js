@@ -85,11 +85,18 @@
     if(active?.panel.classList.contains('anchored-menu')&&!active.panel.contains(event.target))window.AppSheets.placeBeside(active.panel,active.trigger);
   }
   document.addEventListener('scroll',reposition,true);
-  let width = window.innerWidth;
+  let compact = window.innerWidth < 600;
   window.addEventListener('resize', () => {
-    if (width !== window.innerWidth) close();
-    else if(active?.panel.classList.contains('anchored-menu'))window.AppSheets.placeBeside(active.panel,active.trigger);
-    width = window.innerWidth;
+    const nextCompact = window.innerWidth < 600;
+    if (active) {
+      if (compact !== nextCompact || !active.trigger.getClientRects().length) close(true);
+      else if (active.panel.classList.contains('anchored-menu')) window.AppSheets.placeBeside(active.panel,active.trigger);
+      else if (!active.sheet) {
+        active.panel.style.removeProperty('--menu-offset');
+        fit(active.panel);
+      }
+    }
+    compact = nextCompact;
   });
   document.addEventListener('keydown',event=>{
     if(event.defaultPrevented || !['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
@@ -119,4 +126,4 @@
   }).observe(document.body,{subtree:true,attributes:true,attributeFilter:['aria-pressed','aria-selected']});
   window.AppControls = {bindMenu:bind, closeMenu:close};
 })();
-// Modified by AI on 2026-12-09 15:32:36
+// Modified by AI on 2026-12-11 16:32:07

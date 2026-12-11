@@ -31,7 +31,9 @@ listenHon.onchange=()=>{
  for(const [row,offset] of tuningRows)row.dataset.auditionMidi=String(64+Number(listenHon.value)+offset);
 };
 document.querySelector('#shinoChartView .chart-controls').prepend(bar);
-const smallScreen=window.matchMedia('(max-width:999px)');
+const chartPanel=document.getElementById('fingeringPanel');
+const chartHeader=chartPanel.querySelector('.chart-page-head');
+function inlineDetails(){return getComputedStyle(chartHeader).getPropertyValue('--inline-fingering').trim()==='1'}
 const sheets=new Map();
 function sheetFor(card){
  let dialog=sheets.get(card);
@@ -41,7 +43,7 @@ function sheetFor(card){
  dialog.setAttribute('aria-label',card.getAttribute('aria-label')||'指法详情');
  card.before(dialog);dialog.append(card);sheets.set(card,dialog);
  dialog.addEventListener('close',()=>{
-  if(dialog.open)return;
+  if(dialog.open||!dialog.isConnected)return;
   FingeringAudio.stopIn(card);
   card.classList.remove('open');
  });
@@ -52,20 +54,24 @@ function closeDetail(card,focus=true){
  const dialog=sheets.get(card);
  if(dialog?.open)dialog.close();
  card.classList.remove('open');
- if(focus&&smallScreen.matches)card._trigger?.focus({preventScroll:true});
+ if(focus&&!inlineDetails())card._trigger?.focus({preventScroll:true});
 }
-smallScreen.addEventListener('change',()=>{
- if(smallScreen.matches)return;
+function syncDetailPanes(){
+ if(chartPanel.hidden||!inlineDetails())return;
  for(const [card,dialog] of sheets){
-  closeDetail(card,false);dialog.before(card);dialog.remove();
+  const focused=card.contains(document.activeElement)?document.activeElement:null;
+  if(dialog.open)dialog.close();
+  dialog.before(card);dialog.remove();
+  focused?.focus({preventScroll:true});
  }
  sheets.clear();
-});
+}
+new ResizeObserver(()=>requestAnimationFrame(syncDetailPanes)).observe(chartPanel);
 window.FingeringDetails={
  show(card,button,open=true){
   card._trigger=button;
   if(!open){closeDetail(card,false);return}
-  if(smallScreen.matches){
+  if(!inlineDetails()){
    const dialog=sheetFor(card);
    if(!dialog.open){button.focus({preventScroll:true});dialog.showModal()}
   }
@@ -112,4 +118,4 @@ groups.forEach(([heading,japanese,rows],gi)=>{
  t.onclick=()=>{sections.forEach((s,i)=>s.hidden=i!==gi);for(const b of tabs.children)b.setAttribute('aria-pressed',String(b===t))};tabs.append(t);
 });
 })();
-// Modified by AI on 2026-12-10 00:07:18
+// Modified by AI on 2026-12-11 16:32:07

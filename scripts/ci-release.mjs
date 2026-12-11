@@ -36,7 +36,8 @@ export function compareVersions(a,b){
  const x=number(a),y=number(b);for(let i=0;i<3;i++)if(x[i]!==y[i])return Math.sign(x[i]-y[i]);return 0;
 }
 export function obsoleteReleases(releases,current){
- return releases.filter(r=>!r.draft&&!r.prerelease&&/^v\d+\.\d+\.\d+$/.test(r.tag_name)&&compareVersions(r.tag_name,current)<0);
+ // Keep the last pre-redesign installers available alongside the current version.
+ return releases.filter(r=>r.tag_name!=='v1.23.46'&&!r.draft&&!r.prerelease&&/^v\d+\.\d+\.\d+$/.test(r.tag_name)&&compareVersions(r.tag_name,current)<0);
 }
 function command(cmd,args,input){const r=spawnSync(cmd,args,{cwd:root,input,encoding:'utf8',maxBuffer:32*1024*1024});if(r.status!==0)throw Error(`${cmd} failed: ${r.stderr}`);return r.stdout.trim()}
 const gh=(...args)=>command('gh',args);
@@ -136,4 +137,4 @@ async function main(){
  console.log(`Published and verified ${release.html_url} (${files.length} assets)`);
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))await main();
-// Modified by AI on 2026-12-09 10:40:13
+// Modified by AI on 2026-12-11 16:32:07

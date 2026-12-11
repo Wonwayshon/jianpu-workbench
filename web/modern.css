@@ -216,8 +216,9 @@ select.chip-source{display:none}
 #resultExplanation,#reverseText{color:#D7DAE1}
 .reverse-big{font-size:72px!important;letter-spacing:-2px}
 .result-foot{font-size:12px;margin:12px 0 0}
-@media screen and (min-width:900px){.conv-grid{grid-template-columns:minmax(0,1.45fr) minmax(320px,1fr)}}
-@media(max-width:899px){
+@container tool (min-width:740px){.conv-grid{grid-template-columns:minmax(0,1.45fr) minmax(272px,1fr)}}
+@container tool (width < 740px){
+ .conv-grid{grid-template-columns:minmax(0,1fr)}
  .conv-grid .result{position:sticky;bottom:calc(84px + env(safe-area-inset-bottom));z-index:6;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px;padding:12px 12px 12px 18px;border-radius:var(--app-panel-radius,16px);box-shadow:0 8px 24px #0F11152e}
  .conv-grid .result .eyebrow,#honLabel,.conv-chain,#resultExplanation,#reverseText,#diziTargetNote,.result-foot{display:none}
  .conv-grid .result .big{font-size:30px;letter-spacing:-.5px;margin:0}.conv-grid .result .big small{font-size:16px}
@@ -449,22 +450,18 @@ body[data-tab=score]{--score-pane-gap:12px}
 .finger-go{min-height:48px}
 .chart-guide{padding:16px 18px}
 #shinoChartView .finger-split+.chart-guide{margin-top:16px}
-@media screen and (min-width:1000px){.finger-split{grid-template-columns:minmax(0,1fr) 360px}.finger-detail{position:sticky;top:24px}}
+
 @media(max-width:999px){
- :is(.fingering-detail-card,.sheet.erhu-edit-sheet){
+ .sheet.erhu-edit-sheet{
   position:fixed;inset:auto 12px calc(80px + env(safe-area-inset-bottom));width:calc(100% - 24px);max-width:440px;
   max-height:min(68dvh,calc(100dvh - 110px - env(safe-area-inset-bottom)));margin:0 auto;
   border:1px solid var(--line);border-radius:16px;background:var(--paper);box-shadow:0 8px 28px #0F111537;
   overflow:auto;overscroll-behavior:contain;
  }
- .fingering-detail-card{z-index:85;padding:14px;visibility:hidden;display:flex;flex-direction:column;gap:10px}
- .fingering-detail-card.open{visibility:visible}
- .fingering-detail-card .fingering-detail-close{display:inline-flex;align-items:center;min-height:44px;flex:none}
- .fingering-detail-card p{margin:0;font-size:13px}
- .fingering-detail-card :is(.finger-detail-pic,.dizi-detail-pic){margin-top:0;padding:10px}
+
 }
 @media(min-width:600px) and (max-width:999px){
- .fingering-detail-card,.sheet.erhu-edit-sheet{left:96px;bottom:16px;width:calc(100% - 108px)}
+ .sheet.erhu-edit-sheet{left:96px;bottom:16px;width:calc(100% - 108px)}
 }
 @media(max-width:599px){
  dialog.sheet.erhu-edit-sheet{inset:auto 12px calc(80px + env(safe-area-inset-bottom));width:calc(100% - 24px);max-width:440px;margin:0 auto;border-radius:16px}
@@ -980,7 +977,7 @@ body[data-tab=score] #floatPlayer{display:none!important}
  #scorePanel .ws-actions{width:auto!important;flex:none;flex-wrap:nowrap}
 }
 .export-menu>[hidden]{display:none!important}
-@media(max-width:899px){
+@container tool (width < 740px){
  .conv-grid .result>.conv-cta{grid-column:2;grid-row:1;margin:0}
  .result .conv-cta>#toScore{min-height:44px;padding:0 14px}
  .conv-grid .result .conv-table-btn{display:none}
@@ -991,8 +988,9 @@ body[data-tab=score] #floatPlayer{display:none!important}
 .parts-menu .part-mixer .part-row{display:grid!important;align-items:center}
 .parts-menu .part-mixer .part-row select{width:100%}
 /* 练习 phone keypad (design): 第 N 组 switch, ♭ ♯, seven note keys. Wider screens keep the full piano. */
+#practicePadBox{container:practice-pad / inline-size}
 .compact-pad{display:none}
-@media(max-width:599px){
+@container practice-pad (max-width:540px){
  #practicePadBox .piano-pad,#practiceKeyboardHint{display:none}
  .compact-pad{display:flex;flex-direction:column;gap:8px}
  .compact-top{display:flex;gap:6px}
@@ -1005,8 +1003,7 @@ body[data-tab=score] #floatPlayer{display:none!important}
  .compact-key{min-height:56px;padding:0;border-radius:10px;background:var(--fill);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1.2}
  .compact-key b{font-size:18px}.compact-key small{font-size:10px;color:var(--muted);font-weight:400}
  .compact-key:active{background:var(--accent-soft)}
- /* keypad and actions sit at the bottom, near the thumb */
- .practice-main>#practicePadBox{order:1}.practice-main>.practice-actions{order:2;margin:10px 0 0}
+
 }
 /* Collapsed sidebar (toggle next to 设置): the 72px icon rail of the design — 转谱 / 谱库 / 工具 / 设置. */
 @media screen and (min-width:900px){
@@ -1560,12 +1557,12 @@ dialog.fingering-sheet .fingering-detail-card {
   dialog.practice-options,dialog.fingering-sheet {inset:auto 0 0;width:100%;max-width:100%;margin:0;padding-bottom:env(safe-area-inset-bottom)}
   #practiceOptionsDialog .practice-fields {grid-template-columns:minmax(0,1fr)}
 }
-@media(max-width:899px){
+@container tool (width < 740px){
   body[data-tab=instrument]:has(#floatPlayer:not([hidden])) .conv-grid .result {
     bottom:calc(var(--player-clearance,0px) + 8px);
   }
 }
-@media screen and (min-width:900px){
+@container tool (min-width:740px){
   body[data-tab=instrument]:has(#floatPlayer:not([hidden])) .conv-grid .result {
     max-height:calc(100dvh - 86px - var(--player-clearance,0px) - 8px);overflow:auto;
   }
@@ -1588,4 +1585,4 @@ dialog.fingering-sheet .fingering-detail-card {
 #pdfPanel .pdf-password .field {margin:2px 0 0;min-width:0}
 #pdfPanel .pdf-password input {width:100%;box-sizing:border-box}
 #pdfPanel .pdf-password button {margin:8px 0 4px}
-/* Modified by AI on 2026-12-11 16:12:52 */
+/* Modified by AI on 2026-12-11 16:32:07 */

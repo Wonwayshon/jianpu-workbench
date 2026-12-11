@@ -40,7 +40,7 @@
 .dizi-controls .field{flex:0 1 210px;min-width:130px}
 .dizi-controls p{margin:12px 0 0}
 .dizi-controls .chart-legend{margin-top:14px}
-.dizi-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,.7fr);gap:20px;align-items:start}
+.dizi-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start}
 .dizi-table,.dizi-detail{min-width:0;padding:20px}
 #diziRegisters{grid-template-columns:repeat(3,minmax(0,1fr));max-width:none;margin:0 0 16px}
 .dizi-table-head,.dizi-row{display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;align-items:center}
@@ -74,6 +74,5 @@
 .dizi-guide{margin-top:20px}
 .dizi-guide summary{cursor:pointer;font-weight:600}
 .dizi-guide p{font-size:14px;margin:12px 0 0}
-@media(max-width:999px){.dizi-layout{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:480px){.dizi-table,.dizi-detail{padding:16px}.dizi-table-head,.dizi-row{grid-template-columns:52px minmax(0,1fr);gap:6px}.dizi-table-head{font-size:10px}.dizi-fingering{padding:6px 2px}.dizi-controls .field{flex:1 1 130px}}
-/* Modified by AI on 2026-12-04 17:27:52 */
+/* Modified by AI on 2026-12-11 16:32:07 */

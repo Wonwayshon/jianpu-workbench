@@ -43,14 +43,16 @@ function sync(){
  if(focus&&!focus.getClientRects().length)selected?.focus();
 }
 function tabFromLocation(){
- const name=window.location.hash.slice(1);
+ const hash=window.location.hash.slice(1);
+ const name=hash.startsWith('settings/')?'settings':hash;
  return names.includes(name)?name:'instrument';
 }
 function showTab(name,updateLocation=true){
  if(!names.includes(name))return;
  if(document.body.dataset.tab!==name)window.AppControls?.closeMenu();
  for(const n of names){const panel=$(n+'Panel');if(panel.hidden!==(n!==name))panel.hidden=n!==name}
- if(updateLocation&&window.location.hash!=='#'+name){
+ const sameSettingsDetail = name === 'settings' && window.location.hash.startsWith('#settings/');
+ if(updateLocation && !sameSettingsDetail && window.location.hash!=='#'+name){
   // Keep reloads on this view without adding a history entry for every tab click.
   window.history.replaceState(window.history.state,'','#'+name);
  }
@@ -162,4 +164,4 @@ function init(){
 window.AppNavigation={names,init,sync};window.showTab=showTab;
 init();
 })();
-// Modified by AI on 2026-12-11 15:57:03
+// Modified by AI on 2026-12-11 16:32:07

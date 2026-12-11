@@ -69,7 +69,7 @@ components:
 
 ## Layout
 
-布局随实际窗口宽高变化。手机用底部导航，600 px 起用侧栏，900–1099 px 使用窄侧栏，宽至 1366 px 的竖屏也使用窄侧栏，更宽的横屏恢复用户偏好。宽屏把页列表或设置放在侧边，谱面占用剩余宽高。预览、缩略图各自滚动。窄窗口允许工具分组换行或将低频项收入菜单，保留常用入口。触屏平板同时考虑触控、鼠标和键盘。[Apple HIG · Layout](https://developer.apple.com/design/human-interface-guidelines/layout) · [Designing for iPadOS](https://developer.apple.com/design/human-interface-guidelines/designing-for-ipados)
+共用界面使用 Material Web。导航随窗口变化：600 px 以下用底部导航，600 px 起用图标侧栏，至少 1200 × 600 px 可展开抽屉。页面按内容区域的剩余宽度决定分栏。设置达到 700 px 时同时显示分类和详情；练习与调音等工具达到 740 px 时显示辅助面板；指法和谱库达到 800 px 时并排显示选中项详情。同一份控件在调整窗口时保留选择和输入。设计依据见 [Compose 自适应标准布局](https://developer.android.com/develop/ui/compose/layouts/adaptive/canonical-layouts?hl=zh-cn)。
 
 - **转谱**把导入、存档留在工作区入口，格式、转调和显示选项靠近谱面。
 - **图片转 PDF**把页序放在缩略图栏，方向、图片与水印工具靠近画布，导出是主要操作。
