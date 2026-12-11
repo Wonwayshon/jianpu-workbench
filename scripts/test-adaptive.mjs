@@ -20,6 +20,17 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(url + '/#score');
   await page.locator('#playScore').waitFor();
+  await page.locator('#editView').click();
+  const originalTab=page.locator('#editOriginalTab'),textTab=page.locator('#editTextTab');
+  await originalTab.waitFor();
+  assert.ok(await originalTab.locator('button').isDisabled(),'original score requires an attached source');
+  const outline=tab=>tab.evaluate(el=>getComputedStyle(el.shadowRoot.querySelector('.md3-segmented-button__outline')).borderColor);
+  for(const scheme of ['dark','light']){
+    await page.emulateMedia({colorScheme:scheme});
+    assert.equal(await outline(originalTab),await outline(textTab),'disabled and enabled segment borders in '+scheme);
+  }
+  await page.locator('#viewerClose').click();
+
   const resize = async (width, height) => {
     await page.setViewportSize({width,height});
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -269,4 +280,4 @@ try {
   await browser?.close();
   preview.kill();
 }
-// Modified by AI on 2026-12-11 17:36:54
+// Modified by AI on 2026-12-11 17:57:42

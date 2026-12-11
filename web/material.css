@@ -39,6 +39,7 @@
   --md-switch-selected-handle-width:20px;
   --md-switch-selected-handle-height:20px;
 }
+md-outlined-button {--md-outlined-button-pressed-outline-color:var(--md-outlined-button-outline-color)}
 md-filled-button.destructive-action {
   --md-sys-color-primary:#b42318;
   --md-sys-color-on-primary:#fff;
@@ -316,6 +317,9 @@ md-outlined-segmented-button-set {
  min-width:0;max-width:100%;align-items:center;
  --md-outlined-segmented-button-container-height:var(--app-hit);
  --md-outlined-segmented-button-outline-color:var(--line);
+ --md-outlined-segmented-button-disabled-outline-color:var(--line);
+ --md-outlined-segmented-button-disabled-label-text-color:var(--muted);
+ --md-outlined-segmented-button-disabled-icon-color:var(--muted);
  --md-outlined-segmented-button-selected-container-color:var(--accent-soft);
  --md-outlined-segmented-button-selected-label-text-color:var(--accent-ink);
  --md-outlined-segmented-button-selected-icon-color:var(--accent-ink);
@@ -728,4 +732,4 @@ md-icon-button.sheet-close {flex:none;width:var(--app-hit);height:var(--app-hit)
 .lib-sheet .sheet-head:has(#davHelp) {justify-content:flex-start;gap:4px}
 .lib-sheet #davHelp {margin-inline-end:auto}
 #davPanel #davStatus {margin:0}
-/* Modified by AI on 2026-12-11 17:39:14 */
+/* Modified by AI on 2026-12-11 17:56:59 */
