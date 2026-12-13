@@ -83,6 +83,41 @@ try {
     scoreInput.value='@title 自适应练习\n@time 4/4\n@tempo 80\n'+('1 2 3 4 | ').repeat(12);
     updateScore();
   });
+  await page.locator('#fullView').click();
+  await page.locator('#viewerPerform').click();
+  for (const width of [1366,390,320]) {
+    await resize(width,820);
+    assert.ok(await page.locator('#viewerPlay').isVisible());
+    assert.equal(await page.locator('#viewerDispBtn').isVisible(),false);
+    await page.locator('#viewerPlaySettings').click();
+    assert.ok(await page.locator('#playDialog').isVisible());
+    assert.ok(await page.locator('#playTempo').isVisible());
+    await page.locator('#playDialog').evaluate(el=>el.close());
+  }
+  await page.locator('#performExit').click();
+  assert.ok(await page.locator('#viewerPerform').isVisible());
+  await page.locator('#viewerClose').click();
+  await resize(390,820);
+  const compactReflow=await page.evaluate(()=>{
+    const edition=document.querySelector('.score-appearance app-option-select');
+    const wrap=document.querySelector('md-switch[data-field="autoWrap"]');
+    const selectEdition=value=>{edition.value=value;edition.dispatchEvent(new Event('change'))};
+    const setWrap=selected=>{wrap.selected=selected;wrap.dispatchEvent(new Event('change'))};
+    const source=scoreInput.value;
+    scoreInput.value='@key D\n@time 4/4\n(1 2 3 4) |\n'+('1 2 3 4 | '.repeat(3)+'\n').repeat(5);
+    updateScore();selectEdition('compact');setWrap(true);
+    const rows=[...scorePreview.querySelectorAll('.jp-line')];
+    const result={font:getComputedStyle(scorePreview).fontSize,gap:getComputedStyle(scorePreview).getPropertyValue('--system-gap'),
+      heights:rows.map(row=>row.getBoundingClientRect().height),decorated:rows.map(row=>row.classList.contains('jp-decorated'))};
+    selectEdition('classic');setWrap(true);scoreInput.value=source;updateScore();
+    return result;
+  });
+  assert.equal(compactReflow.font,'20px');
+  assert.equal(compactReflow.gap,'2px');
+  assert.ok(compactReflow.heights.length>1);
+  assert.deepEqual(compactReflow.decorated,[true,...Array(compactReflow.heights.length-1).fill(false)]);
+  assert.ok(compactReflow.heights.slice(1).every(height=>height<compactReflow.heights[0]));
+  await resize(1366,820);
   await page.locator('#playScore').click();
   await page.waitForFunction(() => window.ScorePlayer.position()?.elapsed > 0.1);
   const elapsed = await page.evaluate(() => ScorePlayer.position().elapsed);
@@ -218,6 +253,15 @@ try {
   await page.emulateMedia({colorScheme:'dark'});
   await page.evaluate(() => showTab('erhu'));
   assert.ok(await page.locator('.erhu-tone').first().isVisible());
+  const markedDegrees = card => card.locator('.erhu-string-degree[data-octave="low"]').allTextContents();
+  const erhuCard = key => page.locator(`#erhuCommon [data-key="${key}"]`);
+  for (const [key, expected] of [['D',[]], ['G',['5']], ['F',['6']], ['B♭',['3','7']], ['C',[]], ['A',['4']], ['erquan',[]]]) {
+    assert.deepEqual(await markedDegrees(erhuCard(key)),expected,`${key} string tuning shows the correct low octaves`);
+  }
+  await erhuCard('B♭').click();
+  assert.deepEqual(await markedDegrees(page.locator('#erhuCurStr')),['3','7']);
+  await erhuCard('erquan').click();
+  assert.equal(await page.locator('#erhuCurStr').textContent(),'二泉调 · 15弦');
   // Packaged Tauri pages nonce their style elements. A runtime <style> would be ignored.
   await page.route('**/index.html',async route => {
     const response = await route.fetch();
@@ -280,4 +324,4 @@ try {
   await browser?.close();
   preview.kill();
 }
-// Modified by AI on 2026-12-11 17:57:42
+// Modified by AI on 2026-12-13 19:06:41

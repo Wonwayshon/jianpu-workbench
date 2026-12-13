@@ -55,7 +55,7 @@ function create({byId,makeRow,now=()=>new Date()}){
  const ids={search:'archiveSearch',range:'archiveRange',dateField:'archiveDateField',from:'archiveFrom',to:'archiveTo',type:'archiveType',status:'archiveStatus',order:'archiveOrder'};
  let records=[],page=1,timer,folded=false;const pageSize=20,groups=new Map();
  try{folded=localStorage.getItem('flute.archiveFolded')==='1'}catch{}
- const read=()=>Object.fromEntries(Object.entries(ids).map(([key,id])=>[key,byId(id).value]));
+ const read=()=>Object.fromEntries(Object.entries(ids).map(([key,id])=>[key,byId(id).value||defaults[key]]));
  const toggle=byId('archiveFilterToggle'),panel=byId('archiveFilterPanel');
  toggle.onclick=()=>{
   panel.hidden=!panel.hidden;
@@ -106,4 +106,5 @@ function create({byId,makeRow,now=()=>new Date()}){
 }
 window.ArchiveBrowser={query,fileType,reviewStatus,monthKey,dateBounds,create};
 })();
-// Modified by AI on 2026-12-10 09:46:36
+
+// Modified by AI on 2026-12-13 18:58:31

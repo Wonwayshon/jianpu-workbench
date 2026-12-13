@@ -113,7 +113,7 @@ class El{
 }
 const elements=new Map(),$=id=>{if(!elements.has(id))elements.set(id,new El());return elements.get(id)};
 let stops=0,live=[],saved=0,played,focused;
-const u=vm.createContext({console,$,document:{createElement:()=>new El()},Option:function(text,value){return {text,value}},settings:{},scoreParts:()=>p.parts,ScorePlayer:{TIMBRE_LIST:[['flute','长笛']],setPartMute:(id,m)=>live.push([id,m]),isPlaying:()=>true,playReady:src=>(played=src,true)},save:()=>saved++,restartIfPlaying:()=>stops++,syncTimingWarning(){},syncTempoLabel(){},partSel:'all',perform:false,floatAvailable:false,floatDismissed:false,window:{},Platform:{setImmersive:()=>Promise.resolve()},setTimeout(){},rebuild(){},vIndex:0,clearStaffCursor(){},clearViewerHighlight(){},showBeat(){}});
+const u=vm.createContext({console,$,document:{createElement:()=>new El()},Option:function(text,value){return {text,value,label:text,dataset:{}}},settings:{},scoreParts:()=>p.parts,ScorePlayer:{TIMBRE_LIST:[['flute','长笛']],setPartMute:(id,m)=>live.push([id,m]),isPlaying:()=>true,playReady:src=>(played=src,true)},save:()=>saved++,restartIfPlaying:()=>stops++,syncTimingWarning(){},syncTempoLabel(){},partSel:'all',perform:false,floatAvailable:false,floatDismissed:false,window:{},Platform:{setImmersive:()=>Promise.resolve()},setTimeout(){},rebuild(){},vIndex:0,clearStaffCursor(){},clearViewerHighlight(){},showBeat(){}});
 const view=read('score-view.js');
 vm.runInContext(view.slice(view.indexOf('function applyPartMutes('),view.indexOf("for(const [id,label] of ScorePlayer.TIMBRE_LIST)$('timbreSelect')")),u);
 u.fillPartMixer();const box=$('partMixerInline');assert.equal(box.hidden,false);
@@ -263,4 +263,5 @@ const held=P.schedule(J.parse('@time 2/4\n0!fermata - | 0!fermata - |\n@time 3/4
 assert.ok(Math.abs(held.total-6.2)<1e-8);assert.equal(held.holds.length,1);
 assert.equal(held.timeChanges.at(-1).at,2);
 console.log('PASS: practice rest compression, ensemble sustain, repeats, metronome, fermata and seek mapping.');
-// Modified by AI on 2026-12-10 01:14:07
+
+// Modified by AI on 2026-12-13 18:58:31

@@ -378,10 +378,7 @@ body[data-tab=score]{--score-pane-gap:12px}
 .viewer-model select{min-height:36px;width:auto;font-weight:600;background-color:var(--accent-soft);color:var(--accent-ink)}
 .viewer-bar select,.viewer-bar input[type=number]{min-height:36px}
 .viewer-tools button,.viewer-nav button{min-height:36px}
-#viewerPerform{background:var(--ink);color:#fff}
 #viewerPlay{background:var(--accent);color:var(--on-accent,#fff);border-radius:999px;min-width:44px}
-.perform-exit{background:#0F1115bf;color:#fff;border-radius:12px;min-height:40px;min-width:40px}
-.perform-page{background:#0F1115b3;color:#fff;border-radius:999px;padding:4px 12px;font-size:12px}
 
 /* 谱库: archive rows, filters as pills, list + detail on wide screens */
 .archive-filter-grid{display:flex;flex-wrap:wrap;gap:8px}
@@ -575,13 +572,11 @@ body[data-tab=score] #floatPlayer{display:none!important}
 .tuner-side .tuner-steady-head{flex-direction:column;gap:2px}
 .tuner-side .tuner-steady-head span:first-child{font-size:15px}
 .tuner-side .tuner-steady-bars{height:72px}
-/* Bar numbers get their own band (8px floor at small fonts), so they never touch bow marks or ornaments. */
-.jp-score .jp-line.jp-numbered-line{padding-top:max(.9em,calc(max(.42em,8px)*1.2 + .2em))!important}
-.jp-score .jp-line.jp-numbered-line.jp-decorated{padding-top:max(1.4em,calc(max(.42em,8px)*1.2 + .6em))!important}
-.jp-score .jp-line.jp-numbered-line.jp-erhu-line{padding-top:calc(max(.42em,8px)*1.2 + .25em)!important}
+/* Keep the measure number above fingering and beat guides with only a small clearance. */
+.jp-score .jp-line.jp-numbered-line{padding-top:calc(max(.45em,9px) + .13em)!important}
+.jp-score .jp-line.jp-numbered-line.jp-decorated:not(.jp-guided,.jp-erhu-line){padding-top:calc(max(.45em,9px) + .6em)!important}
 /* The reading controls share one row where the window allows it. */
-.viewer:not(.perform) .viewer-bar{display:flex}
-.viewer-bar{flex-wrap:wrap;align-items:center;gap:var(--control-gap);overflow:visible}
+.viewer-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--control-gap);overflow:visible}
 .viewer-bar>.viewer-model,.viewer-bar>.viewer-tools{flex:none}
 .viewer-bar>.viewer-middle{display:flex;align-items:center;flex:1 1 auto;gap:var(--control-gap);min-width:0}
 .viewer-middle #viewerPlaybackWarning{min-height:var(--control-compact);margin:0;font-size:13px;white-space:nowrap}
@@ -935,6 +930,10 @@ body[data-tab=score] #floatPlayer{display:none!important}
 .erhu-keys .erhu-card{min-height:58px;padding:6px 4px;border-radius:var(--app-panel-radius,16px);background:var(--fill);box-shadow:none;border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
 .erhu-keys .erhu-card h2{font-size:15px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:0;margin:0}
 .erhu-keys .erhu-card .pill{background:none;padding:0;font-size:11px;color:var(--muted);font-weight:500}
+.erhu-string-degree{position:relative;display:inline-block;padding-block:.22em;font-style:normal;line-height:1}
+.erhu-string-degree[data-octave]::after{content:"";position:absolute;left:50%;translate:-50% 0;width:max(2px,.15em);aspect-ratio:1;border-radius:50%;background:currentColor}
+.erhu-string-degree[data-octave=low]::after{bottom:0}
+.erhu-string-degree[data-octave=high]::after{top:0}
 .erhu-keys .erhu-card .erhu-pair,.erhu-keys .erhu-card .erhu-caption,.erhu-keys .erhu-card>p{display:none}
 .erhu-keys .erhu-chip b{font-size:15px}.erhu-keys .erhu-chip small{font-size:11px;color:var(--muted)}
 .erhu-keys .erhu-card.selected{background:var(--accent);color:var(--on-accent,#fff)}
@@ -1180,15 +1179,22 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 .viewer-bar .viewer-model select{padding:0 26px 0 10px;background-position:right 7px center}
 .viewer-bar .viewer-nav button{height:calc(var(--control-compact) - 2px);min-height:0}
 .viewer-bar #viewerPage{min-width:42px}
-.viewer-bar :is(#viewerPlay,#viewerClose){height:var(--control-compact);min-height:var(--control-compact);border-radius:10px}
-#viewerPerform{background:var(--fill);color:var(--ink);font-size:13px}
-#viewerPerform:hover{background:var(--fill-2)}
-.viewer-disp>button.on,.viewer-disp>button[aria-expanded=true]{background:var(--accent-soft);color:var(--accent-ink)}
-.perform-exit{top:max(8px,env(safe-area-inset-top));opacity:.8;background:var(--dark);color:#fff}
-.perform-exit:hover,.perform-exit:active,.perform-exit:focus-visible{opacity:1;background:var(--dark-2)}
-.viewer.perform .viewer-body{padding-top:calc(max(8px,env(safe-area-inset-top)) + 48px)}
-.perform-page{top:calc(max(8px,env(safe-area-inset-top)) + 10px);right:60px;bottom:auto}
-.viewer.perform .perform-page:empty{display:none}
+.viewer-bar :is(#viewerPlay,#viewerClose,#performExit){height:var(--control-compact);min-height:var(--control-compact);border-radius:10px}
+.viewer:not(.editing) .viewer-bar{padding-inline:12px!important;background:var(--paper)}
+.viewer-bar .viewer-nav{border-color:var(--line);border-radius:var(--control-radius);background:transparent;padding-inline:2px}
+.viewer-tools>:is(#viewerPlaySettings,#viewerPlay,#viewerClose,#performExit){flex:none}
+#viewerPlaySettings{--md-icon-button-icon-size:20px}
+#viewerPlaySettings svg{width:20px;height:20px}
+.viewer-disp>md-outlined-button.on{--md-outlined-button-container-color:var(--accent-soft)}
+@media(max-width:440px){
+ .viewer-bar .viewer-tools{column-gap:4px}
+ .viewer-bar .viewer-nav{min-width:0}
+ .viewer-bar #viewerPage{min-width:38px}
+}
+.viewer.perform .viewer-bar{padding-top:max(4px,env(safe-area-inset-top))!important}
+.viewer.perform .viewer-bar>:not(.viewer-tools),.viewer.perform :is(#viewerDevCopy,#viewerPerform,#viewerClose){display:none}
+.viewer.perform .viewer-tools{flex:1 1 100%;justify-content:flex-end}
+.viewer.perform .viewer-nav{margin-inline-end:auto}
 
 .library-more{margin:0;padding:0;background:none;box-shadow:none}
 .library-more .pop-menu{min-width:0;width:13rem;max-width:var(--menu-available,calc(100vw - 16px))}
@@ -1220,17 +1226,14 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
  #pdfPanel :is(.library-actions>button,.library-more summary,.library-more button,.archive-filters .toolbar button),
  #practicePanel :is(.practice-actions button,.practice-quick select,.practice-options select,.practice-options summary),
  #settingsPanel :is(.settings-row button,.settings-row select),
- .viewer-bar :is(.viewer-tools>button,.viewer-model select,.viewer-disp>button,.viewer-nav button,.viewer-layout-controls .chip,#viewerPlaybackWarning),
- .perform-exit{
+ .viewer-bar :is(.viewer-tools>button,.viewer-model select,.viewer-disp>button,.viewer-nav button,.viewer-layout-controls .chip,#viewerPlaybackWarning){
   min-height:var(--control-hit);min-width:var(--control-hit);
  }
  #pdfPanel .archive-filter-grid select{min-height:var(--control-hit)}
- .viewer-bar :is(#viewerPlay,#viewerClose){height:var(--control-hit);min-height:var(--control-hit)}
- .viewer-bar :is(#viewerPlay,#viewerClose){width:var(--control-hit);min-width:var(--control-hit)}
+ .viewer-bar :is(#viewerPlay,#viewerClose,#performExit){height:var(--control-hit);min-height:var(--control-hit);width:var(--control-hit);min-width:var(--control-hit)}
  .viewer-bar .viewer-nav{padding-block:0}
  .viewer-bar .viewer-nav button{height:calc(var(--control-hit) - 2px);min-width:var(--control-hit)}
  .viewer-bar .viewer-nav{border-block:0}
- .perform-exit{width:var(--control-hit);height:var(--control-hit)}
  .sheet :is(.sheet-head,.dialog-actions,.image-pdf-edit-actions)>button{min-height:var(--control-hit);min-width:var(--control-hit)}
 }
 #drillDialog{background:var(--paper)}
@@ -1371,12 +1374,15 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
  .viewer.editing .viewer-tools{grid-column:2;grid-row:2}
 }
 .beat-guide-key{color:var(--muted);font-size:.8em;font-weight:400}
-/* Keep the beat stroke above the slur, ornaments and optional erhu fingering. */
+/* Keep the beat guide below fingering and above the notes and slurs. */
 .jp-guided{--jp-guide-gap:.08em}
 .jp-guided.jp-decorated:not(.jp-erhu-line){--jp-guide-gap:calc(.38em + var(--jp-curve,0em))}
 .jp-guided .jp-n:not(.jp-grace,.jp-staff-bar),.jp-guided .jp-graces{margin-block-start:calc(.48em + var(--jp-guide-gap))}
 .jp-guided .jp-n:has(>.jp-beat-guide){min-width:max(.62em,var(--jp-beat-width))}
 .jp-beat-guide{position:absolute;bottom:calc(100% + var(--jp-guide-gap));left:50%;transform:translateX(-50%);width:var(--jp-beat-width);height:.4em;overflow:visible;pointer-events:none;color:var(--accent-text)}
+.jp-guided.jp-erhu-line .jp-n{grid-template-rows:var(--jp-anno,1.15em) calc(var(--jp-curve,0em) + .48em) var(--jp-up,.44em) var(--jp-main,1.1em) var(--jp-under,.26em) var(--jp-down,.28em)}
+.jp-guided.jp-erhu-line :is(.jp-n:not(.jp-grace,.jp-staff-bar),.jp-graces){margin-block-start:0}
+.jp-guided.jp-erhu-line .jp-beat-guide{top:calc(var(--jp-anno,1.15em) + .04em);bottom:auto}
 .jp-beat-guide path{fill:none;stroke:currentColor;stroke-width:1.4;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}
 @media (max-width:600px){
  .jp-flow-preview:not(.jp-full-score) .jp-part-label{flex:0 0 auto;width:auto;min-width:0;max-width:6em}
@@ -1474,6 +1480,7 @@ dialog.score-print-dialog{width:min(980px,calc(100vw - 24px));max-width:100%;pad
 :is(.print-sheet,.jp-flow-preview).jp-score .jp-line.print-single-measure{justify-content:flex-start}
 .print-sheet[data-edition] .jp-system{margin-block:0;background:white;border:0;border-left:1px solid transparent;border-radius:0}
 .screen-engraving.jp-score>:is(.jp-system,.jp-line){margin-block:0 var(--system-gap)}
+.score.jp-score.screen-engraving[data-edition="compact"]{font-size:20px}
 .screen-engraving.jp-score .jp-system{border:0;border-radius:0}
 .screen-engraving.hide-part-names .jp-part-label{display:none}
 .screen-engraving:not(.hide-system-rules) .jp-system::before,
@@ -1582,4 +1589,4 @@ dialog.fingering-sheet .fingering-detail-card {
 #pdfPanel .pdf-password .field {margin:2px 0 0;min-width:0}
 #pdfPanel .pdf-password input {width:100%;box-sizing:border-box}
 #pdfPanel .pdf-password button {margin:8px 0 4px}
-/* Modified by AI on 2026-12-11 17:35:20 */
+/* Modified by AI on 2026-12-13 19:06:41 */

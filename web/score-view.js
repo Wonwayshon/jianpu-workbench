@@ -189,6 +189,46 @@ function spellIn(t,X,fromKey,digits){
  }
  const rel=t.midi-(60+X);return {label:digits[((rel%12)+12)%12],octave:Math.floor(rel/12)};
 }
+window.makeTransposedScore=()=>{
+ if(!lastConverted?.hasMusic)throw new Error('请先输入可转换的谱面。');
+ const target=Number($('transKey').value),move=$('transMode').value==='move';
+ const startKey=Number($('songKey').value),shift=Number($('shift').value);
+ let interval=move?mod(target-startKey):0;
+ if(interval>6)interval-=12;
+ const {source,notes}=lastConverted;
+ const raw=$('scoreInput').value.split(/\r\n?|\n/);
+ let key=startKey,octave=Number($('tonicOctave').value),keyLabel=source.meta.key?.value||KEY_NAMES[key];
+ let writtenKey,writtenOctave;
+ const lines=[];
+ for(const [index,line] of source.lines.entries()){
+  const original=raw[index];
+  const comment=original.match(/[%％].*$/)?.[0];
+  const append=text=>lines.push(comment?text.trimEnd()+' '+comment:text);
+  if(line.kind==='page'){writtenKey=writtenOctave=undefined;lines.push(original);continue}
+  if(line.kind==='meta'&&line.name==='key'){key=line.pc;keyLabel=line.value}
+  if(line.kind==='meta'&&line.name==='octave')octave=line.value;
+  const nextKey=move?mod(key+interval):target;
+  const movedOctave=octave+Math.floor((key+interval)/12);
+  const nextOctave=move?Math.min(6,Math.max(2,movedOctave)):4;
+  if(line.kind==='meta'&&line.name==='key'){append('@key 1='+KEY_NAMES[nextKey]);writtenKey=nextKey;continue}
+  if(line.kind==='meta'&&line.name==='octave'){append('@octave '+nextOctave);writtenOctave=nextOctave;continue}
+  if(line.kind!=='music'){lines.push(original);continue}
+  // Each archived page can also be loaded on its own.
+  if(writtenKey!==nextKey){lines.push('@key 1='+KEY_NAMES[nextKey]);writtenKey=nextKey}
+  if(writtenOctave!==nextOctave){lines.push('@octave '+nextOctave);writtenOctave=nextOctave}
+  const digits=[1,3,5,8,10].includes(nextKey)?DIGITS_FLAT:DIGITS_SHARP;
+  const transpose=note=>move&&Math.abs(note.acc)<=1
+   ?{...note,octave:note.octave+movedOctave-nextOctave}
+   :{...note,...spellIn({...note,midi:note.midi+interval-shift-12*(nextOctave-4)},nextKey,keyLabel,digits)};
+  const tokens=line.tokens.map(token=>token.t==='chord'?{...token,notes:token.notes.map(transpose)}:token.t==='note'?transpose(token):token);
+  append(Jianpu.serialize([{...line,tokens}]));
+ }
+ const text=lines.join('\n');
+ const score=convertScore(text,target,4,shift,[1,3,5,8,10].includes(target));
+ if(score.notes.length!==notes.length||score.notes.some((pitch,index)=>pitch!==notes[index]+interval))
+  throw new Error('转调后的音高与预览不一致，谱面还未保存。');
+ return {text,converted:exportText(score,$('keyBtnLabel').textContent)};
+};
 function refreshTransLines(){
  if(!lastConverted?.hasMusic){$('transOutput').replaceChildren();$('transStaff').replaceChildren();transSource=null;transLines=transAllLines=null;return}
  const key=$('transKey').value,mode=$('transMode').value,choice=key+'|'+mode;
@@ -389,6 +429,7 @@ function setView(v){
  if(v==='trans'||v==='source')renderMain();
  if(!viewerOpen&&v!=='staff'&&v!=='trans')ScorePlayer.refreshCursor();
 }
+window.setScoreView=setView;
 $('viewTrans').onclick=()=>setView('trans');$('viewFlute').onclick=()=>setView('flute');$('viewSource').onclick=()=>setView('source');$('viewStaff').onclick=()=>setView('staff');
 
 // ---------- playback ----------
@@ -631,6 +672,7 @@ ScorePlayer.fillPatternGrid($('patternGrid'),id=>{settings.pattern=id;save();fil
 const openSettings=()=>{fillSettings();if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','')};
 $('playSettings').onclick=openSettings;
 $('playSettingsPhone').onclick=openSettings;
+$('viewerPlaySettings').onclick=openSettings;
 // Full score: one row per part with its own timbre ("跟随默认" uses the main timbre) and a mute switch.
 function applyPartMutes(mutes){
  settings.partMute=mutes;
@@ -652,7 +694,12 @@ function partVoiceControls(part,name,defaultLabel){
   const row=Object.assign(document.createElement('div'),{className:'part-voice'});
   const select=document.createElement('app-option-select');
   select.setAttribute('aria-label',`${name} · 乐器 ${index+1}`);
-  if(index===0)select.add(new Option(defaultLabel,''));
+  if(index===0){
+   const option=new Option('跟随默认（'+defaultLabel+'）','');
+   option.dataset.display='跟随默认';
+   select.add(option);
+   if(!value)select.title=option.label;
+  }
   for(const [id,label] of ScorePlayer.TIMBRE_LIST){
    if(!selected.includes(id)||selected[index]===id)select.add(new Option(label,id));
   }
@@ -706,7 +753,7 @@ function fillPartMixer(){
    const mute=document.createElement('label');mute.className='part-switch';mute.title='切换声部发声';
    const cb=Object.assign(document.createElement('md-switch'),{id:switchId,selected:!settings.partMute[p.id]});cb.setAttribute('aria-label',`${name}发声`);
    cb.onchange=()=>applyPartMutes({...settings.partMute,[p.id]:!cb.selected});mute.append(cb);
-   const voices=partVoiceControls(p.id,name,inDialog?'跟随默认':`跟随默认（${defaultLabel}）`);
+   const voices=partVoiceControls(p.id,name,defaultLabel);
    const solo=document.createElement('md-text-button');solo.type='button';solo.textContent='只听';solo.setAttribute('aria-label',`只听${name}`);
    solo.onclick=()=>applyPartMutes(Object.fromEntries(parts.map(x=>[x.id,x.id!==p.id])));
    row.append(label,voices,mute,solo);box.append(row);
@@ -1289,10 +1336,10 @@ async function showPage(i){
   if(isStaff(vView))await Staff.render(sheet,vLines(),{keyLabel:staffKey(vView),partNames:scoreParts(),...scoreDisplayOptions(vLines(),vView),width:body.clientWidth-24});
   else{sheet.className='jp-score viewer-sheet';sheet.style.fontSize='30px';Jianpu.render(sheet,vLines(),erhuOpts(vLines(),vView))}
   if(renderId!==viewerRenderId)return;
-  $('viewerPage').textContent=$('performPage').textContent='';$('viewerPrev').disabled=$('viewerNext').disabled=true;return;
+  $('viewerPage').textContent='';$('viewerPrev').disabled=$('viewerNext').disabled=true;return;
  }
  for(let k=0;k<step&&startIndex+k<pages.length;k++){if(renderId!==viewerRenderId)return;const page=document.createElement('div');page.className='viewer-page';page.setAttribute('aria-label',`第 ${startIndex+k+1} 页`);body.append(page);await drawPage(page,pages[startIndex+k],startIndex+k===pages.length-1);if(renderId!==viewerRenderId)return}
- const last=Math.min(vPages.length,vIndex+step);$('viewerPage').textContent=`${vIndex+1}${last>vIndex+1?'–'+last:''} / ${vPages.length}`;$('performPage').textContent=$('viewerPage').textContent;
+ const last=Math.min(vPages.length,vIndex+step);$('viewerPage').textContent=`${vIndex+1}${last>vIndex+1?'–'+last:''} / ${vPages.length}`;
  $('viewerPrev').disabled=vIndex===0;$('viewerNext').disabled=last>=vPages.length;
 }
 async function rebuild(keep=0,follow=false){
@@ -1345,7 +1392,7 @@ async function followInViewer(token){
  const els=isStaff(vView)?token._staffEls||[]:[vView==='source'?token.src?._cell:token._cell].filter(Boolean);
  for(const el of els)if(el.isConnected){el.classList.add('jp-playing');vHighlight.push(el)}
 }
-// Performance mode: toolbar hidden, system bars hidden and screen kept on (Android); tap the left or right half
+// Performance mode keeps compact playback controls and hides system bars (Android); tap the left or right half
 // of the page to turn back or forward.
 let perform=false;
 function setPerform(on){
@@ -1385,7 +1432,7 @@ document.addEventListener('keydown',e=>{
   else closeViewer();
   return;
  }
- if(e.target.closest?.('input,textarea,select,button,summary,app-option-select,md-filled-text-field,md-slider,md-outlined-select,md-outlined-segmented-button,[contenteditable=true]'))return;
+ if(e.target.closest?.('input,textarea,select,button,summary,app-option-select,md-filled-text-field,md-slider,md-outlined-select,md-outlined-segmented-button,md-icon-button,md-filled-icon-button,[contenteditable=true]'))return;
  if(vEdit&&e.key!==' ')return;
  if(e.key==='ArrowRight'||e.key==='PageDown')$('viewerNext').click();
  if(e.key==='ArrowLeft'||e.key==='PageUp')$('viewerPrev').click();
@@ -1400,4 +1447,4 @@ window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open
 
 setView(view);syncTempoLabel();if(lastConverted)window.onScoreConverted();
 })();
-// Modified by AI on 2026-12-11 16:12:52
+// Modified by AI on 2026-12-13 19:06:41

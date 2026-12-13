@@ -510,7 +510,7 @@ function measureBreaks(columns,available){
 }
 
 // Work with engraved cells so beams, grace groups and compact ensemble staves stay intact.
-function wrapMeasures(sheet,printing=false){
+function wrapMeasures(sheet,printing,annotations){
  const sizeOf=node=>{
   const style=getComputedStyle(node);
   return node.getBoundingClientRect().width+(parseFloat(style.marginLeft)||0)+(parseFloat(style.marginRight)||0);
@@ -611,16 +611,33 @@ function wrapMeasures(sheet,printing=false){
  for(const b of blocks)arrange(b,b.available);
  // Printed numbers use local clearance instead of a permanent lane above every wrapped row.
  if(printing)for(const row of sheet.querySelectorAll('.jp-numbered-line'))row.classList.remove('jp-numbered-line');
- function attachLabels(){
+ function updateWrappedRows(){
   for(const label of sheet._measureLabels)label.row=label.anchor.closest('.jp-line')||label.row;
+  if(printing)return;
+  const numbered=new Set(sheet._measureLabels.map(label=>label.row));
+  const tuplets=new Set(sheet._tuplets.map(([start])=>start.closest('.jp-line')));
+  const slurs=new Set();
+  for(const [start,end] of sheet._arcs){
+   const first=start.closest('.jp-line'),last=end.closest('.jp-line');
+   if(!first||!last)continue;
+   const rows=first._printLines;
+   const covered=rows&&rows===last._printLines?rows.slice(rows.indexOf(first),rows.indexOf(last)+1):[first,last];
+   for(const row of covered)slurs.add(row);
+  }
+  for(const block of blocks)for(const voice of block.voices)for(const row of voice.continuations){
+   row.classList.toggle('jp-numbered-line',numbered.has(row));
+   if(row.closest('.jp-compact-staves'))continue;
+   const tokens=Array.from(row.querySelectorAll('.jp-n'),cell=>cell._token).filter(Boolean);
+   sizeMusicRow(row,tokens,annotations,slurs.has(row),tuplets.has(row));
+  }
  }
- attachLabels();
+ updateWrappedRows();
  if(!printing)return width=>{
   const delta=width-measuredWidth-horizontalPadding()+initialPadding;
   if(css.fontSize!==initialFont||compactLabels?.matches!==measuredCompact||sheet._flowFont||
    blocks.some(b=>b.columns.some(column=>column>b.available+delta)))return false;
   for(const b of blocks)arrange(b,b.available+delta);
-  attachLabels();
+  updateWrappedRows();
   return true;
  };
 }
@@ -646,6 +663,17 @@ function drawMeasureLabels(host){
 }
 function silentMeasure(m){return m.events.length>0&&m.events.every(e=>['rest','dash'].includes(e.token.t)&&!e.token.orns?.length)}
 function mainHeight(tokens){return Math.max(1.1,...tokens.filter(t=>t.t==='chord').map(t=>t.notes.reduce((h,n)=>h+1.1+(n.octave?Math.abs(n.octave)*.18+.04:0),0)))}
+function sizeMusicRow(row,tokens,annotations,hasSlur,hasTuplet){
+ const pitched=tokens.flatMap(t=>t.t==='chord'?t.notes:[t]);
+ const upper=Math.max(0,...pitched.map(t=>t.octave||0)),lower=Math.max(0,...pitched.map(t=>-(t.octave||0))),under=Math.max(0,...tokens.map(t=>t.under||0));
+ row.style.setProperty('--jp-up',Math.max(.44,upper*.22+.06)+'em');row.style.setProperty('--jp-down',Math.max(.28,lower*.22+.04)+'em');row.style.setProperty('--jp-under',under?`max(.26em, calc(${under} * max(.07em, 1.5px) + ${Math.max(0,under-1)*.1+.06}em))`:'.26em');
+ row.style.setProperty('--jp-main',mainHeight(tokens)+'em');
+ const hasOrnament=t=>t.orns?.some(o=>o!=='breath');
+ row.classList.toggle('jp-decorated',hasSlur||hasTuplet||tokens.some(hasOrnament));
+ row.classList.toggle('jp-erhu-line',tokens.some(t=>t.t==='note'&&annotations?.has(t)));
+ row.style.setProperty('--jp-curve',(hasSlur&&hasTuplet?1.35:hasTuplet?.9:hasSlur?.75:0)+'em');
+ row.style.setProperty('--jp-anno',tokens.some(t=>annotations?.has(t)&&hasOrnament(t))?'1.55em':'1.15em');
+}
 // Reuse the original cells/tokens, so editor navigation, playback cursors and per-voice sound stay intact.
 function compactStaves(host,partNames){
  for(const sys of host.querySelectorAll('.jp-system')){
@@ -814,16 +842,8 @@ function render(host,lines,opts={}){
   const row=el('div','jp-line');
   row._musicLine=line;
   if(opts.beatGuides)row.classList.add('jp-guided');
-  const pitched=line.tokens.flatMap(t=>t.t==='chord'?t.notes:[t]);
-  const upper=Math.max(0,...pitched.map(t=>t.octave||0)),lower=Math.max(0,...pitched.map(t=>-(t.octave||0))),under=Math.max(0,...line.tokens.map(t=>t.under||0));
-  row.style.setProperty('--jp-up',Math.max(.44,upper*.22+.06)+'em');row.style.setProperty('--jp-down',Math.max(.28,lower*.22+.04)+'em');row.style.setProperty('--jp-under',under?`max(.26em, calc(${under} * max(.07em, 1.5px) + ${Math.max(0,under-1)*.1+.06}em))`:'.26em');
-  const chordHeight=mainHeight(line.tokens);
-  row.style.setProperty('--jp-main',chordHeight+'em');
-  row.classList.toggle('jp-decorated',line.tokens.some(t=>t.t==='open'||t.t==='tupOpen'||t.orns?.some(o=>o!=='breath')));
-  row.classList.toggle('jp-erhu-line',line.tokens.some(t=>t.t==='note'&&opts.annotations?.has(t)));
   const hasSlur=line.tokens.some(t=>t.t==='open'||t.t==='close'),hasTuplet=line.tokens.some(t=>t.t==='tupOpen'||t.t==='tupClose');
-  row.style.setProperty('--jp-curve',(hasSlur&&hasTuplet?1.35:hasTuplet?.9:hasSlur?.75:0)+'em');
-  row.style.setProperty('--jp-anno',line.tokens.some(t=>opts.annotations?.has(t)&&t.orns?.some(o=>o!=='breath'))?'1.55em':'1.15em');
+  sizeMusicRow(row,line.tokens,opts.annotations,hasSlur,hasTuplet);
   let beam=null,prevUnder=false,glued=false,open=0,tupOpen=[],lastNote=null,graces=[];const starts=[],tupStarts=[];
   for(const t of line.tokens){
    if(t.t==='space'){glued=false;prevUnder=false;beam=null;continue}
@@ -868,8 +888,8 @@ function render(host,lines,opts={}){
  compactStaves(host,partNames);
  prepareMeasureLabels(host,lines,opts);
  spaceAnnotations(host);
- const rewrap=(reflow||opts.printFlow)&&host.clientWidth?wrapMeasures(host,!!opts.printFlow):null;
  host._arcs=arcs;host._tuplets=tuplets;
+ const rewrap=(reflow||opts.printFlow)&&host.clientWidth?wrapMeasures(host,!!opts.printFlow,opts.annotations):null;
  if(!rewrap)fitWidth(host);
  justify(host,host._endsPiece!==false,!rewrap);drawOverlay(host);
  if('ResizeObserver' in window){
@@ -1046,4 +1066,4 @@ function drawOverlay(host){
 
 window.Jianpu={editions,parse,markSelection,repairPastedLayout,tempoWarnings,serialize,render,normalize,parseKey,ORNAMENTS,redraw:drawOverlay,fitWidth,justify,alignSystems,groupSystems,filterParts,staffIdentity,measureTimeline,beatGuides,numberMeasures,measureLabel,mergeRestMeasures,flowSolo,measureBreaks,flowPreviewLines};
 })();
-// Modified by AI on 2026-12-10 17:45:06
+// Modified by AI on 2026-12-13 19:06:41

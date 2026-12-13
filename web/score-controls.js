@@ -5,6 +5,7 @@ const $ = (id) => document.getElementById(id);
 const pressed = (id) => $(id) && $(id).getAttribute('aria-pressed') === 'true';
 const panel = $('scorePanel');
 let keySel = 'orig';
+const keyMenu=$('keyMenu'),saveTransposed=$('saveTransposedScore');
 const notationTabs=$('scoreNotationTabs');
 
 // ---------- pop-over menus ----------
@@ -50,7 +51,10 @@ const pane=panel.dataset.pane;
 const active=pane==='text'?2:pane==='img'?3:staff?1:0;
 Array.from(notationTabs.children).forEach((button,i)=>{button.selected=i===active});
 for (const b of $('keyMenu').querySelectorAll('[data-key]')) b.setAttribute('aria-checked', String(b.dataset.key === key));
-$('keyTrans').hidden = key !== 'trans';
+const transFields=$('keyTrans'),expanded=key==='trans',wasHidden=transFields.hidden;
+transFields.hidden=!expanded;
+saveTransposed.hidden=!expanded||!lastConverted?.hasMusic;
+if(wasHidden!==transFields.hidden&&keyMenu.classList.contains('anchored-menu'))window.AppSheets.placeBeside(keyMenu,$('keyBtn'));
 const label = key === 'trans' ? '转 1=' + optText($('transKey')).replace(/^1\s*=\s*/, '') : key === 'fixed' ? '音名谱 1=C' : '原调 1=' + optText($('songKey')).replace(/^1\s*=\s*/, '');
 $('keyBtnLabel').textContent = label;
 $('keyBtn').classList.toggle('on', key !== 'orig');
@@ -60,14 +64,30 @@ setPane('score');
 keySel = key;
 if (key === 'trans') {
 if (window.scoreTransNotation() !== staff) window.scoreTransNotation(staff);
-if (!pressed('viewTrans')) $('viewTrans').click();
-} else if (staff) { if (!pressed('viewStaff')) $('viewStaff').click(); }
-else $(key === 'fixed' ? 'viewFlute' : 'viewSource').click();
+if (!pressed('viewTrans')) window.setScoreView('trans');
+} else if (staff) { if (!pressed('viewStaff')) window.setScoreView('staff'); }
+else window.setScoreView(key === 'fixed' ? 'flute' : 'source');
 render();
 }
 $('notationJp').onclick = () => apply(false, current().key);
 $('notationStaff').onclick = () => apply(true, current().key);
-for (const b of $('keyMenu').querySelectorAll('[data-key]')) b.onclick = () => { apply(current().staff, b.dataset.key); if (b.dataset.key !== 'trans') closeMenus(); };
+for (const b of keyMenu.querySelectorAll('[data-key]')) b.onclick = () => { apply(current().staff, b.dataset.key); if (b.dataset.key !== 'trans') closeMenus(); };
+saveTransposed.onclick=async()=>{
+ const input=$('scoreInput'),original=input.value;
+ saveTransposed.disabled=true;
+ try{
+  const draft=window.makeTransposedScore();
+  closeMenus(true);
+  if(await window.saveScoreArchive(false,draft)&&input.value===original){
+   const status=$('copyStatus').textContent;
+   input.value=draft.text;
+   updateScore();
+   window.setScoreView(current().staff?'staff':'source');
+   $('copyStatus').textContent=status;
+  }
+ }catch(error){closeMenus(true);await AppDialogs.notice(error.message,'无法更改谱面')}
+ finally{saveTransposed.disabled=false}
+};
 for (const id of ['viewFlute', 'viewSource', 'viewStaff', 'viewTrans']) new MutationObserver(render).observe($(id), { attributes: true, attributeFilter: ['aria-pressed'] });
 for (const id of ['songKey', 'transKey', 'transMode']) $(id).addEventListener('change', () => setTimeout(render));
 // @key in the text sets songKey without a change event; every re-render of the score refreshes the label.
@@ -208,7 +228,7 @@ bindSymbols(symBar,button=>{
 const opts = document.querySelector('.viewer-options');
 if (!opts) return;
 const wrap = document.createElement('div'); wrap.className = 'menu-wrap viewer-disp';
-const btn = document.createElement('md-text-button'); btn.type = 'button'; btn.id = 'viewerDispBtn'; btn.setAttribute('aria-haspopup', 'true'); btn.setAttribute('aria-expanded', 'false');
+const btn = document.createElement('md-outlined-button'); btn.type = 'button'; btn.id = 'viewerDispBtn'; btn.setAttribute('aria-haspopup', 'true'); btn.setAttribute('aria-expanded', 'false');
 const menu = document.createElement('div'); menu.id = 'viewerDispMenu'; menu.className = 'pop-menu viewer-disp-menu'; menu.hidden = true;
 for (const el of [opts.querySelector('.viewer-layout-controls'), opts.querySelector('.score-appearance'), $('viewerMergeRests').closest('label'), document.querySelector('.viewer-measures'), $('viewerErhuWrap'), $('viewerErhuKeyWrap'), $('viewerBeatWrap'), $('viewerErhuParts')]) if (el) menu.append(el);
 wrap.append(btn, menu); opts.append(wrap);
@@ -411,4 +431,5 @@ const ver = (document.querySelector('meta[name="app-version"]') || {}).content |
 if ($('navVersion') && /^\d+\.\d+/.test(ver)) $('navVersion').textContent = ver.match(/^\d+\.\d+/)[0];
 })();
 })();
-// Modified by AI on 2026-12-11 15:57:03
+
+// Modified by AI on 2026-12-13 18:58:31

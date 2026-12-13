@@ -36,7 +36,7 @@ class MaterialOptions extends HTMLElement {
  append(...options) { this.model.append(...options) }
  replaceChildren(...options) { this.model.replaceChildren(...options) }
  connectedCallback() {
-  const config = {subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['label','value','selected','disabled','hidden']};
+  const config = {subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['label','value','selected','disabled','hidden','data-display']};
   this.observer.observe(this,config);
   this.observer.observe(this.fallback,config);
   this.refresh();
@@ -70,7 +70,7 @@ class MaterialOptions extends HTMLElement {
    lastGroup = group;
    const item = document.createElement('md-select-option');
    item.value = option.value;
-   item.displayText = option.label;
+   item.displayText = option.dataset.display || option.label;
    item.disabled = option.disabled || !!group?.disabled;
    item.selected = option.selected;
    const name = document.createElement('span');
@@ -78,7 +78,8 @@ class MaterialOptions extends HTMLElement {
    item.append(name); items.append(item);
   }
   this.field.replaceChildren(items,this.chevron);
-  this.field.displayText = this.selectedOptions[0]?.label || '';
+  const selected=this.selectedOptions[0];
+  this.field.displayText = selected?.dataset.display || selected?.label || '';
   this.syncValue();
  }
 }
@@ -100,4 +101,5 @@ window.withNetworkProgress = async (button, operation) => {
   button.removeAttribute('aria-busy');
  }
 };
-// Modified by AI on 2026-12-11 17:04:34
+
+// Modified by AI on 2026-12-13 18:58:31

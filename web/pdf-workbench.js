@@ -345,16 +345,16 @@
     const fresh=await ScoreLibrary.getRecord(record.id);if(!fresh||fresh.deleted)throw new Error('这份存档已被删除。');
     const source=ArchiveWorkspace.bind(fresh),text=source.text;
     const input=byId('scoreInput');if(input.value.trim()&&input.value.trim()!==text.trim()&&!await AppDialogs.confirm({title:fullscreen?'打开简谱':'加载到转谱',message:'将「'+fresh.title+'」加载到转谱？当前文字会被替换；尚未保存的修改请先存档。',accept:fullscreen?'打开':'加载'}))return;
-    original=recordOriginal(fresh,source.rows);scoreSource=source;window.ErhuDeveloper?.endReview();window.ErhuDeveloper?.begin(fresh);input.value=text;putSettings(fresh.settings);syncScoreSource();setLibraryView(false);showTab('score');window.setScorePane?.('score');window.scrollTo({top:0,behavior:'smooth'});
+    original=recordOriginal(fresh,source.rows);scoreSource=source;window.ErhuDeveloper?.endReview();window.ErhuDeveloper?.begin(fresh);input.value=text;putSettings(fresh.settings);syncScoreSource();setLibraryView(false);showTab('score');window.setScorePane?.('score');window.setScoreView?.('source');window.scrollTo({top:0,behavior:'smooth'});
     if(fullscreen)await window.openScoreViewer();
   }
-  async function saveScoreArchive(asNew=false){
+  async function saveScoreArchive(asNew=false,draft){
     if(scoreSaving)return;
-    const text=byId('scoreInput').value;if(!text.trim()){byId('copyStatus').textContent='请先输入简谱。';return}
+    const text=draft?.text??byId('scoreInput').value;if(!text.trim()){byId('copyStatus').textContent='请先输入简谱。';return}
     const source=scoreSource;
     scoreSaving=true;syncScoreSource();
     try{
-      const settings=getSettings(),converted=lastConverted?exportText():'';let title=null;
+      const settings=getSettings(),converted=draft?.converted??(lastConverted?exportText():'');let title=null;
       if(asNew||!source){let named='';try{named=Jianpu.parse(text).meta.title?.value||''}catch{}
         title=await AppDialogs.askName(asNew&&source?source.title+' · 副本':named||'简谱 '+new Date().toLocaleString());
         if(title===null){byId('copyStatus').textContent='已取消存档。';return}
@@ -377,6 +377,7 @@
     }catch(error){byId('copyStatus').textContent='保存失败：'+error.message}
     finally{byId('archiveScore').ariaBusy=null;scoreSaving=false;syncScoreSource()}
   }
+  window.saveScoreArchive=saveScoreArchive;
   // Share-code import: a new archive holding the shared pages.
   async function importShared(data){
     const now=new Date().toISOString(),record=checkedRecord({id:newId(),title:data.title||'分享的乐谱',note:data.note,sourceName:'二维码分享',createdAt:now,updatedAt:now,settings:getSettings(),
@@ -663,4 +664,5 @@
   window.PdfWorkbenchCore={parsePages,joinText,usableText,checkedRecord};
   syncControls();setLibraryView(true);
 })();
-// Modified by AI on 2026-12-11 17:35:20
+
+// Modified by AI on 2026-12-13 18:58:31

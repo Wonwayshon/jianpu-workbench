@@ -35,6 +35,12 @@ const unchanged=JSON.stringify(records);A.query(records,{range:'30'},now);assert
 const defaults={archiveSearch:'',archiveRange:'all',archiveDateField:'updatedAt',archiveFrom:'',archiveTo:'',archiveType:'all',archiveStatus:'all',archiveOrder:'newest'};
 for(const [id,value] of Object.entries(defaults))byId(id).value=value;
 let made=[];const browser=A.create({byId,now:()=>now,makeRow:r=>(made.push(r.id),new El('details'))});
+for(const id of ['archiveDateField','archiveOrder','archiveRange','archiveType','archiveStatus'])byId(id).value='';
+browser.setRecords([record('october',local(6)),record('september',local(0))]);
+assert.deepEqual(byId('pdfArchiveList').children.map(group=>group.children[0].textContent),['2026 年 10 月 · 1 份','2026 年 09 月 · 1 份']);
+assert.equal(byId('archiveFilterToggle').ariaLabel,'筛选存档');
+for(const [id,value] of Object.entries(defaults))byId(id).value=value;
+made=[];
 const many=Array.from({length:45},(_,i)=>record('score-'+i,local(6,0,i)));
 browser.setRecords(many);assert.equal(made.length,20);assert.equal(byId('archivePageLabel').textContent,'1 / 3');assert.equal(byId('archivePrev').disabled,true);
 made=[];byId('archiveNext').onclick();assert.equal(made.length,20);assert.equal(byId('archivePageLabel').textContent,'2 / 3');
@@ -66,4 +72,5 @@ vm.runInContext(pdf.slice(pdf.indexOf('  let archiveBrowser='),pdf.indexOf('  as
  assert.deepEqual(actions,['打开','校对识别','加载到转谱','分享','编辑','原文件','更换原文件','导出文字','删除']);
  console.log('PASS: local inclusive date boundaries, calendar ranges/leap day, search/type/status/sort, immutable records, bounded pagination, empty/reset/invalid filters, collapse/expand, stale refresh guard, existing management actions.');
 })().catch(e=>{console.error(e);process.exitCode=1});
-// Modified by AI on 2026-12-09 15:02:50
+
+// Modified by AI on 2026-12-13 18:58:31
