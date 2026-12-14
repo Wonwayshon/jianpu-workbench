@@ -14,6 +14,7 @@ class MaterialOptions extends HTMLElement {
   this.chevron.setAttribute('aria-hidden','true');
   const root = this.attachShadow({mode:'open',delegatesFocus:true});
   this.field.part.add('field');
+  this.field.setAttribute('exportparts','menu');
   root.append(this.field);
   this.observer = new MutationObserver(() => this.refresh());
   for (const type of ['input','change']) this.field.addEventListener(type, event => {
@@ -101,5 +102,4 @@ window.withNetworkProgress = async (button, operation) => {
   button.removeAttribute('aria-busy');
  }
 };
-
-// Modified by AI on 2026-12-13 18:58:31
+// Modified by AI on 2026-12-14 02:00:11

@@ -316,6 +316,130 @@ try {
     assert.equal(await page.locator('#libraryManageMenu').isVisible(),false);
     await page.keyboard.press('Escape');
   }
+  await page.locator('#pdfLibraryTab').click();
+  assert.equal(await page.locator('#libImport').textContent(),'从文件识谱');
+  await page.locator('#libImport').click();
+  assert.ok(await page.locator('#pdfImportView').isVisible());
+
+  const scan = page.locator('#scanDialog');
+  for (const entry of ['paste-text','paste-image','drop-image','select-image']) {
+    await page.locator('#pdfScan').click();
+    assert.equal(await scan.locator('.scan-view').isVisible(),false,'image and clipboard flows open without camera permission');
+    const title = `扫码回归 ${entry}`;
+    const imageBytes=await page.evaluate(async ({entry,title})=>{
+      const code=await ScoreShare.encode({title,results:[{page:1,text:'1 2 3 4 |'}]});
+      const data=new DataTransfer();
+      if(entry==='paste-text')data.setData('text/plain',code);
+      else{
+        const qr=qrcode(0,'M');qr.addData(code,'Alphanumeric');qr.make();
+        const count=qr.getModuleCount(),scale=8,canvas=document.createElement('canvas');
+        canvas.width=canvas.height=(count+8)*scale;
+        const context=canvas.getContext('2d');
+        context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);
+        context.fillStyle='#000';
+        for(let row=0;row<count;row++)for(let col=0;col<count;col++)if(qr.isDark(row,col))context.fillRect((col+4)*scale,(row+4)*scale,scale,scale);
+        const png=await new Promise(resolve=>canvas.toBlob(resolve));
+        if(entry==='select-image')return Array.from(new Uint8Array(await png.arrayBuffer()));
+        data.items.add(new File([png],'score.png',{type:'image/png'}));
+      }
+      if(entry==='drop-image'){
+        const target=document.querySelector('#scanDrop');
+        target.dispatchEvent(new DragEvent('dragenter',{bubbles:true,cancelable:true,dataTransfer:data}));
+        if(!target.hasAttribute('data-dragging'))throw Error('missing drop feedback');
+        target.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:data}));
+      }else document.querySelector('#scanChoosePhoto').dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:data}));
+    },{entry,title});
+    if(imageBytes)await page.locator('#scanPhoto').setInputFiles({name:'score.png',mimeType:'image/png',buffer:Buffer.from(imageBytes)});
+    await scan.waitFor({state:'hidden'});
+    assert.ok(await page.locator('#pdfLibraryView').isVisible());
+    assert.ok((await page.locator('#pdfArchiveStatus').textContent()).includes(title));
+  }
+  await resize(320,700);
+  await page.locator('#pdfScan').click();
+  assert.ok((await scan.boundingBox()).width<=320);
+  await page.locator('#scanPhoto').setInputFiles({name:'invalid.png',mimeType:'image/png',buffer:Buffer.from('invalid')});
+  await page.getByText('无法读取图片，请换用 PNG、JPEG 或 WebP 图片。',{exact:true}).waitFor();
+  assert.ok(await page.locator('#scanChoosePhoto').isEnabled());
+  await page.keyboard.press('Escape');
+  await resize(1323,820);
+  await page.evaluate(()=>{
+    showTab('score');window.setScorePane('score');window.setScoreView('source');window.detachScoreArchive();
+    scoreInput.value='@key 1=F\n@part A\n@part B\n[A] 1 |\n[B] 3 |\n@page 2\n@key 1=F\n[A] 2 |\n[B] 4 |\n@key 1=G\n[A] 1 |\n[B] 3 |';
+    updateScore();
+  });
+  assert.deepEqual(await page.locator('#scorePreview .jp-key').allTextContents(),['1=F','1=G']);
+  assert.equal(await page.locator('#scorePreview .jp-page').count(),0);
+  assert.equal(await page.locator('#scorePreview .jp-system').count(),2);
+  await page.locator('#keyBtn').click();
+  await page.locator('#keyMenu [data-key="trans"]').click();
+  assert.ok(await page.locator('#transSectionField').isVisible());
+  const ranges=await page.locator('#transSection').evaluate(el=>Array.from(el.options,option=>option.text));
+  assert.deepEqual(ranges,['整首','第 1 段 · 1=F · 第 1–2 小节','第 2 段 · 1=G · 第 3 小节']);
+  await page.evaluate(()=>{
+    for(const [id,value] of [['transKey','9'],['transMode','move'],['transSection','1']]){
+      const control=document.getElementById(id);
+      control.value=value;control.dispatchEvent(new Event('change'));
+    }
+  });
+  assert.ok(await page.locator('#keyMenu').isVisible());
+  assert.deepEqual(await page.locator('#transOutput .jp-key').allTextContents(),['1=F','1=A']);
+  assert.ok((await page.locator('#scoreInput').inputValue()).includes('@key 1=G'),'preview leaves the source unchanged');
+  await page.locator('#saveTransposedScore').click();
+  const naming=page.locator('md-dialog.name-sheet');
+  await naming.locator('input').fill('分段转调回归');
+  await naming.getByRole('button',{name:'保存',exact:true}).click();
+  await page.waitForFunction(()=>scoreInput.value.includes('@key 1=A')&&copyStatus.textContent.includes('分段转调回归'));
+  const stored=await page.evaluate(async()=>{
+    const score=(await ScoreLibrary.records()).find(record=>record.title==='分段转调回归');
+    return {key:score.settings.key,text:score.results[0].text};
+  });
+  assert.equal(stored.key,'5');
+  assert.match(stored.text,/@page 2[\s\S]*@key 1=A/);
+  await page.evaluate(()=>{
+    window.setScoreView('source');
+    scoreInput.value='@key 1=F\n@part A\n@part B\n'+('[A] '+('1 2 3 4 | '.repeat(5))+'\n[B] '+('1 2 3 4 | '.repeat(5))+'\n\n').repeat(11);
+    updateScore();
+  });
+  await page.locator('#scoreRenderProgress').waitFor({state:'hidden'});
+  const sourceNote=await page.locator('#scorePreview .jp-n').first().elementHandle();
+  await page.evaluate(()=>{
+    window.scoreSwitchRenders=[];
+    const numbered=Jianpu.render,staff=Staff.render;
+    Jianpu.render=(host,...args)=>{window.scoreSwitchRenders.push(host.id);return numbered(host,...args)};
+    Staff.render=(host,...args)=>{window.scoreSwitchRenders.push(host.id);return staff(host,...args)};
+    window.setScoreView('staff');
+  });
+  assert.ok(await page.locator('#scoreRenderProgress').isVisible());
+  await page.locator('#staffOutput svg').first().waitFor();
+  await page.locator('#scoreRenderProgress').waitFor({state:'hidden'});
+  await page.evaluate(()=>window.setScoreView('source'));
+  assert.equal(await sourceNote.evaluate(node=>node===document.querySelector('#scorePreview .jp-n')),true,'returning to a cached view keeps the engraved notes');
+  assert.deepEqual(await page.evaluate(()=>window.scoreSwitchRenders),['staffOutput'],'only the visible notation is engraved');
+  for(const width of [1323,390]){
+    await resize(width,760);
+    await page.locator(width<600?'#playSettingsPhone':'#playSettings').click();
+    const playback=page.locator('#playDialog'),row=playback.locator('.part-row').last();
+    await row.locator('app-option-select').first().scrollIntoViewIfNeeded();
+    const layout=await playback.evaluate(el=>{
+      const width=selector=>el.querySelector(selector).getBoundingClientRect().width;
+      return {mixer:width('#partMixer'),settings:width('.sheet-cols'),titleTop:el.querySelector('.sheet-head').getBoundingClientRect().top,top:el.getBoundingClientRect().top};
+    });
+    assert.ok(Math.abs(layout.mixer-layout.settings)<2&&Math.abs(layout.titleTop-layout.top)<22,'full-width mixer and pinned close button');
+    await row.locator('app-option-select').first().click();
+    await page.waitForFunction(()=>{
+      const picker=document.querySelector('#partMixer .part-row:last-child app-option-select');
+      const menu=picker.shadowRoot.querySelector('md-outlined-select').shadowRoot.querySelector('md-menu');
+      const items=menu.shadowRoot.querySelector('.items'),rect=items.getBoundingClientRect();
+      return menu.open&&rect.height>0&&rect.height<=288&&rect.top>=0&&rect.bottom<=innerHeight&&items.scrollHeight>rect.height;
+    });
+    await page.keyboard.press('Escape');
+    await row.locator('.add-part-voice').click();
+    await row.locator('md-menu-item').filter({hasText:'二胡'}).first().click();
+    assert.equal(await row.locator('app-option-select').count(),2);
+    await row.getByRole('button',{name:/移除二胡/}).click();
+    await playback.getByRole('button',{name:'关闭',exact:true}).click();
+  }
+  await resize(1323,820);
   await page.evaluate(()=>showTab('fingering'));
   assert.ok(await page.evaluate(()=>{window.scrollTo(0,document.documentElement.scrollHeight);return window.scrollY>0}),'long fingering table remains scrollable');
   assert.deepEqual(errors,[]);
@@ -324,4 +448,4 @@ try {
   await browser?.close();
   preview.kill();
 }
-// Modified by AI on 2026-12-13 19:06:41
+// Modified by AI on 2026-12-14 02:00:11

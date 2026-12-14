@@ -15,7 +15,9 @@ assert.equal(P.schedule(J.parse('3{X/X/X/}').lines).total,1);assert.equal(P.sche
 for(const bad of ["X'",'bX','#x','^X','X/////','X...','X!unknown','<1 X>'])assert.throws(()=>J.parse(bad),undefined,bad);
 assert.equal(O.cleanReply('说明\nX/X/ |\n1 2 |'),'X/X/ |\n1 2 |');
 // Exercise the real conversion function with fixed pitch labels and UI preferences only stubbed.
-ctx.Jianpu=J;ctx.$=()=>({value:'sharp'});ctx.keyName=()=> 'F';ctx.mod=n=>(n%12+12)%12;
+ctx.Jianpu=J;ctx.$=()=>({value:'sharp'});ctx.mod=n=>(n%12+12)%12;
+ctx.KEY_NAMES=['C','D♭','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];ctx.keyName=key=>ctx.KEY_NAMES[key];
+ctx.Option=function(text,value){return {text,value:String(value)}};
 ctx.STEPS=[0,2,4,5,7,9,11];ctx.DIGITS_FLAT=['1','b2','2','b3','3','4','b5','5','b6','6','b7','7'];ctx.DIGITS_SHARP=['1','#1','2','#2','3','4','#4','5','#5','6','#6','7'];
 ctx.fixedNote=m=>({letter:String(m)});
 const html=read('index.html');new vm.Script(html.slice(html.indexOf('function parseScore('),html.indexOf('function updateScore('))).runInContext(ctx);
@@ -23,15 +25,37 @@ const converted=ctx.convertScore('@key 1=F\n1 X/0/ 2 |',5,4,12,false);
 assert.deepEqual(Array.from(converted.notes),[77,79]);assert.equal(converted.percussionCount,1);assert.match(converted.plain,/4' X\/0\/ 5'/);
 const cx=converted.lines.find(l=>l.kind==='music').tokens.find(t=>t.t==='percussion');
 assert.notEqual(cx,cx.src,'source and converted views must own separate cells');assert.equal(cx.src.t,'percussion');
-const view=read('score-view.js');new vm.Script(view.slice(view.indexOf('function buildTransposed()'),view.indexOf('// Writes the pitch'))).runInContext(ctx);
-ctx.lastConverted=ctx.convertScore('X/X/ |',5,4,12,false);ctx.KEY_NAMES=['C','Db','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
-ctx.$=id=>({value:id==='transKey'?'7':id==='transMode'?'move':'5'});
-const trans=ctx.buildTransposed(),before=ctx.lastConverted.lines[0].tokens[0],after=trans[0].tokens[0];
-assert.notEqual(after,before,'transposition view must own its own X cells');assert.equal(after.src,before.src);assert.equal(after.midi,undefined);assert.equal(J.serialize(trans),'X/X/ |');
+const view=read('score-view.js');new vm.Script(view.slice(view.indexOf('let transSections='),view.indexOf('function refreshTransLines('))).runInContext(ctx);
+vm.runInContext('window.buildTransposed=buildTransposed;window.syncTransSections=syncTransSections;',ctx);
+const controls={transKey:{value:'7'},transMode:{value:'move'},transSection:{value:'all',replaceChildren(...options){this.options=options}},transSectionField:{},shift:{value:'0'},spelling:{value:'sharp'},scoreInput:{value:''},keyBtnLabel:{textContent:'转调'}};
+ctx.$=id=>controls[id];ctx.exportText=score=>score.plain;
+ctx.lastConverted=ctx.convertScore('X/X/ |',5,4,12,false);
+const trans=ctx.window.buildTransposed(),before=ctx.lastConverted.lines[0].tokens[0],after=trans.find(l=>l.kind==='music').tokens[0];
+assert.notEqual(after,before,'transposition view must own its own X cells');assert.equal(after.src,before.src);assert.equal(after.midi,undefined);assert.equal(J.serialize(trans.filter(l=>l.kind==='music')),'X/X/ |');
 const restOnly=ctx.convertScore('0 - | 0 0 |',5,4,0,false);
 assert.equal(restOnly.hasMusic,true);ctx.lastConverted=restOnly;
-const rest=restOnly.lines[0].tokens[0],transposeRest=ctx.buildTransposed()[0].tokens[0];
+const rest=restOnly.lines[0].tokens[0],transposeRest=ctx.window.buildTransposed().find(l=>l.kind==='music').tokens[0];
 assert.notEqual(rest,rest.src);assert.notEqual(rest,transposeRest);assert.equal(transposeRest.src,rest.src);
+const modulation='A4 1 | % 第一段原样\n@page 2\n@key 1=B % 换调注释\n<1 3> 5 |\n@page 3\n@key 1=D\n1 2 |';
+controls.scoreInput.value=modulation;controls.shift.value='-12';controls.transKey.value='0';
+ctx.lastConverted=ctx.convertScore(modulation,5,4,-12,false);
+assert.equal(ctx.lastConverted.source.meta.key,undefined,'a mid-score directive cannot set the opening key');
+assert.deepEqual(Array.from(ctx.lastConverted.notes),[57,53,59,63,66,50,52]);
+ctx.window.syncTransSections();assert.equal(controls.transSection.options.length,4);
+controls.transSection.value='1';
+const partial=ctx.window.buildTransposed(),pitchList=lines=>Array.from(lines.filter(l=>l.kind==='music').flatMap(l=>l.tokens.flatMap(t=>t.t==='note'?[t.midi]:t.t==='chord'?t.notes.map(n=>n.midi):[])));
+assert.deepEqual(pitchList(partial),[57,53,60,64,67,50,52]);
+assert.deepEqual(Array.from(partial.filter(l=>l.name==='key'),l=>l.value),['F','C','D']);
+assert.match(S.toABC(partial).abc,/\[K:C\][^\n]+\n\[K:D\]/);
+const saved=ctx.window.makeTransposedScore().text;
+assert.match(saved,/A4 1 \| % 第一段原样/);
+assert.match(saved,/@page 2\n% 换调注释\n@key 1=C\n@octave 5/);
+assert.deepEqual(Array.from(ctx.convertScore(saved,5,4,-12,false).notes),pitchList(partial));
+controls.transMode.value='keep';
+const keep=ctx.window.buildTransposed();assert.deepEqual(pitchList(keep),Array.from(ctx.lastConverted.notes));
+assert.deepEqual(Array.from(ctx.convertScore(ctx.window.makeTransposedScore().text,5,4,-12,false).notes),pitchList(keep));
+controls.transMode.value='move';controls.transSection.value='all';
+assert.deepEqual(Array.from(ctx.window.buildTransposed().filter(l=>l.name==='key'),l=>l.value),['C','F♯','A'],'whole-score movement retains modulation intervals');
 ctx.$=()=>({value:'sharp'});
 const mixed=ctx.convertScore('@key 1=F\n@part 笛 · 竹笛\n@part 打 · 打击乐\n[笛] 1 2 |\n[打] 0/X/ X/X/ |',5,4,0,false);
 assert.equal(P.schedule(mixed.lines).total,2);assert.equal(P.schedule(mixed.lines).events.filter(e=>e.percussion).length,3);
@@ -63,4 +87,4 @@ const tool=require(path.resolve('outputs/ai-score-checker/validate-score.cjs')),
 for(const x of ['X X |','x/x/ |',text]){const r=tool.validate(x,{kind:'jianpu'},app).report;assert.equal(r.ok,true);assert.ok(r.summary.percussion>0)}
 assert.equal(tool.validate('\n'.repeat(29)+text,{kind:'jianpu'},app).report.ok,true);
 console.log('PASS: exact 7-bar user example (18 hits/10 rests/14 beats); rhythm/roundtrip/errors; cleanup; real transposition; parts; ABC cross heads; audio/mute dispatch; X-only checker; line 30.');
-// Modified by AI on 2026-12-04 11:25:34
+// Modified by AI on 2026-12-13 20:32:51

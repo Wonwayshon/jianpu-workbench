@@ -216,53 +216,137 @@ async function detectIn(source,w,h){
  c.width=Math.round(w*scale);c.height=Math.round(h*scale);const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(source,0,0,c.width,c.height);
  const r=jsQR(g.getImageData(0,0,c.width,c.height).data,c.width,c.height,{inversionAttempts:'dontInvert'});return r?.data||null;
 }
-let onCode=null;
-async function handle(text){
- try{const data=await decode(text);stopCamera();$('scanDialog').close();await onCode(data)}
- catch(e){$('scanStatus').textContent=e.message;$('scanStatus').classList.add('error')}
+let scanSession=null;
+const shareCode=text=>typeof text==='string'&&(text.includes(PREFIX)||text.includes(TEXT_PREFIX));
+function scanStatus(message,error=false){
+ const status=$('scanStatus');status.textContent=message;status.classList.toggle('error',error);
+}
+function cameraState(state){
+ const stage=$('scanVideo').parentElement;
+ stage.dataset.cameraState=state;stage.hidden=state==='idle';
+ $('scanCamera').textContent=stage.hidden?'打开相机':'关闭相机';
 }
 function stopCamera(){
  cameraTicket++;cancelAnimationFrame(raf);raf=0;
  stream?.getTracks().forEach(t=>t.stop());stream=null;
- const video=$('scanVideo');video.parentElement.dataset.cameraState='idle';video.srcObject=null;
+ $('scanVideo').srcObject=null;cameraState('idle');
 }
 async function startCamera(){
  stopCamera();
- const ticket=cameraTicket,v=$('scanVideo'),stage=v.parentElement,status=$('scanStatus');
- stage.dataset.cameraState='loading';status.classList.remove('error');status.textContent='正在打开相机…';
+ const ticket=cameraTicket,v=$('scanVideo'),stage=v.parentElement;
+ cameraState('loading');scanStatus('正在打开相机…');
  try{
   const next=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}},audio:false});
   if(ticket!==cameraTicket){next.getTracks().forEach(t=>t.stop());return}
   stream=next;v.srcObject=next;await v.play();
  }catch{
   if(ticket!==cameraTicket)return;
-  stopCamera();status.textContent='无法打开相机：可以改用「从图片识别」或「粘贴分享码」。';status.classList.add('error');return;
+  stopCamera();scanStatus('无法打开相机，可以选择二维码图片或粘贴分享码。',true);return;
  }
  if(ticket!==cameraTicket)return;
  let busy=false,last=0;
  const loop=async t=>{
   if(ticket!==cameraTicket)return;
   raf=requestAnimationFrame(loop);if(v.readyState<2||!v.videoWidth)return;
-  if(stage.dataset.cameraState==='loading'){stage.dataset.cameraState='ready';status.textContent='把二维码放进取景框内。'}
+  if(stage.dataset.cameraState==='loading'){cameraState('ready');scanStatus('把二维码放进取景框内。')}
   if(busy||t-last<180)return;busy=true;last=t;
   try{
    const code=await detectIn(v,v.videoWidth,v.videoHeight);
-   if(code&&ticket===cameraTicket){if(code.includes(PREFIX)||code.includes(TEXT_PREFIX))await handle(code);else status.textContent='扫到的不是笛调之间的分享码。'}
-  }finally{busy=false}
+   if(code&&ticket===cameraTicket){if(shareCode(code))await importScan(()=>code);else scanStatus('扫到的不是笛调之间的分享码。',true)}
+  }catch(error){if(ticket===cameraTicket){stopCamera();scanStatus(error.message,true)}}
+  finally{busy=false}
  };
  raf=requestAnimationFrame(loop);
 }
+function scanBusy(busy){
+ for(const id of ['scanChoosePhoto','scanChooseFile','scanCamera','scanPaste'])$(id).disabled=busy;
+}
+async function importScan(readCode,message='正在导入曲谱…'){
+ const session=scanSession,dlg=$('scanDialog');
+ if(!session||session.busy||!dlg.open)return;
+ const current=()=>scanSession===session&&dlg.open;
+ session.busy=true;scanBusy(true);stopCamera();scanStatus(message);
+ try{
+  const code=await readCode(current);
+  if(!current())return;
+  if(!code){scanStatus('');return}
+  if(!shareCode(code))throw new Error('识别到的内容不是笛调之间的曲谱分享码。');
+  const data=await decode(code);
+  if(!current())return;
+  scanStatus('正在导入曲谱…');await session.callback(data);
+  if(current())dlg.close();
+ }catch(error){if(current())scanStatus(error.message||'导入失败，请重试。',true)}
+ finally{if(current()){session.busy=false;scanBusy(false)}}
+}
+async function readScanImage(file){
+ if(file.type&&file.type!=='application/octet-stream'&&!file.type.startsWith('image/'))throw new Error('请选择二维码图片。');
+ if(file.size>80*1024*1024)throw new Error('图片超过 80 MB，请裁切后重试。');
+ let image,url;
+ try{
+  if(typeof createImageBitmap==='function')image=await createImageBitmap(file).catch(()=>null);
+  if(!image){url=URL.createObjectURL(file);image=new Image();image.src=url;await image.decode()}
+ }catch{throw new Error('无法读取图片，请换用 PNG、JPEG 或 WebP 图片。')}
+ finally{if(url)URL.revokeObjectURL(url)}
+ try{
+  const width=image.naturalWidth||image.width,height=image.naturalHeight||image.height;
+  if(width*height>32000000)throw new Error('图片尺寸过大，请裁切二维码后重试。');
+  const code=await detectIn(image,width,height);
+  if(!code)throw new Error('图片中没有找到二维码，请换一张清晰的图片。');
+  return code;
+ }finally{image.close?.()}
+}
 function scan(callback){
- onCode=callback;const dlg=$('scanDialog');$('scanStatus').textContent='';
- dlg.showModal?dlg.showModal():dlg.setAttribute('open','');dlg.onclose=stopCamera;startCamera();
+ const dlg=$('scanDialog');if(dlg.open)return;
+ const android=Platform.kind==='android';
+ const touch=android||Platform.kind!=='desktop'&&(navigator.maxTouchPoints>0&&matchMedia('(pointer: coarse)').matches);
+ scanSession={callback,busy:false};scanBusy(false);scanStatus('');
+ dlg.dataset.pointer=touch?'touch':'desktop';
+ $('scanDropHint').hidden=touch;$('scanChooseFile').hidden=!android;
+ $('scanChoosePhoto').textContent=android?'从相册选择':'选择图片';
+ $('scanShortcut').textContent=/Mac/.test(navigator.platform)?'⌘V':'Ctrl+V';
+ dlg.showModal?dlg.showModal():dlg.setAttribute('open','');
 }
 function bind(){
- $('scanPhoto').onchange=async()=>{const f=$('scanPhoto').files[0];$('scanPhoto').value='';if(!f)return;$('scanStatus').classList.remove('error');$('scanStatus').textContent='正在识别图片…';
-  try{const bmp=await createImageBitmap(f),code=await detectIn(bmp,bmp.width,bmp.height);bmp.close?.();if(!code)throw new Error('图片里没有找到二维码。请拍清楚一些、让二维码占画面大部分。');await handle(code)}
-  catch(e){$('scanStatus').textContent=e.message;$('scanStatus').classList.add('error')}};
- $('scanPaste').onclick=async()=>{let t='';try{t=await Platform.readClipboard()}catch{}if(!t.includes(PREFIX)&&!t.includes(TEXT_PREFIX))t=await AppDialogs.pasteCode(t)||'';if(t)await handle(t)};
+ const dlg=$('scanDialog'),drop=$('scanDrop');
+ let dragDepth=0;
+ const importImage=file=>importScan(()=>readScanImage(file),'正在识别二维码图片…');
+ const clearDrag=()=>{dragDepth=0;drop.removeAttribute('data-dragging')};
+ dlg.onclose=()=>{if(!dlg.open){scanSession=null;stopCamera();clearDrag()}};
+ for(const [inputId,button] of [['scanPhoto','scanChoosePhoto'],['scanFile','scanChooseFile']]){
+  const input=$(inputId);$(button).onclick=()=>input.click();
+  input.onchange=()=>{const file=input.files[0];input.value='';if(file)importImage(file)};
+ }
+ $('scanCamera').onclick=()=>{if($('scanVideo').parentElement.hidden)startCamera();else{stopCamera();scanStatus('')}};
+ $('scanPaste').onclick=()=>importScan(async current=>{
+  let text='';try{text=await Platform.readClipboard()}catch{}
+  if(!current())return null;
+  return shareCode(text)?text:AppDialogs.pasteCode(text);
+ },'');
+ dlg.addEventListener('paste',event=>{
+  const clipboard=event.clipboardData;if(!clipboard)return;
+  const image=[...clipboard.items].find(item=>item.kind==='file'&&item.type.startsWith('image/'))?.getAsFile()
+   ||[...clipboard.files].find(file=>file.type.startsWith('image/'));
+  const text=clipboard.getData('text/plain');
+  if(image||shareCode(text)){event.preventDefault();if(image)importImage(image);else importScan(()=>text)}
+ });
+ const fileDrag=event=>event.dataTransfer?.types.includes('Files');
+ dlg.addEventListener('dragenter',event=>{
+  if(!fileDrag(event))return;
+  event.preventDefault();dragDepth++;drop.toggleAttribute('data-dragging',!scanSession?.busy);
+ });
+ dlg.addEventListener('dragover',event=>{
+  if(!fileDrag(event))return;
+  event.preventDefault();event.dataTransfer.dropEffect=scanSession?.busy?'none':'copy';
+ });
+ dlg.addEventListener('dragleave',()=>{if(dragDepth>0&&!--dragDepth)clearDrag()});
+ dlg.addEventListener('drop',event=>{
+  clearDrag();if(!fileDrag(event))return;
+  event.preventDefault();
+  const files=[...event.dataTransfer.files],file=files.find(item=>item.type.startsWith('image/'))||files[0];
+  if(file)importImage(file);
+ });
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind);else bind();
 window.ScoreShare={encode,decode,show,scan,qrSvg,b45encode,b45decode,splitMarks,joinMarks,pack,unpack,prepare,strongDeflate,capacity:{maxCharacters:MAX_L,maxCompressedBytes:2860,maxModules:177}};
 })();
-// Modified by AI on 2026-12-11 17:42:25
+// Modified by AI on 2026-12-13 20:32:51

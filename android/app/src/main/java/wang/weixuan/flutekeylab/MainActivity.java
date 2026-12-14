@@ -21,6 +21,8 @@ import com.getcapacitor.CapConfig;
 import com.getcapacitor.BridgeWebViewClient;
 import com.getcapacitor.BridgeWebChromeClient;
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.PickVisualMediaRequest;
+import androidx.activity.result.contract.ActivityResultContracts;
 import android.webkit.PermissionRequest;
 import android.content.pm.PackageManager;
 import android.Manifest;
@@ -187,12 +189,18 @@ public final class MainActivity extends BridgeActivity {
                 Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
                 String accept = String.join(",", parameters.getAcceptTypes()).toLowerCase(Locale.ROOT);
-                pendingFileKind = accept.contains("pdf") && accept.contains("image/heic") ? "transfer"
+                // The scanner's image/* input opens Photos. Its separate format-filtered input uses Files.
+                pendingFileKind = accept.equals("image/*") ? "photo"
+                        : accept.contains("pdf") && accept.contains("image/heic") ? "transfer"
                         : accept.contains("pdf") && accept.contains("image") ? "score" : accept.contains("pdf") ? "pdf"
                         : accept.contains("json") || accept.contains("zip") ? "json" : "image";
                 pendingMultipleImages = pendingFileKind.equals("image") && parameters.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE;
                 if (pendingMultipleImages) intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-                if (pendingFileKind.equals("pdf")) {
+                if (pendingFileKind.equals("photo")) {
+                    intent = new ActivityResultContracts.PickVisualMedia().createIntent(MainActivity.this,
+                            new PickVisualMediaRequest.Builder()
+                                    .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE).build());
+                } else if (pendingFileKind.equals("pdf")) {
                     intent.setType("application/pdf");
                 } else if (pendingFileKind.equals("transfer")) {
                     intent.setType("*/*");
@@ -592,6 +600,7 @@ public final class MainActivity extends BridgeActivity {
         if (uri == null || !"content".equals(uri.getScheme())) return false;
         try {
             String mime = getContentResolver().getType(uri);
+            if (pendingFileKind.equals("photo")) return mime == null || mime.startsWith("image/");
             boolean image = "image/png".equals(mime) || "image/jpeg".equals(mime) || "image/webp".equals(mime);
             if (pendingFileKind.equals("image")) return image;
             String name = "";
@@ -691,4 +700,4 @@ public final class MainActivity extends BridgeActivity {
         webView = null;
     }
 }
-// Modified by AI on 2026-12-10 00:58:34
+// Modified by AI on 2026-12-13 20:32:51

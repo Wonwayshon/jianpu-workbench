@@ -363,8 +363,6 @@ md-outlined-segmented-button[label]::after {
 .viewer-model app-option-select {max-width:10rem}
 .part-voice app-option-select:first-child {min-width:0;white-space:nowrap;--md-outlined-select-text-field-leading-space:8px;--md-outlined-select-text-field-trailing-space:8px}
 .part-voice app-option-select:first-child::part(field) {text-overflow:ellipsis}
-.part-voice .add-part-voice {width:100%;min-width:0;--md-outlined-select-text-field-leading-space:6px;--md-outlined-select-text-field-trailing-space:4px}
-.part-voice md-icon-button {flex:none}
 .pdf-field app-option-select {min-width:0;max-width:min(75%,20rem)}
 .original-pages app-option-select {position:sticky;top:0;margin-bottom:8px}
 #targetDiziFingerings md-filled-tonal-button span>* {display:block}
@@ -733,4 +731,4 @@ md-icon-button.sheet-close {flex:none;width:var(--app-hit);height:var(--app-hit)
 .lib-sheet .sheet-head:has(#davHelp) {justify-content:flex-start;gap:4px}
 .lib-sheet #davHelp {margin-inline-end:auto}
 #davPanel #davStatus {margin:0}
-/* Modified by AI on 2026-12-13 19:07:50 */
+/* Modified by AI on 2026-12-14 02:00:11 */

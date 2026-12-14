@@ -27,6 +27,7 @@ function bindDisplay(trigger,fields){
    fields.hidden=true;trigger.setAttribute('aria-expanded','false');
   },{once:true});
   displayDialog.showModal();
+  window.refreshScoreMixer?.();
  };
 }
 bindDisplay($('dispBtn'),$('dispMenu'));
@@ -55,7 +56,9 @@ const transFields=$('keyTrans'),expanded=key==='trans',wasHidden=transFields.hid
 transFields.hidden=!expanded;
 saveTransposed.hidden=!expanded||!lastConverted?.hasMusic;
 if(wasHidden!==transFields.hidden&&keyMenu.classList.contains('anchored-menu'))window.AppSheets.placeBeside(keyMenu,$('keyBtn'));
-const label = key === 'trans' ? '转 1=' + optText($('transKey')).replace(/^1\s*=\s*/, '') : key === 'fixed' ? '音名谱 1=C' : '原调 1=' + optText($('songKey')).replace(/^1\s*=\s*/, '');
+const section=$('transSection').value;
+const target=optText($('transKey')).replace(/^1\s*=\s*/, '');
+const label = key === 'trans' ? (section&&section!=='all'?`第 ${Number(section)+1} 段 → `:'转 ')+'1='+target : key === 'fixed' ? '音名谱 1=C' : '原调 1=' + optText($('songKey')).replace(/^1\s*=\s*/, '');
 $('keyBtnLabel').textContent = label;
 $('keyBtn').classList.toggle('on', key !== 'orig');
 }
@@ -89,7 +92,7 @@ saveTransposed.onclick=async()=>{
  finally{saveTransposed.disabled=false}
 };
 for (const id of ['viewFlute', 'viewSource', 'viewStaff', 'viewTrans']) new MutationObserver(render).observe($(id), { attributes: true, attributeFilter: ['aria-pressed'] });
-for (const id of ['songKey', 'transKey', 'transMode']) $(id).addEventListener('change', () => setTimeout(render));
+for (const id of ['songKey', 'transKey', 'transMode', 'transSection']) $(id).addEventListener('change', () => setTimeout(render));
 // @key in the text sets songKey without a change event; every re-render of the score refreshes the label.
 for (const id of ['scorePreview', 'scoreOutput']) if ($(id)) new MutationObserver(render).observe($(id), { childList: true });
 render();
@@ -431,5 +434,4 @@ const ver = (document.querySelector('meta[name="app-version"]') || {}).content |
 if ($('navVersion') && /^\d+\.\d+/.test(ver)) $('navVersion').textContent = ver.match(/^\d+\.\d+/)[0];
 })();
 })();
-
-// Modified by AI on 2026-12-13 18:58:31
+// Modified by AI on 2026-12-13 20:32:51

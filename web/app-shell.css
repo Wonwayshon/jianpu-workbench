@@ -462,10 +462,18 @@ body.viewer-open>main,body.viewer-open>header,body.viewer-open>nav{display:none!
 #shareDetails{box-shadow:none;background:transparent;border-top:1px solid var(--line);border-radius:0;padding:0}
 #shareDetails summary{min-height:44px;padding-inline:4px 8px;font-size:14px;color:var(--muted)}
 #shareMetrics,#shareInfo,#shareStatus{margin:0;font-size:13px;line-height:1.6;color:var(--muted)}
-.scan-view{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:4/3;max-height:60vh;margin:6px 0}
+.scan-sheet form{display:grid;gap:12px}
+.scan-view{position:relative;background:#000;border-radius:var(--app-panel-radius,16px);overflow:hidden;aspect-ratio:4/3;max-height:40dvh}
 .scan-view video{width:100%;height:100%;object-fit:cover;display:block}
 .scan-frame{position:absolute;inset:12%;border:3px solid rgba(255,255,255,.85);border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.25)}
-.file-btn{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line,#E7E9EE);background:#fff;font-size:14px;cursor:pointer}
+.scan-actions{display:flex;flex-wrap:wrap;gap:var(--control-gap,8px)}
+.scan-sheet[data-pointer=desktop] .scan-drop{padding:18px 12px;border:1px dashed var(--muted);border-radius:var(--app-panel-radius,16px);background:var(--fill);text-align:center}
+.scan-sheet[data-pointer=desktop] .scan-drop .scan-actions{justify-content:center}
+.scan-drop[data-dragging]{outline:2px solid var(--accent);outline-offset:-2px;background:var(--accent-soft)!important}
+.scan-drop p{margin:0 0 12px}
+#scanShortcut{font:inherit;font-weight:650;white-space:nowrap}
+#scanStatus{margin:0}
+#scanStatus:empty{display:none}
 /* Staff-reading practice */
 .practice-layout{display:grid;gap:16px}
 @media (min-width:900px){.practice-layout{grid-template-columns:minmax(260px,340px) minmax(0,1fr);align-items:start}}
@@ -653,4 +661,4 @@ body.viewer-open:has(.viewer.editing) .float-player{display:none!important}
 .viewer.editing .viewer-options{display:none}.viewer.editing .viewer-bar{grid-template-columns:minmax(0,1fr) auto}
 @media(max-width:1200px){.viewer-bar{grid-template-columns:minmax(0,1fr) auto}.viewer-middle{grid-column:1 / -1;grid-row:2}.viewer-tools{grid-column:2;grid-row:1}.viewer-tabs{justify-self:start}.viewer.editing .viewer-middle{grid-column:1;grid-row:1}}
 @media(max-width:680px){.viewer-bar{gap:8px;padding:8px!important}.viewer-bar .viewer-tabs{grid-column:1 / -1;justify-self:stretch}.viewer-bar .viewer-tools{grid-column:1 / -1;grid-row:3;justify-content:flex-end}.viewer-middle{grid-row:2}.viewer-bar .app-segments button{padding:0 6px;font-size:13px}.viewer-bar select{max-width:190px}.viewer.editing .viewer-tools{grid-row:1;grid-column:2}.viewer.editing .viewer-middle{grid-column:1}}
-/* Modified by AI on 2026-12-13 19:06:41 */
+/* Modified by AI on 2026-12-13 20:32:51 */

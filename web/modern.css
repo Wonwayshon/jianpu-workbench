@@ -260,6 +260,7 @@ select.chip-source{display:none}
 .key-menu [aria-checked=true]::after{content:"";width:6px;height:11px;border-right:2.4px solid var(--accent);border-bottom:2.4px solid var(--accent);transform:rotate(45deg);margin:0 4px 4px 10px;flex:none}
 .key-trans{display:grid;grid-template-columns:1fr;gap:8px;padding:10px 6px 4px;border-top:1px solid var(--line-soft);margin-top:4px}
 .key-trans label{margin:0}
+.key-trans .trans-section-field{display:grid;gap:4px;min-width:0}
 .disp-menu{width:340px;padding:14px;gap:12px}
 .disp-menu>div{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .disp-menu select{flex:1;min-width:0}
@@ -287,6 +288,9 @@ body[data-tab=score]{--score-pane-gap:12px}
 .notation-seg button{padding:0 14px;min-height:34px}
 .out-pill-k{color:var(--muted);font-weight:400}
 .output-card .score{border:0;box-shadow:inset 0 0 0 1px var(--line-soft);border-radius:8px}
+.score-render-progress{position:absolute;z-index:2;inset:45% auto auto 50%;translate:-50% 0;display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--ink);font-size:13px;white-space:nowrap;pointer-events:none}
+.score-render-progress md-circular-progress{--md-circular-progress-size:18px;flex:none}
+.score-display-progress{position:static;translate:none;width:max-content;margin:0 0 8px}
 .play-bar{position:sticky;bottom:16px;z-index:5;display:flex;align-items:center;gap:8px;margin-top:16px;padding:10px;background:#fff;border-radius:var(--app-panel-radius,16px);box-shadow:0 8px 28px #0F11151f,0 0 0 1px var(--line)}
 @media(max-width:899px){
  .play-bar{bottom:calc(84px + env(safe-area-inset-bottom))}
@@ -699,17 +703,15 @@ body[data-tab=score] #floatPlayer{display:none!important}
 .play-actions{margin-inline-start:auto;flex:none;gap:8px}
 #playTempoLabel{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .part-switch{display:flex;align-items:center;gap:8px;min-width:0;margin:0;cursor:pointer}
-#partMixer{--part-control-height:var(--control-compact);padding:8px 10px;gap:4px}
+#partMixer{padding:0;background:transparent;gap:4px}
 .part-mixer-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px var(--control-gap)}
 .part-mixer-heading .sub-title,.part-mixer .part-mixer-heading .toolbar{margin:0}
-#partMixer .part-row{grid-template-columns:minmax(0,1fr) minmax(84px,.58fr) auto auto;gap:var(--control-gap)}
 .part-row label.part-name{margin:0;cursor:pointer;color:inherit}
-#partMixer .part-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#partMixer .part-switch{min-height:var(--part-control-height);gap:6px}
-#partMixer :is(button,select){height:var(--part-control-height);min-height:var(--part-control-height);font-size:13px}
-#partMixer button{padding:0 8px;white-space:nowrap}
-#partMixer select{padding-inline-start:8px}
-@media(pointer:coarse){#partMixer{--part-control-height:44px}}
+#playDialog{--play-settings-inset:clamp(16px,3vw,24px);scroll-padding-block-start:64px;background:var(--paper)}
+#playDialog form{display:block;padding:0}
+#playDialog .sheet-head{position:sticky;inset-block-start:0;z-index:2;padding:8px var(--play-settings-inset);border-bottom:1px solid var(--line);background:var(--paper)}
+#playDialog .play-settings-body{display:grid;gap:16px;padding:16px var(--play-settings-inset) max(20px,env(safe-area-inset-bottom))}
+#playDialog .play-settings-body>p{margin:0}
 #playDialog .play-switches{display:grid;gap:2px}
 #playDialog .play-switches .sound-row{display:grid;grid-template-columns:2em minmax(6em,max-content) minmax(0,1fr);gap:clamp(8px,2vw,16px);align-items:center}
 #playDialog .play-switches .sub-title{margin:0}
@@ -1310,16 +1312,21 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 #sendCamera{max-width:min(64vw,360px)}#sendZoom{width:7em}
 .send-tool [hidden]{display:none!important}
 #sendStatus:empty{display:none}
-/* Keep the part switch and solo button together at every mixer width. */
-.part-mixer{container-type:inline-size}
-#partMixer .part-row,.parts-menu .part-mixer .part-row{grid-template-columns:minmax(0,1fr) minmax(140px,.85fr) auto auto;align-items:start}
+/* Mixers share a row layout; the compact display sheet stacks the instrument controls. */
+.part-mixer{container-type:inline-size;--part-control-height:var(--control-compact)}
+@media(any-pointer:coarse){.part-mixer{--part-control-height:44px}}
+.part-mixer .part-row{grid-template-columns:minmax(0,1fr) clamp(148px,42cqi,300px) auto auto;gap:var(--control-gap);align-items:start}
+#partMixer .part-row{padding-block:6px;border-block-start:1px solid var(--line)}
+.part-row label.part-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:var(--part-control-height)}
+.part-row .part-switch{min-height:var(--part-control-height)}
+.part-row>md-text-button{white-space:nowrap}
 .part-voices{display:grid;gap:4px;min-width:0}
-.part-voice{display:grid;grid-template-columns:minmax(0,1fr) var(--part-control-height,var(--control-compact));gap:4px}
-.part-voice select,.part-voice button{margin:0}
-#partMixer .add-part-voice,.parts-menu .part-voice .add-part-voice{appearance:none;padding:0;background-image:none;text-align:center;text-align-last:center;font-size:18px;cursor:pointer}
-.part-voice .add-part-voice option{text-align:start}
+.part-voice{display:grid;grid-template-columns:minmax(0,1fr) var(--part-control-height);gap:4px;align-items:center}
+.part-voice md-icon-button{--md-icon-button-icon-size:18px;justify-self:center}
+.part-voice app-option-select::part(menu),.part-add-menu{max-height:min(288px,45dvh);overscroll-behavior:contain}
+.part-add-menu{min-width:176px}
 @container (max-width:370px){
- #partMixer .part-row,.parts-menu .part-mixer .part-row{grid-template-columns:minmax(0,1fr) auto auto;align-items:center;padding-block:4px}
+ .part-mixer .part-row{grid-template-columns:minmax(0,1fr) auto auto;align-items:center;padding-block:4px}
  .part-row .part-voices{grid-column:1/-1;grid-row:2}
 }
 @media screen{
@@ -1589,4 +1596,4 @@ dialog.fingering-sheet .fingering-detail-card {
 #pdfPanel .pdf-password .field {margin:2px 0 0;min-width:0}
 #pdfPanel .pdf-password input {width:100%;box-sizing:border-box}
 #pdfPanel .pdf-password button {margin:8px 0 4px}
-/* Modified by AI on 2026-12-13 19:06:41 */
+/* Modified by AI on 2026-12-14 02:00:11 */

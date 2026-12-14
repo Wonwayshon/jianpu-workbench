@@ -128,10 +128,11 @@ function parseMusic(src,lineNo,notes,fail,key={letter:0,pc0:0,octave:4},offset=0
 }
 
 // Returns {lines:[{kind:'music',tokens}|{kind:'meta',name,value}|{kind:'page',value}|{kind:'blank'}], notes, meta}
-function parse(text){
+function parse(text,{key:initialKey='C',octave=4}={}){
  const lines=[],notes=[],meta={},parts=[];
- const key={letter:0,pc0:0,octave:4};
+ const key={letter:0,pc0:0,octave};
  const setKey=d=>{if(d.kind!=='meta')return;if(d.name==='key'){const L=LETTERS.indexOf(d.value.slice(-1));key.letter=L;key.pc0=KEY_PC[LETTERS[L]]+(d.value[0]==='♯'?1:d.value[0]==='♭'?-1:0)}if(d.name==='octave')key.octave=d.value};
+ setKey(parseDirective('key',initialKey,()=>{throw new Error('无效的起始调号。')}));
  const addPart=(id,name)=>{let p=parts.find(p=>p.id===id);if(!p){p={id,name:name||id};parts.push(p)}else if(name)p.name=name;return p};
  normalize(text).split('\n').forEach((raw,index)=>{
   const lineNo=index+1,fail=msg=>{throw new Error(`第 ${lineNo} 行：${msg}`)};
@@ -153,6 +154,12 @@ function parse(text){
   if(parts.some(p=>p.id===word)&&!/^[0-9A-GXb#',.]+$/i.test(word))fail(`声部「${word}」应写成 [${word}]，每个声部的音符单独一行。`);
   lines.push({kind:'music',tokens:parseMusic(src,lineNo,notes,fail,key)});
  });
+ const firstMusic=lines.findIndex(line=>line.kind==='music');
+ const header=firstMusic<0?lines:lines.slice(0,firstMusic);
+ for(const name of ['key','octave']){
+  const initial=header.findLast(line=>line.kind==='meta'&&line.name===name);
+  if(initial)meta[name]=initial;else delete meta[name];
+ }
  if(/[!！](?:[pmf]|cresc|dim|end)/.test(text))applyDynamics(lines);
  return {lines,notes,meta,parts,warnings:tempoWarnings(lines)};
 }
@@ -466,6 +473,17 @@ function flowSolo(lines,joinRepeats=false){
 }
 
 function flowPreviewLines(lines,joinRepeats=false){
+ // A scanned page edge divides source systems but has no width in a continuous preview.
+ const seen=new Map();let atPageStart=false;
+ lines=lines.flatMap(line=>{
+  if(line.kind==='page'){atPageStart=true;return [{kind:'blank'}]}
+  if(line.kind==='music')atPageStart=false;
+  if(line.kind!=='meta'||!['title','key','origKey','octave','tempo','time','part'].includes(line.name))return [line];
+  const id=line.name==='part'?'part:'+line.value.id:line.name;
+  const value=JSON.stringify([line.value,line.text,line.exact]),same=seen.get(id)===value;
+  seen.set(id,value);
+  return atPageStart&&same?[]:[line];
+ });
  if(new Set(lines.filter(l=>l.kind==='music').map(l=>l.part)).size<=1)return flowSolo(lines,joinRepeats);
  const out=[];let previous=null;
  for(const block of groupSystems(lines)){
@@ -1066,4 +1084,4 @@ function drawOverlay(host){
 
 window.Jianpu={editions,parse,markSelection,repairPastedLayout,tempoWarnings,serialize,render,normalize,parseKey,ORNAMENTS,redraw:drawOverlay,fitWidth,justify,alignSystems,groupSystems,filterParts,staffIdentity,measureTimeline,beatGuides,numberMeasures,measureLabel,mergeRestMeasures,flowSolo,measureBreaks,flowPreviewLines};
 })();
-// Modified by AI on 2026-12-13 19:06:41
+// Modified by AI on 2026-12-13 20:32:51

@@ -108,7 +108,7 @@ console.log('PASS: 3/4 → 4/4 changes audible grid and light counts; no duplica
 // Execute the actual UI functions and handlers with simple controls; no browser layout claims.
 class El{
  constructor(){this.children=[];this.hidden=false;this.value='';this.attrs={};this.classList={toggle(){},remove(){},add(){}}}
- append(...x){this.children.push(...x)} replaceChildren(...x){this.children=x} add(x){this.append(x)} setAttribute(k,v){this.attrs[k]=v} getAttribute(k){return this.attrs[k]}
+ append(...x){this.children.push(...x)} replaceChildren(...x){this.children=x} add(x){this.append(x)} setAttribute(k,v){this.attrs[k]=v} getAttribute(k){return this.attrs[k]} addEventListener(){}
  focus(){focused=this}
 }
 const elements=new Map(),$=id=>{if(!elements.has(id))elements.set(id,new El());return elements.get(id)};
@@ -263,5 +263,4 @@ const held=P.schedule(J.parse('@time 2/4\n0!fermata - | 0!fermata - |\n@time 3/4
 assert.ok(Math.abs(held.total-6.2)<1e-8);assert.equal(held.holds.length,1);
 assert.equal(held.timeChanges.at(-1).at,2);
 console.log('PASS: practice rest compression, ensemble sustain, repeats, metronome, fermata and seek mapping.');
-
-// Modified by AI on 2026-12-13 18:58:31
+// Modified by AI on 2026-12-14 02:00:11

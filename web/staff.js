@@ -141,7 +141,8 @@ function loadAbcjs(){if(window.ABCJS)return Promise.resolve();if(!loadPromise)lo
 // Renders into host; tokens get `_staffEls` (their SVG elements) for playback highlighting.
 async function render(host,lines,opts={}){
  await loadAbcjs();
- const sourceLines=lines,sourceOptions=opts;
+ const {shouldRender,...sourceOptions}=opts,sourceLines=lines;
+ if(shouldRender&&!shouldRender())return;
  host._staffObserver?.disconnect();clearTimeout(host._staffResizeTimer);host._staffResizeTimer=0;
  if(opts.mergeRests){
   const numbers=opts.measureNumbers||Jianpu.numberMeasures(lines);lines=Jianpu.mergeRestMeasures(lines,numbers);opts={...opts,measureNumbers:numbers};
@@ -237,4 +238,4 @@ async function render(host,lines,opts={}){
 
 window.Staff={toABC,render,loadAbcjs,abcKey,spell};
 })();
-// Modified by AI on 2026-12-10 17:37:19
+// Modified by AI on 2026-12-13 20:32:51

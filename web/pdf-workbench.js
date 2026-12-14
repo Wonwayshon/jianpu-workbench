@@ -354,7 +354,7 @@
     const source=scoreSource;
     scoreSaving=true;syncScoreSource();
     try{
-      const settings=getSettings(),converted=draft?.converted??(lastConverted?exportText():'');let title=null;
+      const settings={...getSettings(),...draft?.settings},converted=draft?.converted??(lastConverted?exportText():'');let title=null;
       if(asNew||!source){let named='';try{named=Jianpu.parse(text).meta.title?.value||''}catch{}
         title=await AppDialogs.askName(asNew&&source?source.title+' · 副本':named||'简谱 '+new Date().toLocaleString());
         if(title===null){byId('copyStatus').textContent='已取消存档。';return}
@@ -382,7 +382,7 @@
   async function importShared(data){
     const now=new Date().toISOString(),record=checkedRecord({id:newId(),title:data.title||'分享的乐谱',note:data.note,sourceName:'二维码分享',createdAt:now,updatedAt:now,settings:getSettings(),
       results:data.pages.map(p=>({page:p.page,text:p.text,preview:'',method:'二维码分享',reviewed:true}))});
-    await ScoreLibrary.putRecord(record);await refreshArchives();report('pdfArchiveStatus',`已导入「${record.title}」（${record.results.length} 页）。`);
+    await ScoreLibrary.putRecord(record);await setLibraryView(true);report('pdfArchiveStatus',`已导入「${record.title}」（${record.results.length} 页）。`);
   }
   byId('pdfScan').onclick=()=>ScoreShare.scan(importShared);
   // Edit an archive's name and note (the change time is updated so WebDAV sync carries it).
@@ -612,7 +612,7 @@
     byId('pdfImportView').hidden=library;byId('pdfLibraryView').hidden=!library;
     byId('pdfImportTab').setAttribute('aria-pressed',String(!library));byId('pdfLibraryTab').setAttribute('aria-pressed',String(library));
     byId('pdfLibraryTab').selected=library;byId('pdfImportTab').selected=!library;
-    if(library)refreshArchives();
+    if(library)return refreshArchives();
   }
   byId('pdfImportTab').onclick=()=>setLibraryView(false);
   byId('pdfLibraryTab').onclick=()=>setLibraryView(true);
@@ -664,5 +664,4 @@
   window.PdfWorkbenchCore={parsePages,joinText,usableText,checkedRecord};
   syncControls();setLibraryView(true);
 })();
-
-// Modified by AI on 2026-12-13 18:58:31
+// Modified by AI on 2026-12-13 20:34:07

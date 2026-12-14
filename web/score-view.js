@@ -5,10 +5,10 @@
 const $=id=>document.getElementById(id);
 const VIEWS={flute:'scoreOutput',source:'scorePreview',staff:'staffOutput',trans:'transBox'};
 const TAB_BUTTONS={flute:'viewFlute',source:'viewSource',staff:'viewStaff',trans:'viewTrans'},VIEWER_BUTTONS={flute:'viewerFlute',source:'viewerSource',staff:'viewerStaff',trans:'viewerTrans'};
-const HINTS={trans:'选一个调重新记谱：「保持音高」按新调改写数字（原音高演奏）；「移到新调」数字不变、整曲升降到新调，试听也跟着变。',flute:'音名谱：固定 1=C（C=1、D=2…），中音 1 = C4，长笛等 C 调乐器直接照读；每个升降号只管当前一个音。',source:'简谱沿用原谱的调号和音级。点「调」可以切换到音名谱或转调。',staff:'按实际音高记的五线谱（总谱低声部自动用低音谱号），调号沿用原谱；试听时同步高亮。'};
+const HINTS={trans:'可以转整首或某个调号段落。「保持音高」按新调改写数字。「移到新调」保留音级，让所选范围的实际音高跟着升降。',flute:'音名谱：固定 1=C（C=1、D=2…），中音 1 = C4，长笛等 C 调乐器直接照读；每个升降号只管当前一个音。',source:'简谱沿用原谱的调号和音级。点「调」可以切换到音名谱或转调。',staff:'按实际音高记的五线谱（总谱低声部自动用低音谱号），调号沿用原谱；试听时同步高亮。'};
 let view='source';
 $('scoreViewHelp').onclick=()=>AppDialogs.notice(HINTS[view],'谱面说明');
-let settings=ScorePlayer.loadSettings(),tempoFromScore=null,staffDirty=true;
+let settings=ScorePlayer.loadSettings(),tempoFromScore=null;
 const save=()=>ScorePlayer.saveSettings(settings);
 
 // ---------- full score: which part to show / play, per-part sound ----------
@@ -67,7 +67,7 @@ function scoreDisplayOptions(lines,v=view,staff=isStaff(v),showTuning=$('scoreEr
  const whole=v==='source'?lastConverted?.source?.lines:v==='trans'?(transAllLines||lines):lastConverted?.lines;
  const source=whole||lines,options={mergeRests,measureEvery:measureOn?measureEvery:0,engraving:{...Jianpu.editions[appearance.edition],...appearance}};
  if(showTuning){
-  const tuning=selectedErhuTuning(Number($(v==='trans'?'transKey':'songKey').value));
+  const tuning=selectedErhuTuning(v==='trans'?transOpeningKey():Number($('songKey').value));
   options.erhuKey=key=>'（'+ErhuFingering.stringDegrees(tuning,key).join('，')+'）';
  }
  if(!staff&&(v==='source'||v==='flute')&&(showTuning||v==='source'&&$('erhuFinger').selected)){
@@ -109,12 +109,17 @@ for(const prefix of ['score','viewer']){
 syncMeasureControls();
 const visiblePartIds=()=>partSel==='all'?scoreParts().map(p=>p.id):partSel==='__custom'?selectedParts:[partSel];
 const F=lines=>!lines||partSel==='all'?lines:Jianpu.filterParts(lines,visiblePartIds());
-let choiceParts=null;
+let choiceParts=null,partOptions='';
 function syncPartBar(){
  const parts=scoreParts();$('partBar').hidden=$('displayPartsSection').hidden=parts.length<2;
  if(partSel==='__custom'){selectedParts=selectedParts.filter(id=>parts.some(p=>p.id===id));if(!selectedParts.length)partSel='all'}
  else if(!parts.some(p=>p.id===partSel))partSel='all';
- $('partSelect').replaceChildren(new Option('全部声部（总谱）','all'),...parts.map(p=>new Option(p.name===p.id?p.id:`${p.id} · ${p.name}`,p.id)),new Option(partSel==='__custom'?`已选 ${selectedParts.length} 个声部`:'自选多个声部…','__custom'));$('partSelect').value=partSel;
+ const options=JSON.stringify([parts,partSel==='__custom'?selectedParts.length:0]);
+ if(options!==partOptions){
+  partOptions=options;
+  $('partSelect').replaceChildren(new Option('全部声部（总谱）','all'),...parts.map(p=>new Option(p.name===p.id?p.id:`${p.id} · ${p.name}`,p.id)),new Option(partSel==='__custom'?`已选 ${selectedParts.length} 个声部`:'自选多个声部…','__custom'));
+ }
+ if($('partSelect').value!==partSel)$('partSelect').value=partSel;
  const choices=$('partDisplayChoices'),selected=new Set(visiblePartIds());
  if(choiceParts!==parts){
   choiceParts=parts;
@@ -157,26 +162,94 @@ for(let i=0;i<12;i++)$('transKey').add(new Option(`1 = ${KEY_NAMES[i]}`,i));
 try{$('transKey').value=localStorage.getItem('flute.transKey')||'7';$('transMode').value=localStorage.getItem('flute.transMode')||'keep'}catch{}
 let transLines=null,transAllLines=null,transSource=null,transChoice='',transNotation='jianpu';
 try{if(localStorage.getItem('flute.transShow')==='staff')transNotation='staff'}catch{}
-// keep: same pitches written in 1=X (middle 1 = X4). move: same digits, every pitch shifted to key X.
+let transSections=[],transSectionSource=null;
+function syncTransSections(){
+ if(transSectionSource===lastConverted)return;
+ transSectionSource=lastConverted;
+ transSections=[];
+ const lines=lastConverted?.source?.lines||[];
+ for(const line of lines){
+  if(line.kind!=='music')continue;
+  let section=transSections.at(-1);
+  if(section?.keyLabel!==line.keyLabel){
+   section={key:line.keyPc,keyLabel:line.keyLabel,rows:[],firstMeasure:Infinity,lastMeasure:0};
+   transSections.push(section);
+  }
+  section.rows.push(line);
+ }
+ if(transSections.length>1){
+  const numbers=Jianpu.numberMeasures(lines);
+  for(const section of transSections)for(const line of section.rows)for(const token of line.tokens){
+   const number=numbers.get(token);if(number==null)continue;
+   section.firstMeasure=Math.min(section.firstMeasure,number);section.lastMeasure=Math.max(section.lastMeasure,number);
+  }
+ }
+ const select=$('transSection');
+ select.replaceChildren(new Option('整首','all'),...transSections.map((section,index)=>{
+  const {keyLabel,firstMeasure,lastMeasure}=section;
+  const measures=lastMeasure?' · 第 '+firstMeasure+(lastMeasure===firstMeasure?'':'–'+lastMeasure)+' 小节':'';
+  return new Option(`第 ${index+1} 段 · 1=${keyLabel}${measures}`,index);
+ }));
+ select.value='all';
+ $('transSectionField').hidden=transSections.length<2;
+}
+function transposedRows(){
+ syncTransSections();
+ const target=Number($('transKey').value),move=$('transMode').value==='move',shift=Number($('shift').value);
+ const selected=transSections[$('transSection').value],base=selected||transSections[0];
+ let interval=move?mod(target-base.key):0;
+ if(interval>6)interval-=12;
+ const rows=new Map();
+ for(const section of transSections){
+  const active=!selected||section===selected,delta=active?interval:0;
+  const key=active?(move?mod(section.key+delta):target):section.key;
+  const label=active&&key!==section.key?KEY_NAMES[key]:section.keyLabel;
+  const digits=label.includes('♭')?DIGITS_FLAT:DIGITS_SHARP;
+  for(const line of section.rows){
+   const movedOctave=line.tonicOctave+Math.floor((section.key+delta)/12);
+   const octave=active&&!move?4:Math.min(6,Math.max(2,movedOctave));
+   const noteFor=note=>{
+    const midi=note.midi+delta;
+    let written={octave:note.octave+movedOctave-octave};
+    if(active&&(!move||Math.abs(note.acc)>1)){
+     const spelling=spellIn({...note,midi:midi-shift-12*(octave-4)},key,section.keyLabel,digits);
+     const degree=Number(spelling.label.slice(-1)),acc=spelling.label.startsWith('♭')?-1:spelling.label.startsWith('♯')?1:0;
+     written={...spelling,degree,acc,natural:false};
+    }
+    return {...note,...written,src:note,midi,keyPc:key,keyLabel:label};
+   };
+   const tokens=line.tokens.map(token=>{
+    if(token.t==='note')return noteFor(token);
+    if(token.t==='chord'){
+     const chord={...token,src:token,notes:token.notes.map(noteFor)};
+     for(const note of chord.notes)note.chord=chord;
+     return chord;
+    }
+    return ['percussion','rest'].includes(token.t)?{...token,src:token}:token;
+   });
+   rows.set(line,{...line,tokens,keyPc:key,keyLabel:label,tonicOctave:octave,transposed:active,sourceLine:line});
+  }
+ }
+ return rows;
+}
 function buildTransposed(){
- const X=Number($('transKey').value),mode=$('transMode').value,flat=[1,3,5,8,10].includes(X);
- const digits=flat?DIGITS_FLAT:DIGITS_SHARP,orig=Number($('songKey').value);
- let shift=((X-orig)%12+12)%12;if(shift>6)shift-=12;
- let firstKey=true,curKey=lastConverted.keyLabel;
- return lastConverted.lines.map(line=>{
-  if(line.kind==='meta'&&line.name==='origKey'){curKey=line.value;const displayKeyPc=firstKey?X:undefined;const v=firstKey?`原谱 1=${line.value} → 1=${KEY_NAMES[X]}`:`原谱转为 1=${line.value}`;firstKey=false;return {kind:'meta',name:'note',displayKeyPc,value:mode==='move'?v+'（整曲移调）':v}}
-  if(line.kind!=='music')return line;
-  const mapNote=t=>{
-   if(mode==='move'){const src=t.src||t;return {...t,label:undefined,degree:src.degree,acc:src.acc,natural:src.natural,octave:src.octave,midi:t.midi+shift}}
-   const sp=spellIn(t,X,curKey,digits);return {...t,...sp,degree:Number(sp.label.slice(-1))||t.degree,natural:false};
-  };
-  return {kind:'music',part:line.part,tokens:line.tokens.map(t=>{
-   if(t.t==='chord'){const c={...t,notes:t.notes.map(mapNote)};for(const n of c.notes)n.chord=c;return c}
-   if(t.t!=='note')return ['percussion','rest'].includes(t.t)?{...t}:t;
-   if(mode==='move'){const src=t.src||t;return {...t,label:undefined,degree:src.degree,acc:src.acc,natural:src.natural,octave:src.octave,midi:t.midi+shift}}
-   const sp=spellIn(t,X,curKey,digits);return {...t,...sp,degree:Number(sp.label.slice(-1))||t.degree,natural:false};
-  })};
- }).map((line,i,all)=>line);
+ const rows=transposedRows(),result=[];
+ let keyLabel,keySource,octave=4;
+ for(const line of lastConverted.source.lines){
+  if(line.kind==='meta'&&line.name==='key'){keySource=line;continue}
+  if(line.kind==='meta'&&line.name==='octave')continue;
+  const row=rows.get(line);
+  if(row&&row.keyLabel!==keyLabel){
+   keyLabel=row.keyLabel;
+   result.push({kind:'meta',name:'key',value:keyLabel,pc:row.keyPc,sourceLine:keySource||line});
+  }
+  if(row&&row.tonicOctave!==octave){
+   octave=row.tonicOctave;
+   result.push({kind:'meta',name:'octave',value:octave,sourceLine:line});
+  }
+  result.push(row||line);if(row)keySource=null;
+ }
+ return result;
 }
 // Writes the pitch in 1=X by scale degree: the source degree moves by the letter distance between the keys,
 // then an accidental covers the rest (F in 1=G is ♭7, not ♯6). Falls back to chromatic digits for double accidentals.
@@ -191,84 +264,64 @@ function spellIn(t,X,fromKey,digits){
 }
 window.makeTransposedScore=()=>{
  if(!lastConverted?.hasMusic)throw new Error('请先输入可转换的谱面。');
- const target=Number($('transKey').value),move=$('transMode').value==='move';
- const startKey=Number($('songKey').value),shift=Number($('shift').value);
- let interval=move?mod(target-startKey):0;
- if(interval>6)interval-=12;
- const {source,notes}=lastConverted;
- const raw=$('scoreInput').value.split(/\r\n?|\n/);
- let key=startKey,octave=Number($('tonicOctave').value),keyLabel=source.meta.key?.value||KEY_NAMES[key];
+ const rows=transposedRows(),shift=Number($('shift').value);
+ const raw=$('scoreInput').value.split(/\r\n?|\n/),lines=[],expected=[];
  let writtenKey,writtenOctave;
- const lines=[];
- for(const [index,line] of source.lines.entries()){
-  const original=raw[index];
-  const comment=original.match(/[%％].*$/)?.[0];
-  const append=text=>lines.push(comment?text.trimEnd()+' '+comment:text);
+ for(const [index,line] of lastConverted.source.lines.entries()){
+  const original=raw[index],comment=original.match(/[%％].*$/)?.[0];
   if(line.kind==='page'){writtenKey=writtenOctave=undefined;lines.push(original);continue}
-  if(line.kind==='meta'&&line.name==='key'){key=line.pc;keyLabel=line.value}
-  if(line.kind==='meta'&&line.name==='octave')octave=line.value;
-  const nextKey=move?mod(key+interval):target;
-  const movedOctave=octave+Math.floor((key+interval)/12);
-  const nextOctave=move?Math.min(6,Math.max(2,movedOctave)):4;
-  if(line.kind==='meta'&&line.name==='key'){append('@key 1='+KEY_NAMES[nextKey]);writtenKey=nextKey;continue}
-  if(line.kind==='meta'&&line.name==='octave'){append('@octave '+nextOctave);writtenOctave=nextOctave;continue}
-  if(line.kind!=='music'){lines.push(original);continue}
-  // Each archived page can also be loaded on its own.
-  if(writtenKey!==nextKey){lines.push('@key 1='+KEY_NAMES[nextKey]);writtenKey=nextKey}
-  if(writtenOctave!==nextOctave){lines.push('@octave '+nextOctave);writtenOctave=nextOctave}
-  const digits=[1,3,5,8,10].includes(nextKey)?DIGITS_FLAT:DIGITS_SHARP;
-  const transpose=note=>move&&Math.abs(note.acc)<=1
-   ?{...note,octave:note.octave+movedOctave-nextOctave}
-   :{...note,...spellIn({...note,midi:note.midi+interval-shift-12*(nextOctave-4)},nextKey,keyLabel,digits)};
-  const tokens=line.tokens.map(token=>token.t==='chord'?{...token,notes:token.notes.map(transpose)}:token.t==='note'?transpose(token):token);
-  append(Jianpu.serialize([{...line,tokens}]));
+  if(line.kind==='meta'&&['key','octave'].includes(line.name)){if(comment)lines.push(comment);continue}
+  const row=rows.get(line);
+  if(!row){lines.push(original);continue}
+  // Write the active reference on each archived page so excerpts can open independently.
+  if(writtenKey!==row.keyLabel){lines.push('@key 1='+row.keyLabel);writtenKey=row.keyLabel}
+  if(writtenOctave!==row.tonicOctave){lines.push('@octave '+row.tonicOctave);writtenOctave=row.tonicOctave}
+  const pitches=row.tokens.flatMap(token=>token.t==='chord'?token.notes:token.t==='note'?[token]:[]);
+  expected.push(...pitches.map(note=>note.midi));
+  if(!row.transposed){lines.push(original);continue}
+  const music=Jianpu.serialize([row]);
+  lines.push(comment?music.trimEnd()+' '+comment:music);
  }
- const text=lines.join('\n');
- const score=convertScore(text,target,4,shift,[1,3,5,8,10].includes(target));
- if(score.notes.length!==notes.length||score.notes.some((pitch,index)=>pitch!==notes[index]+interval))
+ const text=lines.join('\n'),first=rows.values().next().value;
+ const score=convertScore(text,first.keyPc,first.tonicOctave,shift,first.keyLabel.includes('♭'));
+ if(score.notes.length!==expected.length||score.notes.some((pitch,index)=>pitch!==expected[index]))
   throw new Error('转调后的音高与预览不一致，谱面还未保存。');
- return {text,converted:exportText(score,$('keyBtnLabel').textContent)};
+ return {text,converted:exportText(score,$('keyBtnLabel').textContent),settings:{key:String(first.keyPc),octave:String(first.tonicOctave)}};
 };
 function refreshTransLines(){
+ syncTransSections();
  if(!lastConverted?.hasMusic){$('transOutput').replaceChildren();$('transStaff').replaceChildren();transSource=null;transLines=transAllLines=null;return}
- const key=$('transKey').value,mode=$('transMode').value,choice=key+'|'+mode;
+ const choice=[$('transKey').value,$('transMode').value,$('transSection').value].join('|');
  if(transSource!==lastConverted||transChoice!==choice){
   transSource=lastConverted;transChoice=choice;transAllLines=buildTransposed();
-  if(!transAllLines.some(l=>l.kind==='meta'&&l.name==='note'))transAllLines.unshift({kind:'meta',name:'note',displayKeyPc:Number(key),value:`原谱 1=${lastConverted.keyLabel} → 1=${KEY_NAMES[Number(key)]}${mode==='move'?'（整曲移调）':''}`});
  }
  transLines=F(transAllLines);
 }
 const previewLayout={get reflowPreview(){return appearance.autoWrap},onReflow:()=>{if(!viewerOpen)ScorePlayer.refreshCursor()}};
-async function renderTrans(){
- refreshTransLines();if(!transLines)return;
- $('transOutput').hidden=transStaff();$('transStaff').hidden=!transStaff();
- if(transStaff()){
-  try{await Staff.render($('transStaff'),transLines,{keyLabel:staffKey('trans'),partNames:scoreParts(),...scoreDisplayOptions(transLines,'trans'),...previewLayout})}
-  catch(e){$('transStaff').textContent='五线谱无法显示：'+e.message}
- }else Jianpu.render($('transOutput'),transLines,erhuOpts(transLines,'trans',previewLayout));
- if(!viewerOpen&&view==='trans')ScorePlayer.refreshCursor();
-}
-$('transKey').onchange=$('transMode').onchange=()=>{
- syncErhuBar();
+$('transKey').onchange=$('transMode').onchange=$('transSection').onchange=()=>{
  try{localStorage.setItem('flute.transKey',$('transKey').value);localStorage.setItem('flute.transMode',$('transMode').value)}catch{}
  if(ScorePlayer.isPlaying()&&(viewerOpen?vView:view)==='trans')ScorePlayer.stop();
- idleSeek=null;
- renderTrans();
+ idleSeek=null;renderedViews.delete('trans-jianpu');renderedViews.delete('trans-staff');
+ if(view==='trans'||viewerOpen&&vView==='trans')refreshTransLines();
+ if(view==='trans'){syncErhuBar();renderVisibleScore()}
+ if(viewerOpen&&vView==='trans')rebuild(vIndex);
 };
 const transStaff=()=>transNotation==='staff';
 window.scoreTransNotation=staff=>{
  if(staff===undefined)return transStaff();
  transNotation=staff?'staff':'jianpu';
  try{localStorage.setItem('flute.transShow',transNotation)}catch{}
- syncErhuBar();renderTrans();
+ if(view==='trans'){syncErhuBar();renderVisibleScore()}
 };
 const isStaff=v=>v==='staff'||(v==='trans'&&transStaff());
-const staffKey=v=>v==='trans'?KEY_NAMES[Number($('transKey').value)]:lastConverted.keyLabel;
+const transOpeningKey=()=>transAllLines?.find(l=>l.kind==='music')?.keyPc??Number($('transKey').value);
+const staffKey=(v,lines)=>lines?.find(l=>l.kind==='music')?.keyLabel
+ ||(v==='trans'?KEY_NAMES[transOpeningKey()]:lastConverted.keyLabel);
 // Lines that playback and export use for a tab: the transposition tab has its own pitches.
 
 // ---------- experimental erhu fingering (original and transposed numbered views only) ----------
 // Tuning list: "auto" follows the score's key; the fixed tunings stay available.
-function currentKeyPc(){return view==='trans'?Number($('transKey').value):Number($('songKey').value)}
+function currentKeyPc(){return view==='trans'?transOpeningKey():Number($('songKey').value)}
 function fillTunings(){
  const sel=$('erhuTuning'),keep=sel.value||(()=>{try{return localStorage.getItem('flute.erhuTuning')||'auto'}catch{return 'auto'}})(),key=currentKeyPc();
  sel.replaceChildren(new Option(`自动 · ${ErhuFingering.tuningLabel(ErhuFingering.autoTuning(key),key)}`,'auto'));
@@ -302,17 +355,17 @@ function selectedErhuTuning(key){
 }
 function erhuFor(lines,v,selectedParts){
  if(!$('erhuFinger').selected||!(v==='source'||v==='trans')||!lines)return null;
- const X=Number($('transKey').value),song=Number($('songKey').value);
- const tuning=selectedErhuTuning(v==='trans'?X:song);
+ const whole=v==='trans'?(transAllLines||lines):(lastConverted?.source?.lines||lines);
+ const song=Number($('songKey').value),keyPc=whole.find(line=>line.kind==='music')?.keyPc??song;
+ const tuning=selectedErhuTuning(keyPc);
  const ids=selectedParts||erhuPartIds(),res={tuning,map:new Map(),shifts:0,unplayable:0,trillUnavailable:0};
  // Each instrument has its own hand/bow history. Use the whole part so page breaks do not reset fingering.
- const whole=v==='trans'?(transAllLines||lines):(lastConverted?.source?.lines||lines);
  for(const id of ids){
   if(!lines.some(l=>l.kind==='music'&&(l.part||'')===id))continue;
   const only=whole.filter(l=>l.kind!=='music'||(l.part||'')===id);
   let cache=erhuCache.get(whole);if(!cache){cache=new Map();erhuCache.set(whole,cache)}
-  const key=JSON.stringify([id,v,X,song,tuning]);let r=cache.get(key);
-  if(!r){r=ErhuFingering.annotate(only,{tuning,keyOf:t=>v==='trans'?X:(t.keyPc??song),respectManual:v==='source'});cache.set(key,r)}
+  const key=JSON.stringify([id,v,keyPc,tuning]);let r=cache.get(key);
+  if(!r){r=ErhuFingering.annotate(only,{tuning,keyOf:t=>t.keyPc??keyPc,respectManual:v==='source'});cache.set(key,r)}
   for(const [t,value] of r.map)res.map.set(t,value);
   for(const k of ['shifts','unplayable','trillUnavailable'])res[k]+=r[k]||0;
  }
@@ -363,22 +416,57 @@ function syncErhuBar(){
 $('erhuFinger').onchange=$('erhuTuning').onchange=()=>{try{localStorage.setItem('flute.erhuFinger',$('erhuFinger').selected?'1':'0');localStorage.setItem('flute.erhuTuning',$('erhuTuning').value)}catch{}syncErhuBar();renderMain();if($('erhuFinger').selected&&scoreParts().length>1&&!erhuPartIds().length)chooseErhuParts()};
 
 // ---------- rendering ----------
-async function renderStaff(host,lines){
- try{await Staff.render(host,lines,{keyLabel:lastConverted.keyLabel,partNames:scoreParts(),...scoreDisplayOptions(lines,'staff'),...previewLayout})}catch(error){host.textContent='五线谱无法显示：'+error.message}
+const renderedViews=new Map();
+let previewTicket=0,renderRevision=0;
+const afterScorePaint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+const largeScore=()=>lastConverted&&(lastConverted.notes.length+lastConverted.percussionCount>=400||lastConverted.source.lines.length>=48);
+function previewProgress(on){
+ $('scoreRenderProgress').hidden=$('displayRenderProgress').hidden=!on;
+}
+function showErhuSummary(summary){
+ $('erhuSummary').textContent=summary?`推算：换把 ${summary.shifts} 次${summary.unplayable?`，${summary.unplayable} 个音无法推算（音域或颤音手型，标 ?）`:''}；仅供参考`:'';
+}
+async function renderVisibleScore(){
+ const ticket=++previewTicket,revision=renderRevision,score=lastConverted,v=view;
+ const staff=isStaff(v),key=v==='trans'?'trans-'+transNotation:v;
+ const host=$(v==='trans'?(staff?'transStaff':'transOutput'):VIEWS[v]);
+ if(v==='trans'){$('transOutput').hidden=staff;$('transStaff').hidden=!staff}
+ const current=()=>ticket===previewTicket&&score===lastConverted;
+ if(!score?.hasMusic||viewerOpen){previewProgress(false);return}
+ const cached=renderedViews.get(key);
+ if(cached?.revision===revision){
+  previewProgress(false);showErhuSummary(cached.summary);
+  if(!viewerOpen)ScorePlayer.refreshCursor();
+  return;
+ }
+ try{
+  if(staff||largeScore()){previewProgress(true);await afterScorePaint()}
+  if(!current())return;
+  if(v==='trans')refreshTransLines();
+  const lines=v==='trans'?transLines:F(v==='source'?score.source.lines:score.lines);
+  let summary;
+  if(staff)await Staff.render(host,lines,{keyLabel:staffKey(v,lines),partNames:scoreParts(),...scoreDisplayOptions(lines,v),...previewLayout,shouldRender:current});
+  else{
+   const options=v==='flute'?{...scoreDisplayOptions(lines,v),...previewLayout}:erhuOpts(lines,v,previewLayout);
+   Jianpu.render(host,lines,options);summary=options.summary;
+  }
+  if(!current())return;
+  renderedViews.set(key,{revision,summary});showErhuSummary(summary);
+  if(!viewerOpen)ScorePlayer.refreshCursor();
+ }catch(error){if(current())host.textContent='谱面无法显示：'+error.message}
+ finally{if(current())previewProgress(false)}
 }
 function renderMain(){
- if(!lastConverted&&$('scoreOutput').closest('.output-card')?.classList.contains('stale'))return; // keep the last good score visible while the text has a parse error
- if(!lastConverted?.hasMusic){$('displayPartsSection').hidden=$('partBar').hidden=true;$('scoreOutput').replaceChildren('输入音符后在这里显示');$('scorePreview').replaceChildren();$('staffOutput').replaceChildren();return}
- syncPartBar();fillErhuParts();
- // The editor is the visible score. Defer the three background card engravings until it closes.
- if(viewerOpen&&vEdit){staffDirty=true;return}
- const flute=F(lastConverted.lines);Jianpu.render($('scoreOutput'),flute,{...scoreDisplayOptions(flute,'flute'),...previewLayout});const so=erhuOpts(F(lastConverted.source.lines),'source',previewLayout);Jianpu.render($('scorePreview'),F(lastConverted.source.lines),so);renderTrans();
- const summary=(view==='trans'?erhuFor(transLines,'trans'):so.summary);$('erhuSummary').textContent=summary?`推算：换把 ${summary.shifts} 次${summary.unplayable?`，${summary.unplayable} 个音无法推算（音域或颤音手型，标 ?）`:''}；仅供参考`:'';
- staffDirty=true;if(view==='staff')showStaff().then(()=>{if(!viewerOpen&&view==='staff')ScorePlayer.refreshCursor()});
-}
-function showStaff(){
- if(!staffDirty||!lastConverted)return Promise.resolve();
- staffDirty=false;return renderStaff($('staffOutput'),F(lastConverted.lines));
+ renderRevision++;
+ if(!lastConverted?.hasMusic){
+  previewTicket++;previewProgress(false);
+  if($('scoreOutput').closest('.output-card')?.classList.contains('stale'))return;
+  $('displayPartsSection').hidden=$('partBar').hidden=true;
+  $('scoreOutput').replaceChildren('输入音符后在这里显示');
+  for(const id of ['scorePreview','staffOutput','transOutput','transStaff'])$(id).replaceChildren();
+  return;
+ }
+ syncPartBar();fillErhuParts();syncTransSections();renderVisibleScore();
 }
 function syncTimingWarning(lines){
  const timing=ScorePlayer.timingWarnings?.(lines||[],true)||[];
@@ -416,6 +504,7 @@ function syncTimingWarning(lines){
 window.onScoreConverted=()=>{
  idleSeek=null;
  if(ScorePlayer.isPlaying())ScorePlayer.stop();
+ if(view==='trans'&&lastConverted?.hasMusic)refreshTransLines();
  fillTunings();renderMain();syncTimingWarning(lastConverted?.lines);
  const t=lastConverted?.source.meta.tempo?.value??null;if(t&&t!==tempoFromScore){settings.tempo=t;save()}tempoFromScore=t;syncTempoLabel();
 };
@@ -424,10 +513,8 @@ function setView(v){
  view=v;if(keyChanged)idleSeek=null;try{localStorage.setItem('flute.scoreView',v)}catch{}
  for(const [k,id] of Object.entries(VIEWS)){$(id).hidden=k!==v;$(TAB_BUTTONS[k]).setAttribute('aria-pressed',String(k===v))}
  if(keyChanged&&ScorePlayer.isPlaying()&&!viewerOpen)ScorePlayer.stop();
- if(v==='staff')showStaff().then(()=>{if(!viewerOpen&&view===v)ScorePlayer.refreshCursor()});
- syncErhuBar();
- if(v==='trans'||v==='source')renderMain();
- if(!viewerOpen&&v!=='staff'&&v!=='trans')ScorePlayer.refreshCursor();
+ if(v==='trans'&&lastConverted?.hasMusic)refreshTransLines();
+ syncErhuBar();renderVisibleScore();
 }
 window.setScoreView=setView;
 $('viewTrans').onclick=()=>setView('trans');$('viewFlute').onclick=()=>setView('flute');$('viewSource').onclick=()=>setView('source');$('viewStaff').onclick=()=>setView('staff');
@@ -669,7 +756,7 @@ function setTempo(v){
  save();fillSettings();syncTempoLabel();resumeWithSettings();
 }
 ScorePlayer.fillPatternGrid($('patternGrid'),id=>{settings.pattern=id;save();fillSettings();resumeWithSettings()});
-const openSettings=()=>{fillSettings();if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','')};
+const openSettings=()=>{if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','');fillSettings()};
 $('playSettings').onclick=openSettings;
 $('playSettingsPhone').onclick=openSettings;
 $('viewerPlaySettings').onclick=openSettings;
@@ -679,20 +766,21 @@ function applyPartMutes(mutes){
  for(const p of scoreParts())ScorePlayer.setPartMute(p.id,!!mutes[p.id]);
  save();fillPartMixer();syncTempoLabel();
 }
-function partVoiceControls(part,name,defaultLabel){
+function partVoiceControls(part,name,defaultLabel,controlId){
  const stored=Object.hasOwn(settings.partTimbres,part)?settings.partTimbres[part]:'';
  const [primary,...additional]=Array.isArray(stored)?stored:[stored];
  const voices=[primary,...additional.filter(id=>id!==(primary||settings.timbre))];
  const selected=voices.map(id=>id||settings.timbre);
  const group=Object.assign(document.createElement('div'),{className:'part-voices'});
- function update(next){
+ function update(next,focusId){
   settings.partTimbres={...settings.partTimbres,[part]:next.length===1?next[0]:next};
   if(!next[0]&&next.length===1)delete settings.partTimbres[part];
-  save();fillPartMixer();resumeWithSettings();
+  save();fillPartMixer();document.getElementById(focusId)?.focus({preventScroll:true});resumeWithSettings();
  }
  for(const [index,value] of voices.entries()){
   const row=Object.assign(document.createElement('div'),{className:'part-voice'});
   const select=document.createElement('app-option-select');
+  select.id=controlId+'-timbre-'+index;
   select.setAttribute('aria-label',`${name} · 乐器 ${index+1}`);
   if(index===0){
    const option=new Option('跟随默认（'+defaultLabel+'）','');
@@ -706,20 +794,31 @@ function partVoiceControls(part,name,defaultLabel){
   select.value=value;
   select.onchange=()=>{
    const next=voices.slice();next[index]=select.value;
-   update([next[0],...next.slice(1).filter(id=>id!==(next[0]||settings.timbre))]);
+   update([next[0],...next.slice(1).filter(id=>id!==(next[0]||settings.timbre))],select.id);
   };
   row.append(select);
   if(index===0){
-   const add=document.createElement('app-option-select');add.className='add-part-voice';add.title='添加合奏乐器';
+   const add=document.createElement('md-icon-button');add.type='button';add.className='add-part-voice';add.title='添加合奏乐器';add.id=controlId+'-add';
    add.setAttribute('aria-label',`为${name}添加合奏乐器`);
-   add.add(new Option('＋',''));
-   for(const [id,label] of ScorePlayer.TIMBRE_LIST)if(!selected.includes(id))add.add(new Option(label,id));
+   add.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+   const menu=document.createElement('md-menu');menu.className='part-add-menu';menu.id=add.id+'-menu';
+   menu.positioning='popover';menu.anchorElement=add;
+   add.setAttribute('aria-haspopup','menu');add.setAttribute('aria-controls',menu.id);add.setAttribute('aria-expanded','false');
+   for(const [id,label] of ScorePlayer.TIMBRE_LIST)if(!selected.includes(id)){
+    const item=document.createElement('md-menu-item'),headline=document.createElement('span');
+    headline.slot='headline';headline.textContent=label;item.append(headline);
+    item.onclick=()=>{menu.close();update([...voices,id],add.id)};
+    menu.append(item);
+   }
    add.disabled=selected.length>=ScorePlayer.TIMBRE_LIST.length;
-   add.onchange=()=>{if(add.value)update([...voices,add.value])};row.append(add);
+   add.onclick=()=>{if(menu.open)menu.close();else menu.show()};
+   menu.addEventListener('opening',()=>add.setAttribute('aria-expanded','true'));
+   menu.addEventListener('closed',()=>add.setAttribute('aria-expanded','false'));
+   row.append(add,menu);
   }else{
    const remove=Object.assign(document.createElement('md-icon-button'),{type:'button',textContent:'−',title:'移除乐器'});
    remove.setAttribute('aria-label',`从${name}移除${ScorePlayer.TIMBRE_LIST.find(([id])=>id===value)?.[1]}`);
-   remove.onclick=()=>update(voices.filter((_,i)=>i!==index));row.append(remove);
+   remove.onclick=()=>update(voices.filter((_,i)=>i!==index),controlId+'-add');row.append(remove);
   }
   group.append(row);
  }
@@ -730,9 +829,10 @@ function fillPartMixer(){
  const defaultLabel=ScorePlayer.TIMBRE_LIST.find(([id])=>id===settings.timbre)?.[1]||'笛子';
  settings.partTimbres=settings.partTimbres||{};settings.partMute=settings.partMute||{};
  $('playPartScope').value=settings.partScope==='visible'?'visible':'all';
+ const state=JSON.stringify([parts,defaultLabel,settings.partTimbres,settings.partMute,settings.muteMelody,settings.partScope,partSel]);
  for(const id of ['partMixer','partMixerInline']){
-  const box=$(id);box.hidden=parts.length<2;box.replaceChildren();if(parts.length<2)continue;
-  const inDialog=id==='partMixer';
+  const box=$(id);if(box.closest&&!box.closest('dialog')?.open||box._mixerState===state)continue;
+  box._mixerState=state;box.hidden=parts.length<2;box.replaceChildren();if(parts.length<2)continue;
   const heading=document.createElement('div');heading.className='part-mixer-heading';
   const title=Object.assign(document.createElement('div'),{className:'sub-title',textContent:'声部音色与发声'});
   const tools=document.createElement('div');tools.className='toolbar';
@@ -753,13 +853,14 @@ function fillPartMixer(){
    const mute=document.createElement('label');mute.className='part-switch';mute.title='切换声部发声';
    const cb=Object.assign(document.createElement('md-switch'),{id:switchId,selected:!settings.partMute[p.id]});cb.setAttribute('aria-label',`${name}发声`);
    cb.onchange=()=>applyPartMutes({...settings.partMute,[p.id]:!cb.selected});mute.append(cb);
-   const voices=partVoiceControls(p.id,name,defaultLabel);
+   const voices=partVoiceControls(p.id,name,defaultLabel,id+'-controls-'+encodeURIComponent(p.id));
    const solo=document.createElement('md-text-button');solo.type='button';solo.textContent='只听';solo.setAttribute('aria-label',`只听${name}`);
    solo.onclick=()=>applyPartMutes(Object.fromEntries(parts.map(x=>[x.id,x.id!==p.id])));
    row.append(label,voices,mute,solo);box.append(row);
   }
  }
 }
+window.refreshScoreMixer=fillPartMixer;
 $('playPartScope').onchange=()=>{settings.partScope=$('playPartScope').value;save();fillPartMixer();resumeWithSettings()};
 for(const [id,label] of ScorePlayer.TIMBRE_LIST)$('timbreSelect').add(new Option(label,id));
 $('timbreSelect').onchange=()=>{settings.timbre=$('timbreSelect').value;save();fillPartMixer();syncTempoLabel();if(ScorePlayer.isPlaying())resumeWithSettings()};
@@ -1044,9 +1145,8 @@ function exportPdf(d){
  const keepMeasure=measureOn,keepErhu=$('erhuFinger').selected;measureOn=d.querySelector('#pdfMeasures').selected;$('erhuFinger').selected=!staff&&key!=='fixed'&&d.querySelector('#pdfErhu').selected;
  try{
   if(key==='trans'){
-   const all=buildTransposed(),lines=all.slice(),k=KEY_NAMES[Number($('transKey').value)];
-   if(!lines.some(l=>l.kind==='meta'&&l.name==='note'))lines.unshift({kind:'meta',name:'note',displayKeyPc:Number($('transKey').value),value:`原谱 1=${lastConverted.keyLabel} → 1=${k}${$('transMode').value==='move'?'（整曲移调）':''}`});
-   transAllLines=all;
+   const lines=buildTransposed(),k=lines.find(line=>line.name==='key')?.value||lastConverted.keyLabel;
+   transAllLines=lines;
    const extra=staff?{partNames:scoreParts(),...scoreDisplayOptions(lines,'trans',true,showTuning)}:erhuOpts(lines,'trans',{},parts,showTuning);
    return {lines:printable(lines),heading:`${name||'转调谱'} 1=${k}${staff?' 五线谱':''}`,kind:staff?'staff':'jianpu',keyLabel:k,options:extra};
   }else if(staff){
@@ -1120,13 +1220,16 @@ function buildEditor(){
  // The preview follows the viewer's notation × key. Converted lines drop @octave rows, so map them back to text lines.
  if(vView==='trans')refreshTransLines();
  const src=lastConverted.source.lines,v=vView,trans=v==='trans'&&transAllLines,lines=trans?transAllLines:v==='source'?src:lastConverted.lines;
- const srcIndex=src.map((l,i)=>i).filter(i=>!(src[i].kind==='meta'&&src[i].name==='octave')),indexOf=l=>{const k=lines.indexOf(l);return k<0?-1:lines===src?k:srcIndex[k]??-1};
+ const positions=new Map(src.map((line,index)=>[line,index]));
+ const srcIndex=src.map((l,i)=>i).filter(i=>!(src[i].kind==='meta'&&src[i].name==='octave'));
+ const indexOf=l=>trans||lines===src?positions.get(l.sourceLine||l)??-1:srcIndex[lines.indexOf(l)]??-1;
  const text=editLines();
  if(isStaff(v)){
   left.classList.remove('jp-score');left.classList.add('edit-staff');
-  const drawing=Staff.render(left,lines,{keyLabel:staffKey(v),partNames:scoreParts(),...scoreDisplayOptions(lines,v==='trans'?'trans':'staff')});
+  const drawing=Staff.render(left,lines,{keyLabel:staffKey(v,lines),partNames:scoreParts(),...scoreDisplayOptions(lines,v==='trans'?'trans':'staff')});
   buildEditorFromText(text,true,position);const restoredTop=scroll.scrollTop;
-  drawing.then(()=>{if(buildId===editorBuildId&&scroll.isConnected&&scroll.scrollTop===restoredTop)restoreEditorPosition(position,false)}).catch(error=>{left.textContent='五线谱无法显示：'+error.message});$('viewerEditStatus').textContent='修改谱文后，五线谱会自动重排';$('viewerEditStatus').classList.remove('error');return;
+  $('viewerEditStatus').textContent='修改谱文后，五线谱会自动重排';$('viewerEditStatus').classList.remove('error');
+  return drawing.then(()=>{if(buildId===editorBuildId&&scroll.isConnected&&scroll.scrollTop===restoredTop)restoreEditorPosition(position,false)}).catch(error=>{left.textContent='五线谱无法显示：'+error.message});
  }
  Jianpu.render(left,lines,{...erhuOpts(lines,v,{minFont:12}),mergeRests:false});
  if(lines!==src)for(const l of lines)if(l.kind==='music')for(const t of l.tokens){for(const n of t.t==='chord'?t.notes:[t])if(n.src)n.src._editCell=n._cell}
@@ -1318,9 +1421,14 @@ function paginate(){
 function computeFont(){if(isStaff(vView)||vLayout==='width')vFont=null}
 async function drawPage(host,lines,endsPiece=true){
  const {w,h}=box();host.replaceChildren();host.style.width=w+'px';host.style.height=h+'px';
- if(isStaff(vView)){const inner=document.createElement('div');host.append(inner);await Staff.render(inner,lines,{keyLabel:staffKey(vView),partNames:scoreParts(),...scoreDisplayOptions(lines,vView),width:w,responsive:false});const sw=Math.max(inner.scrollWidth,inner.getBoundingClientRect().width,1),sh=Math.max(inner.scrollHeight,inner.getBoundingClientRect().height,1),k=Math.min((w-4)/sw,(h-4)/sh,1.6);const frame=document.createElement('div');frame.style.cssText=`position:relative;width:${sw*k}px;height:${sh*k}px`;host.append(frame);frame.append(inner);inner.style.cssText=`position:absolute;left:0;top:0;width:${sw}px;transform-origin:top left;transform:scale(${k})`;return}
+ if(isStaff(vView)){const inner=document.createElement('div');host.append(inner);await Staff.render(inner,lines,{keyLabel:staffKey(vView,lines),partNames:scoreParts(),...scoreDisplayOptions(lines,vView),width:w,responsive:false});const sw=Math.max(inner.scrollWidth,inner.getBoundingClientRect().width,1),sh=Math.max(inner.scrollHeight,inner.getBoundingClientRect().height,1),k=Math.min((w-4)/sw,(h-4)/sh,1.6);const frame=document.createElement('div');frame.style.cssText=`position:relative;width:${sw*k}px;height:${sh*k}px`;host.append(frame);frame.append(inner);inner.style.cssText=`position:absolute;left:0;top:0;width:${sw}px;transform-origin:top left;transform:scale(${k})`;return}
  const sheet=document.createElement('div');sheet.className='jp-score viewer-sheet';host.append(sheet);sheet.style.fontSize='22px';
- Jianpu.render(sheet,lines,erhuOpts(lines,vView,{fit:false}));
+ const options=erhuOpts(lines,vView,{fit:false});
+ const first=lines.findIndex(line=>line.kind==='music'),opening=lines[first];
+ if((vView==='source'||vView==='trans')&&opening?.keyLabel&&!lines.slice(0,first).some(line=>line.name==='key')){
+  options.implicitKey={before:opening,line:{kind:'meta',name:'key',value:opening.keyLabel,pc:opening.keyPc}};
+ }
+ Jianpu.render(sheet,lines,options);
  sheet.style.width='max-content';for(const r of sheet.querySelectorAll(':scope>.jp-line'))r.style.minWidth='0';
  const cw=sheet.getBoundingClientRect().width||1,ch=sheet.scrollHeight||1,k=Math.min((w-12)/cw,h/ch)*0.98;
  sheet.style.width='';for(const r of sheet.querySelectorAll(':scope>.jp-line'))r.style.minWidth='';
@@ -1333,7 +1441,7 @@ async function showPage(i){
  const body=$('viewerBody');body.replaceChildren();body.className='viewer-body layout-'+vLayout;
  if(vLayout==='width'){
   const sheet=document.createElement('div');body.append(sheet);
-  if(isStaff(vView))await Staff.render(sheet,vLines(),{keyLabel:staffKey(vView),partNames:scoreParts(),...scoreDisplayOptions(vLines(),vView),width:body.clientWidth-24});
+  if(isStaff(vView))await Staff.render(sheet,vLines(),{keyLabel:staffKey(vView,vLines()),partNames:scoreParts(),...scoreDisplayOptions(vLines(),vView),width:body.clientWidth-24});
   else{sheet.className='jp-score viewer-sheet';sheet.style.fontSize='30px';Jianpu.render(sheet,vLines(),erhuOpts(vLines(),vView))}
   if(renderId!==viewerRenderId)return;
   $('viewerPage').textContent='';$('viewerPrev').disabled=$('viewerNext').disabled=true;return;
@@ -1344,12 +1452,21 @@ async function showPage(i){
 }
 async function rebuild(keep=0,follow=false){
  if(!viewerOpen)return;
- if(vEdit){buildEditor();if(follow)ScorePlayer.refreshCursor();return}
- vPages=paginate();computeFont();
- const token=follow&&ScorePlayer.currentToken(),page=token?pageOf(token):-1;
- await showPage(page>=0?page:keep);
- if(follow)ScorePlayer.refreshCursor();
+ const ticket=++viewerBuildTicket,current=()=>viewerOpen&&ticket===viewerBuildTicket;
+ try{
+  if(isStaff(vView)||largeScore()){viewerProgress(true);await afterScorePaint()}
+  if(!current())return;
+  if(vEdit)await buildEditor();
+  else{
+   vPages=paginate();computeFont();
+   const token=follow&&ScorePlayer.currentToken(),page=token?pageOf(token):-1;
+   await showPage(page>=0?page:keep);
+  }
+  if(current()&&follow)ScorePlayer.refreshCursor();
+ }finally{if(current())viewerProgress(false)}
 }
+let viewerBuildTicket=0;
+function viewerProgress(on){$('viewerRenderProgress').hidden=$('displayRenderProgress').hidden=!on}
 // The erhu toggle in the viewer mirrors the card's switch and only shows for the numbered original / transposed views.
 function syncViewerErhu(){$('viewerBeatWrap').hidden=isStaff(vView);fillErhuParts();$('viewerErhuParts').hidden||=!(vView==='source'||vView==='trans');$('viewerErhuWrap').hidden=!(vView==='source'||vView==='trans');$('viewerErhu').selected=$('erhuFinger').selected}
 $('viewerErhu').onchange=()=>{$('erhuFinger').selected=$('viewerErhu').selected;$('erhuFinger').onchange();rebuild(vIndex)};
@@ -1357,17 +1474,17 @@ function setViewerView(v){
  if(vEdit){clearTimeout(editTimer);flushEdit(false)}
  const keyChanged=(v==='trans')!==(vView==='trans');
  if(keyChanged){idleSeek=null;if(ScorePlayer.isPlaying())ScorePlayer.stop()}
- vView=v;
+ vView=v;if(v==='trans')refreshTransLines();
  for(const [k,id] of Object.entries(VIEWER_BUTTONS))$(id).setAttribute('aria-pressed',String(k===v));
  syncViewerErhu();rebuild(keyChanged?0:vIndex,true);
 }
 async function openViewer(){
  if(!lastConverted?.hasMusic)return;savedScroll=scrollY;viewerOpen=true;$('scoreViewer').hidden=false;document.body.classList.add('viewer-open');
- $('viewerLayout').value=vLayoutPref;applyLayout();vView=view;syncViewerErhu();for(const [k,id] of Object.entries(VIEWER_BUTTONS))$(id).setAttribute('aria-pressed',String(k===vView));
+ $('viewerLayout').value=vLayoutPref;applyLayout();vView=view;if(vView==='trans')refreshTransLines();syncViewerErhu();for(const [k,id] of Object.entries(VIEWER_BUTTONS))$(id).setAttribute('aria-pressed',String(k===vView));
  await new Promise(r=>requestAnimationFrame(r));await rebuild(0,true);
 }
 function closeViewer(){
- viewerRenderId++;
+ viewerRenderId++;viewerBuildTicket++;viewerProgress(false);
  if(perform)setPerform(false);
  if(vEdit){setEditorOriginal(false);clearTimeout(editTimer);flushEdit(false);vEdit=false;editorBuildId++;$('scoreViewer').classList.remove('editing')}
  window.ErhuDeveloper?.endReview();viewerOpen=false;$('scoreViewer').hidden=true;document.body.classList.remove('viewer-open');$('viewerBody').replaceChildren();clearViewerHighlight();
@@ -1447,4 +1564,4 @@ window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open
 
 setView(view);syncTempoLabel();if(lastConverted)window.onScoreConverted();
 })();
-// Modified by AI on 2026-12-13 19:06:41
+// Modified by AI on 2026-12-14 02:00:11
