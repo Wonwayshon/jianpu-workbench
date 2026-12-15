@@ -1,8 +1,10 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const schemeScript=new vm.Script(fs.readFileSync('dist/web/vendor/material/colors.js','utf8'));
 function setup({dark=false,stored={},blocked=false}={}){
  const disk=new Map(Object.entries(stored)),listeners={},root={dataset:{},style:{setProperty(k,v){this[k]=v}}},meta={setAttribute(k,v){this[k]=v}},native=[];
  const media={matches:dark,addEventListener(k,f){this.change=f}},controls={themeMode:{addEventListener(k,f){this.change=f}},themeModeStatus:{},appFavicon:{attrs:{},getAttribute(k){return this.attrs[k]},setAttribute(k,v){this.attrs[k]=v}}};
  const c=vm.createContext({window:{matchMedia:()=>media,addEventListener:(k,f)=>listeners[k]=f,Platform:{ready:Promise.resolve(),setTheme:async v=>native.push(v)}},document:{documentElement:root,querySelector:()=>meta,getElementById:id=>controls[id]||null,addEventListener:(k,f)=>listeners[k]=f},localStorage:{getItem:k=>{if(blocked)throw Error('blocked');return disk.get(k)||null},setItem:(k,v)=>disk.set(k,v),removeItem:k=>disk.delete(k)}});
+ schemeScript.runInContext(c);
  vm.runInContext(fs.readFileSync('web/theme.js','utf8'),c);listeners.DOMContentLoaded();
  return {T:c.window.AppTheme,root,media,disk,listeners,controls,native,meta};
 }
@@ -10,7 +12,7 @@ function setup({dark=false,stored={},blocked=false}={}){
  const a=setup({dark:true});assert.equal(a.T.getMode(),'system');assert.equal(a.root.dataset.theme,'dark');assert.equal(a.root.style.colorScheme,'dark');assert.equal(a.controls.appFavicon.attrs.href,'assets/logo-dark.png');assert.equal(a.controls.themeMode.value,'system');
  a.media.matches=false;a.media.change();assert.equal(a.root.dataset.theme,'light');assert.equal(a.controls.appFavicon.attrs.href,'assets/logo-light.png');
  a.T.setMode('dark');assert.equal(a.disk.get('flute.appearance'),'dark');a.media.change();assert.equal(a.root.dataset.theme,'dark');assert.equal(a.controls.appFavicon.attrs.href,'assets/logo-dark.png');
- a.T.set('#27272A');assert.equal(a.T.get(),'#27272A');assert.notEqual(a.root.style['--accent'],'#27272A');
+ a.T.set('#27272A');assert.equal(a.T.get(),'#27272A');assert.notEqual(a.root.style['--md-sys-color-primary'],'#27272A');
  a.T.reset();assert.equal(a.T.getMode(),'dark');assert.equal(a.root.dataset.theme,'dark');
  a.T.setMode('bogus');assert.equal(a.T.getMode(),'dark');
  const restored=setup({stored:Object.fromEntries(a.disk)});assert.equal(restored.root.dataset.theme,'dark');
@@ -21,8 +23,22 @@ function setup({dark=false,stored={},blocked=false}={}){
  assert.equal(setup({blocked:true}).root.dataset.theme,'light');assert.equal(setup({stored:{'flute.appearance':'garbage'}}).T.getMode(),'system');
  // Every selectable accent has readable text and a readable primary button in either mode.
  const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255),lum=h=>rgb(h).map(x=>x<=.03928?x/12.92:((x+.055)/1.055)**2.4).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0),contrast=(x,y)=>(Math.max(lum(x),lum(y))+.05)/(Math.min(lum(x),lum(y))+.05);
- for(const [accent] of a.T.PRESETS)for(const mode of ['light','dark']){const t=a.T.tokens(accent,mode);assert.ok(contrast(t['--accent-text'],mode==='dark'?'#1C1F26':'#FFFFFF')>=4.5,accent+mode);assert.ok(contrast(t['--on-accent'],t['--accent'])>=4.5,accent+mode);assert.ok(contrast(t['--accent-ink'],t['--accent-soft'])>=4.5,accent+mode)}
+ const rolePairs=[
+  ['primary','on-primary'],['secondary-container','on-secondary-container'],
+  ['surface-container-lowest','on-surface'],['surface-container-low','on-surface-variant'],
+  ['surface-container-high','on-surface-variant'],['error-container','on-error-container'],
+  ['surface-container-lowest','primary']
+ ];
+ for(const accent of [...a.T.PRESETS.map(([hex])=>hex),'#FFFFFF','#000000','#FFFF00','#FF00FF']) {
+  for(const mode of ['light','dark']) {
+   const roles=a.T.tokens(accent,mode);
+   for(const [background,foreground] of rolePairs) {
+    assert.ok(contrast(roles['--md-sys-color-'+background],roles['--md-sys-color-'+foreground])>=4.5,
+      accent+' '+mode+' '+background+'/'+foreground);
+   }
+  }
+ }
  const html=fs.readFileSync('web/index.html','utf8'),css=fs.readFileSync('web/appearance.css','utf8');assert.ok(html.indexOf('theme.js')<html.indexOf('<body'));assert.match(html,/id="themeMode"/);assert.match(css,/@media screen/);assert.match(css,/@media print/);assert.match(css,/#printArea\{[^}]*color-scheme:light/);
  console.log('PASS: three appearance modes, first paint/system changes, saved/manual overrides, shared-window sync, native updates, resolved-theme favicon, blocked storage fallback, all accent contrasts and light print palette.');
 })().catch(e=>{console.error(e);process.exitCode=1});
-// Modified by AI on 2026-10-21 14:21:18
+// Modified by AI on 2026-12-14 15:32:11

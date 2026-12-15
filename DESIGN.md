@@ -61,7 +61,7 @@ components:
 
 ## Colors
 
-语义色见 `web/modern.css` 与 `web/appearance.css`。主按钮用 `--accent` 与 `--on-accent`，选中控件用 `--accent-soft` 与 `--accent-ink`，并配合字重、边框或勾选标记。错误和警告保留文字说明。纸张与导出预览按实际输出的底色显示。[Apple HIG · Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility)
+Material Color Utilities 以用户选择的主题色生成浅色和深色方案。Material Web 直接读取 `--md-sys-color-*`。谱面编辑器、列表和自定义工具在 `web/appearance.css` 中把同一套角色映射到现有的表面、文字、描边和选中色。主按钮使用 primary/on-primary，选中控件使用 secondary-container/on-secondary-container。纸张与导出预览按实际输出的底色显示。[Material 3 色彩角色](https://m3.material.io/styles/color/roles)
 
 ## Typography
 

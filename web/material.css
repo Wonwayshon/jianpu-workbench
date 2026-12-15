@@ -20,6 +20,7 @@
   --md-text-button-container-height:var(--app-hit);
   --md-outlined-button-leading-space:14px;
   --md-outlined-button-trailing-space:14px;
+  --md-focus-ring-color:var(--md-sys-color-primary);
   --md-outlined-button-outline-color:var(--line);
   --md-outlined-select-text-field-container-shape:20px;
   --md-outlined-select-text-field-outline-color:var(--line);
@@ -731,4 +732,4 @@ md-icon-button.sheet-close {flex:none;width:var(--app-hit);height:var(--app-hit)
 .lib-sheet .sheet-head:has(#davHelp) {justify-content:flex-start;gap:4px}
 .lib-sheet #davHelp {margin-inline-end:auto}
 #davPanel #davStatus {margin:0}
-/* Modified by AI on 2026-12-14 02:00:11 */
+/* Modified by AI on 2026-12-14 15:32:11 */

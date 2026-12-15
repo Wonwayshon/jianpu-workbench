@@ -1,5 +1,12 @@
 # 笛调之间 · Jianpu Workbench
 
+[![最新版本](https://img.shields.io/github/v/release/Wonwayshon/jianpu-workbench?style=flat-square)](https://github.com/Wonwayshon/jianpu-workbench/releases/latest)
+[![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-30865c?style=flat-square&logo=android&logoColor=white)](https://github.com/Wonwayshon/jianpu-workbench/releases/latest)
+[![桌面版 · macOS 与 Windows](https://img.shields.io/badge/Desktop-macOS%20%7C%20Windows-485b75?style=flat-square)](https://github.com/Wonwayshon/jianpu-workbench/releases/latest)
+[![网页版](https://img.shields.io/badge/Web-在线使用-087e8b?style=flat-square)](https://wonwayshon.github.io/jianpu-workbench/)
+[![Material 3](https://img.shields.io/badge/UI-Material%203-6850a4?style=flat-square&logo=materialdesign&logoColor=white)](https://m3.material.io/)
+[![许可证 · GPL-3.0-only](https://img.shields.io/badge/License-GPL--3.0--only-2463a0?style=flat-square)](LICENSE)
+
 把图片和 PDF 里的乐谱转成可编辑、可试听的简谱，帮助民乐与管乐爱好者读谱、转调和练习。
 
 支持浏览器、Android、macOS 和 Windows，共用同一套乐谱处理核心。

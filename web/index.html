@@ -9,6 +9,7 @@
 <meta name="theme-color" content="#F6F7F9">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link id="appFavicon" rel="icon" type="image/png" href="assets/logo-light.png">
+<link rel="preload" as="script" href="vendor/material/colors.js?v=1.20.0">
 <link rel="preload" as="script" href="theme.js?v=1.20.0">
 <title>笛调之间 · 竹笛 / 篠笛 / 长笛 / 二胡</title>
 <style>
@@ -19,8 +20,7 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 @media(max-width:760px){.erhu-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.erhu-card{padding:14px 11px}.erhu-card h2{font-size:17px;gap:4px;flex-wrap:wrap}.erhu-pair{gap:7px}.erhu-string strong{font-size:35px}.erhu-caption{font-size:12px}.erhu-tuning span{flex:1;white-space:nowrap;text-align:center;padding:9px 10px}}
 @media print{body.print-one>*:not(#printArea){display:none!important}body.print-one #printArea{position:static;left:auto;display:block}header,nav,.no-print,details,footer,.input-card,.intro{display:none!important}body,main{background:white;margin:0;padding:0}.card{border:0;padding:10px}.score{border:1px solid #aaa}#instrumentPanel{display:none!important}}
 /* Paint the startup surface before loading the app styles and components. */
-#startupLoading{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#F6F7F9;color:var(--accent-text,#4F46E5)}
-[data-theme=dark] #startupLoading{background:#13151A}
+#startupLoading{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:var(--md-sys-color-surface,#F6F7F9);color:var(--md-sys-color-primary,#4F46E5)}
 @media(prefers-color-scheme:dark){:root:not([data-theme]) #startupLoading{background:#13151A;color:#ADA8FF}}
 #startupLoading span{width:48px;height:48px;background:conic-gradient(transparent 12%,currentColor 84%);mask:url("icons/progress-wave.svg") center/contain no-repeat;-webkit-mask:url("icons/progress-wave.svg") center/contain no-repeat;visibility:hidden;animation:startup-turn 1.3s linear infinite}
 #startupLoading.visible span{visibility:visible}
@@ -43,6 +43,7 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
   }, {once:true});
 }
 </script>
+<script src="vendor/material/colors.js?v=1.20.0"></script>
 <script src="theme.js?v=1.20.0"></script>
 <link rel="stylesheet" href="pdf-workbench.css">
 <script src="vendor/material/components.js"></script>
@@ -1101,4 +1102,4 @@ updateInstruments();updateScore();
 </script>
 </body>
 </html>
-<!-- Modified by AI on 2026-12-14 02:00:11 -->
+<!-- Modified by AI on 2026-12-14 15:33:17 -->

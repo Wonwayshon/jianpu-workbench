@@ -3,7 +3,33 @@
 .appearance-row select{width:142px;flex:none}
 @media(max-width:380px){.appearance-row{gap:10px;padding:14px}.appearance-row select{width:124px}}
 @media screen{
-:root[data-theme=dark]{--ink:#E8EAF0;--muted:#A7ADBA;--faint:#969DAD;--line:#383E4B;--line-soft:#2E3440;--bg:#13151A;--fill:#292E38;--fill-2:#333947;--paper:#1C1F26;--ok:#7DD8A1;--ok-bg:#18382B;--warn:#F5C17A;--warn-bg:#3D2E1C;--danger:#FFAAA4;--danger-bg:#41262A}
+:root[data-theme]{
+  --bg:var(--md-sys-color-surface);
+  --paper:var(--md-sys-color-surface-container-lowest);
+  --fill:var(--md-sys-color-surface-container);
+  --fill-2:var(--md-sys-color-surface-container-high);
+  --ink:var(--md-sys-color-on-surface);
+  --muted:var(--md-sys-color-on-surface-variant);
+  --faint:var(--muted);
+  --line:var(--md-sys-color-outline-variant);
+  --line-soft:color-mix(in srgb,var(--line) 60%,var(--paper));
+  --accent:var(--md-sys-color-primary);
+  --on-accent:var(--md-sys-color-on-primary);
+  --accent-text:var(--accent);
+  --accent-hover:color-mix(in srgb,var(--accent) 92%,var(--on-accent));
+  --accent-soft:var(--md-sys-color-secondary-container);
+  --accent-soft-2:var(--md-sys-color-primary-container);
+  --accent-ink:var(--md-sys-color-on-secondary-container);
+  --accent-line:var(--md-sys-color-outline);
+  --accent-on-dark:var(--md-sys-color-primary-fixed-dim);
+  --accent-deep:var(--md-sys-color-on-primary-fixed-variant);
+  --danger:var(--md-sys-color-error);
+  --danger-bg:var(--md-sys-color-error-container);
+}
+:root[data-theme=dark]{
+  --paper:var(--md-sys-color-surface-container-low);
+  --ok:#7DD8A1;--ok-bg:#18382B;--warn:#F5C17A;--warn-bg:#3D2E1C;
+}
 /* Surfaces and controls, including the wide workbench and editing columns. */
 :root[data-theme=dark] :is(header:not(.page-head),body nav[aria-label="工具"],.tool-subtabs,.settings-card,.pop-menu,.play-bar,.viewer,.viewer-bar,.viewer-page,.archive-entry,.archive-detail,.archive-split-list,.finger-detail,.practice-fields .field,.archive-filter-grid>div,.library-actions button,.practice-staff,.edit-left,.pattern-btn,.file-btn,.viewer-bar .viewer-nav,.api-side>button,.api-item:not(.on)){background-color:var(--paper);color:var(--ink)}
 :root[data-theme=dark] :is(dialog.sheet,.sheet-body){background:var(--paper);color:var(--ink)}
@@ -46,7 +72,7 @@
 :root[data-theme=dark] :is(.finger-tip,.erhu-special .pill,#scoreError,.play-bar .play-btn.playing){background:var(--warn-bg);color:var(--warn)}
 :root[data-theme=dark] :is(.edit-line.has-error,.edit-line.has-error:focus,.viewer.editing .edit-status.error,.editor-wrap>.err-band,#scoreInput.has-error){background:var(--danger-bg);color:var(--danger)}
 :root[data-theme=dark] .type-pdf{background:var(--danger-bg);color:var(--danger)}
-:root[data-theme=dark] :is(.pdf-preview,.pdf-result-image){background:#292E38}
+:root[data-theme=dark] :is(.pdf-preview,.pdf-result-image){background:var(--fill)}
 /* Real document images, camera previews and QR codes retain their original colours. */
 :root[data-theme=dark] .practice-pad .piano-key.white{background:linear-gradient(#D7DBE4,#B6BFCD);color:#17202E;border-color:#8995A6}
 :root[data-theme=dark] .practice-pad .piano-key.white:active{background:var(--accent-soft-2);color:var(--ink)}
@@ -71,4 +97,4 @@
 /* Printed scores remain legible regardless of the on-screen selection and accent colour. */
 #printArea{--ink:#0F1115;--muted:#5B616E;--faint:#6B7180;--line:#D9DCE2;--line-soft:#E7E9EE;--paper:#fff;--bg:#fff;--accent-ink:#47328B;color:#000;background:#fff;color-scheme:light}
 @media print{html{color-scheme:light!important}body{color:#000!important}#printArea .jp-system{background:#fff}#printArea .jp-part-label{color:#333}}
-/* Modified by AI on 2026-12-11 17:38:46 */
+/* Modified by AI on 2026-12-14 15:33:17 */
