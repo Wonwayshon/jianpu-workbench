@@ -118,10 +118,11 @@ const view=read('score-view.js');
 vm.runInContext(view.slice(view.indexOf('function applyPartMutes('),view.indexOf("for(const [id,label] of ScorePlayer.TIMBRE_LIST)$('timbreSelect')")),u);
 u.fillPartMixer();const box=$('partMixerInline');assert.equal(box.hidden,false);
 const mixerRows=()=>box.children.filter(el=>el.className==='part-row');
-const toggle=mixerRows()[0].children.find(el=>el.className==='part-switch').children[0];
+const outputControls=index=>mixerRows()[index].children.find(el=>el.className==='part-output').children;
+const toggle=outputControls(0).find(el=>el.className==='part-switch').children[0];
 toggle.selected=false;toggle.onchange();
 assert.equal(u.settings.partMute['笛'],true);assert.ok(live.some(([id,m])=>id==='笛'&&m));assert.equal(stops,0);
-mixerRows()[1].children.find(el=>el.textContent==='只听').onclick();
+outputControls(1).find(el=>el.textContent==='只听').onclick();
 assert.equal(u.settings.partMute['琴'],false);assert.equal(u.settings.partMute['笛'],true);assert.equal(stops,0);
 const actions=box.children.find(el=>el.className==='part-mixer-heading').children.find(el=>el.className==='toolbar');
 actions.children.find(el=>el.textContent==='全部发声').onclick();
@@ -263,4 +264,4 @@ const held=P.schedule(J.parse('@time 2/4\n0!fermata - | 0!fermata - |\n@time 3/4
 assert.ok(Math.abs(held.total-6.2)<1e-8);assert.equal(held.holds.length,1);
 assert.equal(held.timeChanges.at(-1).at,2);
 console.log('PASS: practice rest compression, ensemble sustain, repeats, metronome, fermata and seek mapping.');
-// Modified by AI on 2026-12-14 02:00:11
+// Modified by AI on 2026-12-15 21:47:51

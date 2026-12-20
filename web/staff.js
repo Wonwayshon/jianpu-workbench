@@ -132,7 +132,7 @@ function toABC(lines,opts={}){
  });
  // Ranges were measured in the body; abcjs reports positions in the whole text.
  for(const r of ranges){r.start+=head.length;r.end+=head.length}
- return {abc:head+body.replace(/\n+$/,''),ranges};
+ return {abc:head+body.replace(/\n+$/,''),ranges,partIds};
 }
 
 let loadPromise=null;
@@ -150,7 +150,7 @@ async function render(host,lines,opts={}){
  const flow=!!opts.printLayout||opts.reflowPreview;
  if(opts.reflowPreview)lines=Jianpu.flowPreviewLines(lines);
  else if(opts.printLayout)lines=Jianpu.flowSolo(lines);
- const {abc,ranges}=toABC(lines,opts);host.classList.add('staff-score');
+ const {abc,ranges,partIds}=toABC(lines,opts);host.classList.add('staff-score');
  // abcjs rewrites the size styles of the element it draws into; keep the host (a scroll box) untouched.
  host.replaceChildren();const target=document.createElement('div');target.className='staff-inner';host.append(target);
  const engraving=opts.printLayout||opts.engraving;
@@ -179,6 +179,26 @@ async function render(host,lines,opts={}){
     wedge.setAttribute('transform',`translate(${left-scale*box.x} 0) scale(${scale} 1)`);
    }
   }
+ }
+ if(opts.partHighlights?.size)for(const system of target.querySelectorAll('.abcjs-staff-wrapper')){
+  const staves=Array.from(system.querySelectorAll(':scope > .abcjs-staff'),staff=>staff.getBBox());
+  if(!staves.length)continue;
+  const backgrounds=[];
+  const right=Math.max(...staves.map(staff=>staff.x+staff.width))+4;
+  staves.forEach((staff,index)=>{
+   const highlight=opts.partHighlights.get(partIds[index]);if(!highlight)return;
+   const before=staves[index-1],after=staves[index+1];
+   const top=Math.max(staff.y-12,before?(before.y+before.height+staff.y)/2:-Infinity);
+   const bottom=Math.min(staff.y+staff.height+12,after?(staff.y+staff.height+after.y)/2:Infinity);
+   const rect=document.createElementNS('http://www.w3.org/2000/svg','rect');
+   rect.setAttribute('class','staff-part-highlight');
+   rect.setAttribute('aria-hidden','true');
+   rect.setAttribute('x','4');rect.setAttribute('y',String(top));
+   rect.setAttribute('width',String(right-4));rect.setAttribute('height',String(bottom-top));
+   rect.setAttribute('rx','4');rect.style.setProperty('--part-highlight',highlight);
+   backgrounds.push(rect);
+  });
+  system.prepend(...backgrounds);
  }
  // Keep the engraver's bracket gutter and staff alignment, with the same short ends as numbered notation.
  if(engraving?.rules&&(engraving.ruleStyle||opts.engraving))for(const bracket of target.querySelectorAll('path.abcjs-bracket')){
@@ -209,8 +229,9 @@ async function render(host,lines,opts={}){
  }
  // Use the same written-measure map as numbered notation, including on filtered/paginated pages.
  if(opts.measureEvery){
-  const every=Math.max(1,Math.floor(opts.measureEvery)),numbers=opts.measureNumbers||Jianpu.numberMeasures(lines),firstPart=lines.find(l=>l.kind==='music')?.part;
-  for(const line of lines.filter(l=>l.kind==='music'&&l.part===firstPart))for(const m of Jianpu.measureTimeline(line.tokens)){
+  const every=Math.max(1,Math.floor(opts.measureEvery)),numbers=opts.measureNumbers||Jianpu.numberMeasures(lines);
+  const firstLine=lines.find(l=>l.kind==='music'&&(!opts.highlightOnly||opts.partHighlights?.has(l.part)));
+  for(const line of lines.filter(l=>firstLine&&l.kind==='music'&&l.part===firstLine.part))for(const m of Jianpu.measureTimeline(line.tokens)){
    const first=m.events[0]?.token,n=Jianpu.measureLabel(first,numbers,every);if(n===null)continue;
    const cells=first?._measureStaffEls||first?._staffEls||[],anchor=cells.find(e=>e.ownerSVGElement);if(!anchor)continue;
    const svg=anchor.ownerSVGElement,rects=cells.map(e=>e.getBoundingClientRect()),matrix=svg.getScreenCTM();if(!matrix)continue;
@@ -238,4 +259,4 @@ async function render(host,lines,opts={}){
 
 window.Staff={toABC,render,loadAbcjs,abcKey,spell};
 })();
-// Modified by AI on 2026-12-13 20:32:51
+// Modified by AI on 2026-12-20 13:58:34

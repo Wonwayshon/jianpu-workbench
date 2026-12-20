@@ -489,7 +489,6 @@ body[data-tab=score]{--score-pane-gap:12px}
 .parts-wrap[hidden]{display:none}
 .parts-menu{width:380px;padding:14px;gap:12px}
 .parts-menu>div{margin:0}
-.parts-menu .part-row{display:flex;align-items:center;gap:8px}
 .parts-menu{left:auto;right:0}
 
 /* Tablet (600–899px): icon rail instead of the bottom bar; 转谱 stacks score over text */
@@ -552,11 +551,6 @@ body nav[aria-label="工具"] #navCollapse[hidden]{display:none}
 body[data-tab=score] #floatPlayer{display:none!important}
 /* parts pop-over: roomier mixer rows */
 .parts-menu{width:min(620px,calc(100vw - 48px));max-height:75vh;overflow:auto;padding:16px}
-.parts-menu .part-mixer{padding:12px 14px}
-.parts-menu .part-mixer .part-row{grid-template-columns:minmax(0,1fr) 170px auto;gap:10px;min-height:44px}
-.parts-menu .part-mixer .part-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
-.parts-menu .part-mixer .part-row button{white-space:nowrap;min-height:36px;padding:0 12px}
-.parts-menu .part-mixer .part-row select{min-height:36px}
 .parts-menu .trans-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .parts-menu .trans-controls select{width:auto;min-width:200px}
 @media(max-width:899px){#scorePanel .output-card .score{padding:20px 16px;min-height:240px}.parts-menu{position:fixed;left:12px;right:12px;width:auto;top:auto;bottom:calc(92px + env(safe-area-inset-bottom))}}
@@ -703,7 +697,6 @@ body[data-tab=score] #floatPlayer{display:none!important}
 .play-actions{margin-inline-start:auto;flex:none;gap:8px}
 #playTempoLabel{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .part-switch{display:flex;align-items:center;gap:8px;min-width:0;margin:0;cursor:pointer}
-#partMixer{padding:0;background:transparent;gap:4px}
 .part-mixer-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px var(--control-gap)}
 .part-mixer-heading .sub-title,.part-mixer .part-mixer-heading .toolbar{margin:0}
 .part-row label.part-name{margin:0;cursor:pointer;color:inherit}
@@ -717,7 +710,6 @@ body[data-tab=score] #floatPlayer{display:none!important}
 #playDialog .play-switches .sub-title{margin:0}
 #playDialog .play-switches .switch-row{justify-self:start;min-height:34px;margin:0;line-height:1.35}
 @media(min-width:760px){#playDialog .sheet-cols{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
-.parts-menu .part-mixer .part-row{grid-template-columns:minmax(0,1fr) minmax(84px,150px) auto auto;padding:0 10px;border-radius:10px;background:#FAFAFB}
 /* Edit mode errors (design): the faulty line gets a red band with a left bar; the status pill is red and jumps to it. */
 .edit-line.has-error,.edit-line.has-error:focus{background:#FEF1F1;border-color:transparent;box-shadow:inset 3px 0 0 #D92D20;color:#8F1D1D}
 .viewer.editing .edit-status.error{display:block;padding:6px 12px;border-radius:9px;background:#FEF1F1;color:#8F1D1D;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -985,8 +977,6 @@ body[data-tab=score] #floatPlayer{display:none!important}
 }
 .finger-regs button{white-space:nowrap}
 @media(max-width:599px){.finger-bar .finger-regs{max-width:100%;overflow-x:auto}.finger-regs button{padding:0 10px;font-size:13px}}
-.parts-menu .part-mixer .part-row{display:grid!important;align-items:center}
-.parts-menu .part-mixer .part-row select{width:100%}
 /* 练习 phone keypad (design): 第 N 组 switch, ♭ ♯, seven note keys. Wider screens keep the full piano. */
 #practicePadBox{container:practice-pad / inline-size}
 .compact-pad{display:none}
@@ -1200,8 +1190,8 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 
 .library-more{margin:0;padding:0;background:none;box-shadow:none}
 .library-more .pop-menu{min-width:0;width:13rem;max-width:var(--menu-available,calc(100vw - 16px))}
-.library-actions :is(#libImport,#pdfScan){margin:0}
-#pdfPanel:has(#pdfImportTab[aria-pressed=true]) #libImport{display:none}
+.library-actions :is(#libImport,#pdfScan,#libNewScore){margin:0}
+#pdfPanel:has(#pdfImportView:not([hidden])) #libImport{display:none}
 .practice-options{margin:0;padding:0;box-shadow:none;background:none}
 .practice-options>summary{min-height:36px;width:fit-content;gap:12px;padding:0 var(--control-padding);background:var(--fill);border-radius:10px;font-size:13px}
 .practice-options[open]>summary{margin-bottom:8px}
@@ -1209,7 +1199,11 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 
 @media(max-width:599px){
  .ws-actions>button,.ws-actions .menu-wrap>button{padding-inline:10px}
- .library-actions{flex-wrap:wrap;overflow:visible}
+ #pdfPanel .library-actions{
+  flex-wrap:wrap;overflow:visible;margin:0;padding:0;
+  --md-outlined-button-leading-space:10px;--md-outlined-button-trailing-space:10px;
+  --md-filled-button-leading-space:10px;--md-filled-button-trailing-space:10px;
+ }
  .library-head .app-segments{flex-basis:auto}
  .practice-settings .fields.practice-quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--control-gap);margin:0 0 6px;padding:0;overflow:visible}
  .practice-quick .field{gap:0;padding-left:7px}
@@ -1223,6 +1217,12 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
  .pdf-field .app-segments button{padding-inline:8px}
 }
 
+@media(max-width:384px){
+ #pdfPanel:has(#pdfLibraryView:not([hidden])) .library-actions{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+ }
+ .library-more>md-outlined-button{width:100%}
+}
 @media(any-pointer:coarse){
  #scorePanel :is(.ws-actions>button,.ws-actions .menu-wrap>button,.out-bar .out-pill),
  #pdfPanel :is(.library-actions>button,.library-more summary,.library-more button,.archive-filters .toolbar button),
@@ -1312,22 +1312,51 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 #sendCamera{max-width:min(64vw,360px)}#sendZoom{width:7em}
 .send-tool [hidden]{display:none!important}
 #sendStatus:empty{display:none}
-/* Mixers share a row layout; the compact display sheet stacks the instrument controls. */
-.part-mixer{container-type:inline-size;--part-control-height:var(--control-compact)}
-@media(any-pointer:coarse){.part-mixer{--part-control-height:44px}}
-.part-mixer .part-row{grid-template-columns:minmax(0,1fr) clamp(148px,42cqi,300px) auto auto;gap:var(--control-gap);align-items:start}
-#partMixer .part-row{padding-block:6px;border-block-start:1px solid var(--line)}
-.part-row label.part-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:var(--part-control-height)}
-.part-row .part-switch{min-height:var(--part-control-height)}
-.part-row>md-text-button{white-space:nowrap}
+/* The two mixer entry points share the same responsive track rows. */
+.part-mixer {
+ container-type:inline-size;
+ --part-control-height:max(42px,var(--app-hit));
+ padding:4px clamp(10px,2vw,16px);
+ gap:0;
+ background:var(--bg);
+ border-radius:var(--app-panel-radius,16px);
+}
+.part-mixer .part-row {
+ grid-template-columns:minmax(0,2fr) minmax(0,3fr) max-content;
+ gap:4px clamp(8px,2cqi,16px);
+ align-items:start;
+ padding-block:6px;
+ border-block-start:1px solid var(--line-soft);
+}
+.part-row label.part-name {
+ display:flex;align-items:center;min-height:var(--part-control-height);
+ padding-block:4px;white-space:normal;overflow-wrap:anywhere;line-height:1.35;
+}
+.part-output {
+ display:flex;align-items:center;justify-content:flex-end;gap:4px;
+ min-height:var(--part-control-height);
+}
+.part-output md-text-button {
+ white-space:nowrap;
+ --md-text-button-leading-space:8px;
+ --md-text-button-trailing-space:8px;
+}
 .part-voices{display:grid;gap:4px;min-width:0}
-.part-voice{display:grid;grid-template-columns:minmax(0,1fr) var(--part-control-height);gap:4px;align-items:center}
+.part-voice {
+ display:grid;grid-template-columns:minmax(0,1fr) var(--app-hit);
+ gap:4px;align-items:center;min-height:var(--part-control-height);
+}
 .part-voice md-icon-button{--md-icon-button-icon-size:18px;justify-self:center}
 .part-voice app-option-select::part(menu),.part-add-menu{max-height:min(288px,45dvh);overscroll-behavior:contain}
 .part-add-menu{min-width:176px}
-@container (max-width:370px){
- .part-mixer .part-row{grid-template-columns:minmax(0,1fr) auto auto;align-items:center;padding-block:4px}
- .part-row .part-voices{grid-column:1/-1;grid-row:2}
+@container (max-width:420px){
+ .part-mixer .part-row{grid-template-columns:minmax(0,1fr) max-content}
+ .part-row label.part-name{grid-column:1/-1;min-height:0;padding-block:2px}
+}
+@container (max-width:280px){
+ .part-row label.part-name{grid-column:1;min-height:var(--part-control-height)}
+ .part-row .part-output{grid-column:2;grid-row:1}
+ .part-row .part-voices{grid-column:1/-1}
 }
 @media screen{
  #scorePanel .score-work{grid-template-columns:minmax(0,1fr)}
@@ -1381,6 +1410,14 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
  .viewer.editing .viewer-tools{grid-column:2;grid-row:2}
 }
 .beat-guide-key{color:var(--muted);font-size:.8em;font-weight:400}
+.jp-score .jp-line.jp-part-highlight {
+ background:color-mix(in srgb,var(--part-highlight) 19%,var(--paper));
+ border-radius:.24em;
+}
+.staff-part-highlight {
+ fill:color-mix(in srgb,var(--part-highlight) 19%,var(--paper));
+ pointer-events:none;
+}
 /* Keep the beat guide below fingering and above the notes and slurs. */
 .jp-guided{--jp-guide-gap:.08em}
 .jp-guided.jp-decorated:not(.jp-erhu-line){--jp-guide-gap:calc(.38em + var(--jp-curve,0em))}
@@ -1596,4 +1633,4 @@ dialog.fingering-sheet .fingering-detail-card {
 #pdfPanel .pdf-password .field {margin:2px 0 0;min-width:0}
 #pdfPanel .pdf-password input {width:100%;box-sizing:border-box}
 #pdfPanel .pdf-password button {margin:8px 0 4px}
-/* Modified by AI on 2026-12-14 02:00:11 */
+/* Modified by AI on 2026-12-20 14:09:52 */

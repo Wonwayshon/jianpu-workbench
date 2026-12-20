@@ -27,6 +27,7 @@ try {
   const outline=tab=>tab.evaluate(el=>getComputedStyle(el.shadowRoot.querySelector('.md3-segmented-button__outline')).borderColor);
   for(const scheme of ['dark','light']){
     await page.emulateMedia({colorScheme:scheme});
+    await page.waitForFunction(mode=>document.documentElement.dataset.theme===mode,scheme);
     assert.equal(await outline(originalTab),await outline(textTab),'disabled and enabled segment borders in '+scheme);
   }
   await page.locator('#viewerClose').click();
@@ -448,4 +449,4 @@ try {
   await browser?.close();
   preview.kill();
 }
-// Modified by AI on 2026-12-14 02:00:11
+// Modified by AI on 2026-12-15 21:49:05

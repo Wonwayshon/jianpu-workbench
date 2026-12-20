@@ -150,7 +150,7 @@ c.getComputedStyle=e=>e===$('viewerBody')?{paddingLeft:'8px',paddingRight:'8px',
 const fontOf=e=>parseFloat(e.style.fontSize)||(e.parentNode?fontOf(e.parentNode):22);
 El.prototype.getBoundingClientRect=function(){return {width:this.classList.contains('jp-probe')?1000:40,height:(this.classList.contains('jp-system')?220:30)*fontOf(this)/22,left:0,right:40}};
 const long=J.parse('@part 笛 · 竹笛\n@part 胡 · 二胡\n@part 琴 · 钢琴\n'+Array.from({length:12},()=> '[笛] 1 2 |\n[胡] 3 4 |\n[琴] 5 - |').join('\n'));
-c.vLayout='two';c.vView='source';c.vReflow=true;c.vLines=()=>long.lines;c.scoreParts=()=>long.parts;c.erhuOpts=(l,v,o)=>o;c.isStaff=()=>false;
+c.vLayout='two';c.vView='source';c.vReflow=true;c.vLines=()=>long.lines;c.scoreParts=()=>long.parts;c.erhuOpts=(l,v,o)=>o;c.screenPartOptions=()=>({});c.isStaff=()=>false;
 vm.runInContext(view.slice(view.indexOf('function box(){'),view.indexOf('async function drawPage(')),c);
 assert.equal(c.box().w,486);assert.equal(c.box().h,408);
 const paged=c.paginate();assert.equal(paged.length,4,'width-fitted font packs three systems per page, instead of two at fixed 18px');assert.ok(vm.runInContext('vFont',c)<12);assert.ok(paged.every(page=>page.filter(l=>l.kind==='music').length===9));assert.equal(paged.flat().filter(l=>l.kind==='music').length,36);assert.ok(paged.every(page=>page.filter(l=>l.kind==='music').length%3===0));
@@ -199,4 +199,4 @@ vm.runInContext(view.slice(view.indexOf('async function showPage('),view.indexOf
  assert.deepEqual($('viewerBody').children.map(e=>e.attrs['aria-label']),['第 3 页','第 4 页']);assert.match($('viewerPage').textContent,/3–4/);
  console.log('PASS: measured two-page available area, full-score pagination retains all 36 rows in intact systems; rapid page turns do not append stale pages.');
 })().catch(e=>{console.error(e);process.exitCode=1});
-// Modified by AI on 2026-12-10 17:43:59
+// Modified by AI on 2026-12-20 14:00:46

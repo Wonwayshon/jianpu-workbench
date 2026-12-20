@@ -11,8 +11,8 @@ assert.throws(()=>A.merge({...record,results:record.results.map(r=>r.page===5?{.
 assert.throws(()=>A.merge(record,binding,'1 2 |',{},'','now'),/跨页标记/);
 const renamed=A.merge({...record,title:'新名称',note:'新备注'},binding,binding.text,{},'','now');assert.equal(renamed.title,'新名称');assert.equal(renamed.note,'新备注');
 // Execute the real workbench load/save handlers with an in-memory archive store.
-const source=fs.readFileSync(root+'pdf-workbench.js','utf8'),els=new Map();c.byId=id=>{if(!els.has(id))els.set(id,{value:'',textContent:'',hidden:false,disabled:false});return els.get(id)};
-c.ArchiveWorkspace=A;c.state={archiveId:null,results:[],dirty:false};let next=0,prompts=0,puts=0;const db=new Map([[record.id,structuredClone(record)]]);
+const source=fs.readFileSync(root+'pdf-workbench.js','utf8'),els=new Map();c.byId=id=>{if(!els.has(id))els.set(id,{value:'',textContent:'',hidden:false,disabled:false,dataset:{}});return els.get(id)};
+c.ArchiveWorkspace=A;c.scoreDraftArchive=null;c.persistScoreDraft=()=>{};c.state={archiveId:null,results:[],dirty:false};let next=0,prompts=0,puts=0;const db=new Map([[record.id,structuredClone(record)]]);
 c.ScoreLibrary={getRecord:async id=>structuredClone(db.get(id)),putRecord:async r=>{puts++;db.set(r.id,structuredClone(r))}};
 c.checkedRecord=r=>structuredClone(r);c.newId=()=> 'score-new-'+(++next);c.getSettings=()=>({...record.settings});c.putSettings=s=>{c.loadedSettings=s};c.lastConverted=null;c.exportText=()=>'';c.Jianpu={parse:()=>({meta:{}})};
 c.prompt=()=>{throw new Error('prompt is unsupported in desktop WebView')};c.AppDialogs={confirm:async()=>true,askName:async()=>{prompts++;return '副本'}};c.confirm=()=>true;c.refreshArchives=async()=>{};c.renderResults=()=>{};c.setLibraryView=()=>{};c.showTab=()=>{};c.window.scrollTo=()=>{};
@@ -34,6 +34,18 @@ vm.runInContext(source.slice(source.indexOf('  // Workbench association'),source
  const oldText=c.byId('scoreInput').value;c.byId('scoreInput').value='未保存文字';c.AppDialogs.confirm=async()=>false;
  await c.loadToScore(record,{fullscreen:true});assert.equal(opened,1);assert.equal(c.byId('scoreInput').value,'未保存文字','cancel preserves the current draft and does not open the viewer');
  c.AppDialogs.confirm=async()=>true;c.byId('scoreInput').value=oldText;
- console.log('PASS: linked repeated save without duplicates/prompts, copy/detach, settings restoration, page mapping, attachment/note/date preservation, deletion/conflict/write-failure protection.');
+ const remembered=c.scoreDraftArchive;
+ c.window.detachScoreArchive();
+ c.scoreDraftArchive=remembered;
+ c.byId('scoreInput').value='未存档的本地草稿';
+ await c.restoreScoreArchive();
+ assert.match(c.byId('archiveScore').textContent,/保存到原存档/);
+ assert.equal(c.byId('scoreInput').value,'未存档的本地草稿');
+ c.window.detachScoreArchive();c.scoreDraftArchive=remembered;
+ db.get(remembered.id).updatedAt='new revision';
+ await c.restoreScoreArchive();
+ assert.equal(c.scoreDraftArchive,null,'a newer archive revision is not silently rebound');
+ assert.equal(c.byId('scoreInput').value,'未存档的本地草稿');
+ console.log('PASS: linked repeated save without duplicates/prompts, copy/detach, settings restoration, page mapping, attachment/note/date preservation, deletion/conflict/write-failure protection, and safe draft rebinding.');
 })().catch(e=>{console.error(e);process.exitCode=1});
-// Modified by AI on 2026-10-08 23:47:33
+// Modified by AI on 2026-12-20 14:06:24

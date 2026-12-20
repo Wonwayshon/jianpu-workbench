@@ -119,16 +119,17 @@ const sourceButtons = notationTabs.querySelectorAll('[data-pane]');
 let closeOriginal;
 function setPane(p) {
  closeOriginal?.();closeOriginal=null;
- panel.dataset.pane = p;
+ panel.dataset.pane = scoreDraftPane = p;
  sourcePane.hidden = p === 'score';
  sourcePane.dataset.src = p;
  const original=sourcePane.querySelector('.src-image');original.hidden = p !== 'img';
  if(p==='img')closeOriginal=window.showScoreOriginal(original,window.scoreOriginal());
  else original.replaceChildren();
  render();
+ persistScoreDraft();
 }
 for (const button of sourceButtons) button.onclick = () => { closeMenus(); setPane(button.dataset.pane); };
-setPane($('scoreInput').value.trim() ? 'score' : 'text');
+setPane(scoreDraftPane??($('scoreInput').value.trim()?'score':'text'));
 window.setScorePane = setPane;
 
 // ---------- symbol bar ----------
@@ -434,4 +435,4 @@ const ver = (document.querySelector('meta[name="app-version"]') || {}).content |
 if ($('navVersion') && /^\d+\.\d+/.test(ver)) $('navVersion').textContent = ver.match(/^\d+\.\d+/)[0];
 })();
 })();
-// Modified by AI on 2026-12-13 20:32:51
+// Modified by AI on 2026-12-20 14:04:21

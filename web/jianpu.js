@@ -528,7 +528,7 @@ function measureBreaks(columns,available){
 }
 
 // Work with engraved cells so beams, grace groups and compact ensemble staves stay intact.
-function wrapMeasures(sheet,printing,annotations){
+function wrapMeasures(sheet,printing,annotations,highlightOnly){
  const sizeOf=node=>{
   const style=getComputedStyle(node);
   return node.getBoundingClientRect().width+(parseFloat(style.marginLeft)||0)+(parseFloat(style.marginRight)||0);
@@ -646,7 +646,7 @@ function wrapMeasures(sheet,printing,annotations){
    row.classList.toggle('jp-numbered-line',numbered.has(row));
    if(row.closest('.jp-compact-staves'))continue;
    const tokens=Array.from(row.querySelectorAll('.jp-n'),cell=>cell._token).filter(Boolean);
-   sizeMusicRow(row,tokens,annotations,slurs.has(row),tuplets.has(row));
+   sizeMusicRow(row,tokens,highlightOnly&&!row.classList.contains('jp-part-highlight')?null:annotations,slurs.has(row),tuplets.has(row));
   }
  }
  updateWrappedRows();
@@ -663,7 +663,9 @@ function wrapMeasures(sheet,printing,annotations){
 function prepareMeasureLabels(host,lines,opts){
  host._measureLabels=[];
  const every=Math.floor(Number(opts.measureEvery)||0);if(every<1)return;
- const numbers=opts.measureNumbers||numberMeasures(lines),rows=[...host.querySelectorAll(':scope>.jp-line'),...[...host.querySelectorAll('.jp-system')].map(s=>s.querySelector('.jp-line')).filter(Boolean)];
+ const numbers=opts.measureNumbers||numberMeasures(lines);
+ const selector=opts.highlightOnly?'.jp-line.jp-part-highlight':'.jp-line';
+ const rows=[...host.querySelectorAll(':scope>'+selector),...Array.from(host.querySelectorAll('.jp-system'),s=>s.querySelector(selector)).filter(Boolean)];
  for(const row of rows){const measures=measureTimeline(row._musicLine.tokens),containers=[...row.querySelectorAll(':scope>.jp-measure')];
   measures.forEach((m,i)=>{const n=measureLabel(m.events[0]?.token,numbers,every);if(n===null)return;
    host._measureLabels.push({number:n,row,anchor:containers[i]||m.events[0].token._cell});row.classList.add('jp-numbered-line');
@@ -700,7 +702,7 @@ function compactStaves(host,partNames){
    const key=id.name;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row)}
   let compact=false;
   for(const members of groups.values()){
-   if(members.length<2||members.some(r=>r.classList.contains('jp-erhu-line')))continue;
+   if(members.length<2||members.some(r=>r.classList.contains('jp-erhu-line')||r.classList.contains('jp-part-highlight')))continue;
    // Nonmatching bars are intentionally left separate; never conceal a transcription timing error.
    const timelines=members.map(r=>measureTimeline(r._musicLine.tokens)),base=timelines[0];
    if(timelines.some(ms=>ms.length!==base.length||ms.some((m,i)=>Math.abs(m.duration-base[i].duration)>1e-7||m.bar?.text!==base[i].bar?.text)))continue;
@@ -859,9 +861,16 @@ function render(host,lines,opts={}){
   }
   const row=el('div','jp-line');
   row._musicLine=line;
-  if(opts.beatGuides)row.classList.add('jp-guided');
+  const highlight=opts.partHighlights?.get(line.part);
+  if(highlight){
+   row.classList.add('jp-part-highlight');
+   row.style.setProperty('--part-highlight',highlight);
+  }
+  const showAuxiliary=!opts.highlightOnly||!!highlight;
+  const beatGuides=showAuxiliary?opts.beatGuides:null,annotations=showAuxiliary?opts.annotations:null;
+  if(beatGuides)row.classList.add('jp-guided');
   const hasSlur=line.tokens.some(t=>t.t==='open'||t.t==='close'),hasTuplet=line.tokens.some(t=>t.t==='tupOpen'||t.t==='tupClose');
-  sizeMusicRow(row,line.tokens,opts.annotations,hasSlur,hasTuplet);
+  sizeMusicRow(row,line.tokens,annotations,hasSlur,hasTuplet);
   let beam=null,prevUnder=false,glued=false,open=0,tupOpen=[],lastNote=null,graces=[];const starts=[],tupStarts=[];
   for(const t of line.tokens){
    if(t.t==='space'){glued=false;prevUnder=false;beam=null;continue}
@@ -871,9 +880,9 @@ function render(host,lines,opts={}){
    if(t.t==='tupClose'){const s=tupStarts.pop();if(s&&lastNote)tuplets.push([s.cell,lastNote,s.n]);continue}
    const cell=noteCell(t),change=opts.developerChanges?.get(t);if(change){cell.classList.add('jp-dev-change');cell._developerChange=change;cell.tabIndex=0;cell.setAttribute('role','button');cell.setAttribute('aria-label',`修改前 ${change[4]}；修改后 ${change[5]}`);cell.title=`改前：${change[4]}\n改后：${change[5]}\n${change[6]}`;cell.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();cell.click()}})}
    const isNote=t.t==='note'||t.t==='rest'||t.t==='chord'||t.t==='percussion',under=isNote&&!t.grace&&t.under>0;
-   const review=t.t==='note'&&opts.annotations?.get(t);if(review&&(review.review?.length||review.finger==null)){cell.classList.add('jp-review');cell.title='指法需核对：'+(review.review?.join('；')||'没有可用的指法手型')}
-   if(opts.annotations&&t.t==='note'){const lab=opts.label?.(opts.annotations.get(t));if(lab){const orns=[...cell.querySelectorAll(':scope>.jp-orn')];if(orns.length){const row=document.createElement('span');row.className='anno-orn';for(const o of orns)row.append(o);lab.prepend(row)}cell.append(lab)}}
-   const span=opts.beatGuides?.get(t);
+   const review=t.t==='note'&&annotations?.get(t);if(review&&(review.review?.length||review.finger==null)){cell.classList.add('jp-review');cell.title='指法需核对：'+(review.review?.join('；')||'没有可用的指法手型')}
+   if(annotations&&t.t==='note'){const lab=opts.label?.(annotations.get(t));if(lab){const orns=[...cell.querySelectorAll(':scope>.jp-orn')];if(orns.length){const row=document.createElement('span');row.className='anno-orn';for(const o of orns)row.append(o);lab.prepend(row)}cell.append(lab)}}
+   const span=beatGuides?.get(t);
    if(span&&span.beats>0){
     cell.style.setProperty('--jp-beat-width',Math.max(.18,span.beats*.86)+'em');
     cell.append(beatGuideMark(span));
@@ -907,7 +916,7 @@ function render(host,lines,opts={}){
  prepareMeasureLabels(host,lines,opts);
  spaceAnnotations(host);
  host._arcs=arcs;host._tuplets=tuplets;
- const rewrap=(reflow||opts.printFlow)&&host.clientWidth?wrapMeasures(host,!!opts.printFlow,opts.annotations):null;
+ const rewrap=(reflow||opts.printFlow)&&host.clientWidth?wrapMeasures(host,!!opts.printFlow,opts.annotations,opts.highlightOnly):null;
  if(!rewrap)fitWidth(host);
  justify(host,host._endsPiece!==false,!rewrap);drawOverlay(host);
  if('ResizeObserver' in window){
@@ -1084,4 +1093,4 @@ function drawOverlay(host){
 
 window.Jianpu={editions,parse,markSelection,repairPastedLayout,tempoWarnings,serialize,render,normalize,parseKey,ORNAMENTS,redraw:drawOverlay,fitWidth,justify,alignSystems,groupSystems,filterParts,staffIdentity,measureTimeline,beatGuides,numberMeasures,measureLabel,mergeRestMeasures,flowSolo,measureBreaks,flowPreviewLines};
 })();
-// Modified by AI on 2026-12-13 20:32:51
+// Modified by AI on 2026-12-20 13:59:51

@@ -272,7 +272,7 @@
     await ScoreLibrary.saveBlob(f.blob,f.name||record.fileName||'score',f.type);
   }
   // Workbench association is independent of the PDF reader's currently open archive.
-  let scoreSource=null,scoreSaving=false;
+  let scoreSource=null,scoreSaving=false,scoreArchiveReady;
   let original=null;
   function recordOriginal(record,rows){
     const previews=rows.filter(r=>typeof r.preview==='string'&&r.preview.length<=700000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(r.preview)).map(r=>({page:r.page,url:r.preview}));
@@ -338,17 +338,36 @@
     byId('scoreArchiveSource').textContent=scoreSource?'当前关联：'+scoreSource.title+' · '+(scoreSource.rows.length===1?'第 '+scoreSource.rows[0].page+' 页':scoreSource.rows.length+' 页')+'；保存将更新这份存档。':'尚未关联存档，首次保存会新建。';
     byId('archiveScore').disabled=byId('archiveScoreAs').disabled=byId('archiveSaveOptions').disabled=scoreSaving;
   }
-  function bindScore(record,pages){scoreSource=ArchiveWorkspace.bind(record,pages);window.ErhuDeveloper?.begin(record,pages);syncScoreSource()}
-  window.detachScoreArchive=()=>{original=null;scoreSource=null;window.ErhuDeveloper?.begin(null);window.ErhuDeveloper?.endReview();syncScoreSource()};
-  byId('archiveDetach').onclick=()=>{window.detachScoreArchive();byId('copyStatus').textContent='已取消关联，当前文字保留；下次保存会新建存档。'};
+  function bindScore(record,pages){
+    scoreSource=ArchiveWorkspace.bind(record,pages);
+    scoreDraftArchive={id:record.id,updatedAt:record.updatedAt,pages:scoreSource.rows.map(row=>row.page)};
+    window.ErhuDeveloper?.begin(record,pages);syncScoreSource();
+  }
+  async function restoreScoreArchive(){
+    const saved=scoreDraftArchive;
+    if(typeof saved?.id!=='string'||!Array.isArray(saved.pages)||!saved.pages.length)return;
+    let record;
+    try{record=await ScoreLibrary.getRecord(saved.id)}catch{return}
+    if(scoreDraftArchive!==saved)return;
+    if(!record||record.deleted||record.updatedAt!==saved.updatedAt||
+      !saved.pages.every(page=>record.results.some(row=>row.page===page))){
+      scoreDraftArchive=null;persistScoreDraft();return;
+    }
+    bindScore(record,saved.pages);
+    original=recordOriginal(record,scoreSource.rows);
+    if(byId('scorePanel').dataset.pane==='img')window.setScorePane?.('img');
+  }
+  window.detachScoreArchive=()=>{original=null;scoreSource=null;scoreDraftArchive=null;window.ErhuDeveloper?.begin(null);window.ErhuDeveloper?.endReview();syncScoreSource()};
+  byId('archiveDetach').onclick=()=>{window.detachScoreArchive();persistScoreDraft();byId('copyStatus').textContent='已取消关联，当前文字保留；下次保存会新建存档。'};
   async function loadToScore(record,{fullscreen=false}={}){
     const fresh=await ScoreLibrary.getRecord(record.id);if(!fresh||fresh.deleted)throw new Error('这份存档已被删除。');
     const source=ArchiveWorkspace.bind(fresh),text=source.text;
     const input=byId('scoreInput');if(input.value.trim()&&input.value.trim()!==text.trim()&&!await AppDialogs.confirm({title:fullscreen?'打开简谱':'加载到转谱',message:'将「'+fresh.title+'」加载到转谱？当前文字会被替换；尚未保存的修改请先存档。',accept:fullscreen?'打开':'加载'}))return;
-    original=recordOriginal(fresh,source.rows);scoreSource=source;window.ErhuDeveloper?.endReview();window.ErhuDeveloper?.begin(fresh);input.value=text;putSettings(fresh.settings);syncScoreSource();setLibraryView(false);showTab('score');window.setScorePane?.('score');window.setScoreView?.('source');window.scrollTo({top:0,behavior:'smooth'});
+    original=recordOriginal(fresh,source.rows);window.ErhuDeveloper?.endReview();bindScore(fresh);input.value=text;putSettings(fresh.settings);setLibraryView(false);showTab('score');window.setScorePane?.('score');window.setScoreView?.('source');window.scrollTo({top:0,behavior:'smooth'});
     if(fullscreen)await window.openScoreViewer();
   }
   async function saveScoreArchive(asNew=false,draft){
+    if(scoreArchiveReady)await scoreArchiveReady;
     if(scoreSaving)return;
     const text=draft?.text??byId('scoreInput').value;if(!text.trim()){byId('copyStatus').textContent='请先输入简谱。';return}
     const source=scoreSource;
@@ -372,7 +391,7 @@
       await ScoreLibrary.putRecord(record);
       // Update only the affected PDF pages; leave other unsaved page drafts in place.
       if(source&&!asNew&&state.archiveId===source.id){const ids=new Set(source.rows.map(r=>r.page));state.results=state.results.map(row=>ids.has(row.page)?{...record.results.find(r=>r.page===row.page)}:row);if(byId('pdfTitle').value===source.title)byId('pdfTitle').value=record.title;state.dirty=JSON.stringify(state.results)!==JSON.stringify(record.results)||byId('pdfTitle').value.trim()!==record.title;renderResults()}
-      if(scoreSource===source)bindScore(record,source&&!asNew?source.rows.map(r=>r.page):[1]);
+      if(scoreSource===source){bindScore(record,source&&!asNew?source.rows.map(r=>r.page):[1]);persistScoreDraft()}
       byId('copyStatus').textContent=(source&&!asNew?'已更新原存档「':'已保存「')+record.title+'」。';await refreshArchives();return true;
     }catch(error){byId('copyStatus').textContent='保存失败：'+error.message}
     finally{byId('archiveScore').ariaBusy=null;scoreSaving=false;syncScoreSource()}
@@ -616,6 +635,21 @@
   }
   byId('pdfImportTab').onclick=()=>setLibraryView(false);
   byId('pdfLibraryTab').onclick=()=>setLibraryView(true);
+  byId('libNewScore').onclick=async()=>{
+    const input=byId('scoreInput');
+    if(input.value.trim()&&!await AppDialogs.confirm({
+      title:'新建乐谱',message:'转谱里的当前谱文将被清空。未保存的改动请先存入谱库。',accept:'新建'
+    }))return;
+    ScorePlayer.stop();
+    window.detachScoreArchive();
+    if(selectedImage)byId('imageClear').click();
+    input.value='';
+    putSettings({key:'5',octave:'4',shift:'0',spelling:'auto'});
+    showTab('score');
+    window.setScoreView('source');
+    window.setScorePane('text');
+    input.focus();
+  };
   byId('pdfOpenLibrary').onclick=()=>{setLibraryView(true);window.scrollTo(0,0);};
   let fullHeight=window.innerHeight;
   function keyboardLayout(){const focused=document.activeElement;const typing=focused&&(focused.tagName==='TEXTAREA'||focused.localName==='md-filled-text-field'||(focused.tagName==='INPUT'&&['text','number','password'].includes(focused.type)));if(!typing)fullHeight=Math.max(fullHeight,window.innerHeight);document.body.classList.toggle('keyboard-open',!!typing&&window.innerHeight<fullHeight-150);}
@@ -662,6 +696,6 @@
   window.pdfWorkbenchCanLeave=()=>{if(state.busy){alert('正在识别，请先停止或等待完成，再退出。');return false;}return !state.dirty||confirm('还有未存档的识别结果，仍要退出吗？');};
   // Pure functions exposed for deterministic regression tests, without document contents.
   window.PdfWorkbenchCore={parsePages,joinText,usableText,checkedRecord};
-  syncControls();setLibraryView(true);
+  syncControls();setLibraryView(true);scoreArchiveReady=restoreScoreArchive();
 })();
-// Modified by AI on 2026-12-13 20:34:07
+// Modified by AI on 2026-12-20 14:04:51
