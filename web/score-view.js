@@ -103,12 +103,27 @@ function scoreDisplayOptions(lines,v=view,staff=isStaff(v),showTuning=$('scoreEr
  return {...options,measureNumbers:numbers};
 }
 window.scoreDisplayOptions=scoreDisplayOptions;
-function screenPartOptions(){
+const repeatCache=new WeakMap();
+let repeatHighlight=false;
+try{repeatHighlight=localStorage.getItem('flute.repeatHighlight')==='1'}catch{}
+const repeatControls=['scoreRepeatHighlight','viewerRepeatHighlight'].map($);
+for(const control of repeatControls){
+ control.selected=repeatHighlight;
+ control.onchange=()=>{
+  repeatHighlight=control.selected;
+  for(const button of repeatControls)button.selected=repeatHighlight;
+  try{localStorage.setItem('flute.repeatHighlight',repeatHighlight?'1':'0')}catch{}
+  renderMain();if(viewerOpen)rebuild(vIndex,true);else ScorePlayer.refreshCursor();
+ };
+}
+function screenScoreOptions(){
  const visible=new Set(visiblePartIds()),colors=new Map();
  scoreParts().forEach((part,index)=>{
   if(visible.has(part.id)&&highlightedParts.has(highlightKey(part)))colors.set(part.id,highlightColor(index));
  });
- return {partHighlights:colors,highlightOnly:highlightOnly&&colors.size>0};
+ const source=lastConverted?.source?.lines;
+ if(repeatHighlight&&source&&!repeatCache.has(source))repeatCache.set(source,Jianpu.repeatHighlights(source));
+ return {partHighlights:colors,highlightOnly:highlightOnly&&colors.size>0,repeatMarks:repeatHighlight&&source?repeatCache.get(source):null};
 }
 function syncMeasureControls(){
  for(const prefix of ['score','viewer']){
@@ -500,9 +515,9 @@ async function renderVisibleScore(){
   if(v==='trans')refreshTransLines();
   const lines=v==='trans'?transLines:F(v==='source'?score.source.lines:score.lines);
   let summary;
-  if(staff)await Staff.render(host,lines,{keyLabel:staffKey(v,lines),partNames:scoreParts(),...scoreDisplayOptions(lines,v),...screenPartOptions(),...previewLayout,shouldRender:current});
+  if(staff)await Staff.render(host,lines,{keyLabel:staffKey(v,lines),partNames:scoreParts(),...scoreDisplayOptions(lines,v),...screenScoreOptions(),...previewLayout,shouldRender:current});
   else{
-   const options=v==='flute'?{...scoreDisplayOptions(lines,v),...screenPartOptions(),...previewLayout}:erhuOpts(lines,v,{...previewLayout,...screenPartOptions()});
+   const options=v==='flute'?{...scoreDisplayOptions(lines,v),...screenScoreOptions(),...previewLayout}:erhuOpts(lines,v,{...previewLayout,...screenScoreOptions()});
    Jianpu.render(host,lines,options);summary=options.summary;
   }
   if(!current())return;
@@ -1297,12 +1312,12 @@ function buildEditor(){
  const text=editLines();
  if(isStaff(v)){
   left.classList.remove('jp-score');left.classList.add('edit-staff');
-  const drawing=Staff.render(left,lines,{keyLabel:staffKey(v,lines),partNames:scoreParts(),...scoreDisplayOptions(lines,v==='trans'?'trans':'staff'),...screenPartOptions()});
+  const drawing=Staff.render(left,lines,{keyLabel:staffKey(v,lines),partNames:scoreParts(),...scoreDisplayOptions(lines,v==='trans'?'trans':'staff'),...screenScoreOptions()});
   buildEditorFromText(text,true,position);const restoredTop=scroll.scrollTop;
   $('viewerEditStatus').textContent='修改谱文后，五线谱会自动重排';$('viewerEditStatus').classList.remove('error');
   return drawing.then(()=>{if(buildId===editorBuildId&&scroll.isConnected&&scroll.scrollTop===restoredTop)restoreEditorPosition(position,false)}).catch(error=>{left.textContent='五线谱无法显示：'+error.message});
  }
- Jianpu.render(left,lines,{...erhuOpts(lines,v,{minFont:12,...screenPartOptions()}),mergeRests:false});
+ Jianpu.render(left,lines,{...erhuOpts(lines,v,{minFont:12,...screenScoreOptions()}),mergeRests:false});
  if(lines!==src)for(const l of lines)if(l.kind==='music')for(const t of l.tokens){for(const n of t.t==='chord'?t.notes:[t])if(n.src)n.src._editCell=n._cell}
  // Blocks: each rendered row with the text lines it came from; lines that draw nothing join the block before them.
  const blocks=[...left.children].filter(el=>el._src&&!el.classList.contains('jp-overlay')).map(el=>({el,idx:el._src.map(indexOf).filter(i=>i>=0)})).filter(b=>b.idx.length).sort((a,b)=>Math.min(...a.idx)-Math.min(...b.idx));
@@ -1334,6 +1349,7 @@ function buildEditor(){
  if(!$('scoreError').hidden&&$('scoreError').textContent){$('viewerEditStatus').textContent=$('scoreError').textContent;$('viewerEditStatus').classList.add('error');markEditError()}
 }
 function savePendingViewerEdits(){if(vEdit){clearTimeout(editTimer);flushEdit(false)}}
+$('scoreAgent').addEventListener('beforetoggle',event=>{if(event.newState==='open')savePendingViewerEdits()});
 addEventListener('pagehide',savePendingViewerEdits);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)savePendingViewerEdits()});
 function bindEditInput(inp){
@@ -1364,6 +1380,17 @@ function commitLines(lines){
  if(!$('scoreError').hidden&&$('scoreError').textContent){$('viewerEditStatus').textContent=$('scoreError').textContent;$('viewerEditStatus').classList.add('error')}
  editFocus=keep;buildEditorFromText(lines);markEditError();
 }
+window.applyScoreEdit=(original,start,end,replacement)=>{
+ if(!vEdit||!viewerOpen||releaseOriginal||editText()!==original||$('scoreInput').value!==original)throw new Error('谱文已变化，请重新选取。');
+ const prefix=original.slice(0,start),lines=prefix.split('\n');
+ const after=prefix+replacement+original.slice(end);
+ if(ScorePlayer.isPlaying())ScorePlayer.stop();
+ $('scoreAgent').close();
+ const column=lines.at(-1).length;
+ editFocus={i:lines.length-1,start:column,end:column+replacement.split('\n')[0].length};
+ commitLines(after.split('\n'));
+ $('viewerBody').querySelector('.edit-line.edit-selected')?.scrollIntoView({block:'nearest'});
+};
 // Format error: mark its text line red (as in the design); tapping the status jumps to it.
 function markEditError(){
  const body=$('viewerBody');for(const e of body.querySelectorAll('.edit-line.has-error'))e.classList.remove('has-error');
@@ -1444,8 +1471,9 @@ function box(){
  return vLayout==='two'?{w:Math.max(1,(w-n(css.columnGap||css.gap))/2),h}:{w,h};
 }
 function reflowLines(lines){
+ lines=window.Jianpu.continuousLines(lines);
  const full=new Set(lines.filter(l=>l.kind==='music'&&l.part).map(l=>l.part)).size>1;
- return full?lines.map(l=>l.kind==='page'?{kind:'blank'}:l):lines.filter(l=>l.kind!=='page'&&l.kind!=='blank');
+ return full?lines:lines.filter(l=>l.kind!=='blank');
 }
 function paginateStaffLines(lines,per){
  const pages=[];let cur=[],count=0,pending=[];
@@ -1463,7 +1491,7 @@ function paginateStaffLines(lines,per){
 let vFont=null;
 function numberedProbe(lines,w,font){
  const probe=document.createElement('div');probe.className='jp-score viewer-sheet jp-probe';probe.style.fontSize=font+'px';probe.style.width=w+'px';document.body.append(probe);
- Jianpu.render(probe,lines,erhuOpts(lines,vView,{fit:false,...screenPartOptions()}));return probe;
+ Jianpu.render(probe,lines,erhuOpts(lines,vView,{fit:false,...screenScoreOptions()}));return probe;
 }
 function widthFont(lines,w){
  const probe=numberedProbe(lines,w,22);probe.style.width='max-content';
@@ -1495,9 +1523,9 @@ function paginate(){
 function computeFont(){if(isStaff(vView)||vLayout==='width')vFont=null}
 async function drawPage(host,lines,endsPiece=true){
  const {w,h}=box();host.replaceChildren();host.style.width=w+'px';host.style.height=h+'px';
- if(isStaff(vView)){const inner=document.createElement('div');host.append(inner);await Staff.render(inner,lines,{keyLabel:staffKey(vView,lines),partNames:scoreParts(),...scoreDisplayOptions(lines,vView),...screenPartOptions(),width:w,responsive:false});const sw=Math.max(inner.scrollWidth,inner.getBoundingClientRect().width,1),sh=Math.max(inner.scrollHeight,inner.getBoundingClientRect().height,1),k=Math.min((w-4)/sw,(h-4)/sh,1.6);const frame=document.createElement('div');frame.style.cssText=`position:relative;width:${sw*k}px;height:${sh*k}px`;host.append(frame);frame.append(inner);inner.style.cssText=`position:absolute;left:0;top:0;width:${sw}px;transform-origin:top left;transform:scale(${k})`;return}
+ if(isStaff(vView)){const inner=document.createElement('div');host.append(inner);await Staff.render(inner,lines,{keyLabel:staffKey(vView,lines),partNames:scoreParts(),...scoreDisplayOptions(lines,vView),...screenScoreOptions(),width:w,responsive:false});const sw=Math.max(inner.scrollWidth,inner.getBoundingClientRect().width,1),sh=Math.max(inner.scrollHeight,inner.getBoundingClientRect().height,1),k=Math.min((w-4)/sw,(h-4)/sh,1.6);const frame=document.createElement('div');frame.style.cssText=`position:relative;width:${sw*k}px;height:${sh*k}px`;host.append(frame);frame.append(inner);inner.style.cssText=`position:absolute;left:0;top:0;width:${sw}px;transform-origin:top left;transform:scale(${k})`;return}
  const sheet=document.createElement('div');sheet.className='jp-score viewer-sheet';host.append(sheet);sheet.style.fontSize='22px';
- const options=erhuOpts(lines,vView,{fit:false,...screenPartOptions()});
+ const options=erhuOpts(lines,vView,{fit:false,...screenScoreOptions()});
  const first=lines.findIndex(line=>line.kind==='music'),opening=lines[first];
  if((vView==='source'||vView==='trans')&&opening?.keyLabel&&!lines.slice(0,first).some(line=>line.name==='key')){
   options.implicitKey={before:opening,line:{kind:'meta',name:'key',value:opening.keyLabel,pc:opening.keyPc}};
@@ -1515,8 +1543,8 @@ async function showPage(i){
  const body=$('viewerBody');body.replaceChildren();body.className='viewer-body layout-'+vLayout;
  if(vLayout==='width'){
   const sheet=document.createElement('div');body.append(sheet);
-  if(isStaff(vView))await Staff.render(sheet,vLines(),{keyLabel:staffKey(vView,vLines()),partNames:scoreParts(),...scoreDisplayOptions(vLines(),vView),...screenPartOptions(),width:body.clientWidth-24});
-  else{sheet.className='jp-score viewer-sheet';sheet.style.fontSize='30px';Jianpu.render(sheet,vLines(),erhuOpts(vLines(),vView,screenPartOptions()))}
+  if(isStaff(vView))await Staff.render(sheet,vLines(),{keyLabel:staffKey(vView,vLines()),partNames:scoreParts(),...scoreDisplayOptions(vLines(),vView),...screenScoreOptions(),width:body.clientWidth-24});
+  else{sheet.className='jp-score viewer-sheet';sheet.style.fontSize='30px';Jianpu.render(sheet,vLines(),erhuOpts(vLines(),vView,screenScoreOptions()))}
   if(renderId!==viewerRenderId)return;
   $('viewerPage').textContent='';$('viewerPrev').disabled=$('viewerNext').disabled=true;return;
  }
@@ -1558,6 +1586,7 @@ async function openViewer(){
  await new Promise(r=>requestAnimationFrame(r));await rebuild(0,true);
 }
 function closeViewer(){
+ if($('scoreAgent').open)$('scoreAgent').close();
  viewerRenderId++;viewerBuildTicket++;viewerProgress(false);
  if(perform)setPerform(false);
  if(vEdit){setEditorOriginal(false);clearTimeout(editTimer);flushEdit(false);vEdit=false;editorBuildId++;$('scoreViewer').classList.remove('editing')}
@@ -1638,4 +1667,4 @@ window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open
 
 setView(view);syncTempoLabel();if(lastConverted)window.onScoreConverted();
 })();
-// Modified by AI on 2026-12-20 14:04:51
+// Modified by AI on 2026-12-21 11:33:03

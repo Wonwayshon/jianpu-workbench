@@ -34,5 +34,27 @@ const accents=P.metronomeGrid(plan,{time:'auto',pattern:'quarter',accent:true}).
 const metered=score('@time 3/4\n|: 1 2 3 | [1\n@time 2/4\n4 5 :| [2 6 7 1 |\n@time 4/4\n2 3 4 5 |');
 assert.deepEqual(Array.from(P.schedule(metered.lines).timeChanges,e=>[e.at,e.time]),[[0,'3/4'],[3,'2/4'],[5,'3/4'],[11,'4/4']]);
 const ornaments=score('|: 1 | [1 ^2//3!fermata :| [2 4 |');const o=P.schedule(ornaments.lines);assert.equal(o.events.filter(e=>e.grace).length,1);assert.equal(o.holds.length,1);assert.equal(o.writtenTotal,4);
+// Renderers receive one written color per repeat, shared by aligned voices.
+const marks=J.repeatHighlights(full.lines);
+const repeatTokens=(lines,part)=>lines.filter(l=>l.kind==='music'&&l.part===part).flatMap(l=>l.tokens).filter(t=>t.t==='volta'||t.t==='bar'&&t.text.includes(':'));
+const a=repeatTokens(full.lines,'A'),b=repeatTokens(full.lines,'B');
+const colors=tokens=>Array.from(tokens,t=>({...marks.get(t)}));
+assert.deepEqual(colors(a),colors(b),'aligned voices share their repeat colors');
+assert.notEqual(marks.get(a[0]).open,marks.get(a[2]).open);
+assert.equal(marks.get(a[2]).open,marks.get(a[4]).close);
+assert.equal(marks.get(a[3]).volta,marks.get(a[5]).volta);
+assert.equal(marks.get(a[5]).volta,marks.get(a[4]).close);
+const adjacent=J.parse('|: 1 :||: 2 :| |: 3 |');
+const [open,joined,close,unclosed]=repeatTokens(adjacent.lines,undefined);
+const pairs=J.repeatHighlights(adjacent.lines);
+assert.equal(pairs.get(open).open,pairs.get(joined).close);
+assert.equal(pairs.get(close).close,pairs.get(joined).open);
+assert.notEqual(pairs.get(joined).close,pairs.get(joined).open);
+assert.equal(pairs.has(unclosed),false);
+const implicit=J.parse('1 | [1 2 :|\n@page 2\n[2 3 |');
+const implicitMarks=J.repeatHighlights(implicit.lines);
+const [firstEnding,implicitEnd,secondEnding]=repeatTokens(implicit.lines,undefined);
+assert.equal(implicitMarks.get(firstEnding).volta,implicitMarks.get(implicitEnd).close);
+assert.equal(implicitMarks.get(secondEnding).volta,implicitMarks.get(implicitEnd).close);
 console.log('PASS: first/second endings, implicit/adjacent/nested/combined repeats, cross-page two-part attacks, metronome/meter restoration, grace/fermata and immutable written score.');
-// Modified by AI on 2026-10-27 14:04:36
+// Modified by AI on 2026-12-20 16:08:39

@@ -443,10 +443,128 @@ try {
   await resize(1323,820);
   await page.evaluate(()=>showTab('fingering'));
   assert.ok(await page.evaluate(()=>{window.scrollTo(0,document.documentElement.scrollHeight);return window.scrollY>0}),'long fingering table remains scrollable');
+  await testScorePrintLayout(browser,url,errors);
+  await testScoreAgent(browser,url,errors);
   assert.deepEqual(errors,[]);
   console.log('All destinations, adaptive workspaces, score playback and library list/detail passed.');
 } finally {
   await browser?.close();
   preview.kill();
 }
-// Modified by AI on 2026-12-15 21:49:05
+
+async function testScorePrintLayout(browser,url,errors){
+  const page=await browser.newPage({viewport:{width:1280,height:940}});
+  page.on('pageerror',error=>errors.push(error.message));
+  const source=`@title 红豆曲
+@time 4/4
+@key 1=G
+@octave 4
+@part 独 · 独唱
+@part 提 · 小提琴Ⅰ
+@page 1
+@key 1=G
+@octave 4
+[独] 0 - - - | 0 - - - |
+[提] (6. 5/) (3. 5/) | (6. 5/ 6) (6,/5,/) |
+
+[独] 0/ 3/ 3/2/ 1 (7,/6,/) | 0/ 1/ 7,/.2// 2/.3// 2 |
+[提] 6,!accent - - - | 6, 6,/6,/ 6, - |
+@page 2
+@time 2/4
+[独] 1 2 |
+[提] 3 4 |`;
+  await page.goto(url+'/#score');
+  await page.locator('#scoreInput').evaluate((field,text)=>{field.value=text;field.dispatchEvent(new Event('input'))},source);
+  await page.locator('#printScore').evaluate(button=>button.click());
+  const pages=page.locator('.score-print-page'),first=pages.first();
+  await first.locator('.jp-system').first().waitFor();
+  const widths=()=>first.locator('.jp-line').evaluateAll(rows=>rows.map(row=>row.querySelectorAll('.jp-measure').length));
+  assert.equal(await pages.count(),2);
+  assert.deepEqual(await widths(),[4,4],'pack adjacent short systems together on A4');
+  assert.equal(await first.locator('.jp-key').count(),1);
+  assert.match(await pages.last().innerText(),/2\/4/);
+  await page.locator('.print-font-options md-slider').first().evaluate(slider=>{
+    slider.value=32;slider.dispatchEvent(new Event('input'));
+  });
+  await first.locator('.jp-system').nth(1).waitFor();
+  const wrapped=await widths();
+  assert.equal(wrapped.reduce((total,count)=>total+count,0),8);
+  assert.ok(wrapped.every((count,index)=>count===wrapped[index^1]),'voices wrap at the same bars');
+  await page.locator('#pdfReflow').evaluate(toggle=>toggle.click());
+  await page.waitForFunction(()=>document.querySelectorAll('.score-print-page').length===1);
+  assert.equal(await first.locator('.jp-key').count(),1);
+  assert.match(await first.innerText(),/2\/4/);
+  assert.equal(await first.locator('.jp-measure').count(),10);
+  assert.equal(await first.locator('.print-sheet').evaluate(sheet=>sheet.style.getPropertyValue('--print-size')),'32px');
+  await page.close();
+}
+
+async function testScoreAgent(browser,url,errors){
+  const page=await browser.newPage({viewport:{width:375,height:780},hasTouch:true});
+  page.on('pageerror',error=>errors.push(error.message));
+  const source="@title 晴雯曲\n@key 1=G\n@part 胡 · 二胡\n[胡] |: 1' - 7/6/ 3/5/ |\n[胡] 6 - - - :|";
+  const input=page.locator('#scoreInput'),draft=page.locator('#agentDraft textarea');
+  const open=page.locator('#editAgent'),apply=page.locator('#agentApply'),generate=page.locator('#agentGenerate');
+  const requests=[],release=Promise.withResolvers();
+  await page.route('https://model.invalid/**',async route=>{
+    requests.push(route.request().postDataJSON());
+    if(requests.length===2)await release.promise;
+    await route.fulfill({json:{choices:[{message:{content:'```text\n5 -\n```'}}]}});
+  });
+  await page.goto(url+'/#score');
+  await input.evaluate((field,text)=>{field.value=text;field.dispatchEvent(new Event('input'))},source);
+  await page.locator('#editView').click();
+  await page.locator('.edit-line[data-i="3"]').evaluate(line=>{line.focus();line.setSelectionRange(7,11)});
+  await open.click();
+  assert.equal(await page.locator('#agentOriginal').textContent(),"1' -");
+  assert.ok(await generate.locator('button').isDisabled());
+  await page.keyboard.press('Escape');
+  await page.evaluate(()=>ScoreOCR.saveConfig({active:'test',profiles:[{id:'test',model:'Mock',apiKey:'test-key',baseUrl:'https://model.invalid/v1'}]}));
+  await open.click();
+  await page.locator('#agentInstruction textarea').fill('首音改成5');
+  await generate.click();
+  await page.waitForFunction(()=>document.getElementById('agentDraft').value==='5 -');
+  assert.ok(requests[0].messages[0].content.includes('乐谱文本格式 v1'));
+  const context=JSON.parse(requests[0].messages[1].content);
+  assert.equal(context.完整谱文,source);
+  assert.equal(context.选区原文,"1' -");
+  assert.equal(await input.inputValue(),source);
+  await apply.click();
+  const edited=source.replace("1' -",'5 -');
+  assert.equal(await input.inputValue(),edited);
+  await open.click();
+  await page.locator('#agentInstruction textarea').fill('升高八度');
+  const pending=page.waitForRequest('https://model.invalid/**');
+  await generate.click();
+  await pending;
+  await generate.click();
+  release.resolve();
+  await page.waitForFunction(()=>document.getElementById('agentGenerate').textContent==='生成改稿');
+  assert.equal(await draft.inputValue(),'');
+  await page.locator('#agentRange').click();
+  await page.locator('#agentLast input').fill('5');
+  await page.locator('#agentSet').click();
+  assert.equal(await page.locator('#agentOriginal').textContent(),edited.split('\n').slice(3).join('\n'));
+  await draft.fill('不是谱文');
+  assert.ok(await apply.locator('button').isDisabled());
+  await draft.fill('[胡] |: 3 - - - |\n[胡] 2 - - - :|');
+  await page.locator('.edit-line[data-i="3"]').evaluate(line=>{line.value+=' 0'});
+  await apply.click();
+  assert.match(await page.locator('#agentStatus').textContent(),/谱文已变化/);
+  assert.equal(await input.inputValue(),edited);
+  await page.keyboard.press('Escape');
+  await page.locator('#viewerClose').click();
+  await page.evaluate(()=>window.setScorePane('text'));
+  await input.evaluate((field,text)=>{
+    field.value=text;
+    field.dispatchEvent(new Event('input'));
+    field.focus();
+    field.setSelectionRange(text.indexOf("1' -"),text.indexOf(' :|'));
+  },source);
+  await page.locator('#textAgent').click();
+  await draft.fill('3 - - - |\n[胡] 2 - - -');
+  await apply.click();
+  assert.equal(await input.inputValue(),source.slice(0,source.indexOf("1' -"))+'3 - - - |\n[胡] 2 - - - :|');
+  await page.close();
+}
+// Modified by AI on 2026-12-21 11:33:23

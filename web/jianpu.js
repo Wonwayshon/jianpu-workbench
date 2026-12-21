@@ -339,6 +339,61 @@ function measureTimeline(tokens){
  }
  if(current.events.length)measures.push(current);return measures;
 }
+// Match written boundaries once for both playback and display. A closing bar
+// without an explicit opener repeats from the start of that voice.
+function matchRepeats(stream){
+ const starts=new Map(),ends=new Map(),openings=[];
+ for(let i=0;i<stream.length;i++)if(stream[i].t==='bar'){
+  const text=stream[i].text;
+  if(text.startsWith(':')){
+   const start=openings.pop()??0,region={start,end:i};
+   ends.set(i,region);if(start>0)starts.set(start-1,region);
+  }
+  if(text.endsWith(':'))openings.push(i+1);
+ }
+ return {starts,ends};
+}
+function repeatHighlights(lines){
+ const voices=new Map(),marks=new Map(),colors=new Map();
+ for(const line of lines)if(line.kind==='music'){
+  if(!voices.has(line.part))voices.set(line.part,[]);
+  const stream=voices.get(line.part);
+  for(const token of line.tokens)stream.push(token);
+ }
+ function mark(token,side,hue){
+  marks.set(token,{...marks.get(token),[side]:hue});
+ }
+ for(const stream of voices.values()){
+  const {starts,ends}=matchRepeats(stream);
+  if(!ends.size)continue;
+  const durations=new Map(),positions=[];
+  for(const measure of measureTimeline(stream))for(const e of measure.events)durations.set(e.token,e.duration);
+  let beats=0;
+  for(const token of stream){positions.push(Math.round(beats*1e7));beats+=durations.get(token)||0}
+  for(const region of ends.values()){
+   const key=positions[region.start]+':'+positions[region.end];
+   if(!colors.has(key))colors.set(key,(235+colors.size*137.508)%360);
+   region.hue=colors.get(key);
+   mark(stream[region.end],'close',region.hue);
+   if(region.start>0)mark(stream[region.start-1],'open',region.hue);
+  }
+  const active=[],implicit=[...ends.values()].filter(region=>region.start===0);
+  let previous,implicitIndex=0;
+  for(let i=0;i<stream.length;i++){
+   const token=stream[i],ending=ends.get(i);
+   if(ending?.start===0)implicitIndex++;
+   if(ending&&ending===active.at(-1))active.pop();
+   if(starts.has(i))active.push(starts.get(i));
+   if(token.t==='volta'){
+    const region=ends.get(previous)||active.at(-1)||implicit[implicitIndex];
+    if(region)mark(token,'volta',region.hue);
+   }
+   if(token.t!=='space')previous=i;
+  }
+ }
+ return marks;
+}
+
 // Keep the written phase for each voice across line and page breaks. Both a bar and a new meter start a fresh beat.
 function beatGuides(lines){
  const spans=new Map(),carry=new Map();let unit=1;
@@ -472,10 +527,11 @@ function flowSolo(lines,joinRepeats=false){
  return out;
 }
 
-function flowPreviewLines(lines,joinRepeats=false){
+function continuousLines(lines){
+ if(!lines.some(line=>line.kind==='page'))return lines;
  // A scanned page edge divides source systems but has no width in a continuous preview.
  const seen=new Map();let atPageStart=false;
- lines=lines.flatMap(line=>{
+ return lines.flatMap(line=>{
   if(line.kind==='page'){atPageStart=true;return [{kind:'blank'}]}
   if(line.kind==='music')atPageStart=false;
   if(line.kind!=='meta'||!['title','key','origKey','octave','tempo','time','part'].includes(line.name))return [line];
@@ -484,6 +540,10 @@ function flowPreviewLines(lines,joinRepeats=false){
   seen.set(id,value);
   return atPageStart&&same?[]:[line];
  });
+}
+
+function flowPreviewLines(lines,joinRepeats=false){
+ lines=continuousLines(lines);
  if(new Set(lines.filter(l=>l.kind==='music').map(l=>l.part)).size<=1)return flowSolo(lines,joinRepeats);
  const out=[];let previous=null;
  for(const block of groupSystems(lines)){
@@ -534,7 +594,7 @@ function wrapMeasures(sheet,printing,annotations,highlightOnly){
   return node.getBoundingClientRect().width+(parseFloat(style.marginLeft)||0)+(parseFloat(style.marginRight)||0);
  };
  function measureBlocks(){
-  alignSystems(sheet,!printing);
+  alignSystems(sheet,true);
   return [...sheet.children].filter(block=>block.matches('.jp-system,.jp-line')).map(block=>{
    const ensemble=block.matches('.jp-system');
    const rows=ensemble?[...block.children]:[block];
@@ -631,7 +691,6 @@ function wrapMeasures(sheet,printing,annotations,highlightOnly){
  if(printing)for(const row of sheet.querySelectorAll('.jp-numbered-line'))row.classList.remove('jp-numbered-line');
  function updateWrappedRows(){
   for(const label of sheet._measureLabels)label.row=label.anchor.closest('.jp-line')||label.row;
-  if(printing)return;
   const numbered=new Set(sheet._measureLabels.map(label=>label.row));
   const tuplets=new Set(sheet._tuplets.map(([start])=>start.closest('.jp-line')));
   const slurs=new Set();
@@ -643,7 +702,7 @@ function wrapMeasures(sheet,printing,annotations,highlightOnly){
    for(const row of covered)slurs.add(row);
   }
   for(const block of blocks)for(const voice of block.voices)for(const row of voice.continuations){
-   row.classList.toggle('jp-numbered-line',numbered.has(row));
+   row.classList.toggle('jp-numbered-line',!printing&&numbered.has(row));
    if(row.closest('.jp-compact-staves'))continue;
    const tokens=Array.from(row.querySelectorAll('.jp-n'),cell=>cell._token).filter(Boolean);
    sizeMusicRow(row,tokens,highlightOnly&&!row.classList.contains('jp-part-highlight')?null:annotations,slurs.has(row),tuplets.has(row));
@@ -695,7 +754,7 @@ function sizeMusicRow(row,tokens,annotations,hasSlur,hasTuplet){
  row.style.setProperty('--jp-anno',tokens.some(t=>annotations?.has(t)&&hasOrnament(t))?'1.55em':'1.15em');
 }
 // Reuse the original cells/tokens, so editor navigation, playback cursors and per-voice sound stay intact.
-function compactStaves(host,partNames){
+function compactStaves(host,partNames,repeatMarks){
  for(const sys of host.querySelectorAll('.jp-system')){
   const rows=[...sys.querySelectorAll(':scope>.jp-line')],groups=new Map();
   for(const row of rows){const id=staffIdentity(partNames.get(row._musicLine.part));if(!id)continue;row._staff=id;
@@ -724,7 +783,7 @@ function compactStaves(host,partNames){
     }
     if(visible.length>1)measure.classList.add('jp-polyphonic');
     // One shared bar line spans the two voices; repeats keep their original symbol.
-    if(base[k].bar){const bar=noteCell(base[k].bar);bar.classList.add('jp-staff-bar');measure.append(bar)}
+    if(base[k].bar){const bar=noteCell(base[k].bar,repeatMarks);bar.classList.add('jp-staff-bar');measure.append(bar)}
     containers.push(measure);
    }
    const leading=[...first.children].filter(e=>e.classList.contains('jp-bar-cell'));
@@ -773,7 +832,7 @@ function ornamentMark(name){
  svg.setAttribute('viewBox','0 0 32 14');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
  path.setAttribute('d','M2 10 L7 3 L12 10 L17 3 L22 10 L29 3');svg.append(path);mark.append(svg);return mark;
 }
-function noteCell(t){
+function noteCell(t,repeatMarks){
  const cell=el('span','jp-n');
  const up=el('span','jp-up'),main=el('span','jp-main'),lines=el('span','jp-lines'),down=el('span','jp-down');
  if(t.t==='note'){
@@ -803,6 +862,11 @@ function noteCell(t){
   if(t.text.startsWith(':'))main.prepend(el('span','jp-repeat',':'));if(t.text.endsWith(':'))main.append(el('span','jp-repeat',':'))}
  else if(t.t==='volta')main.append(el('span','jp-volta',t.text));
  else main.append(el('span','jp-digit jp-text',t.text));
+ const repeat=repeatMarks?.get(t);
+ if(repeat){
+  cell.classList.add('jp-repeat-colored');
+  for(const [side,hue] of Object.entries(repeat))cell.style.setProperty('--repeat-'+side,'oklch(var(--repeat-lightness) .15 '+hue+')');
+ }
  if(t.dot)main.append(el('span','jp-aug','·'.repeat(t.dot)));
  if(t.wedge){cell.dataset.wedge=t.wedge.key;cell._wedge=t.wedge}
  for(const o of t.orns||[]){if(HAIRPINS.includes(o))continue;
@@ -836,8 +900,7 @@ function render(host,lines,opts={}){
   if(index>=0&&!lines.slice(0,index).some(l=>l.kind==='meta'&&l.name==='key'))lines=[...lines.slice(0,index),opts.implicitKey.line,...lines.slice(index)];
  }
  if(opts.mergeRests){const numbers=opts.measureNumbers||numberMeasures(lines);lines=mergeRestMeasures(lines,numbers);opts={...opts,measureNumbers:numbers}}
- if(reflow)lines=flowPreviewLines(lines,true);
- else if(opts.printFlow)lines=flowSolo(lines);
+ if(reflow||opts.printFlow)lines=flowPreviewLines(lines,reflow);
  const arcs=[],tuplets=[];
  let first=0,last=lines.length-1;while(first<=last&&lines[first].kind==='blank')first++;while(last>=first&&lines[last].kind==='blank')last--;
  let metaRow=null,system=null;const partNames=new Map();for(const l of lines)if(l.kind==='meta'&&l.name==='part')partNames.set(l.value.id,l.value.name||l.value.id);
@@ -878,7 +941,7 @@ function render(host,lines,opts={}){
    if(t.t==='close'){const s=starts.pop();if(s&&lastNote&&s!==lastNote)arcs.push([s,lastNote]);continue}
    if(t.t==='tupOpen'){tupOpen.push(t.n);continue}
    if(t.t==='tupClose'){const s=tupStarts.pop();if(s&&lastNote)tuplets.push([s.cell,lastNote,s.n]);continue}
-   const cell=noteCell(t),change=opts.developerChanges?.get(t);if(change){cell.classList.add('jp-dev-change');cell._developerChange=change;cell.tabIndex=0;cell.setAttribute('role','button');cell.setAttribute('aria-label',`修改前 ${change[4]}；修改后 ${change[5]}`);cell.title=`改前：${change[4]}\n改后：${change[5]}\n${change[6]}`;cell.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();cell.click()}})}
+   const cell=noteCell(t,opts.repeatMarks),change=opts.developerChanges?.get(t);if(change){cell.classList.add('jp-dev-change');cell._developerChange=change;cell.tabIndex=0;cell.setAttribute('role','button');cell.setAttribute('aria-label',`修改前 ${change[4]}；修改后 ${change[5]}`);cell.title=`改前：${change[4]}\n改后：${change[5]}\n${change[6]}`;cell.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();cell.click()}})}
    const isNote=t.t==='note'||t.t==='rest'||t.t==='chord'||t.t==='percussion',under=isNote&&!t.grace&&t.under>0;
    const review=t.t==='note'&&annotations?.get(t);if(review&&(review.review?.length||review.finger==null)){cell.classList.add('jp-review');cell.title='指法需核对：'+(review.review?.join('；')||'没有可用的指法手型')}
    if(annotations&&t.t==='note'){const lab=opts.label?.(annotations.get(t));if(lab){const orns=[...cell.querySelectorAll(':scope>.jp-orn')];if(orns.length){const row=document.createElement('span');row.className='anno-orn';for(const o of orns)row.append(o);lab.prepend(row)}cell.append(lab)}}
@@ -912,7 +975,7 @@ function render(host,lines,opts={}){
   }
   add(row);
  }
- compactStaves(host,partNames);
+ compactStaves(host,partNames,opts.repeatMarks);
  prepareMeasureLabels(host,lines,opts);
  spaceAnnotations(host);
  host._arcs=arcs;host._tuplets=tuplets;
@@ -1091,6 +1154,6 @@ function drawOverlay(host){
  for(const [row,L] of layers)row.append(L.svg);
 }
 
-window.Jianpu={editions,parse,markSelection,repairPastedLayout,tempoWarnings,serialize,render,normalize,parseKey,ORNAMENTS,redraw:drawOverlay,fitWidth,justify,alignSystems,groupSystems,filterParts,staffIdentity,measureTimeline,beatGuides,numberMeasures,measureLabel,mergeRestMeasures,flowSolo,measureBreaks,flowPreviewLines};
+window.Jianpu={editions,parse,markSelection,repairPastedLayout,tempoWarnings,serialize,render,normalize,parseKey,ORNAMENTS,redraw:drawOverlay,fitWidth,justify,alignSystems,groupSystems,filterParts,staffIdentity,measureTimeline,beatGuides,matchRepeats,repeatHighlights,numberMeasures,measureLabel,mergeRestMeasures,flowSolo,measureBreaks,continuousLines,flowPreviewLines};
 })();
-// Modified by AI on 2026-12-20 13:59:51
+// Modified by AI on 2026-12-21 11:33:03

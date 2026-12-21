@@ -177,20 +177,21 @@ async function toCanvas(source,maxSide=2000){
 }
 
 // ---------- OpenAI-compatible vision model ----------
-async function nativeHttp(method,url,headers,body){const r=await Platform.request(method,url,headers,{text:body},{model:true,maxBytes:8000000,textLimit:8000000,timeout:250000});return {status:r.status,body:await r.text()}}
+async function nativeHttp(method,url,headers,body,signal){const r=await Platform.request(method,url,headers,{text:body},{model:true,maxBytes:8000000,textLimit:8000000,timeout:250000,signal});return {status:r.status,body:await r.text()}}
 function endpoint(cfg){
  const base=cfg.baseUrl.trim().replace(/\/+$/,'');
  if(!/^https:\/\//i.test(base))throw new Error('接口地址需要以 https:// 开头。');
  return /\/chat\/completions$/.test(base)?base:base+'/chat/completions';
 }
 function apiError(status,body){let msg=body;try{const j=JSON.parse(body);msg=j.error?.message||j.message||j.msg||body}catch{}return new Error(`接口返回 ${status}：${String(msg).slice(0,300)}`)}
-async function chat(cfg,messages){
+async function chat(cfg,messages,signal){
  if(!cfg.apiKey.trim())throw new Error('请先填写 API Key。');if(!cfg.model.trim())throw new Error('请先填写模型名称。');
- const res=await nativeHttp('POST',endpoint(cfg),{'Content-Type':'application/json',...(window.SecureCredentials?SecureCredentials.headers('ocr-'+cfg.active,cfg.apiKey.trim(),'bearer','',endpoint(cfg)):{Authorization:'Bearer '+cfg.apiKey.trim()})},JSON.stringify({model:cfg.model.trim(),messages,stream:false}));
+ const res=await nativeHttp('POST',endpoint(cfg),{'Content-Type':'application/json',...(window.SecureCredentials?SecureCredentials.headers('ocr-'+cfg.active,cfg.apiKey.trim(),'bearer','',endpoint(cfg)):{Authorization:'Bearer '+cfg.apiKey.trim()})},JSON.stringify({model:cfg.model.trim(),messages,stream:false}),signal);
  if(res.status<200||res.status>=300)throw apiError(res.status,res.body);
  let data;try{data=JSON.parse(res.body)}catch{throw new Error('接口返回的不是 JSON，请检查接口地址。')}
  const content=data.choices?.[0]?.message?.content,text=Array.isArray(content)?content.map(p=>p.text||'').join(''):content;
- if(typeof text!=='string')throw new Error('接口没有返回文字内容。请确认所选模型支持图片输入。');
+ if(typeof text!=='string')throw new Error('接口没有返回文字内容，请检查所选模型和接口。');
+ if(data.choices[0].finish_reason==='length')throw new Error('回复过长被截断，请缩小范围重试。');
  return text;
 }
 // Strips wrappers models add despite instructions: code fences, reasoning blocks, leading chatter.
@@ -221,7 +222,7 @@ async function createScoreRecognizer(progress=()=>{}){
  return {mode:'manual',label:'待识别（复制提示词给 AI）',recognize:async()=>({data:{text:''},warnings:['未配置视觉大模型 API：请用「复制识别提示词」与「保存本页图片」交给 AI 应用，再把结果粘贴进草稿']}),terminate:async()=>{}};
 }
 
-window.ScoreOCR={DEEPSEEK,loadConfig,saveConfig,saveConfigAsync,profileName,newProfileId,testConnection,createScoreRecognizer,promptFor,cleanReply,check,NOTATION_RULES};
+window.ScoreOCR={DEEPSEEK,loadConfig,saveConfig,saveConfigAsync,profileName,newProfileId,testConnection,createScoreRecognizer,promptFor,cleanReply,check,NOTATION_RULES,chat};
 window.createScoreRecognizer=createScoreRecognizer;
 })();
-// Modified by AI on 2026-12-10 01:05:47
+// Modified by AI on 2026-12-21 08:44:44

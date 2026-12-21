@@ -147,14 +147,7 @@ function timingWarnings(lines, locations=false){
  return warnings;
 }
 function scheduleStream(stream){
- // Match written repeat boundaries before walking them: each visit owns its own pass counter.
- // A new inner or adjacent repeat must not inherit the previous repeat's second pass.
- const starts=new Map(),ends=new Map(),openings=[];
- for(let i=0;i<stream.length;i++)if(stream[i].t==='bar'){
-  const text=stream[i].text;
-  if(text.startsWith(':')){const start=openings.pop()??0,region={start,end:i};ends.set(i,region);if(start>0)starts.set(start-1,region)}
-  if(text.endsWith(':'))openings.push(i+1);
- }
+ const {starts,ends}=window.Jianpu.matchRepeats(stream);
  const events=[],bars=[],repeats=[];let last=null,pos=0;
  const slurStack=[],tup=[],timeChanges=[{at:0,time:'4/4'}];let pendingGrace=[],time='4/4';
  const breakPhrase=()=>{last=null;pendingGrace=[];slurStack.length=0;tup.length=0};
@@ -640,4 +633,4 @@ function position(){
 function duration(lines,opts){const s=normalizeSettings(opts);return schedule(lines,s).total*60/s.tempo}
 window.ScorePlayer={refreshCursor:()=>playing?.refresh(),currentToken:()=>playing?.currentToken(),startMetronome,metronomeSoundId,previewMetronomeSound,METRONOME_SOUNDS,paintBeatDots,position,duration,normalizeSettings,metronomeGrid,timingWarnings,setPartMute,setBalance,setPlaybackSound,referenceTone,previewTimbre,PREVIEW_PHRASES,TIMBRE_LIST,play,playReady,stop,schedule,isPlaying:()=>!!playing||preparing!=null,PATTERNS,loadSettings,saveSettings,tempoName,patternIcon,fillPatternGrid,meter};
 })();
-// Modified by AI on 2026-12-11 16:12:52
+// Modified by AI on 2026-12-20 16:08:39

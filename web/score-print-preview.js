@@ -4,6 +4,47 @@ const width=700, pageHeight=1024; // CSS pixels inside A4 with 12 mm margins (27
 const editions=Jianpu.editions;
 const make=(tag,cls)=>{const el=document.createElement(tag);el.className=cls;return el};
 
+// The print surface has only engraved HTML and SVG. Limit the style snapshot
+// to typography, geometry and paint so thousands of glyphs serialize quickly.
+const captureStyles=`
+ display position box-sizing width height min-width min-height max-width max-height top right bottom left
+ margin-top margin-right margin-bottom margin-left padding-top padding-right padding-bottom padding-left
+ flex-direction flex-wrap flex-grow flex-shrink flex-basis
+ grid-template-columns grid-template-rows grid-auto-columns grid-auto-rows grid-auto-flow
+ grid-column-start grid-column-end grid-row-start grid-row-end row-gap column-gap
+ align-items align-self align-content justify-items justify-self justify-content
+ font-family font-size font-weight font-style font-stretch font-variant-caps font-variant-numeric
+ font-feature-settings font-kerning font-optical-sizing line-height letter-spacing word-spacing
+ text-align text-decoration-line text-decoration-color text-decoration-style text-decoration-thickness
+ text-underline-offset text-indent text-transform white-space overflow-wrap word-break vertical-align
+ direction writing-mode color -webkit-text-stroke-color -webkit-text-stroke-width
+ background-color background-image background-size background-position background-repeat
+ border-top-width border-right-width border-bottom-width border-left-width
+ border-top-style border-right-style border-bottom-style border-left-style
+ border-top-color border-right-color border-bottom-color border-left-color
+ border-top-left-radius border-top-right-radius border-bottom-right-radius border-bottom-left-radius
+ box-shadow visibility opacity content overflow-x overflow-y
+ transform transform-origin transform-box zoom z-index object-fit clip-path
+ fill fill-opacity fill-rule stroke stroke-width stroke-opacity stroke-dasharray
+ stroke-linecap stroke-linejoin vector-effect dominant-baseline text-anchor
+`.trim().split(/\s+/);
+
+const svgInk=['color','fill','stroke','stroke-width','font-family','font-size','font-weight','font-style'];
+function inlineSvgInk(page){
+ // The capture library clones each native SVG as a unit. Read all inherited
+ // ink and font properties before writing, so no glyph forces a fresh layout.
+ const elements=Array.from(page.querySelectorAll('svg :is(path,line,rect,circle,text,tspan)'),el=>{
+  const css=getComputedStyle(el);
+  return {el,original:el.getAttribute('style'),values:svgInk.map(prop=>css.getPropertyValue(prop))};
+ });
+ for(const {el,values} of elements)for(const [i,prop] of svgInk.entries())el.style.setProperty(prop,values[i]);
+ return ()=>{
+  for(const {el,original} of elements){
+   if(original===null)el.removeAttribute('style');else el.setAttribute('style',original);
+  }
+ };
+}
+
 // Rendering attaches DOM references to notes. Keep those references private to the export.
 function printCopy(lines,options){
  const map=new Map();
@@ -33,6 +74,7 @@ function sections(lines,staff){
  for(const line of lines){
   if(line.kind==='page'){
    if(group.some(l=>l.kind==='music')){result.push(group);group=staff?[...context.values()]:[]}
+   else if(!staff&&group.length)group.push(line);
    continue;
   }
   group.push(line);
@@ -214,6 +256,7 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds,initialL
  editionSelect.value=values.edition;
  editionField.append('谱面样式',editionSelect);controls.append(editionField);
  let frame=0,rendering=false,revision=0,pages=[],score=null,source=null,filterParts;
+ let customSize=false;
  const fonts={
   size:{label:'正文',px:24,min:14,max:48,ratio:null},
   title:{label:'标题',px:20,min:12,max:48,ratio:20/24},
@@ -301,6 +344,7 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds,initialL
  numberOption?.addEventListener('change',syncFonts);
  sizeSlider.input.oninput=()=>{
   const font=fonts[active],value=Number(sizeSlider.input.value);
+  if(active==='size')customSize=true;
   if(font.ratio!==null)font.ratio=value/100;else font.px=value;
   syncFonts();queue();
  };
@@ -349,6 +393,11 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds,initialL
     score=readScore();
     if(filterParts===undefined)filterParts=exportPartPicker(settings,score,initialIds,()=>{source=null;queue()});
     source=printCopy(filterParts?filterParts(score.lines):score.lines,score.options);
+    if(!customSize){
+     const ensemble=score.kind==='jianpu'&&new Set(source.lines.filter(line=>line.kind==='music'&&line.part).map(line=>line.part)).size>1;
+     fonts.size.px=ensemble?19:24;
+     syncFonts();
+    }
     const merge=optionsPanel.querySelector('[data-merge-rests]');
     if(merge){
      if(!merge.hasAttribute('data-ready')){merge.selected=!!source.opts.mergeRests;merge.setAttribute('data-ready','')}
@@ -385,19 +434,18 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds,initialL
    const pdf=await ImagePdf.writePdf(pageNodes.map(()=>size),async(_,i)=>{
     if(!d.open)throw new Error('已取消导出');
     status.textContent='正在导出第 '+(i+1)+' / '+pageNodes.length+' 页';
-    // SVG subtrees are copied as native SVG. Preserve the typography and strokes
-    // that the engraving inherits from the page stylesheet.
-    for(const el of pageNodes[i].querySelectorAll('svg :is(path,line,rect,circle,text,tspan)')){
-     const css=getComputedStyle(el);
-     for(const prop of ['color','fill','stroke','stroke-width','font-family','font-size','font-weight','font-style'])
-      el.style.setProperty(prop,css.getPropertyValue(prop));
+    const restoreInk=inlineSvgInk(pageNodes[i]);
+    let canvas;
+    try{
+     canvas=await toCanvas(pageNodes[i],{
+      pixelRatio:300/96,backgroundColor:'#fff',skipFonts:true,includeStyleProperties:captureStyles,
+      style:{margin:'0',boxShadow:'none',transform:'none'}
+     });
+     return {width:canvas.width,height:canvas.height,blob:await ImagePdf.jpeg(canvas,.98)};
+    }finally{
+     restoreInk();
+     if(canvas)canvas.width=canvas.height=0;
     }
-    const canvas=await toCanvas(pageNodes[i],{
-     pixelRatio:300/96,backgroundColor:'#fff',skipFonts:true,
-     style:{margin:'0',boxShadow:'none',transform:'none'}
-    });
-    try{return {width:canvas.width,height:canvas.height,blob:await ImagePdf.jpeg(canvas,.98)}}
-    finally{canvas.width=canvas.height=0}
    });
    if(!d.open)return;
    const name=(score.heading||'简谱').replace(/[\\/:*?"<>|\u0000-\u001F]/g,'_').slice(0,120);
@@ -419,4 +467,4 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds,initialL
  d.showModal();status.textContent='正在排版…';queue();
 };
 })();
-// Modified by AI on 2026-12-10 14:12:34
+// Modified by AI on 2026-12-21 11:29:03

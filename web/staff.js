@@ -63,7 +63,7 @@ function toABC(lines,opts={}){
  }
  if(!partIds.length&&engraving?.systemSep)voices=`%%systemsep ${engraving.systemSep}\n`;
  let head=`X:1\n${title?`T:${title.replace(/\n/g,' ')}\n`:''}M:${time||'none'}\nL:1/32\n${tempo?`Q:${abcTempo(tempo)}\n`:''}${voices}K:${percussionOnly?'C clef=perc':key}\n`;
- let body='';const ranges=[];let pending='',pendingVoice={};let barAlt={},sig=signature(key);
+ let body='';const ranges=[],repeatOffsets=new Map();let pending='',pendingVoice={};let barAlt={},sig=signature(key);
  let markedKey=null;
  const emit=s=>{body+=s};
  lines.forEach((line,li)=>{
@@ -115,7 +115,8 @@ function toABC(lines,opts={}){
   for(let i=0;i<items.length;i++){
    const it=items[i];
    if(it.kind==='x'){
-    const t=it.t;
+    const t=it.t,repeat=opts.repeatMarks?.get(t);
+    if(repeat)repeatOffsets.set(body.length+head.length,repeat);
     if(t.t==='space')emit(' ');
     else if(t.t==='bar'){emit(t.text===':||:'?'::':t.text);barAlt={}}
     else if(t.t==='meter')emit(`[M:${t.text}]`);
@@ -132,7 +133,43 @@ function toABC(lines,opts={}){
  });
  // Ranges were measured in the body; abcjs reports positions in the whole text.
  for(const r of ranges){r.start+=head.length;r.end+=head.length}
- return {abc:head+body.replace(/\n+$/,''),ranges,partIds};
+ return {abc:head+body.replace(/\n+$/,''),ranges,partIds,repeatOffsets};
+}
+
+function colorRepeats(tune,offsets){
+ const paint=(el,hue)=>{
+  if(hue==null)return;
+  el.classList.add('staff-repeat-colored');
+  el.style.setProperty('--repeat-color','oklch(var(--repeat-lightness) .15 '+hue+')');
+ };
+ const endings=new Map();
+ for(const line of tune.lines)for(const staff of line.staff||[])for(const voice of staff.voices||[])for(const bar of voice){
+  if(bar.el_type!=='bar'||bar.startChar==null)continue;
+  const colors={};
+  for(let i=bar.startChar;i<(bar.endChar??bar.startChar+1);i++)Object.assign(colors,offsets.get(i));
+  if(colors.volta!=null)endings.set(bar.startChar,colors.volta);
+  if(colors.close==null&&colors.open==null)continue;
+  for(const glyph of bar.abselem?.elemset||[]){
+   if(bar.type==='bar_dbl_repeat'){
+    const {x,width}=glyph.getBBox(),center=x+width/2;
+    for(const child of glyph.children){
+     const box=child.getBBox();paint(child,box.x+box.width/2<center?colors.close:colors.open);
+    }
+   }else{
+    paint(glyph,bar.type==='bar_left_repeat'?colors.open:colors.close);
+   }
+  }
+ }
+ const continuation=new Map();
+ for(const group of tune.engraver.staffgroups)group.voices.forEach((voice,index)=>{
+  for(const ending of voice.otherchildren){
+   if(ending.type!=='EndingElem')continue;
+   const start=ending.anchor1?.parent?.abcelem?.startChar;
+   const hue=start==null?continuation.get(index):endings.get(start);
+   for(const el of ending.elemset||[])paint(el,hue);
+   if(ending.anchor2)continuation.delete(index);else continuation.set(index,hue);
+  }
+ });
 }
 
 let loadPromise=null;
@@ -150,7 +187,7 @@ async function render(host,lines,opts={}){
  const flow=!!opts.printLayout||opts.reflowPreview;
  if(opts.reflowPreview)lines=Jianpu.flowPreviewLines(lines);
  else if(opts.printLayout)lines=Jianpu.flowSolo(lines);
- const {abc,ranges,partIds}=toABC(lines,opts);host.classList.add('staff-score');
+ const {abc,ranges,partIds,repeatOffsets}=toABC(lines,opts);host.classList.add('staff-score');
  // abcjs rewrites the size styles of the element it draws into; keep the host (a scroll box) untouched.
  host.replaceChildren();const target=document.createElement('div');target.className='staff-inner';host.append(target);
  const engraving=opts.printLayout||opts.engraving;
@@ -180,6 +217,7 @@ async function render(host,lines,opts={}){
    }
   }
  }
+ if(repeatOffsets.size)colorRepeats(tune,repeatOffsets);
  if(opts.partHighlights?.size)for(const system of target.querySelectorAll('.abcjs-staff-wrapper')){
   const staves=Array.from(system.querySelectorAll(':scope > .abcjs-staff'),staff=>staff.getBBox());
   if(!staves.length)continue;
@@ -259,4 +297,4 @@ async function render(host,lines,opts={}){
 
 window.Staff={toABC,render,loadAbcjs,abcKey,spell};
 })();
-// Modified by AI on 2026-12-20 13:58:34
+// Modified by AI on 2026-12-20 16:08:39

@@ -1389,25 +1389,33 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
  #scorePanel .src-field select{min-width:0;padding-inline:8px 26px}
 }
 .viewer:not(.editing) .edit-source-tabs{display:none}
-.viewer.editing .viewer-bar{display:grid;grid-template-columns:minmax(0,44fr) auto minmax(0,56fr) auto}
+.viewer.editing .viewer-bar{display:grid;grid-template-columns:clamp(120px,44%,max(120px,100% - 660px)) auto minmax(0,1fr) auto}
 .viewer.editing .edit-source-tabs{grid-column:1;grid-row:1;justify-self:start;grid-template-columns:auto auto;margin:0}
 .viewer.editing .viewer-model{grid-column:2;grid-row:1}
 .viewer.editing .viewer-middle{grid-column:3;grid-row:1;overflow:hidden}
-.viewer.editing .viewer-tools{grid-column:4;grid-row:1}
+.viewer.editing .viewer-tools{grid-column:4;grid-row:1;flex-wrap:nowrap}
+.viewer.editing .edit-status{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .viewer.editing .edit-body{position:relative}
 .viewer.with-original .edit-right{visibility:hidden}
 .viewer.with-original .viewer-sym,.viewer.with-original .edit-status:not(.error){display:none}
 .edit-original{position:absolute;inset:0 auto 0 0;width:44%;z-index:1;overflow:auto;padding:10px;background:var(--paper);border-right:1px solid var(--line)}
 .original-pages img,.original-pages canvas{display:block;width:auto;max-width:100%;height:auto;margin-inline:auto}
 .original-pages select{position:sticky;top:0;width:auto;margin:0 0 8px}
-@media(min-width:681px){
- .viewer.editing .viewer-bar{grid-template-columns:calc(44% - var(--control-gap)) auto minmax(0,1fr) auto}
+@media(max-width:839px){
+ .viewer.editing .viewer-middle{grid-column:1/-1;grid-row:2}
+ .viewer.editing .viewer-middle:not(:has(.error,#viewerPlaybackWarning:not([hidden]))){display:none}
 }
 @media(max-width:680px){
- .viewer.editing .viewer-bar{grid-template-columns:minmax(0,44fr) minmax(0,56fr)}
- .viewer.editing .viewer-model{justify-self:end;flex-wrap:wrap;justify-content:flex-end}
- .viewer.editing .viewer-middle{grid-column:1;grid-row:2}
- .viewer.editing .viewer-tools{grid-column:2;grid-row:2}
+ .viewer.editing .viewer-bar{grid-template-columns:minmax(0,1fr) auto}
+ .viewer.editing .viewer-model{display:contents}
+ .viewer.editing .viewer-notation{grid-column:2;grid-row:1;justify-self:end}
+ .viewer.editing #viewerKey{grid-column:1;grid-row:2;justify-self:start;max-width:100%}
+ .viewer.editing .viewer-middle{grid-row:3}
+ .viewer.editing .viewer-tools{grid-column:2;grid-row:2;justify-self:end}
+}
+@media(max-width:359px){
+ .viewer.editing .viewer-bar{padding-inline:4px;column-gap:2px}
+ .viewer.editing .viewer-tools{column-gap:1px}
 }
 .beat-guide-key{color:var(--muted);font-size:.8em;font-weight:400}
 .jp-score .jp-line.jp-part-highlight {
@@ -1418,6 +1426,14 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
  fill:color-mix(in srgb,var(--part-highlight) 19%,var(--paper));
  pointer-events:none;
 }
+.jp-score,.staff-score{--repeat-lightness:45%}
+:root[data-theme=dark] :is(.jp-score,.staff-score){--repeat-lightness:77%}
+.jp-repeat-colored .jp-repeat:first-child{color:var(--repeat-close,currentColor)}
+.jp-repeat-colored .jp-repeat:last-child{color:var(--repeat-open,currentColor)}
+.jp-repeat-colored .jp-bar{border-left-color:var(--repeat-close,var(--repeat-open,currentColor))}
+.jp-repeat-colored .jp-bar-double{border-right-color:var(--repeat-open,var(--repeat-close,currentColor))}
+.jp-repeat-colored .jp-volta{color:var(--repeat-volta,currentColor)}
+.staff-repeat-colored{color:var(--repeat-color)}
 /* Keep the beat guide below fingering and above the notes and slurs. */
 .jp-guided{--jp-guide-gap:.08em}
 .jp-guided.jp-decorated:not(.jp-erhu-line){--jp-guide-gap:calc(.38em + var(--jp-curve,0em))}
@@ -1510,6 +1526,7 @@ dialog.score-print-dialog{width:min(980px,calc(100vw - 24px));max-width:100%;pad
 .score-print-page .jp-anno{color:#74400e}.score-print-page .anno-string{color:#244b65}
 /* Engraving styles use black ink. Measure widths are taken with these rules already applied. */
 :is(.print-sheet,.screen-engraving)[data-edition]{--note-face:"Times New Roman",serif;--note-weight:500;--note-space:.19em;--beam-space:.12em;--under-stroke:.07em;--dot-size:.15em;--arc-stroke:1.4}
+.print-sheet.jp-full-score[data-edition="classic"]{--note-space:.14em;--beam-space:.1em}
 :is(.print-sheet,.screen-engraving)[data-edition="compact"]{--note-face:"Arial Narrow","Helvetica Neue",Arial,sans-serif;--note-weight:450;--note-space:.09em;--beam-space:.07em;--under-stroke:.055em;--dot-size:.135em;--arc-stroke:1.15}
 :is(.print-sheet,.screen-engraving)[data-edition="reading"]{--note-face:"Helvetica Neue",Arial,sans-serif;--note-weight:650;--note-space:.32em;--beam-space:.21em;--under-stroke:.095em;--dot-size:.18em;--arc-stroke:1.8}
 :is(.print-sheet,.screen-engraving)[data-edition] .jp-digit{font-family:var(--print-face-size,var(--note-face));font-weight:var(--note-weight);font-variant-numeric:lining-nums tabular-nums}
@@ -1633,4 +1650,43 @@ dialog.fingering-sheet .fingering-detail-card {
 #pdfPanel .pdf-password .field {margin:2px 0 0;min-width:0}
 #pdfPanel .pdf-password input {width:100%;box-sizing:border-box}
 #pdfPanel .pdf-password button {margin:8px 0 4px}
-/* Modified by AI on 2026-12-20 14:09:52 */
+#scoreViewer:not(.editing) #editAgent,#scoreViewer.with-original #editAgent{display:none}
+#editAgent,#textAgent{white-space:nowrap;flex:none;--md-filled-tonal-button-leading-space:12px;--md-filled-tonal-button-trailing-space:12px}
+#scoreAgent{
+ position:fixed;inset:0 0 0 auto;margin:0;padding:0;border:0;border-radius:22px 0 0 22px;
+ width:min(410px,100vw);max-width:none;height:100dvh;max-height:100%;box-sizing:border-box;
+ background:var(--paper);color:var(--ink);overflow:hidden;
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) 0;
+}
+#scoreAgent[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#scoreAgent::backdrop{background:rgb(0 0 0 / 28%)}
+#scoreAgent :is(header,footer,.agent-row){display:flex;align-items:center;justify-content:space-between;gap:8px}
+#scoreAgent header{padding:10px 12px 10px 20px;border-bottom:1px solid var(--line);touch-action:pan-y}
+#scoreAgent h2{margin:0;font-size:19px}
+#agentClose{font-size:24px}
+#scoreAgent .agent-content{overflow:auto;overscroll-behavior:contain;padding:12px 20px 20px;min-width:0}
+#scoreAgent .agent-row{font-size:14px}
+#agentLines:not([hidden]){display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:center;margin:6px 0}
+#scoreAgent md-filled-text-field{width:100%;box-sizing:border-box}
+#agentOriginal{
+ background:var(--fill);border-radius:var(--app-field-radius);padding:12px;margin:4px 0 16px;
+ max-height:23dvh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink);
+ font:14px/1.65 ui-monospace,"SF Mono",Menlo,monospace;user-select:text
+}
+#agentDraft{--md-filled-text-field-input-text-font:ui-monospace,"SF Mono",Menlo,monospace}
+#agentModel{min-width:0;overflow:hidden;overflow-wrap:anywhere;text-align:left}
+#agentCopy,#agentApply{flex:none;white-space:nowrap}
+#scoreAgent footer{padding:12px 20px;border-top:1px solid var(--line)}
+#agentContext,#agentStatus{font-size:13px;line-height:1.55;margin:0;color:var(--muted);overflow-wrap:anywhere}
+#agentContext{margin-bottom:12px}
+#agentStatus{max-height:16dvh;overflow:auto}
+#agentStatus.error{color:var(--danger)}
+@media(max-width:410px){
+ #scoreAgent{border-radius:0}
+ #scoreAgent .agent-content,#scoreAgent footer{padding-inline:14px}
+}
+@media(prefers-reduced-motion:no-preference){
+ #scoreAgent[open]{animation:agent-enter .23s cubic-bezier(.2,0,0,1)}
+ @keyframes agent-enter{from{transform:translateX(100%)}to{transform:none}}
+}
+/* Modified by AI on 2026-12-21 11:29:03 */

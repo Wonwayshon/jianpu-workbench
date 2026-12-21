@@ -3,11 +3,14 @@
 const registry=window.FlutePlatformAdapters||(window.FlutePlatformAdapters={});
 async function request(method,url,headers={},body=null,options={}){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),options.timeout||200000);
+ const abort=()=>controller.abort();
+ if(options.signal?.aborted)abort();
+ else options.signal?.addEventListener('abort',abort,{once:true});
  try{
   const res=await fetch(url,{method,headers,body:body?.blob??body?.text,signal:controller.signal});
   const blob=res.body?await SecurityLimits.readStream(res.body,options.maxBytes||300*1024*1024,options.timeout||180000):new Blob([]),all={};res.headers.forEach((v,k)=>all[k]=v);
   return {status:res.status,headers:all,blob:async()=>blob,text:async()=>{if(blob.size>(options.textLimit||25*1024*1024))throw new Error('文字响应过大');return blob.text()}};
- }finally{clearTimeout(timer)}
+ }finally{clearTimeout(timer);options.signal?.removeEventListener('abort',abort)}
 }
 // The page title becomes the suggested PDF file name; restore it once printing is over.
 const withTitle=async(title,fn)=>{const old=document.title;if(title)document.title=String(title).slice(0,80);const restore=()=>{document.title=old};addEventListener('afterprint',restore,{once:true});setTimeout(restore,120000);return fn()};
@@ -82,4 +85,4 @@ async function showErhuOverlay(rows,dark,onlyIfOpen=false){
 }
 registry.browser={kind:'browser',showErhuOverlay,available:()=>true,ready:Promise.resolve(),request,copyText,readClipboard:()=>navigator.clipboard.readText(),saveBlob,printScore:async title=>withTitle(title,()=>window.print()),setImmersive:async()=>{},openExternal:async url=>window.open(url,'_blank','noopener')};
 })();
-// Modified by AI on 2026-12-10 12:26:56
+// Modified by AI on 2026-12-21 08:38:48

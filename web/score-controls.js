@@ -200,9 +200,16 @@ bindSymbols(symBar,button=>{
  body.addEventListener('pointerdown',event=>{
   if(!event.target.matches('.edit-line'))return;
   anchor=event.shiftKey&&line?.isConnected&&event.target!==line?{line,pos:line.selectionStart}:null;
+  if(anchor){event.target.focus({preventScroll:true});event.target.setSelectionRange(0,0)}
   range=null;body.querySelectorAll('.edit-range').forEach(el=>el.classList.remove('edit-range'));
  },true);
- body.addEventListener('focusin',event=>{if(event.target.matches('.edit-line'))line=event.target});
+ body.addEventListener('focusin',event=>{
+  if(!event.target.matches('.edit-line'))return;
+  if(line!==event.target&&range){
+   range=null;body.querySelectorAll('.edit-range').forEach(el=>el.classList.remove('edit-range'));
+  }
+  line=event.target;
+ });
  body.addEventListener('click',event=>{
   if(!anchor||!event.target.matches('.edit-line'))return;
   range=[anchor,{line:event.target,pos:event.target.selectionEnd}];anchor=null;
@@ -213,15 +220,22 @@ bindSymbols(symBar,button=>{
  });
  for(const button of bar.querySelectorAll('md-text-button'))button.title=button.getAttribute('aria-label');
  $('scoreViewer').append(bar);
- bindSymbols(bar,button=>{
+ function selection(){
   if(!line?.isConnected)line=body.querySelector('.edit-line.edit-selected')||body.querySelector('.edit-line:not(.meta):not(.blank)');
-  if(!line)return;
-  if(!button.dataset.mark)return insertSym(line,button.dataset.ins,[line.selectionStart,line.selectionEnd]);
+  if(!line)return null;
   const fields=[...body.querySelectorAll('.edit-line')].sort((a,b)=>a.dataset.i-b.dataset.i);
   const values=fields.map(field=>field.value),text=values.join('\n');
   const offset=field=>values.slice(0,Number(field.dataset.i)).reduce((sum,value)=>sum+value.length+1,0);
   const base=offset(line);
   const bounds=range?.every(p=>p.line.isConnected)?range.map(p=>offset(p.line)+p.pos).sort((a,b)=>a-b):[base+line.selectionStart,base+line.selectionEnd];
+  return {fields,text,bounds,base,length:line.value.length};
+ }
+ window.bindScoreEditAgent(selection);
+ bindSymbols(bar,button=>{
+  const current=selection();
+  if(!current)return;
+  if(!button.dataset.mark)return insertSym(line,button.dataset.ins,[line.selectionStart,line.selectionEnd]);
+  const {fields,text,bounds}=current;
   const result=Jianpu.markSelection(text,...bounds,button.dataset.mark).split('\n');
   fields.forEach((field,i)=>{if(field.value!==result[i])field.value=result[i]});
   line.focus({preventScroll:true});line.dispatchEvent(new Event('input',{bubbles:true}));range=null;
@@ -234,10 +248,10 @@ if (!opts) return;
 const wrap = document.createElement('div'); wrap.className = 'menu-wrap viewer-disp';
 const btn = document.createElement('md-outlined-button'); btn.type = 'button'; btn.id = 'viewerDispBtn'; btn.setAttribute('aria-haspopup', 'true'); btn.setAttribute('aria-expanded', 'false');
 const menu = document.createElement('div'); menu.id = 'viewerDispMenu'; menu.className = 'pop-menu viewer-disp-menu'; menu.hidden = true;
-for (const el of [opts.querySelector('.viewer-layout-controls'), opts.querySelector('.score-appearance'), $('viewerMergeRests').closest('label'), document.querySelector('.viewer-measures'), $('viewerErhuWrap'), $('viewerErhuKeyWrap'), $('viewerBeatWrap'), $('viewerErhuParts')]) if (el) menu.append(el);
+for (const el of [opts.querySelector('.viewer-layout-controls'), opts.querySelector('.score-appearance'), $('viewerMergeRests').closest('label'), document.querySelector('.viewer-measures'), $('viewerErhuWrap'), $('viewerErhuKeyWrap'), $('viewerBeatWrap'), $('viewerRepeatHighlight').closest('label'), $('viewerErhuParts')]) if (el) menu.append(el);
 wrap.append(btn, menu); opts.append(wrap);
 function label() {
-const on = [$('viewerReflow') && $('viewerReflow').selected && '连续排版', $('viewerMeasureNumbers') && $('viewerMeasureNumbers').selected && '小节号', $('viewerErhu') && $('viewerErhu').selected && !$('viewerErhuWrap').hidden && '二胡指法', $('viewerErhuKey').selected && '二胡定调', $('viewerBeatGuide').selected && !$('viewerBeatWrap').hidden && '节拍线'].filter(Boolean);
+const on = [$('viewerReflow') && $('viewerReflow').selected && '连续排版', $('viewerMeasureNumbers') && $('viewerMeasureNumbers').selected && '小节号', $('viewerErhu') && $('viewerErhu').selected && !$('viewerErhuWrap').hidden && '二胡指法', $('viewerErhuKey').selected && '二胡定调', $('viewerBeatGuide').selected && !$('viewerBeatWrap').hidden && '节拍线', $('viewerRepeatHighlight').selected && '反复记号配色'].filter(Boolean);
 btn.textContent = '显示';
 btn.classList.toggle('on', on.length > 0);
 btn.title = on.length ? '已开启：' + on.join('、') : '谱面显示选项';
@@ -263,6 +277,8 @@ box.innerHTML = '<md-outlined-segmented-button-set class="material-tabs viewer-n
 tabs.after(box); tabs.hidden = true;
 const sel = box.querySelector('app-option-select'), seg = box.querySelectorAll('[data-n]');
 let vKey = 'fixed';
+const shortKey=matchMedia('(max-width:420px)');
+shortKey.addEventListener('change',sync);
 function state() {
 const trans = vp('viewerTrans');
 const staff = vp('viewerStaff') || (trans && window.scoreTransNotation());
@@ -275,6 +291,8 @@ for (const b of seg) b.setAttribute('aria-pressed', String((b.dataset.n === 'sta
 sel.value = key;
 const t = optText($('transKey')).replace(/^1\s*=\s*/, '');
 sel.options[2].textContent = t ? '转 1=' + t : '转调';
+sel.options[1].dataset.display=shortKey.matches?'1=C':'';
+sel.options[2].dataset.display=shortKey.matches&&t?'转'+t:'';
 }
 function go(staff, key) {
 vKey = key;
@@ -435,4 +453,4 @@ const ver = (document.querySelector('meta[name="app-version"]') || {}).content |
 if ($('navVersion') && /^\d+\.\d+/.test(ver)) $('navVersion').textContent = ver.match(/^\d+\.\d+/)[0];
 })();
 })();
-// Modified by AI on 2026-12-20 14:04:21
+// Modified by AI on 2026-12-21 08:48:10
