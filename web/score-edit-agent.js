@@ -8,7 +8,7 @@ window.bindScoreEditAgent=function(selection){
  const trigger=document.createElement('md-filled-tonal-button');
  trigger.id='editAgent';trigger.type='button';trigger.textContent='AI 改谱';
  trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-controls',dialog.id);
- byId('viewerPlaySettings').before(trigger);
+ byId('editViewHelp').before(trigger);
  const input=byId('scoreInput'),textTrigger=trigger.cloneNode(true);
  textTrigger.id='textAgent';
  document.querySelector('.score-controls .sym-bar').prepend(textTrigger);
@@ -189,4 +189,4 @@ window.bindScoreEditAgent=function(selection){
  swipe(input,-1,open);
  swipe(dialog.querySelector('header'),1,()=>dialog.close());
 };
-// Modified by AI on 2026-12-21 08:49:32
+// Modified by AI on 2026-12-23 15:45:40

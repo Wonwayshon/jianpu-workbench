@@ -80,7 +80,73 @@ try {
   await page.locator('#scorePanel .play-bar').evaluate(el => el.style.removeProperty('width'));
   assert.ok(await page.locator('#playSettings').isVisible());
 
+  // Comments, blanks and inline metadata create text blocks taller than the score.
+  await page.evaluate(()=>{
+    scoreInput.value='@title 对照练习\n@time 4/4\n@tempo rit.\n'+('% 练习\n(1 2) 3 4 |\n\n').repeat(32);
+    updateScore();window.setScoreView('source');
+  });
+  await page.locator('#editView').click();
+  await page.locator('.edit-left .jp-line').first().waitFor();
+  const aligned=()=>page.evaluate(()=>{
+    const blocks=[...viewerBody.querySelectorAll('.edit-block')];
+    const rows=[...viewerBody.querySelector('.edit-left').children].filter(el=>el._src);
+    return rows.length===blocks.length&&rows.length>50&&
+      rows.every((row,i)=>Math.abs(row.getBoundingClientRect().top-blocks[i].getBoundingClientRect().top)<=1)&&
+      [...viewerBody.querySelectorAll('.edit-line')].map(input=>input.value).join('\n')===scoreInput.value&&
+      !!viewerBody.querySelector('svg.jp-slurs path');
+  });
+  assert.ok(await aligned(),'source lines stay aligned with the score and slurs are drawn');
+  const target=page.locator('.edit-line[data-i="49"]');
+  await target.evaluate(input=>{input.scrollIntoView({block:'center'});input.focus();input.setSelectionRange(1,2)});
+  const initialY=(await target.boundingBox()).y;
+  await target.press('5');
+  await page.waitForFunction(()=>scoreInput.value.split('\n')[49].startsWith('(5 '));
+  assert.ok(await aligned());
+  assert.ok(await target.evaluate(input=>input===document.activeElement&&input.selectionStart===2));
+  assert.ok(Math.abs((await target.boundingBox()).y-initialY)<=1);
+  const checkViewerBar=async()=>{
+    const fits=await page.locator('.viewer-bar').evaluate(bar=>{
+      const fields=[...bar.querySelectorAll('md-icon-button,md-filled-icon-button,md-filled-tonal-button,md-outlined-button,app-option-select,.material-tabs,#viewerPage')].filter(el=>el.offsetWidth);
+      const rects=fields.map(el=>el.getBoundingClientRect());
+      return fields.every(el=>!el.matches('.material-tabs')||el.scrollWidth<=el.clientWidth+1)&&rects.every((a,i)=>
+        a.left>=0&&a.right<=innerWidth&&rects.slice(i+1).every(b=>a.right<=b.left+1||b.right<=a.left+1||a.bottom<=b.top+1||b.bottom<=a.top+1));
+    });
+    assert.ok(fits,'viewer controls fit without overlap at '+page.viewportSize().width);
+  };
+  await resize(320,780);
+  await checkViewerBar();
+  await page.locator('#viewerClose').click();
+  await page.locator('#fullView').click();
+  await page.locator('#viewerPage').waitFor();
+  await checkViewerBar();
+  await resize(1024,780);
+  await checkViewerBar();
+  await page.locator('#viewerClose').click();
+  await resize(1366,820);
+
+  // A dense written line can extend past abcjs's own SVG width on a two-page spread.
+  await page.evaluate(()=>{
+    const row='(1/) 2/ 3 4 5 | '+('1//2//3//4// '.repeat(4)+'| ').repeat(4);
+    scoreInput.value='@time 4/4\n'+(row+'\n').repeat(12);
+    updateScore();
+    window.setScoreView('staff');
+  });
+  await page.locator('#staffOutput svg').first().waitFor();
+  await page.locator('#fullView').click();
+  await page.waitForFunction(()=>viewerRenderProgress.hidden&&viewerBody.querySelectorAll('.viewer-page svg').length===2);
+  const spread=await page.locator('.viewer-page').evaluateAll(pages=>pages.map(page=>{
+    const svg=page.querySelector('svg'),frame=page.getBoundingClientRect(),viewport=svg.getBoundingClientRect();
+    const notes=[...svg.querySelectorAll('.abcjs-note,.abcjs-bar')];
+    return notes.length>0&&!svg.querySelector('.abcjs-start-edge.abcjs-end-edge')&&notes.every(note=>{
+      const r=note.getBoundingClientRect();
+      return r.left>=Math.max(frame.left,viewport.left)&&r.right<=Math.min(frame.right,viewport.right)&&
+        r.top>=Math.max(frame.top,viewport.top)&&r.bottom<=Math.min(frame.bottom,viewport.bottom);
+    });
+  }));
+  assert.deepEqual(spread,[true,true],'both pages show the complete music without spurious long slurs');
+  await page.locator('#viewerClose').click();
   await page.evaluate(() => {
+    window.setScoreView('source');
     scoreInput.value='@title 自适应练习\n@time 4/4\n@tempo 80\n'+('1 2 3 4 | ').repeat(12);
     updateScore();
   });
@@ -530,6 +596,49 @@ async function testScorePrintLayout(browser,url,errors){
   assert.match(await first.innerText(),/2\/4/);
   assert.equal(await first.locator('.jp-measure').count(),10);
   assert.equal(await first.locator('.print-sheet').evaluate(sheet=>sheet.style.getPropertyValue('--print-size')),'32px');
+  await page.locator('[data-group="parts"]>summary').click();
+  await page.getByRole('button',{name:'仅导出独唱'}).click();
+  await page.waitForFunction(()=>document.querySelectorAll('.score-print-page .jp-measure').length===5);
+  await page.locator('.score-print-dialog [data-close]').click();
+
+  const example='@title 晴雯曲\n\n@time 4/4\n\n@tempo 120\n% 说明\n@key 1=G\n\n@octave 4\n@page 1\n|: 1 2 3 4 | [1. 3 2 1 - :|\n@page 2\n@tempo 96\n@time 2/4\n[2. 1 - ||';
+  await page.evaluate(text=>{
+    scoreInput.value=text;updateScore();setScorePane('score');setScoreView('source');
+  },example);
+  const meta=page.locator('#scorePreview .jp-meta').first();
+  await page.locator('#scorePreview .jp-volta').last().waitFor();
+  assert.deepEqual(await meta.locator('.jp-meta-item').allTextContents(),['1=G','4/4']);
+  assert.equal(await page.locator('#scorePreview .jp-volta').count(),2);
+  const repeats=await page.locator('#scorePreview .jp-repeat').evaluateAll(halves=>halves.map(half=>{
+    const bar=half.getBoundingClientRect(),[a,b]=Array.from(half.querySelectorAll('.jp-repeat-dots i'),el=>el.getBoundingClientRect());
+    const heavy=half.querySelector('.jp-repeat-heavy').getBoundingClientRect(),thin=half.querySelector('.jp-repeat-thin').getBoundingClientRect();
+    return {opens:a.left>thin.left&&thin.left>heavy.left,closes:a.left<thin.left&&thin.left<heavy.left,
+      clear:heavy.width>thin.width&&a.bottom<b.top&&Math.abs(a.top+b.bottom-bar.top-bar.bottom)<1};
+  }));
+  assert.deepEqual(repeats,[{opens:true,closes:false,clear:true},{opens:false,closes:true,clear:true}]);
+  assert.ok(await page.locator('#scorePreview .jp-volta').evaluateAll(marks=>marks.every(mark=>{
+    const box=mark.getBoundingClientRect(),row=mark.closest('.jp-line');
+    return box.top>=row.getBoundingClientRect().top-1&&box.bottom<row.querySelector('.jp-digit').getBoundingClientRect().top;
+  })),'endings clear the notes and stay inside the row');
+  await page.locator('#printScore').evaluate(button=>button.click());
+  await first.locator('.jp-volta').first().waitFor();
+  await page.locator('#pdfReflow').evaluate(toggle=>{if(toggle.selected)toggle.click()});
+  await page.waitForFunction(()=>document.querySelectorAll('.score-print-page').length===2);
+  assert.doesNotMatch(await first.innerText(),/120|中音/);
+  assert.match(await pages.last().innerText(),/♩=96/);
+  assert.match(await pages.last().innerText(),/2\/4/);
+  await page.setViewportSize({width:375,height:780});
+  await page.locator('.print-settings>summary').click();
+  for(const key of ['flow','marks','fonts']){
+    const section=page.locator('[data-group="'+key+'"]');
+    await section.locator('summary').click();
+    await page.waitForFunction(key=>{
+      const group=document.querySelector('.print-group[open]'),panel=document.querySelector('.score-print-controls');
+      return group?.dataset.group===key&&document.querySelectorAll('.print-group[open]').length===1&&
+       group.getBoundingClientRect().top>=panel.getBoundingClientRect().top-1&&panel.scrollWidth<=panel.clientWidth+1;
+    },key);
+  }
+  await page.locator('.score-print-dialog [data-save]').click({trial:true});
   await page.close();
 }
 
@@ -601,4 +710,4 @@ async function testScoreAgent(browser,url,errors){
   assert.equal(await input.inputValue(),source.slice(0,source.indexOf("1' -"))+'3 - - - |\n[胡] 2 - - - :|');
   await page.close();
 }
-// Modified by AI on 2026-12-21 14:50:41
+// Modified by AI on 2026-12-23 16:08:53

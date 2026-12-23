@@ -127,12 +127,39 @@ $('importClose').onclick = () => dlg.close();
 dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
 $('importPaste').onclick = () => { dlg.close(); setPane('text'); $('pasteDraft').click(); $('scoreInput').focus(); };
 $('importLibrary').onclick = () => { dlg.close(); if (typeof window.showTab === 'function') window.showTab('pdf'); else $('pdfTab').click(); $('pdfImportTab').click(); };
-$('importHelp').onclick=()=>{
+function showImportGuide(show){
+ $('importGuide').hidden=!show;
+ $('importBack').hidden=!show;
+ for(const id of ['importHelp','ocrSection','importOther'])$(id).hidden=show;
  const external=$('ocrMode').value==='manual';
- const how=external?'复制提示词，和谱面图片一起发给能读图的 AI。复制它返回的完整谱文，再点「粘贴 AI 结果」。':'选择图片和支持读图的模型，再点「开始识别」。';
- const kind=$('ocrKind').value==='staff'?'五线谱按固定 1=C 转为音名谱，中音 1 对应 C4。':'简谱保留节奏和装饰记号。';
- AppDialogs.notice(how+'\n\n'+kind,'图片识谱帮助');
+ $('importHead').textContent=show?(external?'用外部 AI 识谱':'用模型 API 识谱'):'导入乐谱';
+ if(show){
+  const range=$('ocrScope').value==='part'?'分谱':'总谱',kind=$('ocrKind').value==='staff'?'五线谱':'简谱';
+  $('guideIntro').textContent=external?'用能读图的 AI 助手就行。提示词会教它按笛调之间的格式写谱。':'配置一次支持读图的模型，就能在笛调之间直接识谱。';
+  $('guideFirst').textContent=external?'选好范围，复制提示词':'选一张清晰的谱图';
+  $('guidePrepare').textContent='已选「'+range+' · '+kind+'」。只要一种乐器选分谱，保留所有乐器选总谱。'+(external?'选好后点「复制提示词」。':'按原图选简谱或五线谱。');
+  $('guideSend').textContent=external?'把图和提示词发给 AI':'连接识谱模型';
+  $('guideSendHow').textContent=external?'新建 AI 对话，上传原谱图片，再粘贴提示词并发送。这里选的图不会自动发给 AI。':'在「添加模型配置」里填入接口地址、API Key 和模型名。已有模型可直接选。';
+  $('guideFinish').textContent=external?'回到笛调之间粘贴谱文':'开始识别，核对谱面';
+  $('guideCheck').textContent=external?'复制 AI 返回的完整谱文，保留 @ 开头的行。点「粘贴 AI 结果」替换当前谱文，再对照原图校对。':'点「开始识别」把图片发给所选模型。完成后对照原图检查音高、节奏和小节线。';
+  $('guideAction').textContent=external?'复制提示词':'选择谱面图片';
+ }
+ dlg.scrollTop=0;
+ if(dlg.open)$(show?'importHead':'importHelp').focus({preventScroll:true});
+}
+$('importHelp').onclick=()=>showImportGuide(true);
+$('importBack').onclick=$('guideReturn').onclick=()=>showImportGuide(false);
+$('guideAction').onclick=()=>{
+ showImportGuide(false);
+ if($('ocrMode').value==='manual'){
+  $('copyPromptAuto').focus();
+  $('copyPromptAuto').click();
+ }else $('imageFile').click();
 };
+dlg.addEventListener('cancel',e=>{
+ if(!$('importGuide').hidden){e.preventDefault();showImportGuide(false)}
+});
+dlg.addEventListener('close',()=>{if(!$('importGuide').hidden)showImportGuide(false)});
 window.openScoreImport = openImport;
 
 // Source and notation views share a toolbar and keep the same editor and playback session.
@@ -288,6 +315,7 @@ label();
 
 // ---------- full-screen viewer: same notation × key model ----------
 (() => {
+$('editViewHelp').onclick=()=>AppDialogs.notice('左侧编辑谱文，右侧自动更新谱面。有原谱时，可切换到「原谱」核对。\n\n选中谱文后，用底部工具栏添加力度或其他记号。按住 Shift 再点另一行，可跨行选择。\n\n要修改一段旋律，先选中对应谱文，再点「AI 改谱」。','对照编辑');
 const tabs = document.querySelector('.viewer-tabs');
 if (!tabs) return;
 const vp = (id) => $(id).getAttribute('aria-pressed') === 'true';
@@ -444,17 +472,7 @@ let timer; ta.addEventListener('input', () => { clearTimeout(timer); timer = set
 new MutationObserver(status).observe(src, { childList: true, characterData: true, subtree: true });
 
 title(); status();
-// Header meta: 1=F · 4/4 · ♩=80 · N 个音.
-const meta = document.createElement('span'); meta.className = 'ws-meta'; chip.after(meta);
-const pitch = $('pitchSummary');
-function info() {
-const key = (optText($('songKey')).match(/^[^（(\s]+/) || [''])[0];
-const time = (ta.value.match(/^@time[ \t]+(\S+)/m) || [])[1], tempo = (ta.value.match(/^@tempo[ \t]+(?:\S+[ \t]+)?(\d+)/m) || [])[1];
-const notes = ((pitch && pitch.textContent) || '').match(/\d+/);
-meta.textContent = [key && '1=' + key, time, tempo && '♩=' + tempo, notes && notes[0] + ' 个音'].filter(Boolean).join(' · ');
-}
-for (const id of ['scorePreview', 'scoreOutput']) if ($(id)) new MutationObserver(()=>{title();info()}).observe($(id), { childList: true });
-info();
+for (const id of ['scorePreview', 'scoreOutput']) if ($(id)) new MutationObserver(title).observe($(id), { childList: true });
 // 设置 → 播放: default timbre as chips over the player's own select.
 const tsel = $('timbreSelect'), tbox = $('settingsTimbres');
 if (tsel && tbox) {
@@ -474,4 +492,4 @@ const ver = (document.querySelector('meta[name="app-version"]') || {}).content |
 if ($('navVersion') && /^\d+\.\d+/.test(ver)) $('navVersion').textContent = ver.match(/^\d+\.\d+/)[0];
 })();
 })();
-// Modified by AI on 2026-12-21 14:50:13
+// Modified by AI on 2026-12-23 15:45:40

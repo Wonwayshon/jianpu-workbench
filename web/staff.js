@@ -43,6 +43,7 @@ function toABC(lines,opts={}){
  let key=abcKey(opts.keyLabel),time=null,tempo=null;
  const firstMusic=lines.findIndex(l=>l.kind==='music');
  for(const l of lines.slice(0,firstMusic<0?lines.length:firstMusic)){if(l.kind==='meta'&&l.name==='time')time=l.value;if(l.kind==='meta'&&l.name==='tempo')tempo=l;if(l.kind==='meta'&&(l.name==='key'||l.name==='origKey'))key=abcKey(l.value)}
+ if(opts.openingTempos?.has(tempo))tempo=tempo.text?{...tempo,value:null}:null;
  // Full score: one ABC voice per part, a bracket over all staves, bass clef for low parts.
  const partIds=[];for(const l of lines)if(l.kind==='music'&&l.part&&!partIds.includes(l.part))partIds.push(l.part);
  const partName=id=>opts.partNames?.find(p=>p.id===id)?.name||(lines.find(l=>l.kind==='meta'&&l.name==='part'&&l.value.id===id)?.value.name)||id;
@@ -112,8 +113,18 @@ function toABC(lines,opts={}){
    if(t.t==='bar')lastWasBar=true;
    items.push({kind:'x',t});
   }
+  // A one-note slur would leave abcjs drawing a continuation over subsequent systems.
+  const slurs=[];let notes=0;
+  for(const item of items){
+   if(item.kind==='n')notes++;
+   else if(item.t.t==='open')slurs.push({item,notes});
+   else if(item.t.t==='close'){
+    const start=slurs.pop();
+    if(start&&notes-start.notes<2)start.item.skip=item.skip=true;
+   }
+  }
   for(let i=0;i<items.length;i++){
-   const it=items[i];
+   const it=items[i];if(it.skip)continue;
    if(it.kind==='x'){
     const t=it.t,repeat=opts.repeatMarks?.get(t);
     if(repeat)repeatOffsets.set(body.length+head.length,repeat);
@@ -122,7 +133,7 @@ function toABC(lines,opts={}){
     else if(t.t==='meter')emit(`[M:${t.text}]`);
     else if(t.t==='volta')emit(`[${t.text.replace('.','')} `);
     else if(t.t==='open')emit('(');
-    else if(t.t==='close')emit(')');
+    else if(t.t==='close'){body=body.trimEnd();emit(')')}
     else if(t.t==='tupOpen'){let n=0,depth=0;for(let j=i+1;j<items.length;j++){const x=items[j];if(x.kind==='x'&&x.t.t==='tupOpen')depth++;if(x.kind==='x'&&x.t.t==='tupClose'){if(!depth)break;depth--}if(x.kind==='n'&&!x.cont)n++}
      let q=1;while(q*2<t.n)q*=2;emit(t.n===3&&n===3?'(3':`(${t.n}:${q}:${n}`)}
     continue;
@@ -175,6 +186,32 @@ function colorRepeats(tune,offsets){
 let loadPromise=null;
 function loadAbcjs(){if(window.ABCJS)return Promise.resolve();if(!loadPromise)loadPromise=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='vendor/abcjs/abcjs-basic-min.js';s.onload=resolve;s.onerror=()=>{loadPromise=null;reject(new Error('五线谱组件加载失败'))};document.head.append(s)});return loadPromise}
 
+// Keep numbers just above their own bar line, or above the clef at the start of a system.
+// A high first note can otherwise push a number all the way into the preceding system.
+function placePageNumbers(svg,labels){
+ if(!labels.length)return;
+ const scale=svg.getScreenCTM()?.a;
+ if(!scale)return;
+ const gap=2*scale,systems=new Map();
+ for(const {label,anchor} of labels){
+  const system=anchor.closest('.abcjs-staff-wrapper');
+  if(!system)continue;
+  if(!systems.has(system)){
+   const rects=selector=>Array.from(system.querySelectorAll(selector),el=>el.getBoundingClientRect());
+   systems.set(system,{start:rects('.abcjs-top-line')[0],bars:rects('.abcjs-bar.abcjs-v0'),ink:rects('path,text')});
+  }
+  const {start,bars,ink}=systems.get(system);
+  if(!start)continue;
+  const box=label.getBoundingClientRect(),bar=bars.findLast(r=>r.right<=box.left+0.5);
+  const left=(bar?.right??start.left)+gap,right=left+box.width;
+  let bottom=(bar?.top??start.top)-gap;
+  const nearby=ink.filter(r=>r.left<right+gap&&r.right>left-gap).sort((a,b)=>b.bottom-a.bottom);
+  for(const r of nearby)if(r.top-gap<bottom&&r.bottom+gap>bottom-box.height)bottom=r.top-gap;
+  label.setAttribute('transform',`translate(${(left-box.left)/scale} ${(bottom-box.bottom)/scale})`);
+  ink.push({left,right,top:bottom-box.height,bottom});
+ }
+}
+
 // Renders into host; tokens get `_staffEls` (their SVG elements) for playback highlighting.
 async function render(host,lines,opts={}){
  await loadAbcjs();
@@ -200,7 +237,7 @@ async function render(host,lines,opts={}){
   Object.assign(fonts,{titlefont:title+' '+layout.title*18/layout.size,tempofont:meta+' '+layout.meta*18/layout.size+' bold',
    annotationfont:meta+' '+layout.meta*18/layout.size,voicefont:body+' 13',gchordfont:body+' 12',vocalfont:body+' 12'});
  }
- const [tune]=ABCJS.renderAbc(target,abc,{add_classes:true,responsive:opts.responsive===false?undefined:'resize',staffwidth:width,paddingtop:opts.measureEvery&&!layout?24:8,paddingbottom:8,paddingleft:4,paddingright:4,scale,...(flow?{wrap:{minSpacing:engraving?.minSpacing??1.1}}:{}),lineThickness:engraving?.stroke??0,...printOptions,format:{titlefont:'"PingFang SC",sans-serif 16',gchordfont:'sans-serif 12',vocalfont:'sans-serif 12',...fonts}});
+ const [tune]=ABCJS.renderAbc(target,abc,{add_classes:true,responsive:opts.fitPage||opts.responsive===false?undefined:'resize',staffwidth:width,paddingtop:opts.measureEvery&&!layout?24:8,paddingbottom:8,paddingleft:4,paddingright:4,scale,...(flow?{wrap:{minSpacing:engraving?.minSpacing??1.1}}:{}),lineThickness:engraving?.stroke??0,...printOptions,format:{titlefont:'"PingFang SC",sans-serif 16',gchordfont:'sans-serif 12',vocalfont:'sans-serif 12',...fonts}});
  // abcjs places a wedge and its endpoint dynamic at the same horizontal note anchor.
  for(const svg of target.querySelectorAll('svg')){
   const labels=Array.from(svg.querySelectorAll('.abcjs-dynamics:not([highlight="stroke"])'),el=>el.getBBox());
@@ -265,6 +302,7 @@ async function render(host,lines,opts={}){
   if(r&&el.abselem?.elemset){r.token._staffEls.push(...el.abselem.elemset);if(!r.token._measureStaffEls.length)r.token._measureStaffEls.push(...el.abselem.elemset);for(const e of el.abselem.elemset)e._token=r.token.members?.[0]||r.token;for(const member of r.token.members||[])member._staffEls=r.token._staffEls}
   if(r?.measureToken&&el.abselem?.elemset)r.measureToken._measureStaffEls.push(...el.abselem.elemset);
  }
+ const pageNumbers=[];
  // Use the same written-measure map as numbered notation, including on filtered/paginated pages.
  if(opts.measureEvery){
   const every=Math.max(1,Math.floor(opts.measureEvery)),numbers=opts.measureNumbers||Jianpu.numberMeasures(lines);
@@ -276,6 +314,23 @@ async function render(host,lines,opts={}){
    const point=svg.createSVGPoint();point.x=Math.min(...rects.map(r=>r.left));point.y=Math.min(...rects.map(r=>r.top))-8;
    const at=point.matrixTransform(matrix.inverse()),label=document.createElementNS('http://www.w3.org/2000/svg','text');
    label.setAttribute('x',at.x);label.setAttribute('y',at.y);label.setAttribute('class','staff-measure-number');label.textContent=n;svg.append(label);
+   if(opts.fitPage)pageNumbers.push({label,anchor});
+  }
+ }
+ if(opts.fitPage){
+  // Dense systems can exceed both the requested staff width and abcjs's SVG width.
+  // Fit the actual ink, including added labels, with one uniform SVG transform.
+  const svg=target.querySelector('svg');
+  if(svg){
+   placePageNumbers(svg,pageNumbers);
+   const ink=svg.getBBox(),pad=8;
+   const w=Math.max(width,ink.width+2*pad),h=ink.height+2*pad;
+   svg.setAttribute('viewBox',`${ink.x-pad} ${ink.y-pad} ${w} ${h}`);
+   svg.setAttribute('preserveAspectRatio','xMidYMin meet');
+   svg.style.transform='none';
+   svg.style.display='block';
+   svg.setAttribute('width','100%');svg.setAttribute('height','100%');
+   target.style.width='100%';target.style.height='100%';
   }
  }
  if(opts.reflowPreview&&window.ResizeObserver){
@@ -297,4 +352,4 @@ async function render(host,lines,opts={}){
 
 window.Staff={toABC,render,loadAbcjs,abcKey,spell};
 })();
-// Modified by AI on 2026-12-20 16:08:39
+// Modified by AI on 2026-12-23 16:00:01

@@ -195,8 +195,16 @@ nav[aria-label="工具"]{grid-template-columns:repeat(7,1fr)}
 .jp-mordent{font-style:normal}
 .jp-mordent svg{display:block;width:1.8em;height:.8em;min-width:12px;min-height:6px;overflow:visible;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:miter}
 .jp-breath{font-size:.5em;align-self:flex-start;margin-left:.1em;font-family:sans-serif}
-.jp-repeat{font-weight:700;margin:0 .06em}
-.jp-volta{font-size:.5em;align-self:flex-start;border-left:1.5px solid currentColor;border-top:1.5px solid currentColor;padding:0 .4em 0 .2em}
+.jp-bar.jp-repeat-bar{display:flex;width:auto;border:0;print-color-adjust:exact}
+.jp-repeat{display:flex;align-items:stretch;gap:.105em}
+.jp-repeat-close{flex-direction:row-reverse}
+.jp-repeat-heavy,.jp-repeat-thin,.jp-repeat-dots i{background:currentColor}
+.jp-repeat-heavy{width:.17em}
+.jp-repeat-joined .jp-repeat-heavy{width:.085em}
+.jp-repeat-thin{width:max(1px,.065em)}
+.jp-repeat-dots{display:flex;flex-direction:column;justify-content:center;gap:.24em}
+.jp-repeat-dots i{width:.18em;height:.18em;border-radius:50%}
+.jp-volta{position:absolute;left:0;bottom:calc(100% - .28em);min-width:1.9em;box-sizing:border-box;padding:.09em .12em 0 .22em;font-size:.59em;font-weight:600;line-height:1.08;border-left:max(1px,.09em) solid currentColor;border-top:max(1px,.09em) solid currentColor}
 .jp-tuplet{font:italic .5em "Times New Roman",serif;fill:currentColor}
 .jp-title{text-align:center;font-size:.8em;font-weight:600;padding:.3em 0}
 .jp-meta{display:flex;gap:1em;font-size:.55em;color:var(--muted);padding:.4em 0 0;font-family:-apple-system,"PingFang SC",sans-serif}
@@ -268,13 +276,7 @@ nav[aria-label="工具"]{grid-template-columns:repeat(7,1fr)}
 .float-player{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;gap:8px;touch-action:none;user-select:none;cursor:grab;background:#111318;color:#fff;border-radius:30px;padding:8px 10px 8px 8px;box-shadow:0 8px 24px #0004}
 .float-player #floatInfo{font-size:13px;white-space:nowrap}
 .viewer{position:fixed;inset:0;z-index:50;background:#fff;display:flex;flex-direction:column}
-.viewer-bar{display:flex;align-items:center;gap:8px;padding:8px 12px calc(8px);border-bottom:1px solid var(--line);flex-wrap:wrap;padding-top:max(8px,env(safe-area-inset-top))}
-.viewer-bar .app-segments{margin:0;grid-template-columns:repeat(4,auto);flex:0 0 auto}
-.viewer-bar .app-segments button{min-height:36px;padding:4px 10px;font-size:14px}
-.viewer-bar select{width:auto;min-height:40px}
-.viewer-nav{display:flex;align-items:center;gap:6px;margin-left:auto}
-.viewer-nav button,#viewerPlay,#viewerClose{min-width:44px;min-height:40px;padding:0 10px;font-size:18px}
-#viewerPage{font-size:14px;color:var(--muted);min-width:56px;text-align:center}
+.viewer-group{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0}
 .viewer-body{flex:1;overflow:hidden;display:flex;justify-content:center;align-items:flex-start;gap:20px;padding:12px}
 .viewer-body.layout-width{overflow:auto;display:block}
 .viewer-page{overflow:hidden;background:#fff;box-shadow:0 0 0 1px var(--line)}
@@ -282,7 +284,7 @@ nav[aria-label="工具"]{grid-template-columns:repeat(7,1fr)}
 .viewer-sheet{padding:0 6px}
 .jp-probe{position:absolute;left:-10000px;top:0;font-size:22px;visibility:hidden}
 body.viewer-open>main,body.viewer-open>header,body.viewer-open>nav{display:none!important}
-@media (max-width:599px){.viewer-bar select{flex:1}.score-tabs{max-width:none}}
+@media (max-width:599px){.score-tabs{max-width:none}}
 .sound-row{display:flex;align-items:center;gap:18px;flex-wrap:wrap}.sound-row .switch-row{margin:0}
 .whistle-holes{display:block;width:100%;max-width:300px;height:auto}
 #fingeringPanel>.app-segments{grid-template-columns:repeat(3,1fr);max-width:520px}
@@ -349,8 +351,6 @@ body.viewer-open>main,body.viewer-open>header,body.viewer-open>nav{display:none!
 }
 @media screen and (min-width:1400px){.score-work{grid-template-columns:minmax(360px,.85fr) minmax(0,1.35fr);gap:28px}}
 @media print{.score-work{display:block}.score-work>.score-controls{display:none!important}.score-work>.output-card{position:static;height:auto}}
-.viewer-bar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.viewer-bar::-webkit-scrollbar{display:none}
-.viewer-bar>*{flex-shrink:0}
 /* File pickers: a large tap target instead of the browser's plain "choose file" control */
 .file-pick{display:flex;align-items:center;gap:14px;padding:14px 16px;margin:4px 0 12px;border:1.5px dashed #9fb6cf;border-radius:14px;background:#F6F7F9;cursor:pointer;font-weight:400;position:relative;transition:background .15s,border-color .15s}
 .file-pick:hover,.file-pick:focus-within{background:var(--soft);border-color:var(--blue)}
@@ -382,18 +382,11 @@ body.viewer-open>main,body.viewer-open>header,body.viewer-open>nav{display:none!
 .file-pick-wrap{position:relative}
 .file-pick-wrap .file-pick{padding-right:58px}
 .file-clear{position:absolute;right:12px;top:50%;transform:translateY(-50%);min-width:36px;min-height:36px;width:36px;height:36px;padding:0;border-radius:18px;font-size:15px;z-index:2}
-/* Compact full-screen toolbar: the native layer already keeps clear of the status bar */
-.viewer-bar{padding:4px 10px!important;gap:6px;min-height:0}
-.viewer-bar .app-segments{padding:3px;gap:2px;border-radius:10px}
-.viewer-bar .app-segments button{min-height:32px;padding:2px 10px;font-size:13px}
-.viewer-bar select{min-height:34px;padding:2px 8px;font-size:14px}
-.viewer-nav button,#viewerPlay,#viewerClose{min-height:34px;min-width:38px;padding:0 8px;font-size:16px}
 .viewer-reflow{font-size:13px}.viewer-reflow input{width:18px;height:18px}
 .viewer-body{padding:6px 8px;gap:12px}
 /* Performance mode */
 .viewer.perform .viewer-body{padding:4px;gap:8px}
 .viewer.perform .viewer-page{box-shadow:none}
-#viewerPerform{min-height:34px;padding:0 10px;font-size:14px}
 /* Erhu annotations occupy their own row; curves get a separate lane before octave dots.
    Wide finger labels widen their note, and ornaments reserve additional annotation height. */
 .jp-erhu-line .jp-n{grid-template-rows:var(--jp-anno,1.15em) var(--jp-curve,0em) var(--jp-up,.44em) var(--jp-main,1.1em) var(--jp-under,.26em) var(--jp-down,.28em);padding:0 .08em}
@@ -433,7 +426,7 @@ body.viewer-open>main,body.viewer-open>header,body.viewer-open>nav{display:none!
 .erhu-special{background:linear-gradient(180deg,#fffaf2,#fff)}.erhu-special .pill{background:#fbe7cc;color:#7a4a12}
 /* Score header: key / time / tempo line flush with the music lines, set like engraved markings */
 .jp-score .jp-line>:first-child{margin-left:0}
-.jp-score .jp-meta{display:flex;align-items:baseline;gap:1.1em;padding:.35em 0 0;margin:0;font:600 .6em/1.3 "Times New Roman","Songti SC",serif;color:var(--ink)}
+.jp-score .jp-meta{display:flex;align-items:baseline;flex-wrap:wrap;gap:.25em 1.1em;padding:.35em 0 0;margin:0;font:600 .6em/1.3 "Times New Roman","Songti SC",serif;color:var(--ink)}
 .jp-score .jp-meta .jp-meta-item{white-space:nowrap}
 .jp-score .jp-title{font:600 .82em/1.3 "Songti SC","Times New Roman",serif;padding:.2em 0 .1em;letter-spacing:.04em}
 /* Full score */
@@ -532,7 +525,7 @@ body.viewer-open>main,body.viewer-open>header,body.viewer-open>nav{display:none!
 #copyPromptStaff,#copyPromptJianpu,#pasteDraft{white-space:nowrap}
 /* Edit mode (side-by-side score and text) */
 .viewer.editing .viewer-tabs,.viewer.editing #viewerLayout,.viewer.editing .viewer-reflow,.viewer.editing .viewer-nav,.viewer.editing #viewerPerform{display:none!important}
-.edit-status{display:none;flex:1;min-width:0;font-size:13px;color:var(--muted,#5B616E);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.edit-status{display:none;flex:none;min-width:0;font-size:13px;color:var(--muted,#5B616E);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .viewer.editing .edit-status{display:block}.edit-status.error{color:#c0392b;white-space:normal}
 .viewer-body.edit-body{overflow:hidden;padding:0;display:block}
 .edit-scroll{height:100%;overflow:auto;-webkit-overflow-scrolling:touch}
@@ -543,7 +536,7 @@ body.viewer-open>main,body.viewer-open>header,body.viewer-open>nav{display:none!
 .edit-block.plain{position:static;justify-content:flex-start;padding-top:10px}
 .edit-line{display:block;width:100%;height:30px;min-height:0;margin:0;padding:2px 8px;border:1px solid transparent;border-radius:6px;background:transparent;font:15px/1.4 ui-monospace,"SF Mono",Menlo,"Courier New",monospace;color:var(--ink);box-shadow:none}
 .edit-line:focus{border-color:#9db8e8;background:#fff;outline:none}
-.edit-line.meta{color:#5b6b7f}.edit-line.blank{opacity:.6}
+.edit-line.meta{color:var(--accent-text)}.edit-line.blank{opacity:.6}
 .edit-line.edit-flash,.edit-line.edit-flash:focus{background:#fff3b0;border-color:#e0b400;transition:background .3s}
 .edit-flash-note{background:#ffe680;border-radius:4px;box-shadow:0 0 0 3px #ffe680}
 /* Four explicit extraction actions remain paired on phones and tablet side panels. */
@@ -639,26 +632,4 @@ body.viewer-open:has(.viewer.editing) .float-player{display:none!important}
 .staff-measure-number{font:10px sans-serif;fill:#5B616E}
 
 @media print{.jp-meta,.jp-title{break-after:avoid;page-break-after:avoid}}
-
-/* Full-screen toolbar: consistent controls, grouped options, always-visible navigation/actions. */
-.viewer-bar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 12px!important;overflow:visible;flex-wrap:wrap}
-.viewer-bar .app-segments{height:40px;box-sizing:border-box;padding:3px;gap:3px;border:1px solid var(--line);border-radius:10px;grid-template-columns:repeat(4,minmax(0,1fr))}
-.viewer-bar .app-segments button{height:32px;min-height:0;padding:0 12px;font-size:14px;line-height:1.2;border-radius:7px}
-.viewer-middle{min-width:0}.viewer-options,.viewer-group,.viewer-tools{display:flex;align-items:center;gap:8px;min-width:0}
-.viewer-options{flex-wrap:wrap;row-gap:8px}.viewer-group{flex-wrap:wrap}.viewer-tools{flex-wrap:nowrap}
-.viewer-bar select,.viewer-bar>button,.viewer-tools>button,.viewer-annotation-controls>button{height:40px;min-height:40px;padding:0 12px;border-radius:10px;font-size:14px;line-height:1.2;box-sizing:border-box;margin:0}
-.viewer-bar select{max-width:210px;width:auto;flex:none}
-.viewer-bar .viewer-reflow,.viewer-bar .viewer-measures{display:flex;align-items:center;gap:7px;height:40px;box-sizing:border-box;padding:0 10px;border:1px solid var(--line);background:#F6F7F9;border-radius:10px;margin:0;font-size:14px;line-height:1.2;white-space:nowrap}
-.viewer-bar .viewer-reflow input,.viewer-bar .viewer-measures input[type=checkbox]{width:17px;height:17px;margin:0;accent-color:var(--blue);flex:none}
-.viewer-bar .viewer-measures input[type=number]{width:48px;height:30px;min-height:30px;margin:0;padding:3px 4px;border-radius:6px;font-size:14px;text-align:center;box-sizing:border-box}
-.viewer-bar .viewer-measures label{padding:0;border:0;background:transparent;height:auto}
-.viewer-bar .viewer-nav{margin:0;gap:2px;height:40px;border:1px solid var(--line);border-radius:10px;background:white;box-sizing:border-box}
-.viewer-bar .viewer-nav button{height:38px;min-height:38px;min-width:32px;width:32px;padding:0;border:0;background:transparent;font-size:21px;border-radius:8px}
-.viewer-bar #viewerPage{min-width:56px;text-align:center;font-size:13px;white-space:nowrap;color:var(--muted)}
-.viewer-bar #viewerPlay,.viewer-bar #viewerClose{height:40px;min-height:40px;min-width:40px;width:40px;padding:0;font-size:18px;border-radius:10px}
-.viewer-bar #viewerPlay{background:var(--blue);border-color:var(--blue);color:white}
-.viewer-middle .edit-status{white-space:normal;font-size:13px}
-.viewer.editing .viewer-options{display:none}.viewer.editing .viewer-bar{grid-template-columns:minmax(0,1fr) auto}
-@media(max-width:1200px){.viewer-bar{grid-template-columns:minmax(0,1fr) auto}.viewer-middle{grid-column:1 / -1;grid-row:2}.viewer-tools{grid-column:2;grid-row:1}.viewer-tabs{justify-self:start}.viewer.editing .viewer-middle{grid-column:1;grid-row:1}}
-@media(max-width:680px){.viewer-bar{gap:8px;padding:8px!important}.viewer-bar .viewer-tabs{grid-column:1 / -1;justify-self:stretch}.viewer-bar .viewer-tools{grid-column:1 / -1;grid-row:3;justify-content:flex-end}.viewer-middle{grid-row:2}.viewer-bar .app-segments button{padding:0 6px;font-size:13px}.viewer-bar select{max-width:190px}.viewer.editing .viewer-tools{grid-row:1;grid-column:2}.viewer.editing .viewer-middle{grid-column:1}}
-/* Modified by AI on 2026-12-20 13:59:51 */
+/* Modified by AI on 2026-12-23 16:08:03 */

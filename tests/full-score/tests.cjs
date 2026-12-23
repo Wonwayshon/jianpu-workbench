@@ -168,7 +168,7 @@ warningRows.children[1].onclick();assert.deepEqual(jumped,[4,true]);
 const fold=$('playbackWarningFold');
 fold.onclick();assert.equal(warningRows.children[1].hidden,true);
 fold.onclick();assert.equal(warningRows.children[1].hidden,false);
-assert.equal($('viewerPlaybackWarning').textContent,'速度需手动设置');
+assert.equal($('viewerPlaybackWarning').title,'速度需手动设置');
 delete u.lastConverted.source;u.syncTimingWarning([]);assert.equal($('playbackWarning').hidden,true);
 console.log('PASS: real scheduling synchronizes post-fermata notes/metronome, count-in from a selected note, and timing-warning UI clear/update.');
 
@@ -283,4 +283,4 @@ const held=P.schedule(J.parse('@time 2/4\n0!fermata - | 0!fermata - |\n@time 3/4
 assert.ok(Math.abs(held.total-6.2)<1e-8);assert.equal(held.holds.length,1);
 assert.equal(held.timeChanges.at(-1).at,2);
 console.log('PASS: practice rest compression, ensemble sustain, repeats, metronome, fermata and seek mapping.');
-// Modified by AI on 2026-12-23 10:07:31
+// Modified by AI on 2026-12-23 15:45:40

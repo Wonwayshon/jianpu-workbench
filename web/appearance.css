@@ -31,14 +31,14 @@
   --ok:#7DD8A1;--ok-bg:#18382B;--warn:#F5C17A;--warn-bg:#3D2E1C;
 }
 /* Surfaces and controls, including the wide workbench and editing columns. */
-:root[data-theme=dark] :is(header:not(.page-head),body nav[aria-label="工具"],.tool-subtabs,.settings-card,.pop-menu,.play-bar,.viewer,.viewer-bar,.viewer-page,.archive-entry,.archive-detail,.archive-split-list,.finger-detail,.practice-fields .field,.archive-filter-grid>div,.library-actions button,.practice-staff,.edit-left,.pattern-btn,.file-btn,.viewer-bar .viewer-nav,.api-side>button,.api-item:not(.on)){background-color:var(--paper);color:var(--ink)}
+:root[data-theme=dark] :is(header:not(.page-head),body nav[aria-label="工具"],.tool-subtabs,.settings-card,.pop-menu,.play-bar,.viewer,.viewer-bar,.viewer-page,.archive-entry,.archive-detail,.archive-split-list,.finger-detail,.practice-fields .field,.archive-filter-grid>div,.library-actions button,.practice-staff,.edit-left,.pattern-btn,.file-btn,.api-side>button,.api-item:not(.on)){background-color:var(--paper);color:var(--ink)}
 :root[data-theme=dark] :is(dialog.sheet,.sheet-body){background:var(--paper);color:var(--ink)}
 :root[data-theme=dark] .sheet::backdrop{background:#0009}
 :root[data-theme=dark] :is(.settings-row,.theme-swatches){border-color:var(--line-soft)}
 :root[data-theme=dark] :is(.settings-text,body nav[aria-label="工具"] button,.page-head){color:var(--ink)}
 :root[data-theme=dark] :is(button:hover,.archive-entry:hover){background-color:var(--fill-2)}
 :root[data-theme=dark] button.primary:hover{background:var(--accent-hover)}
-:root[data-theme=dark] :is(textarea,.editor-wrap,.viewer.editing .edit-right,.viewer.editing .edit-line,.score-preview,.ocr-engine,.file-pick,.api-side,.prompt-text,.notation-rules,#metroOpts){background-color:var(--bg);color:var(--ink);border-color:var(--line)}
+:root[data-theme=dark] :is(textarea,.editor-wrap,.viewer.editing .edit-right,.score-preview,.ocr-engine,.file-pick,.api-side,.prompt-text,.notation-rules,#metroOpts){background-color:var(--bg);color:var(--ink);border-color:var(--line)}
 :root[data-theme=dark] :is(select,input[type=number],input[type=text],input[type=password],input[type=url],input[type=search],input[type=date],.api-form input,.api-form select,.pdf-fields input,.pdf-title){background-color:var(--fill);color:var(--ink);border-color:var(--line)}
 :root[data-theme=dark] :is(select,input,textarea):focus{background-color:var(--paper)}
 :root[data-theme=dark] :is(.practice-fields,.archive-filter-grid) select{background-color:transparent}
@@ -47,7 +47,7 @@
 :root[data-theme=dark] #scorePanel .score-work>.score-controls{background:var(--paper)}
 :root[data-theme=dark] #scorePanel .editor-wrap,:root[data-theme=dark] .viewer.editing .edit-right{background:var(--bg)}
 :root[data-theme=dark] .viewer.editing .viewer-sym{background:var(--paper);border-color:var(--line)}
-:root[data-theme=dark] :is(#fullView,#viewerPerform,#tunerToggle,.timbre-chip[aria-checked=true],.import-src-on,#copyStatus:not(:empty)){background:var(--fill-2);color:var(--ink)}
+:root[data-theme=dark] :is(#fullView,#tunerToggle,.timbre-chip[aria-checked=true],.import-src-on,#copyStatus:not(:empty)){background:var(--fill-2);color:var(--ink)}
 :root[data-theme=dark] :is(.archive-entry.selected,.pattern-btn[aria-checked=true]){background:var(--accent-soft);color:var(--accent-ink)}
 :root[data-theme=dark] .library-actions button.primary{background:var(--accent);color:var(--on-accent)}
 :root[data-theme=dark] .theme-swatch,:root[data-theme=dark] .theme-swatch:hover{background:var(--swatch)}
@@ -96,4 +96,4 @@
 /* Printed scores remain legible regardless of the on-screen selection and accent colour. */
 #printArea{--ink:#0F1115;--muted:#5B616E;--faint:#6B7180;--line:#D9DCE2;--line-soft:#E7E9EE;--paper:#fff;--bg:#fff;--accent-ink:#47328B;color:#000;background:#fff;color-scheme:light}
 @media print{html{color-scheme:light!important}body{color:#000!important}#printArea .jp-system{background:#fff}#printArea .jp-part-label{color:#333}}
-/* Modified by AI on 2026-12-20 13:58:34 */
+/* Modified by AI on 2026-12-23 15:51:23 */

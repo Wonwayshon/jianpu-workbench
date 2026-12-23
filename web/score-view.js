@@ -81,8 +81,14 @@ for(const prefix of ['score','viewer']){
  };
 }
 function scoreDisplayOptions(lines,v=view,staff=isStaff(v),showTuning=$('scoreErhuKey').selected){
- const whole=v==='source'?lastConverted?.source?.lines:v==='trans'?(transAllLines||lines):lastConverted?.lines;
+ const whole=v==='draft'?lines:v==='source'?lastConverted?.source?.lines:v==='trans'?(transAllLines||lines):lastConverted?.lines;
  const source=whole||lines,options={mergeRests,measureEvery:measureOn?measureEvery:0,engraving:{...Jianpu.editions[appearance.edition],...appearance}};
+ // Keep the identity of opening directives so a tempo change starting a later page stays visible.
+ options.openingTempos=new Set();
+ for(const line of source){
+  if(line.kind==='music')break;
+  if(line.name==='tempo')options.openingTempos.add(line);
+ }
  if(showTuning){
   const tuning=selectedErhuTuning(v==='trans'?transOpeningKey():Number($('songKey').value));
   options.erhuKey=key=>'（'+ErhuFingering.stringDegrees(tuning,key).join('，')+'）';
@@ -551,8 +557,8 @@ function syncTimingWarning(lines){
  });
  list.replaceChildren(...rows);
  panel.hidden=viewer.hidden=!rows.length;
- viewer.textContent=timing.length&&tempo.length?'查看播放提示':timing.length?'声部时值不齐':'速度需手动设置';
- viewer.title=viewer.textContent;viewer.setAttribute?.('aria-label',viewer.textContent);
+ viewer.title=timing.length&&tempo.length?'查看播放提示':timing.length?'声部时值不齐':'速度需手动设置';
+ viewer.setAttribute?.('aria-label',viewer.title);
  viewer.onclick=()=>{
   closeViewer();
   if(warnings.length===1&&warnings[0].line){window.focusScoreLine(warnings[0].line,true);return}
@@ -1175,17 +1181,29 @@ let printReflow=false;
 function openPdfDialog(){
  if(!lastConverted)return;
  const options=document.createElement('div');options.className='print-score-options';
- options.innerHTML='<div class="print-option-fields">'
-  +'<div class="pdf-field"><span>记谱法</span><md-outlined-segmented-button-set class="material-tabs" aria-label="记谱法"><md-outlined-segmented-button no-checkmark data-n="jp" label="简谱"></md-outlined-segmented-button><md-outlined-segmented-button no-checkmark data-n="staff" label="五线谱"></md-outlined-segmented-button></md-outlined-segmented-button-set></div>'
-  +'<div class="pdf-field"><label for="pdfKey">调</label><app-option-select id="pdfKey"><select><option value="orig">原调</option><option value="fixed">音名谱（固定 1=C）</option><option value="trans">转调</option></select></app-option-select></div>'
-  +'<p class="subtle pdf-trans-note"></p>'
-  +'<label class="pdf-switch" title="忽略 @page，按纸面剩余空间换页">连续分页<md-switch id="pdfReflow"></md-switch></label>'
-  +'<label class="pdf-switch">合并空小节<md-switch id="pdfMergeRests"></md-switch></label>'
-  +'<label class="pdf-switch">小节号<md-switch id="pdfMeasures"></md-switch></label>'
-  +'<label class="pdf-field pdf-interval">每几小节标一次<md-filled-text-field id="pdfInterval" type="number" min="1" max="100" step="1"></md-filled-text-field></label>'
-  +'<label class="pdf-switch">节拍线<md-switch id="pdfBeats"></md-switch></label>'
-  +'<label class="pdf-switch">二胡定调<md-switch id="pdfErhuKey"></md-switch></label>'
-  +'<label class="pdf-switch">二胡指法与弓法<md-switch id="pdfErhu"></md-switch></label></div>';
+ options.innerHTML=`<div class="print-basics">
+  <div class="pdf-field"><span>记谱法</span><md-outlined-segmented-button-set class="material-tabs" aria-label="记谱法">
+   <md-outlined-segmented-button no-checkmark data-n="jp" label="简谱"></md-outlined-segmented-button>
+   <md-outlined-segmented-button no-checkmark data-n="staff" label="五线谱"></md-outlined-segmented-button>
+  </md-outlined-segmented-button-set></div>
+  <div class="pdf-field"><label for="pdfKey">调性</label><app-option-select id="pdfKey"><select><option value="orig">原调</option><option value="fixed">音名谱（固定 1=C）</option><option value="trans">转调</option></select></app-option-select></div>
+  <p class="subtle pdf-trans-note"></p>
+ </div>
+ <div class="print-flow">
+  <label class="pdf-switch" title="忽略 @page，按纸面剩余空间换页">连续分页<md-switch id="pdfReflow"></md-switch></label>
+  <label class="pdf-switch">合并空小节<md-switch id="pdfMergeRests"></md-switch></label>
+ </div>
+ <div class="print-marks">
+  <label class="pdf-switch">小节号<md-switch id="pdfMeasures"></md-switch></label>
+  <div class="measure-step"><label for="pdfInterval">小节间隔</label><div class="step-value">
+   <md-icon-button type="button" aria-label="减少小节间隔">−</md-icon-button>
+   <md-filled-text-field id="pdfInterval" aria-label="小节间隔" inputmode="numeric" maxlength="3"></md-filled-text-field>
+   <md-icon-button type="button" aria-label="增加小节间隔">+</md-icon-button>
+  </div></div>
+  <label class="pdf-switch">节拍线<md-switch id="pdfBeats"></md-switch></label>
+  <label class="pdf-switch">二胡定调<md-switch id="pdfErhuKey"></md-switch></label>
+  <label class="pdf-switch">二胡指法与弓法<md-switch id="pdfErhu"></md-switch></label>
+ </div>`;
  const field=id=>options.querySelector('#'+id);
  const parts=scoreParts(),partList=document.createElement('fieldset');
  if(parts.length>1){
@@ -1196,18 +1214,25 @@ function openPdfDialog(){
    cb.value=part.id;cb.checked=selected.includes(part.id);
    label.append(cb,part.name||part.id);partList.append(label);
   }
-  options.querySelector('.print-option-fields').append(partList);
+  options.querySelector('.print-marks').append(partList);
  }
  options.dataset.n=isStaff(view)?'staff':'jp';
  field('pdfKey').value=view==='trans'?'trans':view==='flute'?'fixed':'orig';
  field('pdfMergeRests').selected=mergeRests;field('pdfReflow').selected=printReflow;field('pdfMeasures').selected=measureOn;field('pdfInterval').value=measureEvery;
  field('pdfErhuKey').selected=keySwitch.selected;field('pdfBeats').selected=beatGuideOn;field('pdfErhu').selected=$('erhuFinger').selected;
+ const interval=field('pdfInterval'),steps=options.querySelectorAll('.step-value md-icon-button');
+ steps.forEach((button,i)=>button.onclick=()=>{
+  interval.value=Number(interval.value)+(i?1:-1);
+  interval.dispatchEvent(new Event('change',{bubbles:true}));
+ });
  function sync(){
   const staff=options.dataset.n==='staff',key=field('pdfKey').value;
   for(const button of options.querySelectorAll('[data-n]'))button.selected=options.dataset.n===button.dataset.n;
   field('pdfBeats').disabled=staff;field('pdfErhu').disabled=staff||key==='fixed';
-  field('pdfInterval').parentElement.hidden=!field('pdfMeasures').selected;
-  field('pdfInterval').value=Math.min(100,Math.max(1,Math.round(Number(field('pdfInterval').value)||measureEvery)));
+  for(const id of ['pdfBeats','pdfErhu'])field(id).parentElement.hidden=field(id).disabled;
+  interval.closest('.measure-step').hidden=!field('pdfMeasures').selected;
+  interval.value=Math.min(100,Math.max(1,Math.round(Number(interval.value)||measureEvery)));
+  steps[0].disabled=interval.value<=1;steps[1].disabled=interval.value>=100;
   partList.hidden=field('pdfErhu').disabled||!field('pdfErhu').selected;
   options.querySelector('.pdf-trans-note').textContent=key==='trans'?`1=${KEY_NAMES[Number($('transKey').value)]} · ${$('transMode').value==='move'?'整曲移调':'保持原音高'}`:'';
   printReflow=field('pdfReflow').selected;
@@ -1308,23 +1333,31 @@ function buildEditor(){
  const src=lastConverted.source.lines,v=vView,trans=v==='trans'&&transAllLines,lines=trans?transAllLines:v==='source'?src:lastConverted.lines;
  const positions=new Map(src.map((line,index)=>[line,index]));
  const srcIndex=src.map((l,i)=>i).filter(i=>!(src[i].kind==='meta'&&src[i].name==='octave'));
- const indexOf=l=>trans||lines===src?positions.get(l.sourceLine||l)??-1:srcIndex[lines.indexOf(l)]??-1;
+ const indices=trans||lines===src?positions:new Map(lines.map((line,i)=>[line,srcIndex[i]]));
+ const indexOf=l=>indices.get(trans?l.sourceLine||l:l)??-1;
  const text=editLines();
  if(isStaff(v)){
   left.classList.remove('jp-score');left.classList.add('edit-staff');
   const drawing=Staff.render(left,lines,{keyLabel:staffKey(v,lines),partNames:scoreParts(),...scoreDisplayOptions(lines,v==='trans'?'trans':'staff'),...screenScoreOptions()});
   buildEditorFromText(text,true,position);const restoredTop=scroll.scrollTop;
-  $('viewerEditStatus').textContent='修改谱文后，五线谱会自动重排';$('viewerEditStatus').classList.remove('error');
+  $('viewerEditStatus').textContent='';$('viewerEditStatus').classList.remove('error','jump');
   return drawing.then(()=>{if(buildId===editorBuildId&&scroll.isConnected&&scroll.scrollTop===restoredTop)restoreEditorPosition(position,false)}).catch(error=>{left.textContent='五线谱无法显示：'+error.message});
  }
- Jianpu.render(left,lines,{...erhuOpts(lines,v,{minFont:12,...screenScoreOptions()}),mergeRests:false});
+ Jianpu.render(left,lines,{...erhuOpts(lines,v,{minFont:12,...screenScoreOptions()}),mergeRests:false,manualOverlay:true});
  if(lines!==src)for(const l of lines)if(l.kind==='music')for(const t of l.tokens){for(const n of t.t==='chord'?t.notes:[t])if(n.src)n.src._editCell=n._cell}
  // Blocks: each rendered row with the text lines it came from; lines that draw nothing join the block before them.
- const blocks=[...left.children].filter(el=>el._src&&!el.classList.contains('jp-overlay')).map(el=>({el,idx:el._src.map(indexOf).filter(i=>i>=0)})).filter(b=>b.idx.length).sort((a,b)=>Math.min(...a.idx)-Math.min(...b.idx));
+ const blocks=[];
+ for(const el of left.children){
+  if(!el._src||el.classList.contains('jp-overlay'))continue;
+  const start=Math.min(...el._src.map(indexOf).filter(i=>i>=0));
+  if(Number.isFinite(start))blocks.push({el,start,lines:[]});
+ }
  if(!blocks.length){restoreEditorPosition(position);return}
- const owner=new Array(text.length);
- for(let i=0;i<text.length;i++){let k=0;for(let j=0;j<blocks.length;j++)if(Math.min(...blocks[j].idx)<=i)k=j;owner[i]=k}
- blocks.forEach(b=>b.lines=[]);owner.forEach((k,i)=>blocks[k].lines.push(i));
+ blocks.sort((a,b)=>a.start-b.start);
+ for(let i=0,k=0;i<text.length;i++){
+  while(k+1<blocks.length&&blocks[k+1].start<=i)k++;
+  blocks[k].lines.push(i);
+ }
  const inputs=[];
  for(const b of blocks){
   b.box=document.createElement('div');b.box.className='edit-block';right.append(b.box);
@@ -1332,19 +1365,22 @@ function buildEditor(){
    if(/^\s*$/.test(text[i]))inp.classList.add('blank');else if(/^\s*@/.test(text[i]))inp.classList.add('meta');
    b.box.append(numbered(inp,i));inputs[i]=inp}
  }
- // Align: a row is as tall as the taller side; then place each text block at its row's top.
- const lineH=30;
- for(const b of blocks){const need=b.lines.length*lineH;if(b.el.offsetHeight<need)b.el.style.minHeight=need+'px'}
+ // Batch geometry reads separately from writes. Interleaving them forces WebKit
+ // to lay out the whole score again for every line on both sides.
+ const lineHeight=30,taller=blocks.filter(b=>b.el.offsetHeight<b.lines.length*lineHeight);
+ for(const b of taller)b.el.style.minHeight=b.lines.length*lineHeight+'px';
  Jianpu.redraw(left);
- blocks.forEach(b=>{b.box.style.top=b.el.offsetTop+'px';b.box.style.height=Math.max(b.lines.length*lineH,b.el.offsetHeight)+'px'});
- right.style.minHeight=left.scrollHeight+'px';
+ const bounds=blocks.map(({el})=>({top:el.offsetTop,height:el.offsetHeight}));
+ const height=left.scrollHeight;
+ blocks.forEach(({box},i)=>{box.style.top=bounds[i].top+'px';box.style.height=bounds[i].height+'px'});
+ right.style.minHeight=height+'px';
  for(const inp of inputs.filter(Boolean)){
   bindEditInput(inp);
   inp.onkeydown=e=>editKey(e,inp);
   inp.onkeyup=inp.onclick=()=>caretFlash(inp);
  }
  restoreEditorPosition(position);
- $('viewerEditStatus').textContent='选中谱文可标记力度，Shift＋点按可跨行选择';$('viewerEditStatus').classList.remove('error','jump');
+ $('viewerEditStatus').textContent='';$('viewerEditStatus').classList.remove('error','jump');
  // A rebuild (resize, view switch) while the text has an error keeps the error visible.
  if(!$('scoreError').hidden&&$('scoreError').textContent){$('viewerEditStatus').textContent=$('scoreError').textContent;$('viewerEditStatus').classList.add('error');markEditError()}
 }
@@ -1369,11 +1405,11 @@ function flushEdit(renderPreview=true){
 }
 // Enter splits a line, Backspace at the start joins it to the previous one, ↑ / ↓ move between lines.
 function editKey(e,inp){
- const i=Number(inp.dataset.i),lines=editText().split('\n'),pos=inp.selectionStart;
+ const i=Number(inp.dataset.i),pos=inp.selectionStart;
  const move=d=>{const t=$('viewerBody').querySelector(`.edit-line[data-i="${i+d}"]`);if(t){e.preventDefault();t.focus();const p=Math.min(pos,t.value.length);t.setSelectionRange(p,p);caretFlash(t)}};
  if(e.key==='ArrowUp')return move(-1);if(e.key==='ArrowDown')return move(1);
- if(e.key==='Enter'){e.preventDefault();lines.splice(i,1,inp.value.slice(0,pos),inp.value.slice(inp.selectionEnd));editFocus={i:i+1,pos:0};commitLines(lines);return}
- if(e.key==='Backspace'&&pos===0&&inp.selectionEnd===0&&i>0){e.preventDefault();const prev=lines[i-1].length;lines.splice(i-1,2,lines[i-1]+lines[i]);editFocus={i:i-1,pos:prev};commitLines(lines)}
+ if(e.key==='Enter'){e.preventDefault();const lines=editText().split('\n');lines.splice(i,1,inp.value.slice(0,pos),inp.value.slice(inp.selectionEnd));editFocus={i:i+1,pos:0};commitLines(lines);return}
+ if(e.key==='Backspace'&&pos===0&&inp.selectionEnd===0&&i>0){e.preventDefault();const lines=editText().split('\n'),prev=lines[i-1].length;lines.splice(i-1,2,lines[i-1]+lines[i]);editFocus={i:i-1,pos:prev};commitLines(lines)}
 }
 function commitLines(lines){
  clearTimeout(editTimer);const keep=editFocus;$('scoreInput').value=lines.join('\n');updateScore();
@@ -1523,7 +1559,10 @@ function paginate(){
 function computeFont(){if(isStaff(vView)||vLayout==='width')vFont=null}
 async function drawPage(host,lines,endsPiece=true){
  const {w,h}=box();host.replaceChildren();host.style.width=w+'px';host.style.height=h+'px';
- if(isStaff(vView)){const inner=document.createElement('div');host.append(inner);await Staff.render(inner,lines,{keyLabel:staffKey(vView,lines),partNames:scoreParts(),...scoreDisplayOptions(lines,vView),...screenScoreOptions(),width:w,responsive:false});const sw=Math.max(inner.scrollWidth,inner.getBoundingClientRect().width,1),sh=Math.max(inner.scrollHeight,inner.getBoundingClientRect().height,1),k=Math.min((w-4)/sw,(h-4)/sh,1.6);const frame=document.createElement('div');frame.style.cssText=`position:relative;width:${sw*k}px;height:${sh*k}px`;host.append(frame);frame.append(inner);inner.style.cssText=`position:absolute;left:0;top:0;width:${sw}px;transform-origin:top left;transform:scale(${k})`;return}
+ if(isStaff(vView)){
+  await Staff.render(host,lines,{keyLabel:staffKey(vView,lines),partNames:scoreParts(),...scoreDisplayOptions(lines,vView),...screenScoreOptions(),width:w,fitPage:true});
+  return;
+ }
  const sheet=document.createElement('div');sheet.className='jp-score viewer-sheet';host.append(sheet);sheet.style.fontSize='22px';
  const options=erhuOpts(lines,vView,{fit:false,...screenScoreOptions()});
  const first=lines.findIndex(line=>line.kind==='music'),opening=lines[first];
@@ -1582,6 +1621,7 @@ function setViewerView(v){
 }
 async function openViewer(){
  if(!lastConverted?.hasMusic)return;savedScroll=scrollY;viewerOpen=true;$('scoreViewer').hidden=false;document.body.classList.add('viewer-open');
+ $('viewerPiece').textContent=sheetTitle(lastConverted.source,'');
  $('viewerLayout').value=vLayoutPref;applyLayout();vView=view;if(vView==='trans')refreshTransLines();syncViewerErhu();for(const [k,id] of Object.entries(VIEWER_BUTTONS))$(id).setAttribute('aria-pressed',String(k===vView));
  await new Promise(r=>requestAnimationFrame(r));await rebuild(0,true);
 }
@@ -1667,4 +1707,4 @@ window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open
 
 setView(view);syncTempoLabel();if(lastConverted)window.onScoreConverted();
 })();
-// Modified by AI on 2026-12-21 11:33:03
+// Modified by AI on 2026-12-23 16:03:51

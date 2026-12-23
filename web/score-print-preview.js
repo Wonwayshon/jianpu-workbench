@@ -201,14 +201,29 @@ async function layoutPages(source,kind,keyLabel,values,stage){
  return pages;
 }
 
+const groupIcons={
+ parts:'M4 6h16M4 12h16M4 18h16M9 4v4m6 2v4m-6 2v4',
+ flow:'M5 3h14v18H5zM8 8h8M8 12h8M8 16h5',
+ marks:'M3 8h18M3 12h8m7 0h3M3 16h6m9 0h3M15 6v10a2.5 2 0 1 1-2.5-2H15',
+ fonts:'M3 6h12M9 6v13M6 19h6m1-8h8m-4 0v8'
+};
+function printGroup(key,title,content){
+ const section=make('details','print-group'),summary=document.createElement('summary');
+ section.dataset.group=key;
+ summary.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${groupIcons[key]}"/></svg><span>${title}</span><small></small>`;
+ content.classList.add('print-group-body');
+ content.replaceWith(section);section.append(summary,content);
+ return summary.querySelector('small');
+}
+
 function exportPartPicker(settings,score,initialIds,onChange){
  const available=new Set(score.lines.filter(l=>l.kind==='music').map(l=>l.part||''));
  if(available.size<2)return null;
  const names=new Map((score.options?.partNames||[]).map(p=>[p.id,p.name]));
  for(const line of score.lines)if(line.kind==='meta'&&line.name==='part')names.set(line.value.id,line.value.name);
- const box=make('details','print-part-picker'),summary=document.createElement('summary');
- const caption=document.createElement('span'),count=document.createElement('small');
- caption.textContent='导出声部';summary.append(caption,count);box.append(summary);
+ const box=make('div','print-part-picker');
+ settings.querySelector('.print-basics').after(box);
+ const count=printGroup('parts','导出声部',box);
  const list=make('div','print-part-list');list.setAttribute('role','group');list.setAttribute('aria-label','导出声部');box.append(list);
  const all=make('md-text-button','print-part-all');all.type='button';all.textContent='全选';box.append(all);
  const inputs=[],selected=new Set(initialIds??available);
@@ -229,7 +244,7 @@ function exportPartPicker(settings,score,initialIds,onChange){
   input.onchange=()=>{sync();onChange()};row.append(label,only);list.append(row);
  }
  all.onclick=()=>{for(const cb of inputs)cb.checked=true;sync();onChange()};
- settings.querySelector('.print-tabs').before(box);sync();
+ sync();
  return lines=>{
   const ids=inputs.filter(input=>input.checked).map(input=>input.value);
   if(ids.length===inputs.length)return lines;
@@ -239,14 +254,29 @@ function exportPartPicker(settings,score,initialIds,onChange){
 }
 
 window.printScoreSheet=function(lines,heading,caption,kind='jianpu',keyLabel,options=null){
- openScorePrintPreview(()=>({lines,heading,kind,keyLabel,options:options||{...window.scoreDisplayOptions?.(lines),measureNumbers:Jianpu.numberMeasures(lines)}}));
+ openScorePrintPreview(()=>({lines,heading,kind,keyLabel,options:options||{...window.scoreDisplayOptions?.(lines,'draft'),measureNumbers:Jianpu.numberMeasures(lines)}}));
 };
 window.openScorePrintPreview=function(readScore,optionsPanel,initialIds,initialLayout={}){
  const d=make('dialog','sheet score-print-dialog');
  d.setAttribute('aria-label','PDF 排版预览');
- d.innerHTML='<div class="score-print-head"><h2>PDF 排版预览</h2><md-icon-button type="button" data-close class="sheet-close" aria-label="关闭" title="关闭"><span aria-hidden="true">×</span></md-icon-button></div>'
-  +'<div class="score-print-work"><details class="print-settings"><summary>排版设置</summary><md-outlined-segmented-button-set class="print-tabs material-tabs" aria-label="预览设置"><md-outlined-segmented-button no-checkmark data-panel="layout" aria-pressed="true" selected label="排版"></md-outlined-segmented-button><md-outlined-segmented-button no-checkmark data-panel="marks" aria-pressed="false" label="谱面显示"></md-outlined-segmented-button></md-outlined-segmented-button-set><div class="score-print-controls"></div></details><div class="score-print-view" aria-label="A4 页面预览"><div class="score-print-paper"></div></div></div>'
-  +'<div class="score-print-foot"><span role="status"></span><div class="print-actions"><md-outlined-button type="button" data-save disabled title="将当前排版保存为 PDF 文件">导出 PDF</md-outlined-button><md-filled-button type="button" data-print disabled>打印</md-filled-button></div></div>';
+ d.innerHTML=`<div class="score-print-head">
+  <h2>导出与打印</h2>
+  <md-icon-button type="button" data-close class="sheet-close" aria-label="关闭" title="关闭"><span aria-hidden="true">×</span></md-icon-button>
+ </div>
+ <div class="score-print-work">
+  <details class="print-settings">
+   <summary>排版设置<small></small></summary>
+   <div class="score-print-controls"></div>
+  </details>
+  <div class="score-print-view" tabindex="0" role="region" aria-label="A4 页面预览"><div class="score-print-paper"></div></div>
+ </div>
+ <div class="score-print-foot">
+  <span role="status"></span>
+  <div class="print-actions">
+   <md-outlined-button type="button" data-print disabled><svg slot="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1"/></svg>打印</md-outlined-button>
+   <md-filled-button type="button" data-save disabled title="将当前排版保存为 PDF 文件"><svg slot="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>导出 PDF</md-filled-button>
+  </div>
+ </div>`;
  const controls=d.querySelector('.score-print-controls'),viewport=d.querySelector('.score-print-view'),paper=d.querySelector('.score-print-paper');
  const save=d.querySelector('[data-save]'),print=d.querySelector('[data-print]'),status=d.querySelector('[role=status]'),values={edition:initialLayout.edition??'classic',names:initialLayout.names??true,ruleStyle:initialLayout.rules===false?'none':'line'};
  const settings=d.querySelector('.print-settings'),wide=matchMedia('(min-width:641px)');
@@ -254,7 +284,15 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds,initialL
  const editionField=make('label','pdf-field print-edition'),editionSelect=document.createElement('app-option-select');
  for(const [id,edition] of Object.entries(editions))editionSelect.add(new Option(edition.name,id));
  editionSelect.value=values.edition;
- editionField.append('谱面样式',editionSelect);controls.append(editionField);
+ if(!optionsPanel){
+  optionsPanel=make('div','print-score-options');
+  optionsPanel.innerHTML='<div class="print-basics"></div><div class="print-flow"><label class="pdf-switch">合并空小节<md-switch data-merge-rests></md-switch></label></div>';
+ }
+ controls.append(optionsPanel);
+ editionField.append('谱面样式',editionSelect);optionsPanel.querySelector('.print-basics').append(editionField);
+ const flow=optionsPanel.querySelector('.print-flow'),marks=optionsPanel.querySelector('.print-marks');
+ const flowInfo=printGroup('flow','版式与分页',flow);
+ const markInfo=marks&&printGroup('marks','谱面标记',marks);
  let frame=0,rendering=false,revision=0,pages=[],score=null,source=null,filterParts;
  let customSize=false;
  const fonts={
@@ -274,17 +312,19 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds,initialL
    input.min=Math.min(min,value);input.max=Math.max(max,value);input.step=step;input.value=value;out.textContent=text;
   }};
  }
- const gap=slider(controls);
+ const gap=slider(flow);
+ flow.prepend(gap.input.parentElement);
  function setGap(value){values.gap=value;gap.show('谱行间距',value,0,40,1,value+' px')}
  setGap(editions[values.edition].gap);
  gap.input.oninput=()=>{setGap(Number(gap.input.value));queue()};
  editionSelect.onchange=()=>{values.edition=editionSelect.value;setGap(editions[values.edition].gap);queue()};
 
  const panel=make('section','print-font-options');
- panel.innerHTML='<h3>字号与粗细</h3><md-outlined-segmented-button-set class="print-font-parts material-tabs" aria-label="调整谱面部分"></md-outlined-segmented-button-set>'
+ panel.innerHTML='<md-outlined-segmented-button-set class="print-font-parts material-tabs" aria-label="调整谱面部分"></md-outlined-segmented-button-set>'
   +'<label class="pdf-switch" data-link>按正文比例<md-switch></md-switch></label>'
   +'<label class="pdf-switch" data-numbers>显示小节号<md-switch></md-switch></label>';
  controls.append(panel);
+ const fontInfo=printGroup('fonts','字体与字号',panel);
  const parts=panel.querySelector('.print-font-parts'),link=panel.querySelector('[data-link] md-switch'),numbers=panel.querySelector('[data-numbers] md-switch');
  const numberOption=optionsPanel?.querySelector('#pdfMeasures');
  const sizeSlider=slider(panel),weightSlider=slider(panel);
@@ -350,15 +390,6 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds,initialL
  };
  weightSlider.input.oninput=()=>{weights[active]=Number(weightSlider.input.value);syncFonts();queue()};
  syncFace();syncFonts();
- if(!optionsPanel){
-  optionsPanel=make('div','print-score-options');
-  optionsPanel.innerHTML='<div class="print-option-fields"><label class="pdf-switch">合并空小节<md-switch data-merge-rests></md-switch></label></div>';
- }
- optionsPanel.hidden=true;settings.append(optionsPanel);
- for(const button of settings.querySelectorAll('[data-panel]'))button.onclick=()=>{
-  const layout=button.dataset.panel==='layout';controls.hidden=!layout;optionsPanel.hidden=layout;
-  for(const tab of settings.querySelectorAll('[data-panel]'))tab.selected=tab===button;
- };
  const switches=make('div','print-system-switches');
  const nameSwitch=make('label','pdf-switch'),showNames=document.createElement('md-switch');
  showNames.selected=values.names;
@@ -369,8 +400,27 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds,initialL
  ruleSelect.value=values.ruleStyle;
  ruleSelect.onchange=()=>{values.ruleStyle=ruleSelect.value};
  ruleField.append('段落线',ruleSelect);switches.append(nameSwitch,ruleField);
- optionsPanel.querySelector('.print-option-fields').append(switches);
+ flow.append(switches);
+ function updateSummaries(){
+  const notation=score.kind==='staff'?'五线谱':'简谱';
+  settings.querySelector(':scope>summary small').textContent=notation+' · '+editions[values.edition].name;
+  flowInfo.textContent='行距 '+values.gap+' px'+(optionsPanel.querySelector('#pdfReflow')?.selected?' · 连续':'');
+  fontInfo.textContent='正文 '+fonts.size.px+' px';
+  if(markInfo){
+   const enabled=Array.from(marks.querySelectorAll('md-switch')).filter(el=>el.selected&&!el.disabled);
+   markInfo.textContent=enabled.length>1?enabled.length+' 项开启':enabled[0]?.parentElement.textContent.trim()||'未开启';
+  }
+ }
+ // Keep the expanded controls within the inspector, without scrolling the preview.
+ controls.addEventListener('toggle',e=>{
+  const group=e.target;
+  if(!group.open||!group.matches('.print-group'))return;
+  for(const other of controls.querySelectorAll('.print-group[open]'))if(other!==group)other.open=false;
+  const top=group.getBoundingClientRect().top-controls.getBoundingClientRect().top;
+  if(top<0||top+group.offsetHeight>controls.clientHeight)controls.scrollTop+=top;
+ },true);
  optionsPanel.addEventListener('change',e=>{
+  if(editionField.contains(e.target)||gap.input===e.target||e.target.closest('.print-part-picker'))return;
   if(!switches.contains(e.target))source=null;
   queue();
  });
@@ -410,6 +460,7 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds,initialL
     numbers.selected=!!source.opts.measureEvery;
     nameSwitch.hidden=!source.lines.some(l=>l.kind==='music'&&l.part);
    }
+   updateSummaries();
    const sizes=Object.fromEntries(Object.entries(fonts).map(([key,font])=>[key,tenth(px(font))]));
    const families=Object.fromEntries(Object.entries(fonts).map(([part,font])=>[part,font.family]));
    const result=await layoutPages(source,score.kind,score.keyLabel,{...values,...sizes,families,ink:weights.size,weights:{...weights}},stage);
@@ -467,4 +518,4 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds,initialL
  d.showModal();status.textContent='正在排版…';queue();
 };
 })();
-// Modified by AI on 2026-12-21 11:29:03
+// Modified by AI on 2026-12-23 16:03:51

@@ -16,7 +16,7 @@ const normalize=value=>({
  sound:ScorePlayer.metronomeSoundId(value?.sound)
 });
 let settings=normalize({...local,...window.metronomeWindow?.settings}),clock=null,wantPlay=false,rev=0,paint=0,lastBeat=-2,lastTap=0;
-const tempoInput="<md-filled-text-field aria-label=\"速度数值\" type=\"number\" min=\"30\" max=\"240\" step=\"1\" inputmode=\"numeric\" data-field=\"tempo\"></md-filled-text-field>";
+const tempoInput=`<md-filled-text-field aria-label="速度数值" type="number" min="30" max="240" step="1" inputmode="numeric" data-field="tempo"${inWindow?'':' no-spinner'}></md-filled-text-field>`;
 const accentSwitch='<label class="metro-accent ui-switch"><md-switch data-accent></md-switch>首拍重音</label>';
 const playButton='<md-filled-button type="button" data-play>开始</md-filled-button>';
 const lightsMarkup='<div class="metro-lights beat-dots" aria-hidden="true"></div>';
@@ -221,4 +221,4 @@ if(inWindow){
 window.addEventListener('pagehide',stop);
 render();
 })();
-// Modified by AI on 2026-12-11 17:15:19
+// Modified by AI on 2026-12-23 12:40:47

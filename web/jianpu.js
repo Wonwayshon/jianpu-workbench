@@ -845,6 +845,23 @@ function ornamentMark(name){
  svg.setAttribute('viewBox','0 0 32 14');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
  path.setAttribute('d','M2 10 L7 3 L12 10 L17 3 L22 10 L29 3');svg.append(path);mark.append(svg);return mark;
 }
+// Use the same geometry in both directions, independent of the score's text font.
+// Adjacent repeats share one heavy rule, with one half in each region's colour.
+function repeatBar(text){
+ const bar=el('span','jp-bar jp-repeat-bar');
+ const close=text.startsWith(':'),open=text.endsWith(':');
+ bar.setAttribute('role','img');
+ bar.setAttribute('aria-label',close&&open?'反复结束并开始下一段':open?'反复开始':'反复结束');
+ if(close&&open)bar.classList.add('jp-repeat-joined');
+ for(const side of [close&&'close',open&&'open']){
+  if(!side)continue;
+  const half=el('span','jp-repeat jp-repeat-'+side),dots=el('span','jp-repeat-dots');
+  dots.append(el('i'),el('i'));
+  half.append(el('i','jp-repeat-heavy'),el('i','jp-repeat-thin'),dots);
+  bar.append(half);
+ }
+ return bar;
+}
 function noteCell(t,repeatMarks){
  const cell=el('span','jp-n');
  const up=el('span','jp-up'),main=el('span','jp-main'),lines=el('span','jp-lines'),down=el('span','jp-down');
@@ -871,8 +888,10 @@ function noteCell(t,repeatMarks){
  }else if(t.t==='rest')main.append(el('span','jp-digit','0'));
  else if(t.t==='dash')main.append(el('span','jp-digit jp-dash','−'));
  else if(t.t==='meter'){const meter=el('span','jp-inline-meter',t.text);meter.setAttribute('aria-label','拍号 '+t.text);main.append(meter)}
- else if(t.t==='bar'){cell.classList.add('jp-bar-cell');const bar=el('span','jp-bar'+(t.text.includes('||')?' jp-bar-double':''));main.append(bar);
-  if(t.text.startsWith(':'))main.prepend(el('span','jp-repeat',':'));if(t.text.endsWith(':'))main.append(el('span','jp-repeat',':'))}
+ else if(t.t==='bar'){
+  cell.classList.add('jp-bar-cell');
+  main.append(t.text.includes(':')?repeatBar(t.text):el('span','jp-bar'+(t.text==='||'?' jp-bar-double':'')));
+ }
  else if(t.t==='volta')main.append(el('span','jp-volta',t.text));
  else main.append(el('span','jp-digit jp-text',t.text));
  const repeat=repeatMarks?.get(t);
@@ -920,20 +939,28 @@ function render(host,lines,opts={}){
  for(const p of opts.partNames||[])partNames.set(p.id,p.name||p.id);
  const systemStarts=new Set(groupSystems(lines).filter(b=>b.kind==='system').map(b=>b.lines[0]));
  host.classList.toggle('jp-full-score',new Set(lines.filter(l=>l.kind==='music'&&l.part).map(l=>l.part)).size>1);
+ let inHeader=true;
  for(const line of lines.slice(first,last+1)){
+  if(line.kind==='music')inHeader=false;
+  if(inHeader&&line.kind==='blank')continue;
   if(line.kind!=='meta')metaRow=null;
   if(!(line.kind==='music'&&line.part))system=null;
   const add=row=>{row._src=[line];host.append(row);return row};
   if(line.kind==='blank'){add(el('div','jp-gap'));continue}
   if(line.kind==='page'){add(el('div','jp-page',line.value?`第 ${line.value} 页`:'换页'));continue}
   if(line.kind==='meta'){
-   if(line.name==='part'||line.name==='measure')continue;
-   if(line.name==='title'){add(el('div','jp-title',line.value));continue}
+   if(['part','measure','octave'].includes(line.name))continue;
+   if(line.name==='title'){metaRow=null;add(el('div','jp-title',line.value));continue}
+   const openingTempo=opts.openingTempos?.has(line);
+   if(openingTempo&&!line.text)continue;
    if(!metaRow){metaRow=add(el('div','jp-meta'))}else metaRow._src.push(line)
-   const text=line.name==='key'?`1=${line.value}`:line.name==='origKey'?`原谱 1=${line.value}`:line.name==='note'?String(line.value):line.name==='time'?line.value:line.name==='tempo'?(line.value==null?line.text:`${line.text?line.text+' ':''}♩${line.exact||!line.text?'=':'≈'}${line.value}`):line.name==='octave'?`中音 1 在第 ${line.value} 组`:String(line.value);
+   const text=line.name==='key'?`1=${line.value}`:line.name==='origKey'?`原谱 1=${line.value}`:line.name==='note'?String(line.value):line.name==='time'?line.value:line.name==='tempo'?(openingTempo||line.value==null?line.text:`${line.text?line.text+' ':''}♩${line.exact||!line.text?'=':'≈'}${line.value}`):String(line.value);
    const pc=line.name==='key'?line.pc:line.displayKeyPc;
    const strings=opts.erhuKey&&Number.isFinite(pc)?opts.erhuKey(pc):'';
-   metaRow.append(el('span','jp-meta-item'+(['time','tempo'].includes(line.name)?' jp-rhythm':['key','origKey'].includes(line.name)||Number.isFinite(line.displayKeyPc)?' jp-key':''),text+strings));continue;
+   const item=el('span','jp-meta-item'+(['time','tempo'].includes(line.name)?' jp-rhythm':['key','origKey'].includes(line.name)||Number.isFinite(line.displayKeyPc)?' jp-key':''),text+strings);
+   if(inHeader&&line.name==='key'&&metaRow.firstChild&&!metaRow.querySelector('.jp-key'))metaRow.prepend(item);
+   else metaRow.append(item);
+   continue;
   }
   const row=el('div','jp-line');
   row._musicLine=line;
@@ -994,7 +1021,10 @@ function render(host,lines,opts={}){
  host._arcs=arcs;host._tuplets=tuplets;
  const rewrap=(reflow||opts.printFlow)&&host.clientWidth?wrapMeasures(host,!!opts.printFlow,opts.annotations,opts.highlightOnly):null;
  if(!rewrap)fitWidth(host);
- justify(host,host._endsPiece!==false,!rewrap);drawOverlay(host);
+ justify(host,host._endsPiece!==false,!rewrap);
+ // The comparison editor owns resizing and draws overlays once its text rows are aligned.
+ if(opts.manualOverlay)return;
+ drawOverlay(host);
  if('ResizeObserver' in window){
   let layoutWidth=host.clientWidth;
   let firstRow=host.firstChild;
@@ -1169,4 +1199,4 @@ function drawOverlay(host){
 
 window.Jianpu={editions,parse,markSelection,repairPastedLayout,tempoWarnings,serialize,render,normalize,parseKey,ORNAMENTS,redraw:drawOverlay,fitWidth,justify,alignSystems,groupSystems,filterParts,staffIdentity,measureTimeline,beatGuides,matchRepeats,repeatHighlights,numberMeasures,measureLabel,mergeRestMeasures,flowSolo,measureBreaks,continuousLines,flowPreviewLines};
 })();
-// Modified by AI on 2026-12-23 10:08:07
+// Modified by AI on 2026-12-23 16:08:03
