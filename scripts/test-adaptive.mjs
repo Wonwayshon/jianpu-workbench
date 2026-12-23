@@ -396,6 +396,40 @@ try {
   });
   assert.equal(stored.key,'5');
   assert.match(stored.text,/@page 2[\s\S]*@key 1=A/);
+  await page.locator('#dispBtn').click();
+  const display=page.locator('#scoreDisplayDialog');
+  const columns=()=>display.locator('#dispMenu').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);
+  assert.equal(await columns(),2);
+  await resize(375,812);
+  assert.equal(await columns(),1);
+  assert.ok(await display.locator('#partDisplayChoices').isVisible());
+  await page.locator('#closeScoreDisplay').click();
+  const draft=(await page.locator('#scoreInput').inputValue())+'\n% 未保存的修改';
+  await page.locator('#scoreInput').evaluate((field,text)=>{field.value=text;field.dispatchEvent(new Event('input'))},draft);
+  const openNew=async()=>{
+    await page.locator('#archiveSaveOptions').click();
+    assert.ok(await page.locator('#archiveScoreAs').isVisible());
+    await page.locator('#archiveNewScore').click();
+    await page.locator('.confirm-sheet .confirm-message').waitFor();
+  };
+  await openNew();
+  await page.locator('.confirm-sheet md-text-button').click();
+  await page.locator('.confirm-sheet').waitFor({state:'detached'});
+  assert.equal(await page.locator('#scoreInput').inputValue(),draft);
+  await openNew();
+  await page.locator('.confirm-sheet md-filled-button').click();
+  await page.waitForFunction(()=>scoreInput.value===''&&document.activeElement===scoreInput);
+  const afterNew=await page.evaluate(async()=>{
+    const saved=(await ScoreLibrary.records()).find(record=>record.title==='分段转调回归');
+    return [saved.results[0].text,JSON.parse(localStorage.getItem('flute.scoreDraft')).archive];
+  });
+  assert.deepEqual(afterNew,[stored.text,null]);
+  await page.locator('#archiveSaveOptions').click();
+  assert.ok(await page.locator('#archiveNewScore').isVisible());
+  assert.ok(await page.locator('#archiveScoreAs').isHidden());
+  await page.keyboard.press('Escape');
+  await resize(1323,820);
+  await page.evaluate(()=>window.setScorePane('score'));
   await page.evaluate(()=>{
     window.setScoreView('source');
     scoreInput.value='@key 1=F\n@part A\n@part B\n'+('[A] '+('1 2 3 4 | '.repeat(5))+'\n[B] '+('1 2 3 4 | '.repeat(5))+'\n\n').repeat(11);
@@ -567,4 +601,4 @@ async function testScoreAgent(browser,url,errors){
   assert.equal(await input.inputValue(),source.slice(0,source.indexOf("1' -"))+'3 - - - |\n[胡] 2 - - - :|');
   await page.close();
 }
-// Modified by AI on 2026-12-21 11:33:23
+// Modified by AI on 2026-12-21 14:50:41

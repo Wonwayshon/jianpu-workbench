@@ -41,7 +41,7 @@ if(!segmented){
 }
 b.setAttribute('role', 'radio'); b.dataset.value = o.value;
 const [main, sub] = parts(o);
-if(segmented){b.noCheckmark=true;b.setAttribute('label',o.label)}
+if(segmented){b.noCheckmark=true;b.setAttribute('label',o.dataset.chipLabel||o.label);if(o.title)b.title=o.title}
 else {
 const m = document.createElement('span'); m.className = 'chip-main'; m.textContent = main; b.append(m);
 if (sub) { const s = document.createElement('span'); s.className = 'chip-sub'; s.textContent = sub; b.append(s); }
@@ -70,4 +70,4 @@ function init(root = document) { for (const s of root.querySelectorAll('select[d
 document.addEventListener('DOMContentLoaded', () => { init(); setTimeout(sync, 0); });
 window.ChipSelect = { init, sync };
 })();
-// Modified by AI on 2026-12-09 15:41:39
+// Modified by AI on 2026-12-21 14:48:53

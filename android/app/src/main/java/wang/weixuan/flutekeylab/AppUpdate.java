@@ -13,6 +13,7 @@ import java.io.InputStream;
 import java.net.URL;
 import java.security.MessageDigest;
 import java.util.Arrays;
+import java.util.zip.ZipFile;
 import javax.net.ssl.HttpsURLConnection;
 
 public final class AppUpdate {
@@ -28,17 +29,27 @@ public final class AppUpdate {
 
     private AppUpdate() {}
 
-    static File download(MainActivity activity, String version, long size, String hash, Progress progress)
+    static String preferredAbi() {
+        for (String abi : Build.SUPPORTED_64_BIT_ABIS) {
+            if ("arm64-v8a".equals(abi) || "x86_64".equals(abi)) return abi;
+        }
+        return "";
+    }
+
+    static File download(MainActivity activity, String version, long size, String hash, boolean universal, Progress progress)
             throws Exception {
         if (!version.matches("(0|[1-9][0-9]{0,6})\\.(0|[1-9][0-9]{0,6})\\.(0|[1-9][0-9]{0,6})")
                 || size <= 0 || size > MAX_BYTES || !hash.matches("[a-f0-9]{64}")) {
             throw new IOException("更新信息无效");
         }
+        String abi = preferredAbi();
+        if (abi.isEmpty()) throw new IOException("没有适合此设备的安装包");
+        String prefix = universal ? "flute-key-lab-" : "flute-key-lab-android-" + abi + "-";
         File folder = new File(activity.getCacheDir(), "app-update");
         if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("无法创建更新缓存");
         File apk = new File(folder, "update.apk");
         File temp = new File(folder, "update.part");
-        URL url = new URL(RELEASES + "v" + version + "/flute-key-lab-" + version + ".apk");
+        URL url = new URL(RELEASES + "v" + version + "/" + prefix + version + ".apk");
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             HttpsURLConnection connection = connect(url);
@@ -64,7 +75,7 @@ public final class AppUpdate {
             }
             if (!temp.renameTo(apk)) throw new IOException("无法保存安装包");
             try {
-                verify(activity, apk, version);
+                verify(activity, apk, version, abi);
             } catch (Exception error) {
                 apk.delete();
                 throw error;
@@ -112,7 +123,12 @@ public final class AppUpdate {
     }
 
     @SuppressWarnings("deprecation")
-    private static void verify(MainActivity activity, File apk, String version) throws Exception {
+    private static void verify(MainActivity activity, File apk, String version, String abi) throws Exception {
+        try (ZipFile archive = new ZipFile(apk)) {
+            if (archive.getEntry("lib/" + abi + "/libjianpu_lan.so") == null) {
+                throw new IOException("安装包与设备架构不匹配");
+            }
+        }
         PackageManager manager = activity.getPackageManager();
         int flags = PackageManager.GET_SIGNATURES;
         PackageInfo installed = manager.getPackageInfo(activity.getPackageName(), flags);
@@ -136,4 +152,4 @@ public final class AppUpdate {
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
     }
 }
-// Modified by AI on 2026-12-04 11:25:34
+// Modified by AI on 2026-12-21 16:06:33

@@ -15,22 +15,44 @@ for (const [trigger, panel] of [['exportBtn','exportMenu'], ['keyBtn','keyMenu']
 }
 const displayDialog=$('scoreDisplayDialog');
 $('closeScoreDisplay').onclick=()=>displayDialog.close();
-function bindDisplay(trigger,fields){
+function displaySection(title,...controls){
+ const section=document.createElement('section'),heading=document.createElement('h3');
+ heading.textContent=title;
+ section.append(heading,...controls);
+ return section;
+}
+function bindDisplay(trigger,fields,prefix){
  const body=displayDialog.querySelector('.score-display-body');
+ const viewer=prefix==='viewer',control=name=>$(prefix+name);
+ const layout=document.createElement('div'),marks=document.createElement('div');
+ const merge=control('MergeRests').closest('label');
+ const appearance=merge.parentElement.querySelector('.score-appearance');
+ const format=displaySection('谱面排版',appearance,merge);
+ if(viewer)appearance.prepend($('viewerLayout').closest('.viewer-layout-controls'));
+ else format.append($('fluteBar'));
+ layout.append(format);
+ marks.append(displaySection('读谱标记',control('MeasureNumbers').closest('.measure-controls'),
+  control('BeatWrap'),control('RepeatHighlight').closest('label')));
+ const erhu=displaySection('二胡辅助',control('ErhuKey').closest('label'));
+ if(viewer)erhu.append($('viewerErhuWrap'),$('viewerErhuParts'));
+ else erhu.append($('erhuTuning'),$('erhuBar'));
+ marks.append(erhu);
+ fields.append(layout,marks);
  fields.className='score-display-fields';body.append(fields);
  trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-controls',displayDialog.id);
  trigger.onclick=()=>{
   closeMenus();
-  fields.hidden=false;fields.querySelector('.score-appearance').after($('displayPartsSection'));
+  fields.hidden=false;layout.append($('displayPartsSection'));
   trigger.setAttribute('aria-expanded','true');
   displayDialog.addEventListener('close',()=>{
    fields.hidden=true;trigger.setAttribute('aria-expanded','false');
   },{once:true});
   displayDialog.showModal();
+  body.scrollTop=0;
   window.refreshScoreMixer?.();
  };
 }
-bindDisplay($('dispBtn'),$('dispMenu'));
+bindDisplay($('dispBtn'),$('dispMenu'),'score');
 $('helpBtn').onclick=()=>$('helpMenu').show();
 $('closeSyntaxHelp').onclick=()=>$('helpMenu').close();
 $('fExample').addEventListener('click',()=>$('helpMenu').close());
@@ -247,9 +269,8 @@ const opts = document.querySelector('.viewer-options');
 if (!opts) return;
 const wrap = document.createElement('div'); wrap.className = 'menu-wrap viewer-disp';
 const btn = document.createElement('md-outlined-button'); btn.type = 'button'; btn.id = 'viewerDispBtn'; btn.setAttribute('aria-haspopup', 'true'); btn.setAttribute('aria-expanded', 'false');
-const menu = document.createElement('div'); menu.id = 'viewerDispMenu'; menu.className = 'pop-menu viewer-disp-menu'; menu.hidden = true;
-for (const el of [opts.querySelector('.viewer-layout-controls'), opts.querySelector('.score-appearance'), $('viewerMergeRests').closest('label'), document.querySelector('.viewer-measures'), $('viewerErhuWrap'), $('viewerErhuKeyWrap'), $('viewerBeatWrap'), $('viewerRepeatHighlight').closest('label'), $('viewerErhuParts')]) if (el) menu.append(el);
-wrap.append(btn, menu); opts.append(wrap);
+const menu = document.createElement('div'); menu.id = 'viewerDispMenu'; menu.hidden = true;
+wrap.append(btn); opts.append(wrap);
 function label() {
 const on = [$('viewerReflow') && $('viewerReflow').selected && '连续排版', $('viewerMeasureNumbers') && $('viewerMeasureNumbers').selected && '小节号', $('viewerErhu') && $('viewerErhu').selected && !$('viewerErhuWrap').hidden && '二胡指法', $('viewerErhuKey').selected && '二胡定调', $('viewerBeatGuide').selected && !$('viewerBeatWrap').hidden && '节拍线', $('viewerRepeatHighlight').selected && '反复记号配色'].filter(Boolean);
 btn.textContent = '显示';
@@ -257,7 +278,7 @@ btn.classList.toggle('on', on.length > 0);
 btn.title = on.length ? '已开启：' + on.join('、') : '谱面显示选项';
 btn.setAttribute('aria-label', '显示，' + btn.title);
 }
-bindDisplay(btn,menu);
+bindDisplay(btn,menu,'viewer');
 menu.addEventListener('change', label);
 btn.addEventListener('click', label);
 const observer = new MutationObserver(label);
@@ -453,4 +474,4 @@ const ver = (document.querySelector('meta[name="app-version"]') || {}).content |
 if ($('navVersion') && /^\d+\.\d+/.test(ver)) $('navVersion').textContent = ver.match(/^\d+\.\d+/)[0];
 })();
 })();
-// Modified by AI on 2026-12-21 08:48:10
+// Modified by AI on 2026-12-21 14:50:13

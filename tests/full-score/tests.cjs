@@ -245,6 +245,25 @@ assert.throws(()=>J.parse('1!cresc 2'),/缺少结束/);
 assert.throws(()=>J.parse('1!dim 2!cresc 3!enddim'),/范围重叠/);
 assert.throws(()=>J.markSelection('@time 4/4\n1 2',0,7,'p'),/选中/);
 console.log('PASS: cross-bar and cross-system dynamics, independent voices, fingering and round trip.');
+// A flat belongs to the next note even without a space after the marking.
+for(const head of ['1/','<1 3 5>/','X/','0/']){
+ for(const marks of ['!accent','!stacc','!breath','!~','!tr!ppp','!mf!accent!fff']){
+  const first=head+marks,source=first+'b7/';
+  const parsed=J.parse(source),[event,flat]=parsed.lines[0].tokens;
+  assert.equal(event.orns.join('!'),marks.slice(1));
+  assert.equal(event.len,first.length);
+  assert.equal(flat.col,first.length);
+  assert.deepEqual([flat.degree,flat.acc,flat.under],[7,-1,1]);
+  assert.equal(J.serialize(J.parse(first+'♭7/').lines),source);
+  assert.equal(J.serialize(parsed.lines),source);
+ }
+ assert.throws(()=>J.parse(head+'!accentbad7/'),/不认识的装饰记号 !accentbad/);
+ assert.throws(()=>J.parse(head+'!stacb7/'),/不认识的装饰记号 !stacb/);
+}
+assert.equal(J.markSelection('1/b7/',0,2,'accent'),'1/!accentb7/');
+assert.equal(J.markSelection('1/!accentb7/',9,10,'stacc'),'1/!accentb7/!stacc');
+assert.equal(J.serialize(J.parse('1/!crescb3/!endcrescb6/').lines),'1/!crescb3/!endcrescb6/');
+console.log('PASS: adjacent flats after ornaments, dynamics and chords, editor offsets and round trip.');
 // Practice timing is derived from all scheduled voices after repeats, including held pitches.
 const rests=J.parse('@time 2/4\n1 - | 0 - | 0 0 | 0 - | 2 - | 0 - |');
 const normal=P.schedule(rests.lines),quick=P.schedule(rests.lines,{shortRests:true});
@@ -264,4 +283,4 @@ const held=P.schedule(J.parse('@time 2/4\n0!fermata - | 0!fermata - |\n@time 3/4
 assert.ok(Math.abs(held.total-6.2)<1e-8);assert.equal(held.holds.length,1);
 assert.equal(held.timeChanges.at(-1).at,2);
 console.log('PASS: practice rest compression, ensemble sustain, repeats, metronome, fermata and seek mapping.');
-// Modified by AI on 2026-12-15 21:47:51
+// Modified by AI on 2026-12-23 10:07:31

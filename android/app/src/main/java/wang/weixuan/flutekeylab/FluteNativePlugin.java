@@ -149,11 +149,12 @@ public final class FluteNativePlugin extends Plugin {
         if (!activity.trustedPage()) { call.reject("当前页面不能访问系统功能"); return; }
         if (!updating.compareAndSet(false, true)) { call.reject("已有更新正在安装"); return; }
         String version = call.getString("version", ""), hash = call.getString("hash", "");
+        boolean universal = call.getBoolean("universal", false);
         long size = call.getInt("size", 0);
         new Thread(() -> {
             try {
                 if (pendingApk == null || !pendingApk.isFile() || !hash.equals(pendingDigest) || !version.equals(pendingVersion)) {
-                    pendingApk = AppUpdate.download(activity, version, size, hash, (received, total) -> {
+                    pendingApk = AppUpdate.download(activity, version, size, hash, universal, (received, total) -> {
                         JSObject progress = new JSObject();
                         progress.put("stage", "downloading");
                         progress.put("received", received);
@@ -233,6 +234,7 @@ public final class FluteNativePlugin extends Plugin {
                 case "httpFetch": tools.httpFetch(a.getString(0), a.getString(1), a.getString(2), a.getString(3), a.getString(4), a.optString(5, "")); break;
                 case "printScoreTitled": tools.printScoreTitled(a.optString(0, "笛调之间")); break;
                 case "printScore": tools.printScore(); break;
+                case "updateAbi": value = AppUpdate.preferredAbi(); break;
                 case "systemTheme": value = activity.systemTheme(); break;
                 case "setTheme": tools.setTheme(a.getBoolean(0)); break;
                 case "setImmersive": tools.setImmersive(a.getBoolean(0)); break;
@@ -251,4 +253,4 @@ public final class FluteNativePlugin extends Plugin {
         } catch (Exception error) { call.reject("系统操作失败：" + error.getMessage()); }
     }
 }
-// Modified by AI on 2026-12-04 23:35:45
+// Modified by AI on 2026-12-21 16:06:33

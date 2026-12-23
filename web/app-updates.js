@@ -9,12 +9,22 @@ function release(raw,current,platform,arch){
  const tag=raw.tag_name,page=ROOT+'/releases/tag/'+tag;
  if(raw.html_url!==page)throw Error('更新地址不属于项目的官方发布页。');
  const available=(Array.isArray(raw.assets)?raw.assets:[]).filter(a=>a.state==='uploaded'&&typeof a.name==='string'&&Number.isSafeInteger(a.size)&&a.size>0&&a.size<=300*1024*1024&&trusted(a.browser_download_url,'releases/download/'+tag+'/')&&new URL(a.browser_download_url).pathname===`/${REPO}/releases/download/${tag}/${encodeURIComponent(a.name)}`);
- const select=platform==='android'?a=>a.name.endsWith('.apk'):platform==='darwin'?a=>a.name.includes('macos-'+arch+'-')&&a.name.endsWith('.dmg'):platform==='win32'?a=>a.name.includes('windows-'+arch+'-')&&a.name.endsWith('.exe'):()=>false;
- const asset=available.find(select);
  const next=tag.replace(/^v/,'');
+ const universal=`flute-key-lab-${next}.apk`;
+ let asset;
+ if(platform==='android'){
+  if(arch==='arm64-v8a'||arch==='x86_64'){
+   asset=available.find(a=>a.name===`flute-key-lab-android-${arch}-${next}.apk`);
+  }
+  asset??=available.find(a=>a.name===universal);
+ }else if(platform==='darwin'){
+  asset=available.find(a=>a.name.includes('macos-'+arch+'-')&&a.name.endsWith('.dmg'));
+ }else if(platform==='win32'){
+  asset=available.find(a=>a.name.includes('windows-'+arch+'-')&&a.name.endsWith('.exe'));
+ }
  const hash=/^sha256:([a-f0-9]{64})$/.exec(asset?.digest)?.[1];
- const installer=platform==='android'&&tag==='v'+next&&asset?.name===`flute-key-lab-${next}.apk`&&hash
-  ?{size:asset.size,hash}:null;
+ const installer=platform==='android'&&tag==='v'+next&&hash
+  ?{size:asset.size,hash,universal:asset.name===universal}:null;
  const signedDesktop=tag==='v'+next&&available.some(a=>a.name==='latest.json')&&(
   platform==='darwin'&&arch==='arm64'&&available.some(a=>a.name===`flute-key-lab-macos-arm64-${next}.app.tar.gz`)||
   platform==='win32'&&arch==='x64'&&!!asset);
@@ -81,7 +91,8 @@ function mount(){
   lock(true);download.hidden=manual.hidden=transfer.hidden=true;target=null;notes.textContent='';
   status.textContent='正在检查 GitHub 最新版本…';
   try{
-   const result=await check(current,platform,arch);
+   const deviceArch=platform==='android'?await Platform.updateAbi?.().catch(()=>''):arch;
+   const result=await check(current,platform,deviceArch);
    const rendered=renderNotes(result.notes,result.page);
    if(rendered==null)notes.textContent=result.notes;else notes.innerHTML=rendered;
    notes.scrollTop=0;
@@ -131,4 +142,4 @@ function mount(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
 })();
-// Modified by AI on 2026-12-10 01:25:59
+// Modified by AI on 2026-12-21 16:06:33

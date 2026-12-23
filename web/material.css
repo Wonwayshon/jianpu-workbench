@@ -58,6 +58,9 @@ md-filled-button.destructive-action {
  #scorePanel .ws-head>.ws-actions {flex:1 1 100%;width:100%;flex-wrap:wrap}
  #scorePanel .ws-actions>.score-save-group {margin-inline-start:auto}
 }
+@container score-header (max-width:510px) {
+ #scorePanel #openImport .import-qualifier {display:none}
+}
 @container score-tools (max-width:559.98px) {
  #scorePanel #scoreNotationTabs {flex:1 0 100%}
  #scorePanel .score-view-actions {margin-inline-start:auto}
@@ -77,7 +80,7 @@ md-filled-button.destructive-action {
 :is(#renameScore,#imagePdfRename) svg {width:15px;height:15px;color:var(--muted)}
 #scorePanel #archiveScore {font-size:14px}
 #scorePanel #archiveScore::after {content:none}
-.score-save-group:has(#archiveSaveOptions:not([hidden])) {
+.score-save-group {
   --md-filled-button-container-shape-start-end:0;
   --md-filled-button-container-shape-end-end:0;
 }
@@ -87,6 +90,7 @@ md-filled-button.destructive-action {
  --md-icon-button-state-layer-height:var(--app-hit);--md-icon-button-state-layer-width:var(--app-hit);
  --md-icon-button-icon-size:18px;--md-icon-button-icon-color:var(--on-accent);color:var(--on-accent);background:var(--accent)
 }
+#archiveSaveOptions svg{color:var(--on-accent)}
 #scorePanel #openImport svg {height:18px;width:18px}
 #scoreNotationTabs {min-width:0;max-width:100%}
 
@@ -159,7 +163,7 @@ md-outlined-select {min-width:0;max-width:100%;--md-outlined-field-top-space:8px
   #scorePanel #openImport {--md-filled-tonal-button-with-leading-icon-leading-space:10px;--md-filled-tonal-button-with-leading-icon-trailing-space:10px}
   #scorePanel #openImport .import-qualifier {display:none}
   #scorePanel .ws-actions #exportBtn {--md-outlined-button-with-trailing-icon-leading-space:10px;--md-outlined-button-with-trailing-icon-trailing-space:6px}
-  #scorePanel .ws-actions:has(#archiveSaveOptions:not([hidden])) #openScoreDrills>span {display:none}
+  #scorePanel .ws-actions #openScoreDrills>span {display:none}
   body:has(md-dialog.name-sheet) #scorePanel .output-card>.play-bar {visibility:hidden}
   #scorePanel #archiveScore {--md-filled-button-leading-space:12px;--md-filled-button-trailing-space:12px}
   .score-view-actions {gap:6px;--md-outlined-button-with-trailing-icon-leading-space:12px;--md-outlined-button-with-trailing-icon-trailing-space:8px}
@@ -347,11 +351,16 @@ md-outlined-segmented-button[label]::after {
  #fingeringPanel>.finger-instruments {width:100%}
 }
 
-@media(max-width:359px) {
- #scorePanel .ws-actions {column-gap:3px}
+@media(max-width:379px) {
+ #scorePanel .ws-head .ws-actions {column-gap:4px}
  #scorePanel #archiveScore {--md-filled-button-leading-space:8px;--md-filled-button-trailing-space:8px}
  #scorePanel #openScoreDrills {--md-outlined-button-leading-space:10px;--md-outlined-button-trailing-space:10px}
- #scorePanel #openScoreDrills>span {display:none}
+ #scorePanel #openImport svg{display:none}
+ #scorePanel #openImport{--md-filled-tonal-button-with-leading-icon-leading-space:10px;--md-filled-tonal-button-with-leading-icon-trailing-space:10px}
+}
+@media(max-width:359px) {
+ #scorePanel :is(#openImport,#openScoreDrills,#archiveScore){min-width:0;width:52px}
+ #scorePanel #exportBtn{--md-outlined-button-with-trailing-icon-leading-space:8px;--md-outlined-button-with-trailing-icon-trailing-space:6px}
 }
 
 #drillTempo,#pdfPage,#pdfInterval,#scoreMeasureEvery,#viewerMeasureEvery,#imagePdfNib,#imagePdfTextSize {width:5.5em;min-width:0}
@@ -399,8 +408,6 @@ md-outlined-segmented-button-set.compact-octs {display:flex;background:transpare
 .app-popup md-list-item:is([data-aria-checked=true],[aria-checked=true]) .choice-mark {visibility:visible}
 .app-popup .export-text {margin:4px 0 0;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent}
 .app-popup .export-text summary {padding:10px 12px;font-size:14px}
-#dispMenu .measure-controls {display:flex;align-items:center;gap:6px;flex-wrap:nowrap}
-#dispMenu .measure-controls .switch-row {margin-inline-end:auto}
 #dispMenu #fluteBar:not([hidden]) {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px}
 #dispMenu #fluteBar md-outlined-select {width:100%}
 #floatPlayer {position:fixed;right:16px;bottom:16px;display:flex;align-items:center;gap:4px;padding:4px 6px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:var(--app-panel-radius);box-shadow:0 5px 20px #10182820;overflow:visible}
@@ -669,14 +676,28 @@ md-icon-button.sheet-close {flex:none;width:var(--app-hit);height:var(--app-hit)
 @media(any-pointer:coarse) {#fingeringPanel .chart-reading summary {min-height:48px;box-sizing:border-box;padding-block:12px}}
 @media(max-width:599px) {#fingeringPanel .chart-page-head {align-items:stretch;flex-direction:column}}
 
-#scoreDisplayDialog{width:min(460px,calc(100% - 32px));max-height:min(85dvh,760px);margin:auto;padding:0;background:var(--paper);color:var(--ink);overflow:hidden}
+#scoreDisplayDialog{width:min(784px,calc(100% - 32px));max-height:min(90dvh,800px);margin:auto;padding:0;background:var(--paper);color:var(--ink);overflow:hidden}
 #scoreDisplayDialog[open]{display:flex;flex-direction:column}
 #scoreDisplayDialog>.sheet-head{flex:none;margin:0;padding:12px 16px 8px 20px;border-bottom:1px solid var(--line)}
-.score-display-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding:8px 20px 16px}
-.score-display-fields:not([hidden]){display:grid;min-width:0;gap:6px}
-#displayPartsSection{margin:0;padding:4px 0 8px;border-bottom:1px solid var(--line)}
+.score-display-body{container-type:inline-size;min-height:0;overflow:auto;overscroll-behavior:contain;padding:16px 20px 20px}
+.score-display-fields:not([hidden]){display:grid;min-width:0;gap:16px}
+.score-display-fields>div{min-width:0}
+.score-display-fields section+section,.score-display-fields>div+div{padding-block-start:16px;border-block-start:1px solid var(--line)}
+.score-display-fields section+section{margin-block-start:16px}
+.score-display-fields h3{margin:0 0 8px;color:var(--accent-text);font-size:14px;line-height:20px;font-weight:650}
+.score-display-fields .viewer-layout-controls{display:grid;margin-bottom:4px}
+.score-display-fields .viewer-layout-controls .chips-seg{width:100%;margin:0}
+#scoreDisplayDialog #erhuTuning{width:100%;margin-block:4px}
+#erhuSummary:not(:empty){display:block;margin-block-start:4px}
+@container (min-width:624px){
+ .score-display-fields:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr));gap:0}
+ .score-display-fields>div:first-child{padding-inline-end:20px}
+ .score-display-fields>div+div{padding:0 0 0 20px;border-block-start:0;border-inline-start:1px solid var(--line)}
+}
 .display-parts-head{display:flex;align-items:center;gap:8px}
-.display-parts-head h3{margin:0;font-size:15px}
+.display-parts-head h3{margin:0}
+#displayPartsSection:has(#partDisplayChoices>label:only-child) :is(#displayPartsCount,#displayAllParts,#partDisplayChoices md-checkbox){display:none}
+#partDisplayChoices>label:only-child{min-height:32px;cursor:default}
 #displayPartsCount{color:var(--muted);font-variant-numeric:tabular-nums}
 #displayAllParts{margin-inline-start:auto}
 :is(#partDisplayChoices,#partHighlightChoices){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:2px 8px}
@@ -698,10 +719,10 @@ md-icon-button.sheet-close {flex:none;width:var(--app-hit);height:var(--app-hit)
 :is(#dispMenu,#viewerDispMenu) .switch-row {display:flex;align-items:center;justify-content:flex-start;width:100%;min-height:var(--app-hit);margin:0;padding:0;color:var(--ink);text-align:start}
 :is(#dispMenu,#viewerDispMenu) .switch-row md-switch {order:2;margin:0 0 0 auto}
 :is(#dispMenu,#viewerDispMenu) .switch-row small {color:var(--muted)}
-.score-appearance{display:grid;width:100%;min-width:0;gap:2px;padding-block-end:4px;border-bottom:1px solid var(--line)}
+.score-appearance{display:grid;width:100%;min-width:0;gap:2px}
 .score-appearance .score-edition-field{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;margin:0;padding:0;min-height:var(--app-hit);color:var(--ink)}
 .score-edition-field app-option-select{width:100%}
-#dispMenu .measure-controls,#viewerDispMenu .measure-controls {display:grid;width:100%;gap:0}
+#dispMenu .measure-controls,#viewerDispMenu .measure-controls {display:grid;width:100%;margin:0;gap:0}
 .measure-step:not([hidden]) {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 6px 6px 12px;margin:0 0 4px;border-radius:12px;background:var(--fill)}
 .measure-step>label {margin:0;color:var(--muted);font-size:13px}
 .step-value {display:flex;align-items:center}
@@ -739,4 +760,4 @@ md-icon-button.sheet-close {flex:none;width:var(--app-hit);height:var(--app-hit)
 .lib-sheet .sheet-head:has(#davHelp) {justify-content:flex-start;gap:4px}
 .lib-sheet #davHelp {margin-inline-end:auto}
 #davPanel #davStatus {margin:0}
-/* Modified by AI on 2026-12-20 13:59:51 */
+/* Modified by AI on 2026-12-21 14:53:15 */

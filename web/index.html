@@ -171,8 +171,11 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 <div class="menu-wrap"><md-outlined-button type="button" id="exportBtn" aria-haspopup="true" aria-expanded="false" trailing-icon><svg slot="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>导出</md-outlined-button><div id="exportMenu" class="pop-menu export-menu" hidden><md-list-item id="copyScore" type="button"><span slot="headline">复制数字谱</span></md-list-item><md-list-item id="downloadScore" type="button"><span slot="headline">下载文本</span></md-list-item><md-list-item id="printScore" type="button"><span slot="headline">导出 PDF / 打印</span></md-list-item><md-list-item id="archiveDetach" hidden type="button"><span slot="headline">取消存档关联</span></md-list-item><details class="export-text"><summary>数字谱与音名文本</summary><p class="subtle" id="conversionCaption"></p><p id="letterOutput" class="monospace"></p></details></div></div>
 <md-outlined-button type="button" id="openScoreDrills" aria-label="单抽练习">单抽<span>练习</span></md-outlined-button><div class="menu-wrap score-save-group">
 <md-filled-button type="button" id="archiveScore">存入谱库</md-filled-button>
-<md-icon-button type="button" id="archiveSaveOptions" aria-label="更多存档选项" title="更多存档选项" aria-expanded="false" aria-controls="archiveSaveMenu" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></md-icon-button>
-<div id="archiveSaveMenu" class="pop-menu export-menu" role="group" aria-label="存档选项" hidden><md-list-item type="button" id="archiveScoreAs"><span slot="headline">另存为新存档…</span></md-list-item></div>
+<md-icon-button type="button" id="archiveSaveOptions" aria-label="更多存档选项" title="更多存档选项" aria-expanded="false" aria-controls="archiveSaveMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></md-icon-button>
+<div id="archiveSaveMenu" class="pop-menu export-menu" role="group" aria-label="存档选项" hidden>
+<md-list-item type="button" id="archiveScoreAs" hidden><span slot="headline">另存为新存档…</span></md-list-item>
+<md-list-item type="button" id="archiveNewScore"><span slot="headline">新建乐谱</span></md-list-item>
+</div>
 </div></div>
 <span id="copyStatus" class="status" role="status"></span></header>
 <div class="score-work">
@@ -1150,4 +1153,4 @@ updateInstruments();const restoredScoreDraft=restoreScoreDraft();updateScore();
 </script>
 </body>
 </html>
-<!-- Modified by AI on 2026-12-21 08:38:48 -->
+<!-- Modified by AI on 2026-12-21 14:45:13 -->

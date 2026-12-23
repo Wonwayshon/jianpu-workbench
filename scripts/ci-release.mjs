@@ -8,8 +8,15 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 export const project=JSON.parse(fs.readFileSync(path.join(root,'project.json'),'utf8'));
 const macUpdate=version=>`flute-key-lab-macos-arm64-${version}.app.tar.gz`;
 const windowsSetup=version=>`flute-key-lab-windows-x64-${version}.exe`;
+export const androidAbis=['arm64-v8a','x86_64'];
+export const androidVariants=['universal',...androidAbis];
+export const androidApk=(version,abi)=>abi==='universal'?`flute-key-lab-${version}.apk`:`flute-key-lab-android-${abi}-${version}.apk`;
+function androidDownloads(repo,version){
+ const link=abi=>`https://github.com/${repo}/releases/download/v${version}/${androidApk(version,abi)}`;
+ return `**Android 下载**　[ARM64 手机和平板](${link('arm64-v8a')}) · [x86_64 设备和模拟器](${link('x86_64')}) · [二合一通用版](${link('universal')})\n\n不确定设备架构时可选通用版。旧版应用内更新继续使用通用版，新版优先下载对应架构的精简包。`;
+}
 function attestedPackages(version,signed){
- const packages=[`flute-key-lab-${version}.apk`,`flute-key-lab-macos-arm64-${version}.dmg`,`flute-key-lab-macos-arm64-${version}.zip`,windowsSetup(version)];
+ const packages=[...androidVariants.map(abi=>androidApk(version,abi)),`flute-key-lab-macos-arm64-${version}.dmg`,`flute-key-lab-macos-arm64-${version}.zip`,windowsSetup(version)];
  if(signed)packages.push(macUpdate(version));
  return packages;
 }
@@ -29,6 +36,10 @@ export function updaterManifest(repo,version,notes,readSignature){
 export function verifyTag(tag){if(tag!==`v${project.version}`)throw Error('Tag must match project.json exactly');return tag}
 export function verifyAssets(assets,files){
  if(assets.length!==files.length)throw Error('Unexpected Release asset count');
+ // Legacy clients download the first APK and require the original filename.
+ if(assets.find(a=>a.name.endsWith('.apk'))?.name!==androidApk(project.version,'universal')){
+  throw Error('Universal APK must be first for legacy Android updates');
+ }
  for(const f of files){const a=assets.find(x=>x.name===f.name);if(!a||a.state!=='uploaded'||a.size!==f.size||a.digest!==`sha256:${f.hash}`)throw Error(`Release asset verification failed: ${f.name}`)}
 }
 export function compareVersions(a,b){
@@ -123,8 +134,11 @@ async function main(){
  }
  // The existing tag is verified above. Omit target_commitish: an explicit old SHA
  // can trigger workflow-write checks when main's workflow changes during a build.
- let release=existing||api(`${endpoint}/releases`,'POST',{tag_name:tag,draft:true,name:`笛调之间 ${version}`,body:notes});
- gh('release','upload',tag,...files.map(f=>path.join(out,f.name)),'--repo',repo,'--clobber');
+ let release=existing||api(`${endpoint}/releases`,'POST',{tag_name:tag,draft:true,name:`笛调之间 ${version}`,body:androidDownloads(repo,version)+'\n\n'+notes});
+ // Finish uploading the universal APK before gh can start parallel uploads.
+ const universal=androidApk(version,'universal');
+ gh('release','upload',tag,path.join(out,universal),'--repo',repo,'--clobber');
+ gh('release','upload',tag,...files.filter(f=>f.name!==universal).map(f=>path.join(out,f.name)),'--repo',repo,'--clobber');
  release=api(`${endpoint}/releases/${release.id}`);verifyAssets(release.assets,files);
  release=api(`${endpoint}/releases/${release.id}`,'PATCH',{draft:false,make_latest:'true'});
  verifyAssets(release.assets,files);
@@ -136,4 +150,4 @@ async function main(){
  console.log(`Published and verified ${release.html_url} (${files.length} assets)`);
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))await main();
-// Modified by AI on 2026-12-11 17:15:19
+// Modified by AI on 2026-12-21 16:47:58

@@ -332,9 +332,16 @@
     load().catch(e=>{if(!signal.aborted)host.textContent='无法打开原谱：'+e.message});
     return ()=>{controller.abort();task?.destroy().catch(()=>{});if(url)URL.revokeObjectURL(url)};
   };
+  const compactSave=window.matchMedia?.('(max-width:419px)');
+  function syncSaveLabel(){
+    const button=byId('archiveScore');
+    button.title=scoreSource?'保存到原存档':'存入谱库';
+    button.textContent=compactSave?.matches?'保存':button.title;
+  }
+  compactSave?.addEventListener('change',()=>{if(!scoreSaving)syncSaveLabel()});
   function syncScoreSource(){
-    byId('archiveScore').textContent=scoreSource?'保存到原存档':'存入谱库';
-    byId('archiveSaveOptions').hidden=!scoreSource;byId('archiveDetach').hidden=!scoreSource;
+    syncSaveLabel();
+    byId('archiveScoreAs').hidden=byId('archiveDetach').hidden=!scoreSource;
     byId('scoreArchiveSource').textContent=scoreSource?'当前关联：'+scoreSource.title+' · '+(scoreSource.rows.length===1?'第 '+scoreSource.rows[0].page+' 页':scoreSource.rows.length+' 页')+'；保存将更新这份存档。':'尚未关联存档，首次保存会新建。';
     byId('archiveScore').disabled=byId('archiveScoreAs').disabled=byId('archiveSaveOptions').disabled=scoreSaving;
   }
@@ -635,10 +642,11 @@
   }
   byId('pdfImportTab').onclick=()=>setLibraryView(false);
   byId('pdfLibraryTab').onclick=()=>setLibraryView(true);
-  byId('libNewScore').onclick=async()=>{
+  async function startBlankScore(){
+    if(scoreSaving)return;
     const input=byId('scoreInput');
-    if(input.value.trim()&&!await AppDialogs.confirm({
-      title:'新建乐谱',message:'转谱里的当前谱文将被清空。未保存的改动请先存入谱库。',accept:'新建'
+    if(!await AppDialogs.confirm({
+      title:'新建乐谱？',message:'新建乐谱会清空当前转谱工作台，尚未保存的内容可能丢失。已存入谱库的乐谱会保留。',accept:'确认新建'
     }))return;
     ScorePlayer.stop();
     window.detachScoreArchive();
@@ -649,7 +657,9 @@
     window.setScoreView('source');
     window.setScorePane('text');
     input.focus();
-  };
+  }
+  byId('libNewScore').onclick=startBlankScore;
+  byId('archiveNewScore').onclick=()=>{window.AppControls.closeMenu(true);return startBlankScore()};
   byId('pdfOpenLibrary').onclick=()=>{setLibraryView(true);window.scrollTo(0,0);};
   let fullHeight=window.innerHeight;
   function keyboardLayout(){const focused=document.activeElement;const typing=focused&&(focused.tagName==='TEXTAREA'||focused.localName==='md-filled-text-field'||(focused.tagName==='INPUT'&&['text','number','password'].includes(focused.type)));if(!typing)fullHeight=Math.max(fullHeight,window.innerHeight);document.body.classList.toggle('keyboard-open',!!typing&&window.innerHeight<fullHeight-150);}
@@ -698,4 +708,4 @@
   window.PdfWorkbenchCore={parsePages,joinText,usableText,checkedRecord};
   syncControls();setLibraryView(true);scoreArchiveReady=restoreScoreArchive();
 })();
-// Modified by AI on 2026-12-20 14:04:51
+// Modified by AI on 2026-12-21 14:52:04

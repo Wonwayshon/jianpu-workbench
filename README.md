@@ -15,7 +15,7 @@
 
 在 [GitHub Releases](https://github.com/Wonwayshon/jianpu-workbench/releases/latest) 下载适合设备的安装包。
 
-- **Android**：Android 8.0 及以上，支持 arm64-v8a 和 x86_64。
+- **Android 8.0 及以上**。多数手机和平板下载 `arm64-v8a`，x86_64 设备和对应模拟器下载 `x86_64`。不确定架构时可下载二合一通用版。旧版应用内更新继续使用通用版，新版优先下载对应架构的精简包。
 - **macOS**：macOS 13 及以上，Apple Silicon 设备使用 arm64 DMG。打开后把 App 拖到“应用程序”。当前包尚未经过 Apple Developer ID 签名和公证，首次打开可能需要在系统“隐私与安全性”中确认来源。
 - **Windows**：使用 Release 提供的 Windows 安装程序；需要系统 WebView2 运行时。
 - **应用内更新**：在「设置 → 检查更新」下载新版。Android 下载后打开系统安装界面，首次会请你授权安装未知应用。支持签名更新的 macOS 和 Windows 版本可以在应用内下载、安装并重启。

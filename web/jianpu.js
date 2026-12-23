@@ -67,6 +67,20 @@ function parseDirective(name,value,fail){
  fail(`不认识的指令 @${name}。可用：@title @key @octave @time @tempo @page @part @measure。`);
 }
 
+// Match the longest defined mark, leaving an adjacent flat (e.g. !accentb7) for the next pitch.
+// Require a boundary so a misspelling such as !accentbad cannot become a sequence of notes.
+const ornamentNames=Object.keys(ORNAMENTS).sort((a,b)=>b.length-a.length);
+const ornamentPattern=new RegExp('^!('+ornamentNames.join('|')+')(?=b(?:[1-7A-G]|[a-g](?![a-z~]))|[^a-z~]|$)');
+function readOrnaments(src,len,fail){
+ const orns=[];
+ while(src[len]==='!'){
+  const tail=src.slice(len),match=ornamentPattern.exec(tail);
+  if(!match)fail(`不认识的装饰记号 ${/^![a-z~]*/.exec(tail)[0]}。请检查音符后的奏法或力度记号。`);
+  orns.push(match[1]);len+=match[0].length;
+ }
+ return {orns,len};
+}
+
 function parseMusic(src,lineNo,notes,fail,key={letter:0,pc0:0,octave:4},offset=0){
  // Every token remembers its text line and starting column (for the side-by-side editor).
  const tokens=[];let i=0,slur=0;const tup=[];
@@ -91,14 +105,14 @@ function parseMusic(src,lineNo,notes,fail,key={letter:0,pc0:0,octave:4},offset=0
     if(/^[A-Ga-g]/.test(nm[2])){const lm=/^([A-Ga-g])([#♯♭b]?)(\d?)$/.exec(nm[2]);const r=letterNote(lm[1],acc+(ACC[lm[2]]||0),lm[3],octave,key);degree=r.degree;acc=r.acc;octave=r.octave}
     chordNotes.push({t:'note',degree,acc,natural:nm[1]==='♮',octave,under:0,dot:0,orns:[],line:lineNo,inChord:true})}
    if(chordNotes.length<2)fail('和弦至少要有两个音，如 <1 3>。');
-   const suf=/^([\/_]*)(\.*)([\/_]*)((?:![a-z~]+)*)/.exec(rest.slice(end+1));
-   const under=suf[1].length+suf[3].length,dot=suf[2].length,orns=suf[4]?suf[4].split('!').filter(Boolean):[];
-   for(const o of orns)if(!Object.hasOwn(ORNAMENTS,o))fail(`不认识的装饰记号 !${o}。`);
-   const chord={len:end+1+suf[0].length,t:'chord',notes:chordNotes,under,dot,orns,line:lineNo};for(const n of chordNotes){n.chord=chord;notes.push(n)}
-   tokens.push(chord);i+=end+1+suf[0].length;continue;
+   const suf=/^([\/_]*)(\.*)([\/_]*)/.exec(rest.slice(end+1));
+   const under=suf[1].length+suf[3].length,dot=suf[2].length;
+   const {orns,len}=readOrnaments(rest,end+1+suf[0].length,fail);
+   const chord={len,t:'chord',notes:chordNotes,under,dot,orns,line:lineNo};for(const n of chordNotes){n.chord=chord;notes.push(n)}
+   tokens.push(chord);i+=len;continue;
   }
-  if((m=rest.match(/^(\^?)([#b♯♭♮]?)([0-7Xx]|[A-Ga-g][#♯♭b]?[1-8]?)([',̣̇̈]*)([\/_]*)(\.*)([\/_]*)((?:![a-z~]+)*)/))){
-   let [raw,grace,acc,n,marks,u1,dots,u2,orn]=m;
+  if((m=rest.match(/^(\^?)([#b♯♭♮]?)([0-7Xx]|[A-Ga-g][#♯♭b]?[1-8]?)([',̣̇̈]*)([\/_]*)(\.*)([\/_]*)/))){
+   const [raw,grace,acc,n,marks,u1,dots,u2]=m;
    const percussion=/^[Xx]$/.test(n);
    if(percussion&&(acc||marks||grace))fail('敲击音 X 没有固定音高，不应带升降号、高低音点或倚音标记。');
    if(n==='0'&&(acc||marks||grace))fail('休止符 0 不应带升降号、高低音点或倚音标记。');
@@ -106,16 +120,15 @@ function parseMusic(src,lineNo,notes,fail,key={letter:0,pc0:0,octave:4},offset=0
    if(Math.abs(octave)>4)fail('单个音的八度标记超过 4 个，请检查是否把节奏符号当成了高低音点。');
    const under=u1.length+u2.length,dot=dots.length;
    if(under>4)fail('减时线最多 4 条。');if(dot>2)fail('附点最多 2 个。');
-   const orns=orn?orn.split('!').filter(Boolean):[];
-   for(const o of orns)if(!Object.hasOwn(ORNAMENTS,o))fail(`不认识的装饰记号 !${o}。请检查音符后的奏法或力度记号。`);
+   const {orns,len}=readOrnaments(rest,raw.length,fail);
    let degree=Number(n),accN=ACC[acc]||0,natural=acc==='♮';
    if(/^[A-Ga-g]/.test(n)){const lm=/^([A-Ga-g])([#♯♭b]?)(\d?)$/.exec(n);if(acc&&lm[2])fail(`「${raw}」的升降号写了两次。`);
     const r=letterNote(lm[1],(ACC[acc]||0)+(ACC[lm[2]]||0),lm[3],octave,key);degree=r.degree;accN=r.acc;octave=r.octave;natural=false;
     if(Math.abs(accN)>2)fail(`「${raw}」换算成 ${r.degree} 级时升降超过两个半音，请检查调号。`)}
    const token=n==='0'?{t:'rest',under,dot,orns}:percussion?{t:'percussion',under,dot,orns}:{t:'note',degree,acc:accN,natural,octave,under,dot,orns,grace:!!grace,line:lineNo};
    // A hand-edited erhu marking right after a note, e.g. 3'/[外二⊓]; kept in the text so it is saved, shared and printed.
-   let used=raw.length;token.len=raw.length;
-   if(token.t==='note'){const em=rest.slice(raw.length).match(/^\[([^\]\d\s][^\]\s]{0,15})\]/);if(em){token.erhu=em[1];token.erhuLen=em[0].length;used+=em[0].length}}
+   let used=len;token.len=len;
+   if(token.t==='note'){const em=rest.slice(len).match(/^\[([^\]\d\s][^\]\s]{0,15})\]/);if(em){token.erhu=em[1];token.erhuLen=em[0].length;used+=em[0].length}}
    tokens.push(token);if(token.t==='note')notes.push(token);i+=used;continue;
   }
   if((m=rest.match(/^[.\]:_\/]+/))){tokens.push({t:'text',text:m[0]});i+=m[0].length;continue}
@@ -1156,4 +1169,4 @@ function drawOverlay(host){
 
 window.Jianpu={editions,parse,markSelection,repairPastedLayout,tempoWarnings,serialize,render,normalize,parseKey,ORNAMENTS,redraw:drawOverlay,fitWidth,justify,alignSystems,groupSystems,filterParts,staffIdentity,measureTimeline,beatGuides,matchRepeats,repeatHighlights,numberMeasures,measureLabel,mergeRestMeasures,flowSolo,measureBreaks,continuousLines,flowPreviewLines};
 })();
-// Modified by AI on 2026-12-21 11:33:03
+// Modified by AI on 2026-12-23 10:08:07
