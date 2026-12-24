@@ -116,9 +116,15 @@ public final class MainActivity extends BridgeActivity {
         View root = (View) webView.getParent();
         root.setBackgroundColor(Color.rgb(241, 245, 250));
         root.setOnApplyWindowInsetsListener((view, insets) -> {
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets sys = insets.getInsets(
+                        WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                view.setPadding(sys.left, sys.top, sys.right, sys.bottom);
+                return WindowInsets.CONSUMED;
+            }
             view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
                     insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
-            return insets;
+            return insets.consumeSystemWindowInsets();
         });
         transferDir = new File(getCacheDir(), "transfer");
         if (!transferDir.isDirectory()) transferDir.mkdirs();
@@ -700,4 +706,4 @@ public final class MainActivity extends BridgeActivity {
         webView = null;
     }
 }
-// Modified by AI on 2026-12-13 20:32:51
+// Modified by AI on 2026-12-24 09:24:00
