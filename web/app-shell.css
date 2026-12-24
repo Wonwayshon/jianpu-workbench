@@ -218,8 +218,6 @@ nav[aria-label="工具"]{grid-template-columns:repeat(7,1fr)}
 .steps li{margin:3px 0}
 .prompt-view,.syntax-more{margin-top:10px}
 .prompt-text,.notation-rules{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.6 ui-monospace,"SFMono-Regular",monospace;background:#F6F7F9;border:1px solid var(--line);border-radius:8px;padding:12px;max-height:420px;overflow:auto;margin:10px 0}
-#kindNote:empty{display:none}
-#ocrDraftError{margin:6px 0}
 .import-parse{margin:0 0 14px;padding:10px 12px;background:var(--soft);border-radius:10px}
 .pdf-image-mode .pdf-controls,.pdf-image-mode #pdfUseCurrent{display:none}
 .dav-settings input[type=text],.dav-settings input[type=password]{width:100%;border:1px solid #D9DCE2;border-radius:8px;padding:10px 12px;background:#fff}
@@ -522,7 +520,7 @@ body.viewer-open>main,body.viewer-open>header,body.viewer-open>nav{display:none!
 @media(min-width:700px){.api-layout{grid-template-columns:210px minmax(0,1fr)}.api-side{align-self:stretch}}
 @media(max-width:699px){.api-sheet form{padding:22px;gap:18px}.api-side{padding:14px}.api-list{max-height:150px}.api-form .fields{grid-template-columns:1fr}.api-form #apiDelete{flex-basis:100%}}
 .confirm-sheet{width:min(440px,calc(100vw - 32px))}.confirm-sheet h2{margin:0;font-size:20px}.confirm-message{margin:0;line-height:1.7;overflow-wrap:anywhere}
-#copyPromptStaff,#copyPromptJianpu,#pasteDraft{white-space:nowrap}
+#pasteDraft{white-space:nowrap}
 /* Edit mode (side-by-side score and text) */
 .viewer.editing .viewer-tabs,.viewer.editing #viewerLayout,.viewer.editing .viewer-reflow,.viewer.editing .viewer-nav,.viewer.editing #viewerPerform{display:none!important}
 .edit-status{display:none;flex:none;min-width:0;font-size:13px;color:var(--muted,#5B616E);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -632,4 +630,4 @@ body.viewer-open:has(.viewer.editing) .float-player{display:none!important}
 .staff-measure-number{font:10px sans-serif;fill:#5B616E}
 
 @media print{.jp-meta,.jp-title{break-after:avoid;page-break-after:avoid}}
-/* Modified by AI on 2026-12-23 16:08:03 */
+/* Modified by AI on 2026-12-24 09:53:30 */

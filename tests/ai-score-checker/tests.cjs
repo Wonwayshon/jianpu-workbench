@@ -1,8 +1,9 @@
 const assert=require('node:assert/strict');
-const fs=require('node:fs');const path=require('node:path');const vm=require('node:vm');const crypto=require('node:crypto');
+const fs=require('node:fs');const os=require('node:os');const path=require('node:path');const vm=require('node:vm');const crypto=require('node:crypto');
 const {spawnSync}=require('node:child_process');
 const base=process.cwd(),file=path.join(base,'outputs/ai-score-checker/validate-score.cjs'),tool=require(file);
-const app=tool.loadApp({}),opts={kind:'jianpu'},root=path.join(base,'tests/ai-score-checker/test-runs');fs.mkdirSync(root,{recursive:true});
+const app=tool.loadApp({}),opts={kind:'jianpu'},root=fs.mkdtempSync(path.join(os.tmpdir(),'jianpu-checker-'));
+try{
 const source=fs.readFileSync(path.join(base,'web/jianpu.js'),'utf8');const context=vm.createContext({window:{}});new vm.Script(source).runInContext(context);
 assert.equal(tool.BUNDLE_INFO.parserSha256,crypto.createHash('sha256').update(source).digest('hex'));
 const cases=[
@@ -49,4 +50,5 @@ r=loop('empty');assert.equal(r.status,1);assert.equal(r.json.stopReason,'adapter
 r=loop('timeout');assert.equal(r.status,1);assert.equal(r.json.stopReason,'ETIMEDOUT');
 const old=path.join(root,'repeat-final.txt');fs.writeFileSync(old,'1 2 3');r=loop('repeat');assert.equal(r.json.existingOutputPreserved,true);assert.equal(fs.readFileSync(old,'utf8'),'1 2 3');
 console.log('PASS: '+cases.length+' cases match App parsing; staff mode; cleaning; uncertain source; exit codes; same-file guard; two-round repair; stagnation/cycle/limit/failure/timeout; failure preserves existing output.');
-// Modified by AI on 2026-10-21 10:27:40
+}finally{fs.rmSync(root,{recursive:true,force:true})}
+// Modified by AI on 2026-12-24 09:53:30
