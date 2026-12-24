@@ -549,6 +549,9 @@ function syncTimingWarning(lines){
  const tempo=lastConverted?.source?.warnings||Jianpu.tempoWarnings(lines||[]);
  const warnings=[...timing,...tempo],panel=$('playbackWarning'),list=$('playbackWarningList');
  const fold=$('playbackWarningFold'),viewer=$('viewerPlaybackWarning');
+ const close=$('playbackWarningClose'),recall=$('playbackWarningShow');
+ const signature=warnings.map(w=>(w.line||'')+':'+w.message).join('\n');
+ if(!warnings.length||syncTimingWarning._dismissed!==signature)syncTimingWarning._dismissed='';
  const rows=warnings.map(({line,message})=>{
   const row=document.createElement(line?'md-text-button':'span');
   row.className='playback-warning-row';row.textContent=message;row.title=message;
@@ -556,12 +559,31 @@ function syncTimingWarning(lines){
   return row;
  });
  list.replaceChildren(...rows);
- panel.hidden=viewer.hidden=!rows.length;
- viewer.title=timing.length&&tempo.length?'查看播放提示':timing.length?'声部时值不齐':'速度需手动设置';
- viewer.setAttribute?.('aria-label',viewer.title);
+ const label=timing.length&&tempo.length?'查看播放提示':timing.length?'声部时值不齐':'速度需手动设置';
+ const recallLabel=`${label}（${rows.length} 条）`;
+ viewer.hidden=!rows.length;
+ viewer.title=label;viewer.setAttribute?.('aria-label',label);
+ recall.title=recallLabel;recall.setAttribute?.('aria-label',recallLabel);
+ const syncVisible=(animate=false)=>{
+  const hidden=!rows.length||syncTimingWarning._dismissed===signature;
+  panel.hidden=hidden;
+  recall.hidden=!rows.length||!hidden;
+  if(animate&&!hidden)window.AppControls?.animate(panel,[{opacity:0,translate:'0 6px'},{opacity:1,translate:'0 0'}],180);
+ };
+ close.onclick=()=>{
+  syncTimingWarning._dismissed=signature;
+  syncVisible();
+  recall.focus?.({preventScroll:true});
+ };
+ recall.onclick=()=>{
+  syncTimingWarning._dismissed='';
+  syncVisible(true);
+  list.querySelector?.('md-text-button')?.focus?.({preventScroll:true});
+ };
  viewer.onclick=()=>{
   closeViewer();
   if(warnings.length===1&&warnings[0].line){window.focusScoreLine(warnings[0].line,true);return}
+  syncTimingWarning._dismissed='';syncVisible();
   panel.scrollIntoView({block:'center'});
   list.querySelector('md-text-button')?.focus({preventScroll:true});
  };
@@ -575,7 +597,7 @@ function syncTimingWarning(lines){
   fold.setAttribute('aria-expanded',String(fold.getAttribute('aria-expanded')==='false'));
   list.scrollTop=0;paint();
  };
- paint();
+ syncVisible();paint();
 }
 window.onScoreConverted=()=>{
  idleSeek=null;
@@ -1710,4 +1732,4 @@ window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open
 
 setView(view);syncTempoLabel();if(lastConverted)window.onScoreConverted();
 })();
-// Modified by AI on 2026-12-24 09:53:30
+// Modified by AI on 2026-12-24 14:13:00

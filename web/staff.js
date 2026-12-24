@@ -328,8 +328,14 @@ async function render(host,lines,opts={}){
   if(left!==view.x||right!==view.x+view.width||top!==view.y||bottom!==view.y+view.height){
    const w=right-left,h=bottom-top;
    svg.setAttribute('viewBox',`${left} ${top} ${w} ${h}`);
-   if(svg.hasAttribute('width'))svg.setAttribute('width',String(w));
-   if(svg.hasAttribute('height'))svg.setAttribute('height',String(h));
+   if(svg.hasAttribute('width')){
+    svg.setAttribute('width',String(w));
+    if(svg.parentElement?.style?.width)svg.parentElement.style.width=w+'px';
+   }
+   if(svg.hasAttribute('height')){
+    svg.setAttribute('height',String(h));
+    if(svg.parentElement?.style?.height)svg.parentElement.style.height=h+'px';
+   }
   }
  }
  if(opts.fitPage){
@@ -367,4 +373,4 @@ async function render(host,lines,opts={}){
 
 window.Staff={toABC,render,loadAbcjs,abcKey,spell};
 })();
-// Modified by AI on 2026-12-24 11:02:00
+// Modified by AI on 2026-12-24 14:06:00

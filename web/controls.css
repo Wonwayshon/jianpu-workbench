@@ -168,11 +168,11 @@
 :root {--ui-duration:180ms;--ui-ease:cubic-bezier(.2,.75,.2,1);--m3-ease-decel:cubic-bezier(.05,.7,.1,1)}
 @media screen and (prefers-reduced-motion:no-preference) {
   @supports selector(details::details-content) and (interpolate-size:allow-keywords) {
-    details:not(.menu-wrap,.library-more)::details-content {
+    details:not(.menu-wrap,.library-more,.print-settings)::details-content {
       interpolate-size:allow-keywords;block-size:0;overflow:clip;opacity:0;
       transition:block-size var(--ui-duration) var(--ui-ease),opacity .14s,content-visibility var(--ui-duration) allow-discrete;
     }
-    details:not(.menu-wrap,.library-more)[open]::details-content {block-size:auto;opacity:1}
+    details:not(.menu-wrap,.library-more,.print-settings)[open]::details-content {block-size:auto;opacity:1}
   }
   :is(#metronomeOptions,#imagePdfWatermarkPanel,#imagePdfLayers,#erhuTunerReadout,.playback-warning-row) {
     transition:opacity .15s ease,display .15s allow-discrete;
@@ -236,4 +236,4 @@
 @media(any-pointer:coarse) {
   #archiveSaveOptions {min-width:44px;min-height:44px}
 }
-/* Modified by AI on 2026-12-24 09:53:30 */
+/* Modified by AI on 2026-12-24 14:10:00 */

@@ -169,7 +169,17 @@ const fold=$('playbackWarningFold');
 fold.onclick();assert.equal(warningRows.children[1].hidden,true);
 fold.onclick();assert.equal(warningRows.children[1].hidden,false);
 assert.equal($('viewerPlaybackWarning').title,'速度需手动设置');
-delete u.lastConverted.source;u.syncTimingWarning([]);assert.equal($('playbackWarning').hidden,true);
+assert.equal($('playbackWarningShow').hidden,true);
+$('playbackWarningClose').onclick();
+assert.equal($('playbackWarning').hidden,true);
+assert.equal($('playbackWarningShow').hidden,false);
+// Same warnings stay dismissed across re-renders; recall restores the banner.
+u.syncTimingWarning(sourceWarnings.lines.slice(1));
+assert.equal($('playbackWarning').hidden,true);
+$('playbackWarningShow').onclick();
+assert.equal($('playbackWarning').hidden,false);
+assert.equal($('playbackWarningShow').hidden,true);
+delete u.lastConverted.source;u.syncTimingWarning([]);assert.equal($('playbackWarning').hidden,true);assert.equal($('playbackWarningShow').hidden,true);
 console.log('PASS: real scheduling synchronizes post-fermata notes/metronome, count-in from a selected note, and timing-warning UI clear/update.');
 
 // No animation callbacks run while another application covers the WebView. Audio must continue anyway.
@@ -283,4 +293,4 @@ const held=P.schedule(J.parse('@time 2/4\n0!fermata - | 0!fermata - |\n@time 3/4
 assert.ok(Math.abs(held.total-6.2)<1e-8);assert.equal(held.holds.length,1);
 assert.equal(held.timeChanges.at(-1).at,2);
 console.log('PASS: practice rest compression, ensemble sustain, repeats, metronome, fermata and seek mapping.');
-// Modified by AI on 2026-12-23 15:45:40
+// Modified by AI on 2026-12-24 14:13:00

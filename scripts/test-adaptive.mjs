@@ -649,6 +649,14 @@ async function testScorePrintLayout(browser,url,errors){
   assert.doesNotMatch(await first.innerText(),/120|中音/);
   assert.match(await pages.last().innerText(),/♩=96/);
   assert.match(await pages.last().innerText(),/2\/4/);
+  await page.setViewportSize({width:1280,height:720});
+  await page.locator('[data-group="marks"]>summary').click();
+  await page.waitForFunction(()=>{
+    const s=document.querySelector('.print-settings');
+    if(!s||getComputedStyle(s).overflowY!=='auto'||s.scrollHeight<=s.clientHeight)return false;
+    s.scrollTop=s.scrollHeight;
+    return s.scrollTop>0&&document.querySelector('[data-group="fonts"]>summary').getBoundingClientRect().bottom<=s.getBoundingClientRect().bottom+1;
+  });
   await page.setViewportSize({width:375,height:780});
   await page.locator('.print-settings>summary').click();
   for(const key of ['flow','marks','fonts']){
@@ -676,14 +684,24 @@ async function testScorePrintLayout(browser,url,errors){
   for(const ed of ['compact','dense']){
     await page.locator('.print-edition app-option-select').evaluate((el,v)=>{el.value=v;el.dispatchEvent(new Event('change'))},ed);
     await page.waitForFunction(v=>document.querySelector('.score-print-page .print-sheet')?.dataset.edition===v&&document.querySelectorAll('.score-print-page .staff-measure-number').length>0,ed);
-    const check=await page.locator('.score-print-page svg').evaluateAll(svgs=>({
-      rows:svgs.filter(s=>s.querySelector('.abcjs-bar')).length,
-      clipped:svgs.filter(svg=>{
-        const ink=svg.getBBox(),vb=svg.viewBox.baseVal;
-        return ink.width>0&&(ink.x<vb.x-1||ink.x+ink.width>vb.x+vb.width+1||ink.y<vb.y-1||ink.y+ink.height>vb.y+vb.height+1);
-      }).length
-    }));
+    const check=await page.locator('.score-print-page .print-row').evaluateAll(frames=>{
+      const svgs=frames.map(f=>f.querySelector('svg')).filter(Boolean);
+      return {
+        rows:svgs.filter(s=>s.querySelector('.abcjs-bar')).length,
+        clipped:svgs.filter(svg=>{
+          const ink=svg.getBBox(),vb=svg.viewBox.baseVal;
+          return ink.width>0&&(ink.x<vb.x-1||ink.x+ink.width>vb.x+vb.width+1||ink.y<vb.y-1||ink.y+ink.height>vb.y+vb.height+1);
+        }).length,
+        rowClipped:frames.filter(frame=>{
+          const row=frame.firstElementChild,svg=row?.querySelector('svg');
+          if(!svg)return false;
+          const sh=svg.getBoundingClientRect().height;
+          return row.getBoundingClientRect().height<sh-1||frame.getBoundingClientRect().height<sh-1;
+        }).length
+      };
+    });
     assert.equal(check.clipped,0,`printed staff SVGs (${ed}) must not clip notes, barlines, or measure numbers`);
+    assert.equal(check.rowClipped,0,`printed staff containers (${ed}) must not vertically clip their SVG`);
     rowsByEdition[ed]=check.rows;
   }
   assert.ok(rowsByEdition.dense<rowsByEdition.compact,'dense edition packs more bars per line than compact: '+JSON.stringify(rowsByEdition));
@@ -758,4 +776,4 @@ async function testScoreAgent(browser,url,errors){
   assert.equal(await input.inputValue(),source.slice(0,source.indexOf("1' -"))+'3 - - - |\n[胡] 2 - - - :|');
   await page.close();
 }
-// Modified by AI on 2026-12-24 11:04:00
+// Modified by AI on 2026-12-24 14:10:00

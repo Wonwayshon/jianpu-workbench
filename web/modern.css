@@ -459,13 +459,15 @@ body[data-tab=score]{--score-pane-gap:12px}
 
 /* 转谱: parse errors and stale preview, parts pop-over */
 #playbackWarning{display:flex;align-items:start;gap:6px;min-width:0;border-radius:12px;padding:4px;background:var(--danger-bg);color:var(--danger)}
-#playbackWarning[hidden],#playbackWarning [hidden],#viewerPlaybackWarning[hidden]{display:none}
+#playbackWarning[hidden],#playbackWarning [hidden],#viewerPlaybackWarning[hidden],#playbackWarningShow[hidden]{display:none}
 #playbackWarningList{flex:1;min-width:0;overflow:visible}
 #playbackWarningList:not(.collapsed):has(>.playback-warning-row:nth-child(2)){max-height:min(11rem,33dvh);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
 .playback-warning-row{display:block;width:100%;min-height:40px;padding:8px;text-align:left;white-space:normal;overflow-wrap:anywhere;background:transparent;color:inherit;border:0;font-size:13px;font-weight:500}
 .playback-warning-row + .playback-warning-row{border-top:1px solid color-mix(in srgb,var(--danger) 20%,transparent)}
 #playbackWarningList.collapsed .playback-warning-row{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #playbackWarningFold{flex:none;min-height:40px;padding:0 8px;background:transparent;color:inherit;font-size:12px}
+#playbackWarningClose{flex:none;width:40px;height:40px;--md-icon-button-state-layer-width:40px;--md-icon-button-state-layer-height:40px;--md-icon-button-icon-color:var(--danger);font-size:20px;line-height:1}
+#playbackWarningShow{flex:none;width:var(--app-hit,40px);height:var(--app-hit,40px);border-radius:50%;background:var(--danger-bg);--md-icon-button-icon-size:20px;--md-icon-button-icon-color:var(--danger)}
 #playbackWarning :is(button:hover,button:focus-visible){background:color-mix(in srgb,var(--danger) 12%,transparent);outline-offset:-2px}
 .editor-wrap>.err-band.warning-band{background:color-mix(in srgb,var(--accent) 22%,transparent);box-shadow:none}
 #scoreError{background:#FFF8EB;color:#6B4300;box-shadow:inset 0 0 0 1px #F4D9A6;border-radius:12px;padding:10px 14px;font-size:13px}
@@ -1368,9 +1370,9 @@ dialog.score-print-dialog{width:min(1120px,calc(100vw - 32px));max-width:100%;pa
 .score-print-foot span{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
 .score-print-work{display:grid;grid-template-columns:clamp(290px,30vw,332px) minmax(0,1fr);flex:1;min-height:0;border-block:1px solid var(--line)}
 .score-print-work .print-settings,.print-settings .print-group{min-width:0;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
-.print-settings{overflow:hidden}
+.print-settings{overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
 .print-settings>summary{display:none}
-.score-print-controls{overflow-anchor:none;height:100%;box-sizing:border-box;padding:18px;overflow:auto;overscroll-behavior:contain}
+.score-print-controls{overflow-anchor:none;box-sizing:border-box;padding:18px}
 .print-basics{display:grid;gap:12px;padding-bottom:18px}
 .print-settings .pdf-field{display:grid;grid-template-columns:4em minmax(0,1fr);align-items:center;gap:12px;margin:0;min-width:0}
 .print-settings :is(.pdf-field,.pdf-field>label,.pdf-field>span,.pdf-switch,.score-print-slider){font-size:14px;font-weight:500;color:var(--ink)}
@@ -1467,9 +1469,9 @@ dialog.score-print-dialog{width:min(1120px,calc(100vw - 32px));max-width:100%;pa
 @media(max-width:640px){
  dialog.score-print-dialog{width:100%;height:96dvh;max-height:96dvh;margin:auto 0 0;border-radius:20px 20px 0 0}
  .score-print-work{display:flex;flex-direction:column}
- .score-print-work .print-settings{order:1;border-top:1px solid var(--line);flex:none}
+ .score-print-work .print-settings{order:1;border-top:1px solid var(--line);flex:none;overflow:hidden}
  .print-settings>summary{display:flex;min-height:48px;padding-inline:16px 20px}
- .score-print-controls{height:auto;max-height:42dvh;padding:4px 16px 12px}
+ .score-print-controls{height:auto;max-height:42dvh;padding:4px 16px 12px;overflow:auto;overscroll-behavior:contain}
  .print-basics{gap:8px;padding-bottom:12px}
  .print-settings .print-group>summary{min-height:48px}
  .score-print-view{flex:1}
@@ -1581,4 +1583,4 @@ dialog.fingering-sheet .fingering-detail-card {
  #scoreAgent{border-radius:0}
  #scoreAgent .agent-content,#scoreAgent footer{padding-inline:14px}
 }
-/* Modified by AI on 2026-12-24 11:02:00 */
+/* Modified by AI on 2026-12-24 14:13:00 */

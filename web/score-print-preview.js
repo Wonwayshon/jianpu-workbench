@@ -132,9 +132,10 @@ function placePrintNumbers(row,staff,inkMargin){
  if(staff){
   // abcjs clips each staff to its own SVG viewport. Extend upwards without scaling its notes.
   const view=svg.viewBox.baseVal,units=extra/matrix.d;
+  const nextH=(Number(svg.getAttribute('height'))||view.height)+units;
   svg.setAttribute('viewBox',[view.x,view.y-units,view.width,view.height+units].join(' '));
-  svg.setAttribute('height',Number(svg.getAttribute('height'))+extra);
-  row.style.height=bounds.height+extra+'px';
+  svg.setAttribute('height',String(nextH));
+  row.style.height=nextH+'px';
  }else row.style.marginTop=(parseFloat(getComputedStyle(row).marginTop)||0)+extra+'px';
 }
 
@@ -191,7 +192,8 @@ async function layoutPages(source,kind,keyLabel,values,stage){
    const box=row.getBoundingClientRect(),svg=kind==='staff'&&row.querySelector('svg');
    const rowWidth=svg?Number(svg.getAttribute('width'))||width:Math.max(width,box.width,row.scrollWidth);
    const scale=width/rowWidth,frame=make('div','print-row'),copy=row.cloneNode(true);
-   const css=getComputedStyle(row),height=(box.height+(parseFloat(css.marginTop)||0)+(parseFloat(css.marginBottom)||0))*scale;
+   const css=getComputedStyle(row),rawH=svg?Math.max(box.height,Number(svg.getAttribute('height'))||0):box.height;
+   const height=(rawH+(parseFloat(css.marginTop)||0)+(parseFloat(css.marginBottom)||0))*scale;
    frame.style.height=(height+(isMusic?values.gap:0))+'px';copy.style.width=rowWidth+'px';
    if(scale!==1){copy.style.transformOrigin='top left';copy.style.transform='scale('+scale+')'}
    frame.append(copy);pending.push({copy:frame,height:parseFloat(frame.style.height)});
@@ -417,8 +419,9 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds,initialL
   const group=e.target;
   if(!group.open||!group.matches('.print-group'))return;
   for(const other of controls.querySelectorAll('.print-group[open]'))if(other!==group)other.open=false;
-  const top=group.getBoundingClientRect().top-controls.getBoundingClientRect().top;
-  if(top<0||top+group.offsetHeight>controls.clientHeight)controls.scrollTop+=top;
+  const scroller=wide.matches?settings:controls;
+  const top=group.getBoundingClientRect().top-scroller.getBoundingClientRect().top;
+  if(top<0||top+group.offsetHeight>scroller.clientHeight)scroller.scrollTop+=top;
  },true);
  optionsPanel.addEventListener('change',e=>{
   if(editionField.contains(e.target)||gap.input===e.target||e.target.closest('.print-part-picker'))return;
@@ -519,4 +522,4 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds,initialL
  d.showModal();status.textContent='正在排版…';queue();
 };
 })();
-// Modified by AI on 2026-12-24 11:02:00
+// Modified by AI on 2026-12-24 14:10:00
