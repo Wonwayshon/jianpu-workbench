@@ -20,6 +20,16 @@ jobs:
       - run: npm ci
       - run: npm run security:check
       - run: npm test
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            android/localsend/target
+          key: rust-lan-${{ runner.os }}-${{ hashFiles('android/localsend/Cargo.lock') }}
+          restore-keys: |
+            rust-lan-${{ runner.os }}-
       - run: cargo test --locked --manifest-path android/localsend/Cargo.toml
   desktop:
     if: github.event_name != 'push'
@@ -39,8 +49,18 @@ jobs:
       - uses: actions/setup-node@v4
         with: {node-version: '22', cache: npm}
       - run: npm ci
-      - run: rustup update stable
-      - run: npm run check:desktop
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            desktop/src-tauri/target
+            !desktop/src-tauri/target/*/bundle
+          key: rust-desktop-${{ runner.os }}-${{ hashFiles('desktop/src-tauri/Cargo.lock', 'android/localsend/Cargo.lock') }}
+          restore-keys: |
+            rust-desktop-${{ runner.os }}-
+      - run: npm run check:desktop -- --release
       - run: npm run build:desktop -- --bundles ${{ matrix.bundle }}
       - name: Package verified Mac DMG
         if: runner.os == 'macOS'

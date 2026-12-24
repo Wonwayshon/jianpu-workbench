@@ -53,13 +53,23 @@ jobs:
         with: {node-version: '22', cache: npm}
       - run: npm ci
       - uses: actions/setup-java@v4
-        with: {distribution: temurin, java-version: '21'}
+        with: {distribution: temurin, java-version: '21', cache: gradle}
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            android/localsend/target
+          key: rust-android-${{ hashFiles('android/localsend/Cargo.lock') }}
+          restore-keys: |
+            rust-android-
       - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
         with:
           packages: platform-tools
           log-accepted-android-sdk-licenses: false
       - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.3.13750724'
-      - run: rustup update stable && rustup target add aarch64-linux-android x86_64-linux-android
+      - run: rustup target add aarch64-linux-android x86_64-linux-android
       - name: Build and verify original release signature
         run: node scripts/ci-android.mjs
         env:
@@ -102,8 +112,18 @@ jobs:
       - uses: actions/setup-node@v4
         with: {node-version: '22', cache: npm}
       - run: npm ci
-      - run: rustup update stable
-      - run: npm run check:desktop
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            desktop/src-tauri/target
+            !desktop/src-tauri/target/*/bundle
+          key: rust-desktop-${{ runner.os }}-${{ hashFiles('desktop/src-tauri/Cargo.lock', 'android/localsend/Cargo.lock') }}
+          restore-keys: |
+            rust-desktop-${{ runner.os }}-
+      - run: npm run check:desktop -- --release
       - name: Bundle desktop and sign updater artifacts when configured
         run: npm run build:desktop -- --bundles ${{ matrix.bundle }}
         env:

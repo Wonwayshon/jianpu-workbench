@@ -21,7 +21,7 @@ tokio-util = { version = "0.7", features = ["io"] }
 jni = "0.21"
 
 [profile.release]
-lto = true
+lto = "thin"
 opt-level = "s"
 strip = true
 codegen-units = 1

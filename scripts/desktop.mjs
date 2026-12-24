@@ -15,7 +15,7 @@ if(task==='build'&&pubkey&&!flags.includes('--no-bundle')){
   plugins:{updater:{pubkey,requireSignedVersion:true,windows:{installMode:'passive'}}}
  }));
 }
-const args=task==='check'?['cargo',['test','--manifest-path',path.join(root,'desktop/src-tauri/Cargo.toml'),'--lib']]:[process.execPath,[path.join(root,'node_modules/@tauri-apps/cli/tauri.js'),task,...flags]];
+const args=task==='check'?['cargo',['test','--manifest-path',path.join(root,'desktop/src-tauri/Cargo.toml'),'--lib',...flags]]:[process.execPath,[path.join(root,'node_modules/@tauri-apps/cli/tauri.js'),task,...flags]];
 const result=spawnSync(args[0],args[1],{cwd:path.join(root,'desktop'),env,stdio:'inherit'});
 if(result.error)console.error(result.error.message);process.exitCode=result.status??1;
 if(result.status===0&&task==='build'&&process.platform==='darwin'&&!process.argv.includes('--no-bundle')){
@@ -23,4 +23,4 @@ if(result.status===0&&task==='build'&&process.platform==='darwin'&&!process.argv
  const checked=spawnSync('codesign',['--verify','--deep','--strict','--verbose=2',app],{stdio:'inherit'});
  if(checked.status!==0){console.error('Mac application signature validation failed; do not distribute this build.');process.exitCode=1}
 }
-// Modified by AI on 2026-12-04 11:25:34
+// Modified by AI on 2026-12-24 15:01:00
