@@ -4,8 +4,9 @@
 (() => {
 // Spacing is in engraving units for abcjs and CSS pixels between printed systems.
 const editions={
- classic:{name:'出版刻谱',gap:12,systemSep:52,staffSep:26,staffScale:1,minSpacing:1.15,stroke:0},
- compact:{name:'紧凑合奏',gap:2,systemSep:36,staffSep:15,staffScale:.88,minSpacing:1,stroke:-.08},
+ classic:{name:'出版刻谱',gap:12,systemSep:52,staffSep:26,staffScale:1,minSpacing:1.35,stroke:0},
+ compact:{name:'紧凑合奏',gap:2,systemSep:36,staffSep:15,staffScale:.88,minSpacing:1.2,stroke:-.08},
+ dense:{name:'极致紧凑',gap:0,systemSep:26,staffSep:11,staffScale:.72,jianpuScale:.78,minSpacing:1.15,stroke:-.1},
  reading:{name:'舒展视奏',gap:28,systemSep:68,staffSep:32,staffScale:1.18,minSpacing:1.55,stroke:.12}
 };
 const ACC={'#':1,'♯':1,'b':-1,'♭':-1,'♮':0};
@@ -1199,4 +1200,4 @@ function drawOverlay(host){
 
 window.Jianpu={editions,parse,markSelection,repairPastedLayout,tempoWarnings,serialize,render,normalize,parseKey,ORNAMENTS,redraw:drawOverlay,fitWidth,justify,alignSystems,groupSystems,filterParts,staffIdentity,measureTimeline,beatGuides,matchRepeats,repeatHighlights,numberMeasures,measureLabel,mergeRestMeasures,flowSolo,measureBreaks,continuousLines,flowPreviewLines};
 })();
-// Modified by AI on 2026-12-23 16:08:03
+// Modified by AI on 2026-12-24 11:02:00

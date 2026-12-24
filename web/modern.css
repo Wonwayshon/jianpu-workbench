@@ -1436,6 +1436,7 @@ dialog.score-print-dialog{width:min(1120px,calc(100vw - 32px));max-width:100%;pa
 :is(.print-sheet,.screen-engraving)[data-edition]{--note-face:"Times New Roman",serif;--note-weight:500;--note-space:.19em;--beam-space:.12em;--under-stroke:.07em;--dot-size:.15em;--arc-stroke:1.4}
 .print-sheet.jp-full-score[data-edition="classic"]{--note-space:.14em;--beam-space:.1em}
 :is(.print-sheet,.screen-engraving)[data-edition="compact"]{--note-face:"Arial Narrow","Helvetica Neue",Arial,sans-serif;--note-weight:450;--note-space:.09em;--beam-space:.07em;--under-stroke:.055em;--dot-size:.135em;--arc-stroke:1.15}
+:is(.print-sheet,.screen-engraving)[data-edition="dense"]{--note-face:"Arial Narrow","Helvetica Neue",Arial,sans-serif;--note-weight:450;--note-space:.05em;--beam-space:.04em;--under-stroke:.048em;--dot-size:.125em;--arc-stroke:1}
 :is(.print-sheet,.screen-engraving)[data-edition="reading"]{--note-face:"Helvetica Neue",Arial,sans-serif;--note-weight:650;--note-space:.32em;--beam-space:.21em;--under-stroke:.095em;--dot-size:.18em;--arc-stroke:1.8}
 :is(.print-sheet,.screen-engraving)[data-edition] .jp-digit{font-family:var(--print-face-size,var(--note-face));font-weight:var(--note-weight);font-variant-numeric:lining-nums tabular-nums}
 :is(.print-sheet,.screen-engraving)[data-edition] .jp-line>:is(.jp-n,.jp-beam,.jp-grace-group),:is(.print-sheet,.screen-engraving)[data-edition] .jp-measure>:is(.jp-n,.jp-beam,.jp-grace-group){margin-inline:var(--note-space)}
@@ -1450,6 +1451,7 @@ dialog.score-print-dialog{width:min(1120px,calc(100vw - 32px));max-width:100%;pa
 .print-sheet[data-edition] .jp-system{margin-block:0;background:white;border:0;border-left:1px solid transparent;border-radius:0}
 .screen-engraving.jp-score>:is(.jp-system,.jp-line){margin-block:0 var(--system-gap)}
 .score.jp-score.screen-engraving[data-edition="compact"]{font-size:20px}
+.score.jp-score.screen-engraving[data-edition="dense"]{font-size:17px}
 .screen-engraving.jp-score .jp-system{border:0;border-radius:0}
 .screen-engraving.hide-part-names .jp-part-label{display:none}
 .screen-engraving:not(.hide-system-rules) .jp-system::before,
@@ -1458,6 +1460,7 @@ dialog.score-print-dialog{width:min(1120px,calc(100vw - 32px));max-width:100%;pa
 .print-sheet[data-edition] .jp-system>.jp-line{background:white!important;border:0!important}
 .print-sheet[data-edition] :is(.jp-part-label,.jp-measure-number){color:var(--ink)}
 :is(.print-sheet,.screen-engraving)[data-edition="compact"] .jp-part-label{flex-basis:4.6em;width:4.6em;min-width:4.6em}
+:is(.print-sheet,.screen-engraving)[data-edition="dense"] .jp-part-label{flex-basis:3.8em;width:3.8em;min-width:3.8em}
 .print-sheet.print-hide-names .jp-part-label{display:none}
 .print-sheet.print-hide-rules :is(.jp-system,.jp-title,.jp-system>.jp-line){border:0!important}
 .print-sheet.print-hide-rules .jp-system>.jp-line{background:transparent!important}
@@ -1578,4 +1581,4 @@ dialog.fingering-sheet .fingering-detail-card {
  #scoreAgent{border-radius:0}
  #scoreAgent .agent-content,#scoreAgent footer{padding-inline:14px}
 }
-/* Modified by AI on 2026-12-24 09:57:00 */
+/* Modified by AI on 2026-12-24 11:02:00 */

@@ -54,7 +54,7 @@ function toABC(lines,opts={}){
  let voices='';
  if(partIds.length){
   const ids=partIds.map(voiceOf).join(' '),layout=engraving;
-  voices=`%%score ${layout?.rules===false?ids:'['+ids+']'}\n%%systemsep ${layout?.systemSep??50}\n%%sysstaffsep ${layout?.staffSep??22}\n`;
+  voices=`%%score ${partIds.length>1&&layout?.rules!==false?'['+ids+']':ids}\n%%systemsep ${layout?.systemSep??50}\n%%sysstaffsep ${layout?.staffSep??22}\n`;
   for(const id of partIds){
    const ms=lines.filter(l=>l.kind==='music'&&l.part===id).flatMap(l=>l.tokens).flatMap(t=>t.t==='note'?[t.midi]:t.t==='chord'?t.notes.map(n=>n.midi):[]).filter(m=>m!=null).sort((a,b)=>a-b);
    const median=ms.length?ms[ms.length>>1]:67;
@@ -230,14 +230,16 @@ async function render(host,lines,opts={}){
  const engraving=opts.printLayout||opts.engraving;
  const width=Math.max(320,(opts.width||host.clientWidth||700)-10)/(opts.engraving?.staffScale||1);
  const layout=opts.printLayout,scale=opts.scale||opts.engraving?.staffScale||1;
- const printOptions=layout?{oneSvgPerLine:true,wrap:{minSpacing:layout.minSpacing??1.1},lineThickness:(layout.ink-100)/100+(layout.stroke??0)}: {};
+ const wrapSpacing=Math.max(1.15,engraving?.minSpacing??1.2);
+ const wrapOptions={wrap:{minSpacing:wrapSpacing,minSpacingLimit:Math.max(1.05,wrapSpacing-0.1)}};
+ const printOptions=layout?{oneSvgPerLine:true,...wrapOptions,lineThickness:(layout.ink-100)/100+(layout.stroke??0)}: {};
  const fonts=layout?{titlefont:`"PingFang SC",sans-serif ${layout.title*18/layout.size}`,tempofont:`serif ${layout.meta*18/layout.size} bold`,annotationfont:`sans-serif ${layout.meta*18/layout.size}`}:{};
  if(layout?.faces){
   const {size:body,title,meta}=layout.faces;
   Object.assign(fonts,{titlefont:title+' '+layout.title*18/layout.size,tempofont:meta+' '+layout.meta*18/layout.size+' bold',
    annotationfont:meta+' '+layout.meta*18/layout.size,voicefont:body+' 13',gchordfont:body+' 12',vocalfont:body+' 12'});
  }
- const [tune]=ABCJS.renderAbc(target,abc,{add_classes:true,responsive:opts.fitPage||opts.responsive===false?undefined:'resize',staffwidth:width,paddingtop:opts.measureEvery&&!layout?24:8,paddingbottom:8,paddingleft:4,paddingright:4,scale,...(flow?{wrap:{minSpacing:engraving?.minSpacing??1.1}}:{}),lineThickness:engraving?.stroke??0,...printOptions,format:{titlefont:'"PingFang SC",sans-serif 16',gchordfont:'sans-serif 12',vocalfont:'sans-serif 12',...fonts}});
+ const [tune]=ABCJS.renderAbc(target,abc,{add_classes:true,responsive:opts.fitPage||opts.responsive===false?undefined:'resize',staffwidth:width,paddingtop:opts.measureEvery&&!layout?24:8,paddingbottom:8,paddingleft:4,paddingright:4,scale,...(flow?wrapOptions:{}),lineThickness:engraving?.stroke??0,...printOptions,format:{titlefont:'"PingFang SC",sans-serif 16',gchordfont:'sans-serif 12',vocalfont:'sans-serif 12',...fonts}});
  // abcjs places a wedge and its endpoint dynamic at the same horizontal note anchor.
  for(const svg of target.querySelectorAll('svg')){
   const labels=Array.from(svg.querySelectorAll('.abcjs-dynamics:not([highlight="stroke"])'),el=>el.getBBox());
@@ -317,6 +319,19 @@ async function render(host,lines,opts={}){
    if(opts.fitPage)pageNumbers.push({label,anchor});
   }
  }
+ // abcjs can extend a wrapped or labelled staff past its initial SVG viewport; expand to keep every barline unclipped.
+ if(!opts.fitPage)for(const svg of target.querySelectorAll('svg')){
+  const ink=svg.getBBox?.(),view=svg.viewBox?.baseVal;
+  if(!ink?.width||!view?.width)continue;
+  const pad=4,left=Math.min(view.x,ink.x-pad),right=Math.max(view.x+view.width,ink.x+ink.width+pad);
+  const top=Math.min(view.y,ink.y-pad),bottom=Math.max(view.y+view.height,ink.y+ink.height+pad);
+  if(left!==view.x||right!==view.x+view.width||top!==view.y||bottom!==view.y+view.height){
+   const w=right-left,h=bottom-top;
+   svg.setAttribute('viewBox',`${left} ${top} ${w} ${h}`);
+   if(svg.hasAttribute('width'))svg.setAttribute('width',String(w));
+   if(svg.hasAttribute('height'))svg.setAttribute('height',String(h));
+  }
+ }
  if(opts.fitPage){
   // Dense systems can exceed both the requested staff width and abcjs's SVG width.
   // Fit the actual ink, including added labels, with one uniform SVG transform.
@@ -352,4 +367,4 @@ async function render(host,lines,opts={}){
 
 window.Staff={toABC,render,loadAbcjs,abcKey,spell};
 })();
-// Modified by AI on 2026-12-23 16:00:01
+// Modified by AI on 2026-12-24 11:02:00

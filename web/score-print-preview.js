@@ -149,14 +149,15 @@ async function layoutPages(source,kind,keyLabel,values,stage){
    if(family)sheet.style.setProperty('--print-face-'+part,SystemFonts.cssFamily(family)+', sans-serif');
   }
   stage.replaceChildren(sheet);
-  sheet.style.setProperty('--print-meta',values.meta+'px');
-  sheet.style.setProperty('--print-size',values.size+'px');sheet.style.setProperty('--print-title',values.title+'px');
+  const jianpuScale=kind==='staff'?1:(edition.jianpuScale||1);
+  sheet.style.setProperty('--print-meta',(values.meta*jianpuScale)+'px');
+  sheet.style.setProperty('--print-size',(values.size*jianpuScale)+'px');sheet.style.setProperty('--print-title',(values.title*jianpuScale)+'px');
   const scaleToPaper=kind==='staff'?values.size*edition.staffScale/24:1;
   for(const [part,ink] of Object.entries(values.weights)){
    sheet.style.setProperty('--'+part+'-stroke-width',Math.abs(ink-100)/(100*scaleToPaper)+'px');
    sheet.style.setProperty('--'+part+'-stroke-color',ink<100?'white':'currentColor');
   }
-  sheet.style.setProperty('--print-number',values.number/scaleToPaper+'px');
+  sheet.style.setProperty('--print-number',(values.number*jianpuScale)/scaleToPaper+'px');
   let rows;
   if(kind==='staff'){
    const size=values.size*edition.staffScale;
@@ -518,4 +519,4 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds,initialL
  d.showModal();status.textContent='正在排版…';queue();
 };
 })();
-// Modified by AI on 2026-12-23 16:03:51
+// Modified by AI on 2026-12-24 11:02:00

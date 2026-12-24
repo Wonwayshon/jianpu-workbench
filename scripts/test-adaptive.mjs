@@ -661,6 +661,32 @@ async function testScorePrintLayout(browser,url,errors){
     },key);
   }
   await page.locator('.score-print-dialog [data-save]').click({trial:true});
+  await page.locator('.score-print-dialog [data-close]').click();
+
+  // Dense labelled five-line staff in compact & dense print previews must keep every barline inside its SVG viewBox.
+  await page.setViewportSize({width:1280,height:940});
+  const denseStaff="@title 晴雯曲\n@key 1=G\n@time 4/4\n@part 胡 · 二胡\n"+
+    ('[胡] 6/5/ 3/2/ 1 - | 5/6/ 5/3/ 2/3/ 5/6/ | 3//2//1//2// 3/5/ 6.5/ | 0//0//0//0// 5/6/ 1\'/6/ 5/3/ |\n').repeat(8);
+  await page.evaluate(text=>{scoreInput.value=text;updateScore();setScoreView('staff')},denseStaff);
+  await page.locator('#staffOutput svg').first().waitFor();
+  await page.locator('#printScore').evaluate(button=>button.click());
+  await first.locator('svg .abcjs-bar').first().waitFor();
+  await page.locator('#pdfMeasures').evaluate(toggle=>{if(!toggle.selected)toggle.click()});
+  const rowsByEdition={};
+  for(const ed of ['compact','dense']){
+    await page.locator('.print-edition app-option-select').evaluate((el,v)=>{el.value=v;el.dispatchEvent(new Event('change'))},ed);
+    await page.waitForFunction(v=>document.querySelector('.score-print-page .print-sheet')?.dataset.edition===v&&document.querySelectorAll('.score-print-page .staff-measure-number').length>0,ed);
+    const check=await page.locator('.score-print-page svg').evaluateAll(svgs=>({
+      rows:svgs.filter(s=>s.querySelector('.abcjs-bar')).length,
+      clipped:svgs.filter(svg=>{
+        const ink=svg.getBBox(),vb=svg.viewBox.baseVal;
+        return ink.width>0&&(ink.x<vb.x-1||ink.x+ink.width>vb.x+vb.width+1||ink.y<vb.y-1||ink.y+ink.height>vb.y+vb.height+1);
+      }).length
+    }));
+    assert.equal(check.clipped,0,`printed staff SVGs (${ed}) must not clip notes, barlines, or measure numbers`);
+    rowsByEdition[ed]=check.rows;
+  }
+  assert.ok(rowsByEdition.dense<rowsByEdition.compact,'dense edition packs more bars per line than compact: '+JSON.stringify(rowsByEdition));
   await page.close();
 }
 
@@ -732,4 +758,4 @@ async function testScoreAgent(browser,url,errors){
   assert.equal(await input.inputValue(),source.slice(0,source.indexOf("1' -"))+'3 - - - |\n[胡] 2 - - - :|');
   await page.close();
 }
-// Modified by AI on 2026-12-24 09:57:00
+// Modified by AI on 2026-12-24 11:04:00
