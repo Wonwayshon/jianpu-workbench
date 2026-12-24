@@ -158,6 +158,7 @@ md-outlined-select {min-width:0;max-width:100%;--md-outlined-field-top-space:8px
  .play-actions md-filled-tonal-button svg[slot=icon] {margin:0}
 }
 #scorePanel .score-more-wrap {display:none}
+#libraryMenuButton .lib-more-dots {display:none}
 #scorePanel #scoreMoreBtn {flex:none;width:var(--app-hit);height:var(--app-hit);--md-icon-button-icon-size:20px;--md-icon-button-icon-color:var(--ink)}
 #scorePanel .ui-menu-trigger[aria-expanded=true] {--md-outlined-button-outline-color:var(--accent)}
 @media(max-width:599px) {
@@ -177,10 +178,47 @@ md-outlined-select {min-width:0;max-width:100%;--md-outlined-field-top-space:8px
   body:has(md-dialog.name-sheet) #scorePanel .output-card>.play-bar {visibility:hidden}
   #scorePanel .output-card>.out-bar {padding:0;margin-bottom:8px;gap:6px;min-height:0}
   #scorePanel #scoreNotationTabs {flex:1 0 100%;--md-outlined-segmented-button-container-height:40px}
-  #scorePanel .score-view-actions {width:100%;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline-start:0;gap:6px;--md-outlined-button-container-height:36px;--md-outlined-button-with-trailing-icon-leading-space:12px;--md-outlined-button-with-trailing-icon-trailing-space:8px}
+  #scorePanel .score-view-actions {width:100%;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;margin-inline-start:0;gap:6px;--md-outlined-button-container-height:36px;--md-outlined-button-with-trailing-icon-leading-space:12px;--md-outlined-button-with-trailing-icon-trailing-space:8px}
   #scorePanel .score-view-actions .menu-wrap {flex:none;max-width:100%}
   #scorePanel .score-view-actions #keyBtn .out-pill-k {display:none}
   #scorePanel .output-card>:is(.score,#transBox>.score) {padding:12px 10px}
+  /* Mobile library header mirrors the score header: title + compact actions on Row 1, full-width segmented switch on Row 2. */
+  body[data-tab=pdf] main {padding-top:8px}
+  #pdfPanel>.library-head {align-items:center;gap:8px;margin-bottom:10px;min-height:var(--app-hit)}
+  #pdfPanel>.library-head h1 {font-size:22px;line-height:1.2;order:1;flex:1 1 auto}
+  #pdfPanel>.library-head>.grow {display:none}
+  #pdfPanel .library-actions {order:2;flex:0 0 auto;width:auto;display:flex;flex-wrap:nowrap;align-items:center;gap:4px;margin:0;padding:0;overflow:visible}
+  #pdfPanel #libImport {display:none}
+  #pdfPanel #pdfScan {
+    order:1;width:var(--app-hit);min-width:var(--app-hit);height:var(--app-hit);padding:0;gap:0;
+    border-radius:9999px;background:var(--accent-soft);
+    --md-outlined-button-outline-width:0px;
+    --md-outlined-button-icon-color:var(--accent-ink);--md-outlined-button-hover-icon-color:var(--accent-ink);--md-outlined-button-pressed-icon-color:var(--accent-ink);--md-outlined-button-focus-icon-color:var(--accent-ink);
+    --md-outlined-button-with-leading-icon-leading-space:0px;--md-outlined-button-with-leading-icon-trailing-space:0px;
+  }
+  #pdfPanel #pdfScan>.lib-btn-label {display:none}
+  #pdfPanel #pdfScan svg {display:block;margin:0}
+  #pdfPanel #libNewScore {
+    order:2;height:var(--app-hit);border-radius:9999px;background:var(--accent);
+    --md-outlined-button-outline-width:0px;
+    --md-outlined-button-label-text-color:var(--on-accent,#fff);--md-outlined-button-hover-label-text-color:var(--on-accent,#fff);--md-outlined-button-pressed-label-text-color:var(--on-accent,#fff);--md-outlined-button-focus-label-text-color:var(--on-accent,#fff);
+    --md-outlined-button-icon-color:var(--on-accent,#fff);--md-outlined-button-hover-icon-color:var(--on-accent,#fff);--md-outlined-button-pressed-icon-color:var(--on-accent,#fff);--md-outlined-button-focus-icon-color:var(--on-accent,#fff);
+    --md-outlined-button-with-leading-icon-leading-space:12px;--md-outlined-button-with-leading-icon-trailing-space:14px;
+  }
+  #pdfPanel #libNewScore .lib-btn-extra {display:none}
+  #pdfPanel .library-more {order:3;flex:none}
+  #pdfPanel #libraryMenuButton {
+    width:var(--app-hit);min-width:var(--app-hit);height:var(--app-hit);padding:0;gap:0;
+    --md-outlined-button-outline-width:0px;--md-outlined-button-label-text-color:var(--ink);
+    --md-outlined-button-leading-space:0px;--md-outlined-button-trailing-space:0px;
+    --md-outlined-button-with-trailing-icon-leading-space:0px;--md-outlined-button-with-trailing-icon-trailing-space:0px;
+  }
+  #pdfPanel #libraryMenuButton :is(.lib-btn-label,svg[slot=icon]) {display:none}
+  #pdfPanel #libraryMenuButton .lib-more-dots {display:block;width:20px;height:20px}
+  #pdfPanel .library-more>.pop-menu {right:0;left:auto}
+  #pdfPanel>.library-head>md-outlined-segmented-button-set.material-tabs {
+    order:3;flex:1 0 100%;width:100%;margin:0;--md-outlined-segmented-button-container-height:40px;
+  }
 }
 
 md-checkbox,md-switch {flex:none;vertical-align:middle}
@@ -350,14 +388,14 @@ md-outlined-segmented-button {
 }
 md-outlined-segmented-button:is([aria-pressed=true],[data-aria-pressed=true],[aria-checked=true],[data-aria-checked=true]) {--md-outlined-segmented-button-label-text-weight:650}
 md-outlined-segmented-button[label]::after {
- content:attr(label);visibility:hidden;pointer-events:none;height:0;
+ content:attr(label);visibility:hidden;pointer-events:none;height:0;overflow:hidden;
  font:var(--_label-text-weight) var(--_label-text-size)/1 var(--_label-text-font);
  padding-inline:var(--_spacing-leading) var(--_spacing-trailing);font-weight:650;
 }
 @media(max-width:599px) {
  md-outlined-segmented-button-set {--md-outlined-segmented-button-icon-size:16px}
- /* Let each option keep Material's 12px label inset on small screens. */
- md-outlined-segmented-button-set {overflow-x:auto;scrollbar-width:none}
+ /* Let each option keep Material's 12px label inset on small screens without vertical scrolling. */
+ md-outlined-segmented-button-set {overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
  md-outlined-segmented-button-set>md-outlined-segmented-button {min-width:max-content}
  md-outlined-segmented-button-set.conv-mode {display:flex}
  .conv-mode>md-outlined-segmented-button {flex:1 0 auto}
@@ -435,23 +473,56 @@ md-outlined-segmented-button[label]::after {
  .viewer.editing #viewerPlaybackWarning {grid-area:1/4}
  #viewerDevCopy {grid-area:3/1/4/-1;justify-self:end}
 }
-@media(max-width:480px) {
- .viewer-bar {--app-hit:44px;--md-outlined-button-leading-space:10px;--md-outlined-button-trailing-space:10px}
- .viewer-model,.viewer-middle {gap:4px}
- #viewerPerform {width:var(--app-hit);min-width:0;--md-filled-tonal-button-with-leading-icon-leading-space:0;--md-filled-tonal-button-with-leading-icon-trailing-space:0;--md-filled-tonal-button-icon-size:20px}
+@media(max-width:599px) {
+ .viewer:not(.perform) .viewer-bar {
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto auto;align-items:center;
+  gap:6px 4px;padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 6px max(8px,env(safe-area-inset-left));
+  --app-hit:40px;--md-outlined-button-leading-space:12px;--md-outlined-button-trailing-space:12px;
+ }
+ .viewer:not(.perform) .viewer-tools {display:contents}
+ .viewer-source::after,.viewer-tools::before {display:none}
+ #viewerClose {grid-area:1/1}
+ .viewer-nav {grid-area:1/2;justify-self:start;margin:0;height:36px;align-items:center}
+ .viewer-nav md-icon-button {width:36px;height:36px;--md-icon-button-state-layer-width:36px;--md-icon-button-state-layer-height:36px}
+ #viewerPerform {grid-area:1/3;width:var(--app-hit);min-width:0;height:var(--app-hit);padding:0;gap:0;--md-filled-tonal-button-with-leading-icon-leading-space:0;--md-filled-tonal-button-with-leading-icon-trailing-space:0;--md-filled-tonal-button-icon-size:20px}
  #viewerPerform span {display:none}
+ #viewerPlaybackWarning {grid-area:1/4}
+ #viewerPlaySettings {grid-area:1/5}
+ #viewerPlay {grid-area:1/6}
+ .viewer-middle {
+  grid-area:2/1/3/-1;display:flex;align-items:center;gap:6px;min-width:0;
+  padding-top:6px;border-top:1px solid var(--line-soft);
+  --app-hit:36px;--md-outlined-segmented-button-container-height:36px;--md-outlined-button-container-height:36px;
+ }
+ .viewer-model {gap:6px;min-width:0}
+ .viewer-options {margin-inline-start:auto;flex:none}
+ .viewer-bar #viewerKey {--md-outlined-select-text-field-leading-space:11px;--md-outlined-select-text-field-trailing-space:8px;--md-outlined-field-top-space:6px;--md-outlined-field-bottom-space:6px}
+ .viewer-bar #viewerDispBtn {height:36px}
+ /* Edit mode: Row 1 = Close + Source tabs + AI + Help; Row 2 = Preview notation + Key + Playback */
+ .viewer.editing .viewer-source {grid-area:1/2/2/6;display:flex;align-items:center;gap:6px;min-width:0}
+ .viewer.editing .viewer-bar:has(#viewerPlaybackWarning[hidden]) .viewer-source {grid-area:1/2/2/-1}
+ .viewer.editing .viewer-source .edit-source-tabs {--md-outlined-segmented-button-container-height:36px}
+ .viewer.editing #editAgent {height:36px;--md-filled-tonal-button-container-height:36px;--md-filled-tonal-button-leading-space:11px;--md-filled-tonal-button-trailing-space:11px}
+ .viewer.editing #editViewHelp {margin-inline-start:auto;width:36px;height:36px;--md-icon-button-state-layer-width:36px;--md-icon-button-state-layer-height:36px}
+ .viewer.editing #viewerPlaybackWarning {grid-area:1/6}
+ .viewer.editing .viewer-middle {grid-area:2/1/3/5;border-top:0;padding-top:0}
+ .viewer.editing #viewerPlaySettings {grid-area:2/5}
+ .viewer.editing #viewerPlay {grid-area:2/6}
+ #viewerDevCopy {grid-area:3/1/4/-1;justify-self:end}
  #viewerPage {min-width:4ch;font-size:12px}
- .viewer-bar #viewerKey {--md-outlined-select-text-field-leading-space:12px;--md-outlined-select-text-field-trailing-space:10px;--md-outlined-field-top-space:10px;--md-outlined-field-bottom-space:10px}
+ .viewer.perform .viewer-bar {padding-block:4px}
+ .viewer.perform .viewer-nav:has(#viewerPage:empty)~.viewer-tools {margin-inline-start:auto}
+ .viewer.perform .viewer-bar:has(.viewer-nav #viewerPage:empty) #viewerPiece {display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 }
 @media(max-width:359px) {
- .viewer:not(.perform) .viewer-bar {padding-inline:4px;column-gap:1px}
+ .viewer:not(.perform) .viewer-bar {padding-inline:4px;column-gap:2px;--app-hit:36px}
  .viewer-bar .material-tabs {flex:none;--md-outlined-segmented-button-label-text-size:13px}
- .viewer-source {gap:2px}
- .viewer-bar #viewerKey {--md-outlined-select-text-field-leading-space:9px;--md-outlined-select-text-field-trailing-space:8px}
+ .viewer-source,.viewer-model,.viewer-middle {gap:4px}
+ .viewer-nav md-icon-button {width:32px;height:32px;--md-icon-button-state-layer-width:32px;--md-icon-button-state-layer-height:32px}
+ .viewer-bar #viewerKey {--md-outlined-select-text-field-leading-space:9px;--md-outlined-select-text-field-trailing-space:6px}
  .viewer-bar #editAgent {--md-filled-tonal-button-leading-space:8px;--md-filled-tonal-button-trailing-space:8px}
- .viewer-bar #viewerDispBtn {min-width:0;width:50px;--md-outlined-button-leading-space:8px;--md-outlined-button-trailing-space:8px}
+ .viewer-bar #viewerDispBtn {--md-outlined-button-leading-space:10px;--md-outlined-button-trailing-space:10px}
  .viewer-nav {max-width:100%}
- .viewer-nav md-icon-button {flex:0 1 var(--app-hit);min-width:0;--md-icon-button-state-layer-width:100%}
 }
 
 .part-voice app-option-select:first-child {min-width:0;white-space:nowrap;--md-outlined-select-text-field-leading-space:8px;--md-outlined-select-text-field-trailing-space:8px}
@@ -514,10 +585,9 @@ md-outlined-segmented-button-set.compact-octs {display:flex;background:transpare
  :is(#scorePanel,#floatPlayer) #playSeek {height:calc(100% - 6px);margin:0}
  #floatPlayer{cursor:auto;touch-action:auto}
 }
-@keyframes player-controls-in {from {opacity:0} to {opacity:1}}
 @media screen and (max-width:599px) and (prefers-reduced-motion:no-preference) {
  #scorePanel .play-bar :is(.play-pos,.play-actions,#playSettings,#playSettingsPhone),
- #floatPlayer>:not(#floatStop) {animation:player-controls-in 160ms ease-out}
+ #floatPlayer>:not(#floatStop) {animation:m3-fade-in 160ms ease-out}
 }
 #playSettingsPhone {display:none}
 @container transport (max-width:459.98px){
@@ -872,4 +942,4 @@ md-icon-button.sheet-close {flex:none;width:var(--app-hit);height:var(--app-hit)
 .lib-sheet .sheet-head:has(#davHelp) {justify-content:flex-start;gap:4px}
 .lib-sheet #davHelp {margin-inline-end:auto}
 #davPanel #davStatus {margin:0}
-/* Modified by AI on 2026-12-23 18:10:00 */
+/* Modified by AI on 2026-12-24 09:57:00 */

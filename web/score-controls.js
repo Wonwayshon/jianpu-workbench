@@ -146,6 +146,7 @@ dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
 $('importPaste').onclick = () => { dlg.close(); setPane('text'); $('pasteDraft').click(); $('scoreInput').focus(); };
 $('importLibrary').onclick = () => { dlg.close(); if (typeof window.showTab === 'function') window.showTab('pdf'); else $('pdfTab').click(); $('pdfImportTab').click(); };
 function showImportGuide(show){
+ const wasGuide=!$('importGuide').hidden;
  $('importGuide').hidden=!show;
  $('importBack').hidden=!show;
  for(const id of ['importHelp','ocrSection','importOther'])$(id).hidden=show;
@@ -163,6 +164,11 @@ function showImportGuide(show){
   $('guideAction').textContent=external?'复制提示词':'选择谱面图片';
  }
  dlg.scrollTop=0;
+ if(dlg.open && wasGuide!==show){
+  const dx=show?24:-24;
+  for(const node of show?[$('importGuide')]:[$('ocrSection'),$('importOther')])window.AppControls?.animate(node,[{translate:`${dx}px 0`,opacity:0},{translate:'0 0',opacity:1}]);
+  if(show)window.AppControls?.animate($('importBack'),[{scale:.82,opacity:0},{scale:1,opacity:1}],180);
+ }
  if(dlg.open)$(show?'importHead':'importHelp').focus({preventScroll:true});
 }
 $('importHelp').onclick=()=>showImportGuide(true);
@@ -510,4 +516,4 @@ const ver = (document.querySelector('meta[name="app-version"]') || {}).content |
 if ($('navVersion') && /^\d+\.\d+/.test(ver)) $('navVersion').textContent = ver.match(/^\d+\.\d+/)[0];
 })();
 })();
-// Modified by AI on 2026-12-23 18:05:00
+// Modified by AI on 2026-12-24 09:53:30

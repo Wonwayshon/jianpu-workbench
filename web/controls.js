@@ -124,6 +124,11 @@
       }
     }
   }).observe(document.body,{subtree:true,attributes:true,attributeFilter:['aria-pressed','aria-selected']});
-  window.AppControls = {bindMenu:bind, closeMenu:close};
+  function animate(el, frames, duration = 220) {
+    if (typeof el?.animate !== 'function' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    el._uiAnim?.cancel();
+    el._uiAnim = el.animate(frames, {duration, easing: 'cubic-bezier(.05,.7,.1,1)'});
+  }
+  window.AppControls = {bindMenu:bind, closeMenu:close, animate};
 })();
-// Modified by AI on 2026-12-11 16:32:07
+// Modified by AI on 2026-12-24 09:53:30

@@ -15,33 +15,65 @@
   else if (dialog.dispatchEvent(new Event('cancel', {cancelable:true}))) dialog.close();
  }
 
+ const dragProps = ['--sheet-drag', '--sheet-backdrop', '--sheet-close-ms'];
+ function clearDragVars(dialog) {
+  dialog.classList.remove('sheet-dragging');
+  for (const prop of dragProps) dialog.style.removeProperty(prop);
+ }
+
  function prepareSheet(dialog) {
-  if (!dialog.matches('dialog.sheet[open]:not(.erhu-edit-sheet)') || dialog.querySelector(':scope > .sheet-grip')) return;
+  if (!dialog.matches('dialog.sheet[open]:not(.erhu-edit-sheet)')) return;
+  clearDragVars(dialog);
+  if (dialog.querySelector(':scope > .sheet-grip')) return;
   const grip = el('div', 'sheet-grip');
   grip.setAttribute('aria-hidden', 'true');
   dialog.prepend(grip);
   let drag;
   function reset(){
    drag=null;
-   dialog.classList.remove('sheet-dragging');
-   dialog.style.removeProperty('--sheet-drag');
+   clearDragVars(dialog);
   }
-  function pull(y){
+  function rubberBand(dy){
+   if(dy>=0)return dy;
+   return -Math.round(18*(1-Math.exp(dy/70)));
+  }
+  function pull(y,time){
+   if(!drag)return;
+   const dt=Math.max(1,time-drag.lastTime);
+   const inst=(y-drag.lastY)/dt;
+   drag.vy=drag.moved?drag.vy*.45+inst*.55:inst;
+   drag.lastY=y;drag.lastTime=time;drag.moved=true;
+   const dy=y-drag.y,offset=rubberBand(dy);
+   const height=Math.max(200,dialog.offsetHeight||360);
+   const progress=Math.max(0,Math.min(1,dy/height));
    dialog.classList.add('sheet-dragging');
-   dialog.style.setProperty('--sheet-drag',Math.max(0,y-drag.y)+'px');
+   dialog.style.setProperty('--sheet-drag',offset+'px');
+   dialog.style.setProperty('--sheet-backdrop',(1-progress*.85).toFixed(3));
   }
   function release(y,time){
-   const distance=y-drag.y;
-   const fast=distance>30 && distance/Math.max(1,time-drag.time)>.55;
-   if(fast || distance>Math.min(84,dialog.offsetHeight*.28)) dismiss(dialog);
-   reset();
+   const d=drag;drag=null;
+   if(!d)return;
+   const dy=y-d.y,height=Math.max(200,dialog.offsetHeight||360);
+   const stale=time-d.lastTime>100;
+   const vy=stale?0:d.vy;
+   const projected=dy+Math.max(0,vy)*180;
+   const shouldDismiss=dy>0&&(vy>.55||(vy>-.25&&projected>Math.min(130,height*.34)));
+   dialog.classList.remove('sheet-dragging');
+   if(shouldDismiss){
+    const rem=Math.max(40,height-Math.max(0,dy));
+    const ms=Math.round(Math.max(150,Math.min(260,rem/Math.max(1.1,vy))));
+    dialog.style.setProperty('--sheet-close-ms',ms+'ms');
+    dismiss(dialog);
+   }else{
+    clearDragVars(dialog);
+   }
   }
   grip.onpointerdown=e=>{
    if(!e.isPrimary || e.button || !isDrawer())return;
-   drag={id:e.pointerId,y:e.clientY,time:e.timeStamp};
+   drag={id:e.pointerId,y:e.clientY,lastY:e.clientY,lastTime:e.timeStamp,vy:0,moved:false};
    grip.setPointerCapture(e.pointerId);
   };
-  grip.onpointermove=e=>{if(drag?.id===e.pointerId)pull(e.clientY)};
+  grip.onpointermove=e=>{if(drag?.id===e.pointerId)pull(e.clientY,e.timeStamp)};
   grip.onpointerup=e=>{if(drag?.id===e.pointerId)release(e.clientY,e.timeStamp)};
   grip.onpointercancel=grip.onlostpointercapture=e=>{if(drag?.id===e.pointerId)reset()};
 
@@ -53,7 +85,7 @@
    // Leave editing, native controls, draggable surfaces and scrolled lists to their owners.
    if(inside.some(el=>el instanceof Element && (el.matches('input,textarea,select,[contenteditable=true],[draggable=true],canvas,video,md-slider,md-outlined-select,md-filled-text-field,[role=slider]') || getComputedStyle(el).touchAction==='none' || el.scrollTop>1)))return;
    const point=e.touches[0];
-   drag={touch:point.identifier,x:point.clientX,y:point.clientY,time:e.timeStamp,active:false};
+   drag={touch:point.identifier,x:point.clientX,y:point.clientY,lastY:point.clientY,lastTime:e.timeStamp,vy:0,moved:false,active:false};
   },{passive:true});
   dialog.addEventListener('touchmove',e=>{
    if(drag?.touch===undefined)return;
@@ -64,9 +96,11 @@
     if(Math.max(Math.abs(dy),dx)<6)return;
     if(dy<=dx){reset();return}
     drag.active=true;
+    // Rebase origin at lock so the sheet glides smoothly from 0px without a threshold jump.
+    drag.y=point.clientY;drag.lastY=point.clientY;drag.lastTime=e.timeStamp;
    }
    e.preventDefault();
-   pull(point.clientY);
+   pull(point.clientY,e.timeStamp);
   },{passive:false});
   dialog.addEventListener('touchend',e=>{
    if(drag?.touch===undefined)return;
@@ -75,7 +109,7 @@
    else reset();
   });
   dialog.addEventListener('touchcancel',reset);
-  dialog.addEventListener('close',reset);
+  dialog.addEventListener('transitionend',e=>{if(e.target===dialog && !dialog.open)clearDragVars(dialog)});
  }
  new MutationObserver(records => {
   for (const {target} of records) if (target instanceof HTMLDialogElement) prepareSheet(target);
@@ -106,4 +140,4 @@
  }
  window.AppSheets={placeBeside,closeButton};
 })();
-// Modified by AI on 2026-12-10 00:08:48
+// Modified by AI on 2026-12-24 09:53:30

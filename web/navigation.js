@@ -47,9 +47,19 @@ function tabFromLocation(){
  const name=hash.startsWith('settings/')?'settings':hash;
  return names.includes(name)?name:'instrument';
 }
+function animateTab(prev,name){
+ if(!prev||prev===name)return;
+ const sameTools=tools.includes(prev)&&tools.includes(name);
+ // #scorePanel owns a viewport-fixed phone playback bar; avoid transform on it so the bar stays anchored.
+ const frames=sameTools
+  ?[{translate:(tools.indexOf(name)>tools.indexOf(prev)?24:-24)+'px 0',opacity:.35},{translate:'0 0',opacity:1}]
+  :name==='score'?[{opacity:0},{opacity:1}]:[{translate:'0 10px',opacity:0},{translate:'0 0',opacity:1}];
+ window.AppControls?.animate($(name+'Panel'),frames);
+}
 function showTab(name,updateLocation=true){
  if(!names.includes(name))return;
- if(document.body.dataset.tab!==name)window.AppControls?.closeMenu();
+ const prev=document.body.dataset.tab;
+ if(prev!==name)window.AppControls?.closeMenu();
  for(const n of names){const panel=$(n+'Panel');if(panel.hidden!==(n!==name))panel.hidden=n!==name}
  const sameSettingsDetail = name === 'settings' && window.location.hash.startsWith('#settings/');
  if(updateLocation && !sameSettingsDetail && window.location.hash!=='#'+name){
@@ -58,6 +68,7 @@ function showTab(name,updateLocation=true){
  }
  if(tools.includes(name))lastTool=name;
  document.body.dataset.tab=name;sync();window.scrollTo(0,0);
+ animateTab(prev,name);
 }
 function move(event,buttons){
  if(event.ctrlKey||event.metaKey||event.altKey)return;
@@ -106,9 +117,6 @@ function bindToolSwipe(panel,index,strip){
   const next=tools[index-Math.sign(dx)];
   if(!next)return;
   toolTabs().find(tab=>tab.dataset.tool===next).click();
-  if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
-   $(next+'Panel').animate([{translate:(-Math.sign(dx)*22)+'px 0',opacity:.88},{translate:'0 0',opacity:1}],{duration:230,easing:'cubic-bezier(.2,.75,.25,1)'});
-  }
  });
  panel.addEventListener('touchcancel',()=>{start=null});
 }
@@ -164,4 +172,4 @@ function init(){
 window.AppNavigation={names,init,sync};window.showTab=showTab;
 init();
 })();
-// Modified by AI on 2026-12-11 16:32:07
+// Modified by AI on 2026-12-24 09:53:30

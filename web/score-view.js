@@ -1575,7 +1575,7 @@ async function drawPage(host,lines,endsPiece=true){
  sheet.style.width='';for(const r of sheet.querySelectorAll(':scope>.jp-line'))r.style.minWidth='';
  sheet.style.fontSize=(vFont??Math.max(10,Math.min(48,22*k)))+'px';sheet._endsPiece=endsPiece;Jianpu.justify(sheet,endsPiece);Jianpu.redraw(sheet);
 }
-async function showPage(i){
+async function showPage(i,dir=0){
  const renderId=++viewerRenderId;
  const step=vLayout==='two'?2:1;vIndex=Math.max(0,Math.min(i,Math.max(0,vPages.length-1)));if(vLayout==='two')vIndex-=vIndex%2;
  const startIndex=vIndex,pages=vPages;
@@ -1590,6 +1590,7 @@ async function showPage(i){
  for(let k=0;k<step&&startIndex+k<pages.length;k++){if(renderId!==viewerRenderId)return;const page=document.createElement('div');page.className='viewer-page';page.setAttribute('aria-label',`第 ${startIndex+k+1} 页`);body.append(page);await drawPage(page,pages[startIndex+k],startIndex+k===pages.length-1);if(renderId!==viewerRenderId)return}
  const last=Math.min(vPages.length,vIndex+step);$('viewerPage').textContent=`${vIndex+1}${last>vIndex+1?'–'+last:''} / ${vPages.length}`;
  $('viewerPrev').disabled=vIndex===0;$('viewerNext').disabled=last>=vPages.length;
+ if(dir)window.AppControls?.animate(body,[{translate:`${dir*28}px 0`,opacity:.35},{translate:'0 0',opacity:1}],210);
 }
 async function rebuild(keep=0,follow=false){
  if(!viewerOpen)return;
@@ -1634,6 +1635,7 @@ function closeViewer(){
  syncFloatPlayer();
  // The viewer re-rendered tokens into its own cells; draw the card again so highlights land there.
  renderMain();scrollTo(0,savedScroll);ScorePlayer.refreshCursor();
+ window.AppControls?.animate($('scorePanel'),[{opacity:.4},{opacity:1}],190);
 }
 function clearViewerHighlight(){for(const el of vHighlight)el.classList.remove('jp-playing');vHighlight=[]}
 function pageOf(token){
@@ -1647,7 +1649,7 @@ async function followInViewer(token){
  const p=pageOf(token);if(p<0||turning)return;
  const step=vLayout==='two'?2:1,onScreen=p>=vIndex&&p<vIndex+step;
  if(followHold&&!onScreen){clearViewerHighlight();return}
- if(!onScreen){turning=true;await showPage(p);turning=false}
+ if(!onScreen){turning=true;await showPage(p,p>vIndex?1:-1);turning=false}
  clearViewerHighlight();
  const els=isStaff(vView)?token._staffEls||[]:[vView==='source'?token.src?._cell:token._cell].filter(Boolean);
  for(const el of els)if(el.isConnected){el.classList.add('jp-playing');vHighlight.push(el)}
@@ -1659,6 +1661,7 @@ function setPerform(on){
  perform=on;syncFloatPlayer();$('startHere').hidden=true;$('scoreViewer').classList.toggle('perform',on);$('performExit').hidden=!on;
  Platform.setImmersive(on).catch(()=>{})
  $(on?'performExit':'viewerPerform').focus({preventScroll:true});
+ window.AppControls?.animate($('viewerBody'),[{opacity:.72,scale:on?.975:1.015},{opacity:1,scale:1}],240);
  setTimeout(()=>rebuild(vIndex),320);
 }
 $('viewerPerform').onclick=()=>setPerform(true);$('performExit').onclick=e=>{e.stopPropagation();setPerform(false)};
@@ -1681,7 +1684,7 @@ window.openScoreViewer=async()=>{setView('source');await openViewer()};
 $('fullView').onclick=openViewer;$('editView').onclick=openEditor;$('viewerClose').onclick=closeViewer;
 $('viewerTrans').onclick=()=>setViewerView('trans');$('viewerFlute').onclick=()=>setViewerView('flute');$('viewerSource').onclick=()=>setViewerView('source');$('viewerStaff').onclick=()=>setViewerView('staff');
 $('viewerLayout').onchange=()=>{vLayoutPref=$('viewerLayout').value;try{localStorage.setItem('flute.viewerLayout.v2',vLayoutPref)}catch{}applyLayout();rebuild(vIndex)};
-$('viewerPrev').onclick=()=>{holdScoreFollow();showPage(vIndex-(vLayout==='two'?2:1))};$('viewerNext').onclick=()=>{holdScoreFollow();showPage(vIndex+(vLayout==='two'?2:1))};
+$('viewerPrev').onclick=()=>{holdScoreFollow();showPage(vIndex-(vLayout==='two'?2:1),-1)};$('viewerNext').onclick=()=>{holdScoreFollow();showPage(vIndex+(vLayout==='two'?2:1),1)};
 $('viewerReflow').selected=vReflow;$('viewerReflow').onchange=()=>{vReflow=$('viewerReflow').selected;try{localStorage.setItem('flute.viewerReflow',vReflow?'1':'0')}catch{}rebuild(0)};
 document.addEventListener('keydown',e=>{
  if(!viewerOpen||e.defaultPrevented||document.querySelector('dialog[open],md-dialog[open]'))return;
@@ -1707,4 +1710,4 @@ window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open
 
 setView(view);syncTempoLabel();if(lastConverted)window.onScoreConverted();
 })();
-// Modified by AI on 2026-12-23 16:03:51
+// Modified by AI on 2026-12-24 09:53:30

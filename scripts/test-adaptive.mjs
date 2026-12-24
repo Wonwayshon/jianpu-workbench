@@ -63,6 +63,11 @@ try {
         await page.keyboard.press('Escape');
         const previewTop = (await page.locator('#scorePreview').boundingBox()).y;
         assert.ok(previewTop < 185, 'phone score preview starts compactly near top: ' + previewTop);
+        await page.locator('#openImport').click();
+        await page.locator('#importDialog[open]').waitFor();
+        const segVert = await page.locator('#importDialog md-outlined-segmented-button-set').evaluateAll(els => els.map(el => ({y: getComputedStyle(el).overflowY, sh: el.scrollHeight, ch: el.clientHeight})));
+        assert.ok(segVert.length >= 3 && segVert.every(s => s.y === 'hidden' && s.sh <= s.ch + 1), 'segmented controls must not scroll vertically: ' + JSON.stringify(segVert));
+        await page.locator('#importClose').click();
       } else {
         await page.locator('#exportBtn').click();
         await page.locator('#printScore').click({trial:true});
@@ -263,6 +268,15 @@ try {
     });
     assert.ok(geometry.outer<=1 && geometry.free>=0 && geometry.free<160,'library fills window at '+width+' '+JSON.stringify(geometry));
     if (geometry.detail) assert.ok(Math.abs(geometry.foot-geometry.detail)<=1);
+    if (width === 390) {
+      const libHead = await page.evaluate(() => {
+        const h1 = document.querySelector('#pdfPanel .library-head h1').getBoundingClientRect();
+        const acts = document.querySelector('#pdfPanel .library-actions').getBoundingClientRect();
+        const tabs = document.querySelector('#pdfPanel .library-head .material-tabs').getBoundingClientRect();
+        return { sameRow: acts.top < h1.bottom && h1.top < acts.bottom, fullTabs: tabs.width > innerWidth - 48, below: tabs.top >= Math.max(h1.bottom, acts.bottom) - 1 };
+      });
+      assert.ok(libHead.sameRow && libHead.fullTabs && libHead.below, 'compact mobile library header: ' + JSON.stringify(libHead));
+    }
   }
   await resize(390,800);
   await page.locator('#floatClose').click();
@@ -718,4 +732,4 @@ async function testScoreAgent(browser,url,errors){
   assert.equal(await input.inputValue(),source.slice(0,source.indexOf("1' -"))+'3 - - - |\n[胡] 2 - - - :|');
   await page.close();
 }
-// Modified by AI on 2026-12-23 18:05:00
+// Modified by AI on 2026-12-24 09:57:00

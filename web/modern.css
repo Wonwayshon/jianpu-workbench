@@ -67,7 +67,7 @@ body nav[aria-label="工具"] button[aria-selected=true]{color:var(--accent-text
 body nav[aria-label="工具"] button[aria-selected=true] svg{stroke:var(--accent)}
 nav[aria-label="工具"] .nav-brand,nav[aria-label="工具"] .nav-group{display:none}
 #instrumentTab,#practiceTab,#fingeringTab,#metronomeTab,#tunerTab,#scoreSendTab,#erhuTab,#imagePdfTab{display:none}
-.tool-subtabs{position:sticky;top:0;z-index:12;display:flex;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;gap:clamp(12px,2.4vw,22px);margin:-22px -16px 18px;padding:10px 20px 0;background:#fff;border-bottom:1px solid var(--line)}
+.tool-subtabs{position:sticky;top:0;z-index:12;display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;gap:clamp(12px,2.4vw,22px);margin:-22px -16px 18px;padding:10px 20px 0;background:#fff;border-bottom:1px solid var(--line)}
 .tool-subtabs[hidden]{display:none}
 .tool-subtabs button{flex:none;white-space:nowrap;background:transparent;border-radius:0;min-height:42px;padding:0;color:var(--muted);font-weight:500;font-size:15px}
 .tool-subtabs button[aria-selected=true]{color:var(--ink);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
@@ -161,7 +161,7 @@ select.chip-source{display:none}
 .chips-cards .chip-minor .chip-sub{color:var(--faint)}
 .chips-cards .chip-minor[aria-checked=true]{background:var(--accent-soft);box-shadow:none;padding:0 12px}
 @media(max-width:699px){
- .chips-keys{display:flex;overflow-x:auto;margin:0 -20px;padding:0 20px 2px;scrollbar-width:none}
+ .chips-keys{display:flex;overflow-x:auto;overflow-y:hidden;margin:0 -20px;padding:0 20px 2px;scrollbar-width:none}
  .chips-keys .chip{flex:0 0 50px}
  .chips-hon{grid-template-columns:repeat(4,minmax(0,1fr))}
  .chips-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -279,7 +279,6 @@ select.chip-source{display:none}
 .sym-bar md-text-button{min-height:44px;padding:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;font-weight:500}
 .sym-bar b{font:600 15px ui-monospace,"SF Mono",Menlo,monospace}
 .sym-bar small{font-size:11px;color:var(--muted)}
-#syntaxHelp{font-size:12px;margin:0}
 .score-controls details{padding:12px 14px}
 body[data-tab=score]{--score-pane-gap:12px}
 .out-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}
@@ -293,7 +292,7 @@ body[data-tab=score]{--score-pane-gap:12px}
 .play-bar{position:sticky;bottom:16px;z-index:5;display:flex;align-items:center;gap:8px;margin-top:16px;padding:10px;background:#fff;border-radius:var(--app-panel-radius,16px);box-shadow:0 8px 28px #0F11151f,0 0 0 1px var(--line)}
 @media(max-width:899px){
  .play-bar{bottom:calc(84px + env(safe-area-inset-bottom))}
- .sym-bar{display:flex;overflow-x:auto;margin:0 -20px;padding:0 20px;scrollbar-width:none}
+ .sym-bar{display:flex;overflow-x:auto;overflow-y:hidden;margin:0 -20px;padding:0 20px;scrollbar-width:none}
  .sym-bar md-text-button{flex:0 0 52px}
  .ws-actions{width:100%}.ws-actions>.score-save-group{margin-left:auto}
  .key-menu,.disp-menu{position:fixed;left:12px;right:12px;top:auto;bottom:calc(92px + env(safe-area-inset-bottom));width:auto;max-height:70vh;overflow:auto}
@@ -723,7 +722,7 @@ body[data-tab=score] #floatPlayer{display:none!important}
 .archive-entry>summary{grid-template-columns:none}
 @media(max-width:599px){
  .library-head{gap:10px}
- .library-actions{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}
+ .library-actions{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;margin:0 -16px;padding:0 16px}
  .library-actions::-webkit-scrollbar{display:none}
  .library-actions button{flex:none;white-space:nowrap}
  .archive-split-list>.archive-filters{padding:12px}
@@ -738,7 +737,7 @@ body[data-tab=score] #floatPlayer{display:none!important}
 }
 @media(max-width:599px){
  .practice-top{position:static;background:transparent;margin-bottom:10px;align-items:center}
- .practice-fields{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px 2px}
+ .practice-fields{flex-wrap:nowrap!important;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;margin:0 -16px;padding:0 16px 2px}
  .practice-fields::-webkit-scrollbar{display:none}
  .practice-fields .field{flex:none}
  .practice-settings .check-row{font-size:12px}
@@ -948,7 +947,7 @@ body[data-tab=score] #floatPlayer{display:none!important}
  .conv-grid .result .big-row{flex-wrap:nowrap}
 }
 .finger-regs button{white-space:nowrap}
-@media(max-width:599px){.finger-bar .finger-regs{max-width:100%;overflow-x:auto}.finger-regs button{padding:0 10px;font-size:13px}}
+@media(max-width:599px){.finger-bar .finger-regs{max-width:100%;overflow-x:auto;overflow-y:hidden}.finger-regs button{padding:0 10px;font-size:13px}}
 /* 练习 phone keypad (design): 第 N 组 switch, ♭ ♯, seven note keys. Wider screens keep the full piano. */
 #practicePadBox{container:practice-pad / inline-size}
 .compact-pad{display:none}
@@ -1147,12 +1146,6 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 
 @media(max-width:599px){
  .ws-actions>button,.ws-actions .menu-wrap>button{padding-inline:10px}
- #pdfPanel .library-actions{
-  flex-wrap:wrap;overflow:visible;margin:0;padding:0;
-  --md-outlined-button-leading-space:10px;--md-outlined-button-trailing-space:10px;
-  --md-filled-button-leading-space:10px;--md-filled-button-trailing-space:10px;
- }
- .library-head .app-segments{flex-basis:auto}
  .practice-settings .fields.practice-quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--control-gap);margin:0 0 6px;padding:0;overflow:visible}
  .practice-quick .field{gap:0;padding-left:7px}
  .practice-settings .practice-quick select{min-width:0;width:100%;height:100%;padding-right:22px;background-position:right 5px center;font-size:13px;text-overflow:ellipsis}
@@ -1163,13 +1156,6 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
  .pdf-field{gap:8px}
  .pdf-field select{min-width:0;max-width:60%}
  .pdf-field .app-segments button{padding-inline:8px}
-}
-
-@media(max-width:384px){
- #pdfPanel:has(#pdfLibraryView:not([hidden])) .library-actions{
-  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
- }
- .library-more>md-outlined-button{width:100%}
 }
 @media(any-pointer:coarse){
  #scorePanel :is(.ws-actions>button,.ws-actions .menu-wrap>button,.out-bar .out-pill),
@@ -1592,8 +1578,4 @@ dialog.fingering-sheet .fingering-detail-card {
  #scoreAgent{border-radius:0}
  #scoreAgent .agent-content,#scoreAgent footer{padding-inline:14px}
 }
-@media(prefers-reduced-motion:no-preference){
- #scoreAgent[open]{animation:agent-enter .23s cubic-bezier(.2,0,0,1)}
- @keyframes agent-enter{from{transform:translateX(100%)}to{transform:none}}
-}
-/* Modified by AI on 2026-12-23 16:08:03 */
+/* Modified by AI on 2026-12-24 09:57:00 */

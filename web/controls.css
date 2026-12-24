@@ -125,14 +125,30 @@
     flex:0 0 25px;height:25px;width:100%;touch-action:none;cursor:grab;
     background:var(--paper,#fff);border-radius:inherit;border-bottom-left-radius:0;border-bottom-right-radius:0;
   }
-  .sheet-grip::after {content:"";width:38px;height:5px;border-radius:4px;background:var(--muted,#777);opacity:.52}
+  .sheet-grip::after {content:"";width:38px;height:5px;border-radius:4px;background:var(--muted,#777);opacity:.48;transition:width 180ms cubic-bezier(.32,.72,0,1),opacity 180ms ease}
+  dialog.sheet.sheet-dragging>.sheet-grip::after {width:46px;opacity:.76}
   dialog.sheet:not(.erhu-edit-sheet) {
-    translate:0 100%;transition:translate .18s ease-in,overlay .18s allow-discrete,display .18s allow-discrete;
+    translate:0 100%;
+    transition:translate var(--sheet-close-ms,220ms) cubic-bezier(.32,.72,0,1),overlay var(--sheet-close-ms,220ms) allow-discrete,display var(--sheet-close-ms,220ms) allow-discrete;
+    will-change:translate;
   }
-  dialog.sheet[open]:not(.erhu-edit-sheet) {translate:0 var(--sheet-drag,0px);transition-timing-function:cubic-bezier(.2,.8,.2,1)}
+  dialog.sheet[open]:not(.erhu-edit-sheet) {
+    translate:0 var(--sheet-drag,0px);
+    transition:translate 360ms cubic-bezier(.32,.72,0,1),overlay 360ms allow-discrete,display 360ms allow-discrete;
+    box-shadow:0 -4px 28px #0002,0 32px 0 0 var(--paper,#fff);
+  }
   @starting-style {dialog.sheet[open]:not(.erhu-edit-sheet) {translate:0 100%}}
-  dialog.sheet[open].sheet-dragging {transition:none}
-  @media(prefers-reduced-motion:reduce) {dialog.sheet:not(.erhu-edit-sheet){transition:none}}
+  dialog.sheet:not(.erhu-edit-sheet)::backdrop {
+    opacity:0;
+    transition:opacity var(--sheet-close-ms,220ms) ease,overlay var(--sheet-close-ms,220ms) allow-discrete,display var(--sheet-close-ms,220ms) allow-discrete;
+  }
+  dialog.sheet[open]:not(.erhu-edit-sheet)::backdrop {
+    opacity:var(--sheet-backdrop,1);
+    transition:opacity 280ms ease,overlay 280ms allow-discrete,display 280ms allow-discrete;
+  }
+  @starting-style {dialog.sheet[open]:not(.erhu-edit-sheet)::backdrop {opacity:0}}
+  dialog.sheet[open].sheet-dragging,dialog.sheet[open].sheet-dragging::backdrop {transition:none}
+  @media(prefers-reduced-motion:reduce) {dialog.sheet:not(.erhu-edit-sheet),dialog.sheet:not(.erhu-edit-sheet)::backdrop {transition:none}}
 }
 
 .menu-wrap > .pop-menu.anchored-menu {
@@ -149,7 +165,7 @@
 }
 .score-menu-sheet .score-menu-done {display:block;margin:4px 14px max(12px,env(safe-area-inset-bottom)) auto}
 
-:root {--ui-duration:180ms;--ui-ease:cubic-bezier(.2,.75,.2,1)}
+:root {--ui-duration:180ms;--ui-ease:cubic-bezier(.2,.75,.2,1);--m3-ease-decel:cubic-bezier(.05,.7,.1,1)}
 @media screen and (prefers-reduced-motion:no-preference) {
   @supports selector(details::details-content) and (interpolate-size:allow-keywords) {
     details:not(.menu-wrap,.library-more)::details-content {
@@ -163,11 +179,44 @@
   }
   :is(#metronomeOptions,#imagePdfWatermarkPanel,#imagePdfLayers,#erhuTunerReadout,.playback-warning-row)[hidden] {opacity:0;pointer-events:none}
   @starting-style {:is(#metronomeOptions,#imagePdfWatermarkPanel,#imagePdfLayers,#erhuTunerReadout,.playback-warning-row):not([hidden]) {opacity:0}}
+  #scoreViewer:not([hidden]) {animation:m3-fade-in 210ms var(--m3-ease-decel)}
+  #scoreViewer:not([hidden])>.viewer-bar {animation:m3-bar-in 210ms var(--m3-ease-decel)}
+  #scoreViewer .viewer-bar {transition:opacity 180ms ease}
+  main {overflow-x:clip}
+  #performExit:not([hidden]) {animation:m3-pop-in 220ms var(--m3-ease-decel)}
+  #floatPlayer:not([hidden]) {animation:m3-fade-in 210ms var(--m3-ease-decel)}
+  #scorePanel .score-controls:not([hidden]),
+  #scorePanel .output-card>:is(#scorePreview,#staffOutput,#transBox):not([hidden]),
+  #pdfPanel :is(#pdfImportView,#pdfLibraryView):not([hidden]),
+  #fingeringPanel :is(#diziChartView,#shinoChartView,#fluteChartView,#whistleChartView,#ocarinaChartView):not([hidden]),
+  #drillDialog :is(#drillChoose,#drillSession):not([hidden]),
+  #imagePdfPanel :is(#imagePdfEmpty,#imagePdfWork):not([hidden]),
+  #settingsPanel .settings-group:not([hidden]),
+  #settingsPanel .settings-workspace:not([data-detail])>.settings-index {animation:m3-fade-through 200ms var(--m3-ease-decel)}
+  .menu-wrap>.pop-menu:not([hidden]) {animation:ui-menu-in 170ms var(--m3-ease-decel);transform-origin:top right}
+  #scoreAgent {
+    translate:100% 0;
+    transition:translate 240ms cubic-bezier(.32,.72,0,1),overlay 240ms allow-discrete,display 240ms allow-discrete;
+  }
+  #scoreAgent[open] {
+    translate:0 0;
+    transition:translate 320ms cubic-bezier(.32,.72,0,1),overlay 320ms allow-discrete,display 320ms allow-discrete;
+  }
+  @starting-style {#scoreAgent[open] {translate:100% 0}}
+  #scoreAgent::backdrop {opacity:0;transition:opacity 220ms ease,overlay 220ms allow-discrete,display 220ms allow-discrete}
+  #scoreAgent[open]::backdrop {opacity:1}
+  @starting-style {#scoreAgent[open]::backdrop {opacity:0}}
   @media(min-width:600px){
-    .pop-menu:not([hidden]),dialog.sheet[open] {animation:ui-panel-in var(--ui-duration) var(--ui-ease)}
+    dialog.sheet[open] {animation:ui-modal-in 210ms var(--m3-ease-decel)}
+    dialog.sheet[open]::backdrop {animation:m3-fade-in 180ms ease}
   }
 }
-@keyframes ui-panel-in {from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@keyframes ui-menu-in {from{opacity:0;translate:var(--menu-offset,0px) -4px;scale:.96}to{opacity:1;translate:var(--menu-offset,0px) 0;scale:1}}
+@keyframes ui-modal-in {from{opacity:0;translate:0 8px;scale:.97}to{opacity:1;translate:0 0;scale:1}}
+@keyframes m3-fade-in {from{opacity:0}to{opacity:1}}
+@keyframes m3-bar-in {from{translate:0 -8px}to{translate:0 0}}
+@keyframes m3-pop-in {from{opacity:0;scale:.88}to{opacity:1;scale:1}}
+@keyframes m3-fade-through {from{opacity:0;translate:0 6px}to{opacity:1;translate:0 0}}
 @media(max-width:599px) {
   #pdfLibraryView .archive-month-grid {gap:6px}
   #pdfLibraryView .archive-entry {background:var(--fill);border-radius:var(--app-panel-radius,16px);box-shadow:none}
@@ -187,4 +236,4 @@
 @media(any-pointer:coarse) {
   #archiveSaveOptions {min-width:44px;min-height:44px}
 }
-/* Modified by AI on 2026-12-10 00:09:44 */
+/* Modified by AI on 2026-12-24 09:53:30 */
