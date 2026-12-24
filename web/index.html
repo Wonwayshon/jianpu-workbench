@@ -176,6 +176,19 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 <md-list-item type="button" id="archiveScoreAs" hidden><span slot="headline">另存为新存档…</span></md-list-item>
 <md-list-item type="button" id="archiveNewScore"><span slot="headline">新建乐谱</span></md-list-item>
 </div>
+</div>
+<div class="menu-wrap score-more-wrap">
+<md-icon-button type="button" id="scoreMoreBtn" aria-label="更多转谱操作" title="更多转谱操作" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.6" fill="currentColor" stroke="none"/></svg></md-icon-button>
+<div id="scoreMoreMenu" class="pop-menu export-menu" role="group" aria-label="更多转谱操作" hidden>
+<md-list-item type="button" data-score-action="printScore"><span slot="headline">导出 PDF / 打印</span></md-list-item>
+<md-list-item type="button" data-score-action="copyScore"><span slot="headline">复制数字谱</span></md-list-item>
+<md-list-item type="button" data-score-action="downloadScore"><span slot="headline">下载文本</span></md-list-item>
+<md-list-item type="button" data-score-action="openScoreDrills"><span slot="headline">单抽练习</span></md-list-item>
+<md-list-item type="button" data-score-action="archiveScoreAs" hidden><span slot="headline">另存为新存档…</span></md-list-item>
+<md-list-item type="button" data-score-action="archiveNewScore"><span slot="headline">新建乐谱</span></md-list-item>
+<md-list-item type="button" data-score-action="archiveDetach" hidden><span slot="headline">取消存档关联</span></md-list-item>
+<md-list-item type="button" data-score-action="scoreViewHelp"><span slot="headline">谱面说明</span></md-list-item>
+</div>
 </div></div>
 <span id="copyStatus" class="status" role="status"></span></header>
 <div class="score-work">
@@ -1215,4 +1228,4 @@ updateInstruments();const restoredScoreDraft=restoreScoreDraft();updateScore();
 </script>
 </body>
 </html>
-<!-- Modified by AI on 2026-12-23 15:51:23 -->
+<!-- Modified by AI on 2026-12-23 18:05:00 -->

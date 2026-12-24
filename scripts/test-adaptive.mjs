@@ -57,12 +57,20 @@ try {
       assert.ok(score.height >= 80 && score.y + score.height <= bar.y + 1, 'landscape score remains readable');
     }
     if (width === 390 || width === 840) {
-      await page.locator('#exportBtn').click();
-      await page.locator('#printScore').click({trial:true});
-      await page.keyboard.press('Escape');
+      if (width === 390) {
+        await page.locator('#scoreMoreBtn').click();
+        await page.locator('#scoreMoreMenu [data-score-action="printScore"]').click({trial:true});
+        await page.keyboard.press('Escape');
+        const previewTop = (await page.locator('#scorePreview').boundingBox()).y;
+        assert.ok(previewTop < 185, 'phone score preview starts compactly near top: ' + previewTop);
+      } else {
+        await page.locator('#exportBtn').click();
+        await page.locator('#printScore').click({trial:true});
+        await page.keyboard.press('Escape');
+      }
       const title = await page.locator('.ws-title').boundingBox();
       const actions = await page.locator('.ws-actions').boundingBox();
-      assert.equal(actions.y < title.y + title.height, width === 840);
+      assert.ok(actions.y < title.y + title.height, 'header title and actions stay on one row at ' + width);
     }
   }
   await page.locator('#navCollapse').click();
@@ -473,9 +481,9 @@ try {
   const draft=(await page.locator('#scoreInput').inputValue())+'\n% 未保存的修改';
   await page.locator('#scoreInput').evaluate((field,text)=>{field.value=text;field.dispatchEvent(new Event('input'))},draft);
   const openNew=async()=>{
-    await page.locator('#archiveSaveOptions').click();
-    assert.ok(await page.locator('#archiveScoreAs').isVisible());
-    await page.locator('#archiveNewScore').click();
+    await page.locator('#scoreMoreBtn').click();
+    assert.ok(await page.locator('#scoreMoreMenu [data-score-action="archiveScoreAs"]').isVisible());
+    await page.locator('#scoreMoreMenu [data-score-action="archiveNewScore"]').click();
     await page.locator('.confirm-sheet .confirm-message').waitFor();
   };
   await openNew();
@@ -490,9 +498,9 @@ try {
     return [saved.results[0].text,JSON.parse(localStorage.getItem('flute.scoreDraft')).archive];
   });
   assert.deepEqual(afterNew,[stored.text,null]);
-  await page.locator('#archiveSaveOptions').click();
-  assert.ok(await page.locator('#archiveNewScore').isVisible());
-  assert.ok(await page.locator('#archiveScoreAs').isHidden());
+  await page.locator('#scoreMoreBtn').click();
+  assert.ok(await page.locator('#scoreMoreMenu [data-score-action="archiveNewScore"]').isVisible());
+  assert.ok(await page.locator('#scoreMoreMenu [data-score-action="archiveScoreAs"]').isHidden());
   await page.keyboard.press('Escape');
   await resize(1323,820);
   await page.evaluate(()=>window.setScorePane('score'));
@@ -710,4 +718,4 @@ async function testScoreAgent(browser,url,errors){
   assert.equal(await input.inputValue(),source.slice(0,source.indexOf("1' -"))+'3 - - - |\n[胡] 2 - - - :|');
   await page.close();
 }
-// Modified by AI on 2026-12-23 16:08:53
+// Modified by AI on 2026-12-23 18:05:00

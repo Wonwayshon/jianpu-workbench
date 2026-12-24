@@ -80,9 +80,11 @@ md-filled-button.destructive-action {
 :is(#renameScore,#imagePdfRename) svg {width:15px;height:15px;color:var(--muted)}
 #scorePanel #archiveScore {font-size:14px}
 #scorePanel #archiveScore::after {content:none}
-.score-save-group {
+@media(min-width:600px) {
+ .score-save-group {
   --md-filled-button-container-shape-start-end:0;
   --md-filled-button-container-shape-end-end:0;
+ }
 }
 #scorePanel .score-save-group {align-items:center;gap:0}
 #scorePanel #archiveSaveOptions {
@@ -155,19 +157,30 @@ md-outlined-select {min-width:0;max-width:100%;--md-outlined-field-top-space:8px
  }
  .play-actions md-filled-tonal-button svg[slot=icon] {margin:0}
 }
+#scorePanel .score-more-wrap {display:none}
+#scorePanel #scoreMoreBtn {flex:none;width:var(--app-hit);height:var(--app-hit);--md-icon-button-icon-size:20px;--md-icon-button-icon-color:var(--ink)}
 #scorePanel .ui-menu-trigger[aria-expanded=true] {--md-outlined-button-outline-color:var(--accent)}
 @media(max-width:599px) {
-  #scorePanel>.ws-head {flex-wrap:wrap;row-gap:4px}
-  #scorePanel .ws-actions {width:100%!important;flex:1 1 100%;flex-wrap:wrap;justify-content:flex-start}
-  #scorePanel .ws-actions>.score-save-group {margin-left:auto}
-  #scorePanel #openImport {--md-filled-tonal-button-with-leading-icon-leading-space:10px;--md-filled-tonal-button-with-leading-icon-trailing-space:10px}
-  #scorePanel #openImport .import-qualifier {display:none}
-  #scorePanel .ws-actions #exportBtn {--md-outlined-button-with-trailing-icon-leading-space:10px;--md-outlined-button-with-trailing-icon-trailing-space:6px}
-  #scorePanel .ws-actions #openScoreDrills>span {display:none}
+  body[data-tab=score] main {padding-top:8px}
+  #scorePanel>.ws-head {flex-wrap:nowrap;align-items:center;gap:6px;margin-bottom:8px;min-height:var(--app-hit)}
+  #scorePanel .ws-title {flex:1 1 auto;min-width:0;gap:0}
+  #scorePanel .ws-title h1 {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  #scorePanel #renameScore {--md-text-button-label-text-size:18px}
+  #scorePanel #renameScore .ws-piece {max-width:min(44vw,18ch)}
+  #scorePanel .ws-actions {width:auto!important;flex:none;flex-wrap:nowrap;gap:4px}
+  #scorePanel .ws-actions :is(.menu-wrap:has(#exportBtn),#openScoreDrills,#archiveSaveOptions),#scorePanel #scoreViewHelp {display:none}
+  #scorePanel .score-more-wrap {display:block}
+  #scorePanel #openImport {width:var(--app-hit);min-width:var(--app-hit);height:var(--app-hit);padding:0;gap:0;--md-filled-tonal-button-with-leading-icon-leading-space:0px;--md-filled-tonal-button-with-leading-icon-trailing-space:0px}
+  #scorePanel #openImport>span {display:none}
+  #scorePanel #openImport svg {display:block;margin:0}
+  #scorePanel #archiveScore {width:auto;--md-filled-button-leading-space:14px;--md-filled-button-trailing-space:14px}
   body:has(md-dialog.name-sheet) #scorePanel .output-card>.play-bar {visibility:hidden}
-  #scorePanel #archiveScore {--md-filled-button-leading-space:12px;--md-filled-button-trailing-space:12px}
-  .score-view-actions {gap:6px;--md-outlined-button-with-trailing-icon-leading-space:12px;--md-outlined-button-with-trailing-icon-trailing-space:8px}
-  #scorePanel .out-bar .menu-wrap {max-width:100%}
+  #scorePanel .output-card>.out-bar {padding:0;margin-bottom:8px;gap:6px;min-height:0}
+  #scorePanel #scoreNotationTabs {flex:1 0 100%;--md-outlined-segmented-button-container-height:40px}
+  #scorePanel .score-view-actions {width:100%;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline-start:0;gap:6px;--md-outlined-button-container-height:36px;--md-outlined-button-with-trailing-icon-leading-space:12px;--md-outlined-button-with-trailing-icon-trailing-space:8px}
+  #scorePanel .score-view-actions .menu-wrap {flex:none;max-width:100%}
+  #scorePanel .score-view-actions #keyBtn .out-pill-k {display:none}
+  #scorePanel .output-card>:is(.score,#transBox>.score) {padding:12px 10px}
 }
 
 md-checkbox,md-switch {flex:none;vertical-align:middle}
@@ -351,16 +364,8 @@ md-outlined-segmented-button[label]::after {
  #fingeringPanel>.finger-instruments {width:100%}
 }
 
-@media(max-width:379px) {
- #scorePanel .ws-head .ws-actions {column-gap:4px}
- #scorePanel #archiveScore {--md-filled-button-leading-space:8px;--md-filled-button-trailing-space:8px}
- #scorePanel #openScoreDrills {--md-outlined-button-leading-space:10px;--md-outlined-button-trailing-space:10px}
- #scorePanel #openImport svg{display:none}
- #scorePanel #openImport{--md-filled-tonal-button-with-leading-icon-leading-space:10px;--md-filled-tonal-button-with-leading-icon-trailing-space:10px}
-}
 @media(max-width:359px) {
- #scorePanel :is(#openImport,#openScoreDrills,#archiveScore){min-width:0;width:52px}
- #scorePanel #exportBtn{--md-outlined-button-with-trailing-icon-leading-space:8px;--md-outlined-button-with-trailing-icon-trailing-space:6px}
+ #scorePanel #archiveScore {--md-filled-button-leading-space:10px;--md-filled-button-trailing-space:10px}
 }
 
 #drillTempo,#pdfPage,#pdfInterval,#scoreMeasureEvery,#viewerMeasureEvery,#imagePdfNib,#imagePdfTextSize {width:5.5em;min-width:0}
@@ -867,4 +872,4 @@ md-icon-button.sheet-close {flex:none;width:var(--app-hit);height:var(--app-hit)
 .lib-sheet .sheet-head:has(#davHelp) {justify-content:flex-start;gap:4px}
 .lib-sheet #davHelp {margin-inline-end:auto}
 #davPanel #davStatus {margin:0}
-/* Modified by AI on 2026-12-23 16:00:33 */
+/* Modified by AI on 2026-12-23 18:10:00 */

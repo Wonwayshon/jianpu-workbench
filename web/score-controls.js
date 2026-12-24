@@ -57,6 +57,24 @@ $('helpBtn').onclick=()=>$('helpMenu').show();
 $('closeSyntaxHelp').onclick=()=>$('helpMenu').close();
 $('fExample').addEventListener('click',()=>$('helpMenu').close());
 window.AppControls.bindMenu($('archiveSaveOptions'), $('archiveSaveMenu'), {focusFirst:true});
+const moreBtn = $('scoreMoreBtn'), moreMenu = $('scoreMoreMenu');
+if (moreBtn && moreMenu) {
+ const syncMore = () => {
+  for (const item of moreMenu.querySelectorAll('[data-score-action]')) {
+   const target = $(item.dataset.scoreAction);
+   item.hidden = !target || target.hidden;
+   item.disabled = !!target?.disabled;
+  }
+ };
+ moreBtn.addEventListener('click', syncMore, true);
+ window.AppControls.bindMenu(moreBtn, moreMenu, {focusFirst:true});
+ moreMenu.addEventListener('click', (event) => {
+  const item = event.target.closest('[data-score-action]');
+  if (!item || item.disabled) return;
+  closeMenus();
+  $(item.dataset.scoreAction)?.click();
+ });
+}
 for (const id of ['copyScore', 'downloadScore', 'printScore', 'archiveScoreAs', 'archiveDetach']) if ($(id)) $(id).addEventListener('click', () => closeMenus());
 
 // ---------- notation × key ----------
@@ -492,4 +510,4 @@ const ver = (document.querySelector('meta[name="app-version"]') || {}).content |
 if ($('navVersion') && /^\d+\.\d+/.test(ver)) $('navVersion').textContent = ver.match(/^\d+\.\d+/)[0];
 })();
 })();
-// Modified by AI on 2026-12-23 15:45:40
+// Modified by AI on 2026-12-23 18:05:00
