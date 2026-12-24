@@ -3,8 +3,8 @@ let library;
 
 export async function createPdfTask(file, password, options = {}) {
  if (!library) {
-  library = import('./vendor/pdfjs/pdf.mjs').then(pdf => {
-   pdf.GlobalWorkerOptions.workerSrc = asset('pdf.worker.mjs');
+  library = import('./vendor/pdfjs/pdf.min.mjs').then(pdf => {
+   pdf.GlobalWorkerOptions.workerSrc = asset('pdf.worker.min.mjs');
    return pdf;
   }).catch(error => {
    library = null;
@@ -17,4 +17,4 @@ export async function createPdfTask(file, password, options = {}) {
   cMapUrl: asset('cmaps/'), cMapPacked: true, standardFontDataUrl: asset('standard_fonts/'), wasmUrl: asset('wasm/')
  });
 }
-// Modified by AI on 2026-12-02 00:23:13
+// Modified by AI on 2026-12-24 10:04:00

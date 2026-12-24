@@ -15,8 +15,9 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
  const encoded=privacyEnvironment({CARGO_ENCODED_RUSTFLAGS:'--cfg\x1fmy_value="two words"'},root,home);assert.ok(encoded.CARGO_ENCODED_RUSTFLAGS.startsWith('--cfg\x1fmy_value="two words"\x1f'));
  const winHome='C:'+String.fromCharCode(92)+'Us'+'ers'+String.fromCharCode(92)+'example';
  assert.ok(issues(Buffer.from(winHome+String.fromCharCode(92)+'file'),'binary',{artifact:true}).length);
+ assert.deepEqual(issues(Buffer.from('HOME:"/home/web_user",_:"./prog"'),'worker.min.mjs'),[]);
  for(const n of fs.readdirSync('tests/erhu-fingering'))assert.ok(!n.includes('原文'));
  assert.ok(!fs.readdirSync('tests/full-score').some(n=>n.startsWith('xier-')));
  console.log('PASS: secret patterns and private filenames, harmless test credentials, Unix/Windows paths, remapping with spaces and preserved compiler flags; complete third-party score fixtures removed.');
 })().catch(e=>{console.error(e);process.exitCode=1});
-// Modified by AI on 2026-10-08 14:21:25
+// Modified by AI on 2026-12-24 10:06:00

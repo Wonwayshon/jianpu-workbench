@@ -1340,7 +1340,7 @@ dependencies = [
 
 [[package]]
 name = "flute-key-lab-desktop"
-version = "1.23.56"
+version = "1.23.57"
 dependencies = [
  "anyhow",
  "arboard",

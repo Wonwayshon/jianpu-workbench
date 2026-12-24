@@ -10,7 +10,7 @@ export function sensitiveName(name){
 export function issues(data,name,{artifact=false}={}){
  const out=[];if(!artifact&&sensitiveName(name))out.push('sensitive filename');
  const text=data.toString('utf8');
- const patterns=[['private key',/-----BEGIN (?:RSA |EC |OPENSSH |DSA |ENCRYPTED )?PRIVATE KEY-----/],['GitHub token',/(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,})/],['cloud access key',/AKIA[0-9A-Z]{16}/],['model API key',/sk-(?:proj-)?[A-Za-z0-9_-]{30,}/],['personal build path',/(?:\/Users\/[^/\s\x00]+\/|\/home\/[^/\s\x00]+\/|[A-Za-z]:[\\/]Users[\\/][^\\/\s\x00]+[\\/])/]];
+ const patterns=[['private key',/-----BEGIN (?:RSA |EC |OPENSSH |DSA |ENCRYPTED )?PRIVATE KEY-----/],['GitHub token',/(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,})/],['cloud access key',/AKIA[0-9A-Z]{16}/],['model API key',/sk-(?:proj-)?[A-Za-z0-9_-]{30,}/],['personal build path',/(?:\/Users\/[^/\s\x00"']+\/|\/home\/[^/\s\x00"']+\/|[A-Za-z]:[\\/]Users[\\/][^\\/\s\x00"']+[\\/])/]];
  for(const [kind,pattern] of patterns)if(pattern.test(text))out.push(kind);return out;
 }
 function git(args){const r=spawnSync('git',args,{cwd:root,maxBuffer:64*1024*1024});if(r.status!==0)throw Error('Git security scan failed: '+args[0]);return r.stdout}
@@ -36,4 +36,4 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   console.log(`Security scan: ${r.count} files/blobs; ${r.bad.length} findings.`);process.exitCode=r.bad.length?1:0;
  }catch(e){console.error(e.message);process.exitCode=2}
 }
-// Modified by AI on 2026-10-08 10:47:12
+// Modified by AI on 2026-12-24 10:06:00
