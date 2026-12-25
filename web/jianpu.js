@@ -4,10 +4,9 @@
 (() => {
 // Spacing is in engraving units for abcjs and CSS pixels between printed systems.
 const editions={
- classic:{name:'出版刻谱',gap:12,systemSep:52,staffSep:26,staffScale:1,minSpacing:1.35,stroke:0},
- compact:{name:'紧凑合奏',gap:2,systemSep:36,staffSep:15,staffScale:.88,minSpacing:1.2,stroke:-.08},
- dense:{name:'极致紧凑',gap:0,systemSep:26,staffSep:11,staffScale:.72,jianpuScale:.78,minSpacing:1.15,stroke:-.1},
- reading:{name:'舒展视奏',gap:28,systemSep:68,staffSep:32,staffScale:1.18,minSpacing:1.55,stroke:.12}
+ classic:{name:'出版刻谱',gap:10,systemSep:48,staffSep:24,staffScale:1,minSpacing:1.3,stroke:0},
+ compact:{name:'紧凑合奏',gap:2,systemSep:34,staffSep:15,staffScale:.88,jianpuScale:.9,minSpacing:1.2,stroke:-.08},
+ dense:{name:'极致紧凑',gap:0,systemSep:26,staffSep:11,staffScale:.72,jianpuScale:.78,minSpacing:1.15,stroke:-.1}
 };
 const ACC={'#':1,'♯':1,'b':-1,'♭':-1,'♮':0};
 const LEVELS={ppp:.27,pp:.39,p:.54,mp:.72,mf:.9,f:1.12,ff:1.34,fff:1.55};
@@ -662,25 +661,29 @@ function wrapMeasures(sheet,printing,annotations,highlightOnly){
  for(const b of blocks)b.mounted=[b.block];
  function arrange(b,available){
   const {block,ensemble,voices,columns}=b;
+  const ragged=(start,end,isLast)=>end-start===1||(isLast&&end-start<=3&&columns.slice(start,end).reduce((sum,w)=>sum+w,0)<available*0.55);
   if(columns.length<2){block.classList.toggle('print-single-measure',columns.length===1);return}
   const breaks=measureBreaks(columns,available);
   const previous=b.breaks||[0,columns.length],old=b.mounted;
-  if(breaks.length===previous.length&&breaks.every((n,i)=>n===previous[i]))return;
+  if(breaks.length===previous.length&&breaks.every((n,i)=>n===previous[i])){
+   b.mounted.forEach((node,i)=>node.classList.toggle('print-single-measure',ragged(breaks[i],breaks[i+1],i===breaks.length-2)));
+   return;
+  }
   b.breaks=breaks;
   const retained=new Set(),next=[];
   for(const voice of voices)voice.continuations=[];
   let oldIndex=0;
   for(let i=0;i<breaks.length-1;i++){
-   const start=breaks[i],end=breaks[i+1];
+   const start=breaks[i],end=breaks[i+1],shortRow=ragged(start,end,i===breaks.length-2);
    while(previous[oldIndex]<start)oldIndex++;
    const existing=previous[oldIndex]===start&&previous[oldIndex+1]===end?old[oldIndex]:null;
-   if(existing)retained.add(existing);
+   if(existing){retained.add(existing);existing.classList.toggle('print-single-measure',shortRow)}
    const system=ensemble?(existing||block.cloneNode(false)):null;
    for(const [v,{row,prefix,measures,continuations}] of voices.entries()){
     const part=existing?(ensemble?existing.children[v]:existing):row.cloneNode(false);
     part._printLines=continuations;continuations.push(part);
     if(!existing){
-     (system||part).classList.toggle('print-single-measure',end-start===1);
+     (system||part).classList.toggle('print-single-measure',shortRow);
      part._musicLine=row._musicLine;
      for(const item of prefix)if(!i||item.matches('.jp-part-label'))part.append(item.cloneNode(true));
      for(const m of measures.slice(start,end))part.append(...m.nodes);
@@ -1091,7 +1094,7 @@ function justify(host,endsPiece=host._endsPiece!==false,align=true){
  const width=Math.max(avail,...naturals);
  rows.forEach((r,i)=>{const natural=naturals[i];if(!natural)return;
   if(width>avail+1)r.style.minWidth=Math.ceil(width)+'px';
-  if(endsPiece&&i===rows.length-1&&natural<avail*0.25)return; // only a very short ending (about one bar) stays left
+  if(endsPiece&&i===rows.length-1&&natural<avail*0.65)return; // keep short final lines naturally spaced instead of stretching edge to edge
   r.classList.add('jp-justify')});
 }
 // Erhu labels do not widen their notes; only where two neighbouring labels would touch does the later note get
@@ -1223,4 +1226,4 @@ function drawOverlay(host){
 
 window.Jianpu={editions,parse,markSelection,repairPastedLayout,tempoWarnings,serialize,render,normalize,parseKey,ORNAMENTS,redraw:drawOverlay,fitWidth,justify,alignSystems,groupSystems,filterParts,staffIdentity,measureTimeline,beatGuides,matchRepeats,repeatHighlights,numberMeasures,measureLabel,mergeRestMeasures,flowSolo,measureBreaks,continuousLines,flowPreviewLines};
 })();
-// Modified by AI on 2026-12-25 10:00:00
+// Modified by AI on 2026-12-25 11:13:00

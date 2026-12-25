@@ -24,10 +24,21 @@ try{
  if(Array.isArray(prefs?.parts))for(const key of prefs.parts)if(typeof key==='string')highlightedParts.add(key);
  highlightOnly=prefs?.only===true;
 }catch{}
-function highlightColor(index){
- // Make neighboring parts distinct even when a score has more instruments than a fixed palette.
- return 'hsl('+((210+index*137.508)%360).toFixed(2)+' 66% 53%)';
+let themeRev=0;
+function highlightRole(index){
+ if(window.AppTheme?.partHighlight)return AppTheme.partHighlight(index);
+ const color='hsl('+((210+index*137.508)%360).toFixed(2)+' 42% 52%)';
+ return {surface:color,ink:'currentColor',dot:color};
 }
+function highlightColor(index){
+ return highlightRole(index).surface;
+}
+document.addEventListener('app-theme-change',()=>{
+ themeRev++;
+ if(!scoreParts().length)return;
+ syncPartBar();
+ if(highlightedParts.size){renderMain();if(viewerOpen)rebuild(vIndex,true)}
+});
 function updateHighlights(){
  try{localStorage.setItem('flute.partHighlight',JSON.stringify({parts:[...highlightedParts],only:highlightOnly}))}catch{}
  renderMain();if(viewerOpen)rebuild(vIndex,true);else ScorePlayer.refreshCursor();
@@ -154,50 +165,72 @@ for(const prefix of ['score','viewer']){
 syncMeasureControls();
 const visiblePartIds=()=>partSel==='all'?scoreParts().map(p=>p.id):partSel==='__custom'?selectedParts:[partSel];
 const F=lines=>!lines||partSel==='all'?lines:Jianpu.filterParts(lines,visiblePartIds());
-let choiceParts=null,highlightOptions='',partOptions='';
+let choiceParts=null,highlightOptions='';
 function syncPartBar(){
- const parts=scoreParts();$('partBar').hidden=parts.length<2;$('displayPartsSection').hidden=!parts.length;
+ const parts=scoreParts(),multi=parts.length>1;
+ $('partsBtn').hidden=!multi;$('displayPartsSection').hidden=!parts.length;
  if(partSel==='__custom'){selectedParts=selectedParts.filter(id=>parts.some(p=>p.id===id));if(!selectedParts.length)partSel='all'}
  else if(!parts.some(p=>p.id===partSel))partSel='all';
- const options=JSON.stringify([parts,partSel==='__custom'?selectedParts.length:0]);
- if(options!==partOptions){
-  partOptions=options;
-  $('partSelect').replaceChildren(new Option('全部声部（总谱）','all'),...parts.map(p=>new Option(p.name===p.id?p.id:`${p.id} · ${p.name}`,p.id)),new Option(partSel==='__custom'?`已选 ${selectedParts.length} 个声部`:'自选多个声部…','__custom'));
- }
- if($('partSelect').value!==partSel)$('partSelect').value=partSel;
  const choices=$('partDisplayChoices'),selected=new Set(visiblePartIds());
+ const onlyPart=selected.size===1?parts.find(p=>selected.has(p.id)):null;
+ const btnText=partSel==='all'?`全部 (${parts.length})`:onlyPart?(onlyPart.name===onlyPart.id?onlyPart.id:`${onlyPart.id} · ${onlyPart.name}`):`已选 ${selected.size} 个`;
+ $('partsBtnLabel').textContent=btnText;
+ $('partsBtn').title='声部：'+btnText;
+ $('partsBtn').classList.toggle('on',partSel!=='all');
  if(choiceParts!==parts){
   choiceParts=parts;
   choices.replaceChildren(...parts.map(part=>{
-   const label=document.createElement('label'),box=document.createElement('md-checkbox');
+   const row=document.createElement('div'),label=document.createElement('label'),box=document.createElement('md-checkbox');
+   const name=part.name===part.id?part.id:part.id+' · '+part.name;
+   const text=Object.assign(document.createElement('span'),{className:'part-choice-name',textContent:name});
+   row.className='part-choice';
+   label.title=name;
    box.value=part.id;box.setAttribute('aria-label',part.name||part.id);
-   label.append(box,document.createTextNode(part.name===part.id?part.id:part.id+' · '+part.name));return label;
+   label.append(box,text);
+   row.append(label);
+   if(multi){
+    const solo=Object.assign(document.createElement('md-text-button'),{type:'button',className:'part-only',textContent:'只看'});
+    solo.dataset.part=part.id;solo.setAttribute('aria-label',`只看${name}`);
+    solo.onclick=()=>applyVisibleParts([part.id]);
+    row.append(solo);
+   }
+   return row;
   }));
  }
+ const soloMode=$('displaySoloMode').selected;
+ $('displayPartsSection').classList.toggle('solo-mode',soloMode);
  for(const box of choices.querySelectorAll('md-checkbox')){
-  box.checked=selected.has(box.value);box.disabled=box.checked&&selected.size===1;
+  box.checked=selected.has(box.value);box.disabled=!soloMode&&box.checked&&selected.size===1;
+ }
+ for(const solo of choices.querySelectorAll('.part-only')){
+  solo.disabled=selected.size===1&&selected.has(solo.dataset.part);
  }
  const highlightChoices=$('partHighlightChoices'),visible=parts.filter(part=>selected.has(part.id));
- const signature=JSON.stringify([parts,visible.map(part=>part.id)]);
+ const signature=JSON.stringify([parts,visible.map(part=>part.id),themeRev]);
  if(signature!==highlightOptions){
   highlightOptions=signature;
   highlightChoices.replaceChildren(...visible.map(part=>{
-   const label=document.createElement('label'),box=document.createElement('md-checkbox');
-   const swatch=document.createElement('span'),name=part.name===part.id?part.id:`${part.id} · ${part.name}`;
-   swatch.className='part-highlight-swatch';swatch.setAttribute('aria-hidden','true');
-   swatch.style.setProperty('--part-highlight',highlightColor(parts.indexOf(part)));
-   box.value=highlightKey(part);box.setAttribute('aria-label','高亮 '+name);
-   label.append(box,swatch,document.createTextNode(name));return label;
+   const chip=document.createElement('md-filter-chip');
+   const name=part.name===part.id?part.id:`${part.id} · ${part.name}`;
+   const role=highlightRole(parts.indexOf(part));
+   chip.className='part-highlight-chip';chip.label=name;chip.title=name;
+   chip.dataset.key=highlightKey(part);
+   chip.setAttribute('aria-label','高亮 '+name);
+   chip.style.setProperty('--part-hl-surface',role.surface);
+   chip.style.setProperty('--part-hl-ink',role.ink);
+   chip.style.setProperty('--part-hl-dot',role.dot);
+   chip.innerHTML='<svg slot="icon" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="5"/></svg>';
+   return chip;
   }));
  }
  let active=0;
- for(const box of highlightChoices.querySelectorAll('md-checkbox')){
-  box.checked=highlightedParts.has(box.value);
-  if(box.checked)active++;
+ for(const chip of highlightChoices.querySelectorAll('md-filter-chip')){
+  chip.selected=highlightedParts.has(chip.dataset.key);
+  if(chip.selected)active++;
  }
- $('partHighlightCount').textContent='已高亮 '+active+' 个';
+ $('partHighlightCount').textContent='已高亮 '+active;
  $('partHighlightCount').hidden=!active;
- $('partHighlightOnly').checked=highlightOnly;
+ $('partHighlightOnly').selected=highlightOnly;
  $('partHighlightOnly').disabled=!active;
  $('displayPartsCount').textContent=selected.size+' / '+parts.length;
  $('displayAllParts').disabled=selected.size===parts.length;
@@ -212,22 +245,20 @@ function applyVisibleParts(ids){
  if(settings.partScope==='visible')resumeWithSettings();
  return true;
 }
-function chooseParts(){
- $('dispBtn').click();$('displayPartsSection').scrollIntoView({block:'nearest'});
-}
-$('partSelect').onchange=()=>{const id=$('partSelect').value;if(id==='__custom'){chooseParts();$('partSelect').value=partSel}else applyVisibleParts(id==='all'?scoreParts().map(p=>p.id):[id])};
-$('chooseParts').onclick=chooseParts;
-$('displayAllParts').onclick=()=>applyVisibleParts(scoreParts().map(p=>p.id));
-$('partHighlightChoices').onchange=event=>{
- const box=event.target;
- if(box.checked)highlightedParts.add(box.value);else highlightedParts.delete(box.value);
+$('displaySoloMode').onclick=()=>setTimeout(()=>syncPartBar(),0);
+$('displayAllParts').onclick=()=>{$('displaySoloMode').selected=false;applyVisibleParts(scoreParts().map(p=>p.id))};
+$('partHighlightChoices').onclick=event=>{
+ const chip=event.target?.closest?.('md-filter-chip');if(!chip)return;
+ if(chip.selected)highlightedParts.add(chip.dataset.key);else highlightedParts.delete(chip.dataset.key);
  updateHighlights();
 };
 $('partHighlightOnly').onchange=()=>{
- highlightOnly=$('partHighlightOnly').checked;
+ highlightOnly=$('partHighlightOnly').selected;
  updateHighlights();
 };
-$('partDisplayChoices').onchange=()=>{
+$('partDisplayChoices').onchange=event=>{
+ const target=event.target;
+ if($('displaySoloMode').selected&&target?.value){applyVisibleParts([target.value]);return}
  const boxes=$('partDisplayChoices').querySelectorAll('md-checkbox');
  applyVisibleParts(Array.from(boxes).filter(box=>box.checked).map(box=>box.value));
 };
@@ -537,7 +568,7 @@ function renderMain(){
  if(!lastConverted?.hasMusic){
   previewTicket++;previewProgress(false);
   if($('scoreOutput').closest('.output-card')?.classList.contains('stale'))return;
-  $('displayPartsSection').hidden=$('partBar').hidden=true;
+  $('displayPartsSection').hidden=$('partsBtn').hidden=$('scorePartPlayback').hidden=true;
   $('scoreOutput').replaceChildren('输入音符后在这里显示');
   for(const id of ['scorePreview','staffOutput','transOutput','transStaff'])$(id).replaceChildren();
   return;
@@ -904,6 +935,7 @@ function partVoiceControls(part,name,defaultLabel,controlId){
    if(!selected.includes(id)||selected[index]===id)select.add(new Option(label,id));
   }
   select.value=value;
+  select.classList.toggle('is-default',!value);
   select.onchange=()=>{
    const next=voices.slice();next[index]=select.value;
    update([next[0],...next.slice(1).filter(id=>id!==(next[0]||settings.timbre))],select.id);
@@ -940,7 +972,9 @@ function fillPartMixer(){
  const parts=scoreParts();
  const defaultLabel=ScorePlayer.TIMBRE_LIST.find(([id])=>id===settings.timbre)?.[1]||'笛子';
  settings.partTimbres=settings.partTimbres||{};settings.partMute=settings.partMute||{};
- $('playPartScope').value=settings.partScope==='visible'?'visible':'all';
+ const scopeEl=$('playPartScope');
+ scopeEl.value=settings.partScope==='visible'?'visible':'all';
+ for(const b of scopeEl.children||[])if(b.dataset?.scope)b.selected=b.dataset.scope===scopeEl.value;
  const state=JSON.stringify([parts,defaultLabel,settings.partTimbres,settings.partMute,settings.muteMelody,settings.partScope,partSel]);
  for(const id of ['partMixer','partMixerInline']){
   const box=$(id);if(box.closest&&!box.closest('dialog')?.open||box._mixerState===state)continue;
@@ -948,26 +982,36 @@ function fillPartMixer(){
   const heading=document.createElement('div');heading.className='part-mixer-heading';
   const title=Object.assign(document.createElement('div'),{className:'sub-title',textContent:'声部音色与发声'});
   const tools=document.createElement('div');tools.className='toolbar';
+  const mutedCount=parts.filter(p=>!!settings.partMute[p.id]).length;
+  const audibleCount=parts.length-mutedCount;
   for(const [label,muted] of [['全部发声',false],['全部静音',true]]){
    const b=document.createElement('md-text-button');b.type='button';b.textContent=label;
+   b.disabled=muted?mutedCount===parts.length:mutedCount===0;
    b.onclick=()=>applyPartMutes(Object.fromEntries(parts.filter(()=>muted).map(p=>[p.id,true])));tools.append(b);
   }
   heading.append(title);if(parts.length>1)heading.append(tools);
   box.append(heading);
   const hint=settings.muteMelody?'开启「原曲旋律」后可听到声部。'
-   :settings.partScope==='visible'&&partSel!=='all'?'当前只播放显示的声部。切换「总谱 · 全部声部」可听伴奏。':'';
+   :settings.partScope==='visible'&&partSel!=='all'?'当前只播放显示的声部。切换「全部声部」可听伴奏。':'';
   if(hint)box.append(Object.assign(document.createElement('p'),{className:'subtle compact',textContent:hint}));
   for(const p of parts){
-   const row=document.createElement('div');row.className='part-row';
+   const muted=!!settings.partMute[p.id],isSolo=parts.length>1&&audibleCount===1&&!muted;
+   const row=document.createElement('div');row.className='part-row';row.classList.toggle('is-muted',muted);
    const name=p.name===p.id?p.id:`${p.id} · ${p.name}`;
    const switchId=id+'-voice-'+p.id;
    const label=Object.assign(document.createElement('label'),{className:'part-name',textContent:name,title:name,htmlFor:switchId});
-   const mute=document.createElement('label');mute.className='part-switch';mute.title='切换声部发声';
-   const cb=Object.assign(document.createElement('md-switch'),{id:switchId,selected:!settings.partMute[p.id]});cb.setAttribute('aria-label',`${name}发声`);
+   const mute=document.createElement('span');mute.className='part-switch';
+   const cb=Object.assign(document.createElement('md-icon-button'),{id:switchId,type:'button',toggle:true,selected:!muted,title:muted?'取消静音':'静音'});
+   cb.setAttribute('aria-label',`${name}${muted?'取消静音':'静音'}`);
+   cb.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m16 9 5 6m0-6-5 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><svg slot="selected" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
    cb.onchange=()=>applyPartMutes({...settings.partMute,[p.id]:!cb.selected});mute.append(cb);
    const voices=partVoiceControls(p.id,name,defaultLabel,id+'-controls-'+encodeURIComponent(p.id));
-   const solo=document.createElement('md-text-button');solo.type='button';solo.textContent='只听';solo.setAttribute('aria-label',`只听${name}`);
-   solo.onclick=()=>applyPartMutes(Object.fromEntries(parts.map(x=>[x.id,x.id!==p.id])));
+   const solo=document.createElement('md-text-button');solo.type='button';solo.textContent='只听';
+   solo.classList.toggle('is-solo',isSolo);
+   solo.title=isSolo?'恢复全部声部发声':`只听${name}`;
+   solo.setAttribute('aria-label',isSolo?`取消只听${name}`:`只听${name}`);
+   solo.setAttribute('aria-pressed',String(isSolo));
+   solo.onclick=()=>applyPartMutes(isSolo?{}:Object.fromEntries(parts.map(x=>[x.id,x.id!==p.id])));
    const output=Object.assign(document.createElement('div'),{className:'part-output'});
    output.append(mute);if(parts.length>1)output.append(solo);
    row.append(label,voices,output);box.append(row);
@@ -975,7 +1019,11 @@ function fillPartMixer(){
  }
 }
 window.refreshScoreMixer=fillPartMixer;
-$('playPartScope').onchange=()=>{settings.partScope=$('playPartScope').value;save();fillPartMixer();resumeWithSettings()};
+$('playPartScope').onclick=event=>{
+ const button=event.target?.closest?.('[data-scope]');if(!button)return;
+ const next=button.dataset.scope;if(next===settings.partScope)return;
+ settings.partScope=next;save();fillPartMixer();resumeWithSettings();
+};
 for(const [id,label] of ScorePlayer.TIMBRE_LIST)$('timbreSelect').add(new Option(label,id));
 $('timbreSelect').onchange=()=>{settings.timbre=$('timbreSelect').value;save();fillPartMixer();syncTempoLabel();if(ScorePlayer.isPlaying())resumeWithSettings()};
 document.addEventListener('score-timbre-choice',({detail})=>{if(!ScorePlayer.TIMBRE_LIST.some(([id])=>id===detail.id))return;ScorePlayer.stop();settings.timbre=detail.id;save();fillSettings();syncTempoLabel();});
@@ -1732,4 +1780,4 @@ window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open
 
 setView(view);syncTempoLabel();if(lastConverted)window.onScoreConverted();
 })();
-// Modified by AI on 2026-12-24 14:13:00
+// Modified by AI on 2026-12-25 11:55:00

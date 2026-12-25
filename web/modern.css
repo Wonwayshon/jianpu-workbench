@@ -478,10 +478,6 @@ body[data-tab=score]{--score-pane-gap:12px}
 .error-inline[hidden]{display:none}
 .error-inline span{flex:1 1 200px}
 .error-inline button{background:#B42318;color:#fff}
-.parts-wrap[hidden]{display:none}
-.parts-menu{width:380px;padding:14px;gap:12px}
-.parts-menu>div{margin:0}
-.parts-menu{left:auto;right:0}
 
 /* Tablet (600–899px): icon rail instead of the bottom bar; 转谱 stacks score over text */
 @media screen and (min-width:600px) and (max-width:899px){
@@ -541,11 +537,7 @@ body nav[aria-label="工具"] #navCollapse[hidden]{display:none}
 #scorePanel .output-card .score{background:#fff;border-radius:6px;box-shadow:0 1px 3px #0F11150f,0 0 0 1px var(--fill-2);padding:36px 40px;min-height:420px}
 #scorePanel #rangeNote{font-size:12px;padding:8px 12px;margin:0 0 10px}
 body[data-tab=score] #floatPlayer{display:none!important}
-/* parts pop-over: roomier mixer rows */
-.parts-menu{width:min(620px,calc(100vw - 48px));max-height:75vh;overflow:auto;padding:16px}
-.parts-menu .trans-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.parts-menu .trans-controls select{width:auto;min-width:200px}
-@media(max-width:899px){#scorePanel .output-card .score{padding:20px 16px;min-height:240px}.parts-menu{position:fixed;left:12px;right:12px;width:auto;top:auto;bottom:calc(92px + env(safe-area-inset-bottom))}}
+@media(max-width:899px){#scorePanel .output-card .score{padding:20px 16px;min-height:240px}}
 
 /* 调音器: gauge card + side cards (design layout) */
 .tuner-layout{display:grid;gap:20px;align-items:start}
@@ -1246,45 +1238,67 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 /* The two mixer entry points share the same responsive track rows. */
 .part-mixer {
  container-type:inline-size;
- --part-control-height:max(42px,var(--app-hit));
- padding:4px clamp(10px,2vw,16px);
+ --part-control-height:38px;
+ padding:2px clamp(10px,2vw,14px) 6px;
  gap:0;
  background:var(--bg);
  border-radius:var(--app-panel-radius,16px);
 }
 .part-mixer .part-row {
- grid-template-columns:minmax(0,2fr) minmax(0,3fr) max-content;
- gap:4px clamp(8px,2cqi,16px);
+ grid-template-columns:minmax(72px,1fr) minmax(138px,1.25fr) max-content;
+ gap:4px clamp(6px,1.6cqi,12px);
  align-items:start;
- padding-block:6px;
+ padding-block:4px;
  border-block-start:1px solid var(--line-soft);
+ transition:opacity 140ms ease;
 }
+.part-mixer .part-row.is-muted :is(.part-name,.part-voices){opacity:.45}
 .part-row label.part-name {
- display:flex;align-items:center;min-height:var(--part-control-height);
- padding-block:4px;white-space:normal;overflow-wrap:anywhere;line-height:1.35;
+ display:block;min-width:0;height:var(--part-control-height);
+ font-size:14px;font-weight:500;line-height:var(--part-control-height);
+ overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 }
 .part-output {
- display:flex;align-items:center;justify-content:flex-end;gap:4px;
+ display:flex;align-items:center;justify-content:flex-end;gap:2px;
  min-height:var(--part-control-height);
 }
+.part-output .part-switch md-icon-button {
+ width:36px;height:36px;
+ --md-icon-button-state-layer-width:36px;
+ --md-icon-button-state-layer-height:36px;
+ --md-icon-button-icon-size:19px;
+ --md-icon-button-icon-color:var(--muted);
+ --md-icon-button-selected-icon-color:var(--ink);
+}
 .part-output md-text-button {
- white-space:nowrap;
+ white-space:nowrap;opacity:.72;border-radius:999px;
+ --md-text-button-container-height:32px;
  --md-text-button-leading-space:8px;
  --md-text-button-trailing-space:8px;
+ transition:opacity 140ms ease,background-color 140ms ease;
+}
+.part-output md-text-button:is(:hover,:focus-visible,.is-solo){opacity:1}
+.part-output md-text-button.is-solo{
+ background:var(--accent-soft);
+ --md-text-button-label-text-color:var(--accent-ink);
 }
 .part-voices{display:grid;gap:4px;min-width:0}
 .part-voice {
- display:grid;grid-template-columns:minmax(0,1fr) var(--app-hit);
- gap:4px;align-items:center;min-height:var(--part-control-height);
+ display:grid;grid-template-columns:minmax(106px,1fr) 28px;
+ gap:2px;align-items:center;min-height:var(--part-control-height);
 }
-.part-voice md-icon-button{--md-icon-button-icon-size:18px;justify-self:center}
+.part-voice md-icon-button{
+ width:28px;height:28px;justify-self:center;opacity:.48;
+ --md-icon-button-state-layer-width:28px;
+ --md-icon-button-state-layer-height:28px;
+ --md-icon-button-icon-size:17px;
+ transition:opacity 140ms ease;
+}
+.part-voice md-icon-button:is(:hover,:focus-visible){opacity:1}
 .part-voice app-option-select::part(menu),.part-add-menu{max-height:min(288px,45dvh);overscroll-behavior:contain}
 .part-add-menu{min-width:176px}
-@container (max-width:420px){
+@container (max-width:330px){
  .part-mixer .part-row{grid-template-columns:minmax(0,1fr) max-content}
- .part-row label.part-name{grid-column:1/-1;min-height:0;padding-block:2px}
-}
-@container (max-width:280px){
  .part-row label.part-name{grid-column:1;min-height:var(--part-control-height)}
  .part-row .part-output{grid-column:2;grid-row:1}
  .part-row .part-voices{grid-column:1/-1}
@@ -1327,12 +1341,16 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 .original-pages select{position:sticky;top:0;width:auto;margin:0 0 8px}
 .beat-guide-key{color:var(--muted);font-size:.8em;font-weight:400}
 .jp-score .jp-line.jp-part-highlight {
- background:color-mix(in srgb,var(--part-highlight) 19%,var(--paper));
+ background:var(--part-highlight);
  border-radius:.24em;
 }
 .staff-part-highlight {
- fill:color-mix(in srgb,var(--part-highlight) 19%,var(--paper));
+ fill:var(--part-highlight);
  pointer-events:none;
+}
+@media print {
+ .jp-score .jp-line.jp-part-highlight{background:none}
+ .staff-part-highlight{fill:none}
 }
 .jp-score,.staff-score{--repeat-lightness:45%}
 :root[data-theme=dark] :is(.jp-score,.staff-score){--repeat-lightness:77%}
@@ -1438,11 +1456,10 @@ dialog.score-print-dialog{width:min(1120px,calc(100vw - 32px));max-width:100%;pa
 .print-sheet.jp-score[data-edition] .anno-string{color:#244b65}
 .print-sheet.jp-score[data-edition] .jp-beat-guide{color:#45455f}
 /* Engraving styles use black ink. Measure widths are taken with these rules already applied. */
-:is(.print-sheet,.screen-engraving)[data-edition]{--note-face:"Times New Roman",serif;--note-weight:500;--note-space:.19em;--beam-space:.12em;--under-stroke:.07em;--dot-size:.15em;--arc-stroke:1.4}
-.print-sheet.jp-full-score[data-edition="classic"]{--note-space:.14em;--beam-space:.1em}
-:is(.print-sheet,.screen-engraving)[data-edition="compact"]{--note-face:"Arial Narrow","Helvetica Neue",Arial,sans-serif;--note-weight:450;--note-space:.09em;--beam-space:.07em;--under-stroke:.055em;--dot-size:.135em;--arc-stroke:1.15}
+:is(.print-sheet,.screen-engraving)[data-edition]{--note-face:"Times New Roman",serif;--note-weight:500;--note-space:.16em;--beam-space:.1em;--under-stroke:.07em;--dot-size:.15em;--arc-stroke:1.4}
+:is(.print-sheet,.screen-engraving).jp-full-score[data-edition="classic"]{--note-space:.11em;--beam-space:.08em}
+:is(.print-sheet,.screen-engraving)[data-edition="compact"]{--note-face:"Arial Narrow","Helvetica Neue",Arial,sans-serif;--note-weight:450;--note-space:.08em;--beam-space:.06em;--under-stroke:.055em;--dot-size:.135em;--arc-stroke:1.15}
 :is(.print-sheet,.screen-engraving)[data-edition="dense"]{--note-face:"Arial Narrow","Helvetica Neue",Arial,sans-serif;--note-weight:450;--note-space:.05em;--beam-space:.04em;--under-stroke:.048em;--dot-size:.125em;--arc-stroke:1}
-:is(.print-sheet,.screen-engraving)[data-edition="reading"]{--note-face:"Helvetica Neue",Arial,sans-serif;--note-weight:650;--note-space:.32em;--beam-space:.21em;--under-stroke:.095em;--dot-size:.18em;--arc-stroke:1.8}
 :is(.print-sheet,.screen-engraving)[data-edition] .jp-digit{font-family:var(--print-face-size,var(--note-face));font-weight:var(--note-weight);font-variant-numeric:lining-nums tabular-nums}
 :is(.print-sheet,.screen-engraving)[data-edition] .jp-line>:is(.jp-n,.jp-beam,.jp-grace-group),:is(.print-sheet,.screen-engraving)[data-edition] .jp-measure>:is(.jp-n,.jp-beam,.jp-grace-group){margin-inline:var(--note-space)}
 :is(.print-sheet,.screen-engraving)[data-edition] .jp-beam:not(.jp-beat-beam)>.jp-n{padding-inline:var(--beam-space)}
@@ -1450,7 +1467,6 @@ dialog.score-print-dialog{width:min(1120px,calc(100vw - 32px));max-width:100%;pa
 :is(.print-sheet,.screen-engraving)[data-edition] .jp-lines i{height:var(--under-stroke);min-height:1px}
 :is(.print-sheet,.screen-engraving)[data-edition] :is(.jp-up,.jp-down) i{width:var(--dot-size);height:var(--dot-size)}
 :is(.print-sheet,.screen-engraving)[data-edition] .jp-slurs path{stroke-width:var(--arc-stroke)}
-:is(.print-sheet,.screen-engraving)[data-edition="reading"] .jp-n:not(.jp-grace):not(:has(.jp-beat-guide)){min-width:.78em}
 :is(.print-sheet,.jp-flow-preview) .print-single-measure .jp-measure{flex-grow:0!important}
 :is(.print-sheet,.jp-flow-preview).jp-score .jp-line.print-single-measure{justify-content:flex-start}
 .print-sheet[data-edition] .jp-system{margin-block:0;background:white;border:0;border-left:1px solid transparent;border-radius:0}
@@ -1464,7 +1480,8 @@ dialog.score-print-dialog{width:min(1120px,calc(100vw - 32px));max-width:100%;pa
 .print-sheet[data-rule-style="bracket"] .jp-system::before{width:.19em;border-block:1px solid currentColor}
 .print-sheet[data-edition] .jp-system>.jp-line{background:white!important;border:0!important}
 .print-sheet[data-edition] :is(.jp-part-label,.jp-measure-number){color:var(--ink)}
-:is(.print-sheet,.screen-engraving)[data-edition="compact"] .jp-part-label{flex-basis:4.6em;width:4.6em;min-width:4.6em}
+:is(.print-sheet,.screen-engraving)[data-edition="classic"] .jp-part-label{flex-basis:4.8em;width:4.8em;min-width:4.8em}
+:is(.print-sheet,.screen-engraving)[data-edition="compact"] .jp-part-label{flex-basis:4.4em;width:4.4em;min-width:4.4em}
 :is(.print-sheet,.screen-engraving)[data-edition="dense"] .jp-part-label{flex-basis:3.8em;width:3.8em;min-width:3.8em}
 .print-sheet.print-hide-names .jp-part-label{display:none}
 .print-sheet.print-hide-rules :is(.jp-system,.jp-title,.jp-system>.jp-line){border:0!important}
@@ -1586,4 +1603,4 @@ dialog.fingering-sheet .fingering-detail-card {
  #scoreAgent{border-radius:0}
  #scoreAgent .agent-content,#scoreAgent footer{padding-inline:14px}
 }
-/* Modified by AI on 2026-12-25 10:11:00 */
+/* Modified by AI on 2026-12-25 11:55:00 */

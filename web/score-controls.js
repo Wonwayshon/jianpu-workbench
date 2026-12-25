@@ -431,26 +431,20 @@ new MutationObserver(sync).observe(err, { attributes: true, attributeFilter: ['h
 sync();
 })();
 
-// ---------- multi-part scores: one 声部 pop-over ----------
+// ---------- multi-part scores: one unified 声部 dialog ----------
 (() => {
-const bar = $('partBar'), play = $('scorePartPlayback'), disp = $('dispBtn');
-if (!bar || !disp) return;
-const wrap = document.createElement('div'); wrap.className = 'menu-wrap parts-wrap';
-wrap.innerHTML = '<md-outlined-button type="button" id="partsBtn" aria-haspopup="true" aria-expanded="false" trailing-icon><svg slot="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="out-pill-k">声部</span><span id="partsBtnLabel"></span></md-outlined-button><div id="partsMenu" class="pop-menu parts-menu" hidden></div>';
-disp.parentElement.before(wrap);
-const btn = $('partsBtn'), menu = $('partsMenu');
-menu.append(bar, play);
-window.AppControls.bindMenu(btn, menu);
-function sync() {
-wrap.hidden = bar.hidden;
-const o = $('partSelect').selectedOptions[0];
-$('partsBtnLabel').textContent = o ? o.textContent.trim() : '';
-}
-new MutationObserver(sync).observe(bar, { attributes: true, attributeFilter: ['hidden'] });
-new MutationObserver(sync).observe($('partSelect'), { childList: true, subtree: true });
-$('partSelect').addEventListener('change', sync);
-document.addEventListener('click', () => setTimeout(sync), true);
-sync();
+const btn = $('partsBtn'), dialog = $('scorePartsDialog'), slot = $('scorePartsVisibleSlot');
+if (!btn || !dialog || !slot) return;
+$('closeScoreParts').onclick = () => dialog.close();
+btn.onclick = () => {
+ closeMenus();
+ slot.append($('displayPartsSection'));
+ btn.setAttribute('aria-expanded', 'true');
+ dialog.addEventListener('close', () => btn.setAttribute('aria-expanded', 'false'), { once: true });
+ dialog.showModal();
+ dialog.querySelector('.score-parts-body').scrollTop = 0;
+ window.refreshScoreMixer?.();
+};
 })();
 
 // ---------- text pane: help pop-over, text / original image, line numbers ----------
@@ -516,4 +510,4 @@ const ver = (document.querySelector('meta[name="app-version"]') || {}).content |
 if ($('navVersion') && /^\d+\.\d+/.test(ver)) $('navVersion').textContent = ver.match(/^\d+\.\d+/)[0];
 })();
 })();
-// Modified by AI on 2026-12-25 09:36:00
+// Modified by AI on 2026-12-25 11:15:00

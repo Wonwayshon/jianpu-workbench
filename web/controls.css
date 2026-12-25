@@ -158,7 +158,6 @@
 }
 .menu-wrap > .key-menu.anchored-menu {width:280px}
 .menu-wrap > .disp-menu.anchored-menu {width:340px}
-.menu-wrap > .parts-menu.anchored-menu {width:520px}
 .score-menu-sheet .pop-menu {
   position:static;inset:auto;translate:none;box-sizing:border-box;
   width:100%;min-width:0;max-width:none;max-height:none;box-shadow:none;
@@ -236,4 +235,4 @@
 @media(any-pointer:coarse) {
   #archiveSaveOptions {min-width:44px;min-height:44px}
 }
-/* Modified by AI on 2026-12-24 14:10:00 */
+/* Modified by AI on 2026-12-25 11:15:00 */

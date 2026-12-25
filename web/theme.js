@@ -28,6 +28,17 @@ function tokens(accent, mode = 'light') {
   const scheme = new Scheme(color, mode === 'dark', 0);
   return Object.fromEntries(ROLES.map((role, index) => [ROLE_NAMES[index], hexFromArgb(scheme[role])]));
 }
+function partHighlight(index, mode = resolved(), accent = read()) {
+  const seed = Hct.fromInt(argbFromHex(valid(accent) ? accent : DEFAULT));
+  const anchor = seed.chroma < 5 ? 225 : seed.hue;
+  const hue = (anchor + index * 137.508) % 360;
+  const dark = mode === 'dark';
+  return {
+    surface: hexFromArgb(Hct.from(hue, dark ? 24 : 26, dark ? 26 : 92).toInt()),
+    ink: hexFromArgb(Hct.from(hue, dark ? 24 : 32, dark ? 90 : 26).toInt()),
+    dot: hexFromArgb(Hct.from(hue, dark ? 34 : 38, dark ? 74 : 50).toInt())
+  };
+}
 function read() { try { const v = localStorage.getItem(KEY); return valid(v) ? v.toUpperCase() : DEFAULT; } catch { return DEFAULT; } }
 function apply(accent) {
 const root = document.documentElement;
@@ -39,6 +50,7 @@ const meta = document.querySelector('meta[name="theme-color"]');
 if (meta) meta.setAttribute('content', colors['--md-sys-color-surface']);
 const icon = document.getElementById('appFavicon'), logo = `assets/logo-${scheme}.png`;
 if (icon && icon.getAttribute('href') !== logo) icon.setAttribute('href', logo);
+if (typeof Event === 'function') document.dispatchEvent?.(new Event('app-theme-change'));
 syncNative();
 }
 // Native Android supplies the device scheme; WebView media queries can reflect its host theme instead.
@@ -96,6 +108,6 @@ if (back) back.onclick = reset;
 const mediaChanged = () => { if (getMode() === 'system') { apply(read()); render(); } };
 if (media?.addEventListener) media.addEventListener('change', mediaChanged); else media?.addListener?.(mediaChanged);
 window.addEventListener('storage', e => { if (!e.key || e.key === KEY || e.key === MODE_KEY) { apply(read()); render(); } });
-window.AppTheme = { DEFAULT, PRESETS, get: read, set, reset, tokens, getMode, setMode, resolved, systemChanged };
+window.AppTheme = { DEFAULT, PRESETS, get: read, set, reset, tokens, partHighlight, getMode, setMode, resolved, systemChanged };
 })();
-// Modified by AI on 2026-12-14 15:33:17
+// Modified by AI on 2026-12-25 11:55:00

@@ -441,7 +441,6 @@ body.viewer-open>main,body.viewer-open>header,body.viewer-open>nav{display:none!
 .jp-cdots{position:absolute;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:.05em}
 .jp-cdots i{display:block;width:var(--dot-size,.14em);height:var(--dot-size,.14em);border-radius:50%;background:currentColor}
 .jp-cdots.up{bottom:calc(100% + .02em)}.jp-cdots.down{top:calc(100% + .02em)}
-.part-bar{margin:4px 0 6px}
 .part-mixer{display:grid;gap:6px;padding:10px 12px;background:#F6F7F9;border-radius:12px}
 .part-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center}
 .part-row select{min-height:36px;font-size:14px;width:auto}.part-name{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -542,7 +541,7 @@ body.viewer-open>main,body.viewer-open>header,body.viewer-open>nav{display:none!
 .score-part-playback{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
 .part-mixer .toolbar{gap:8px;margin:10px 0}
 .part-mixer .part-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(95px,.7fr) auto;gap:8px;align-items:center}
-.part-mixer .part-name{overflow-wrap:anywhere;min-width:0;white-space:normal}
+.part-mixer .part-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .part-mixer .part-row select{min-width:0;width:100%}
 .part-mixer .part-row button{padding:8px 10px}
 /* Archive filters and collapsible monthly groups. */
@@ -631,4 +630,4 @@ body.viewer-open:has(.viewer.editing) .float-player{display:none!important}
 .staff-measure-number{font:10px sans-serif;fill:#5B616E}
 
 @media print{.jp-meta,.jp-title{break-after:avoid;page-break-after:avoid}}
-/* Modified by AI on 2026-12-25 09:42:00 */
+/* Modified by AI on 2026-12-25 11:39:00 */

@@ -36,9 +36,13 @@ function setup({dark=false,stored={},blocked=false}={}){
     assert.ok(contrast(roles['--md-sys-color-'+background],roles['--md-sys-color-'+foreground])>=4.5,
       accent+' '+mode+' '+background+'/'+foreground);
    }
+   const p0=a.T.partHighlight(0,mode,accent),p1=a.T.partHighlight(1,mode,accent);
+   assert.notEqual(p0.surface,p1.surface);
+   assert.ok(contrast(p0.surface,p0.ink)>=4.5,accent+' '+mode+' partHighlight 0');
+   assert.ok(contrast(p1.surface,p1.ink)>=4.5,accent+' '+mode+' partHighlight 1');
   }
  }
  const html=fs.readFileSync('web/index.html','utf8'),css=fs.readFileSync('web/appearance.css','utf8');assert.ok(html.indexOf('theme.js')<html.indexOf('<body'));assert.match(html,/id="themeMode"/);assert.match(css,/@media screen/);assert.match(css,/@media print/);assert.match(css,/#printArea\{[^}]*color-scheme:light/);
  console.log('PASS: three appearance modes, first paint/system changes, saved/manual overrides, shared-window sync, native updates, resolved-theme favicon, blocked storage fallback, all accent contrasts and light print palette.');
 })().catch(e=>{console.error(e);process.exitCode=1});
-// Modified by AI on 2026-12-14 15:32:11
+// Modified by AI on 2026-12-25 11:55:00
