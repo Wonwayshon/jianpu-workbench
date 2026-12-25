@@ -233,13 +233,14 @@ async function render(host,lines,opts={}){
  const wrapSpacing=Math.max(1.15,engraving?.minSpacing??1.2);
  const wrapOptions={wrap:{minSpacing:wrapSpacing,minSpacingLimit:Math.max(1.05,wrapSpacing-0.1)}};
  const printOptions=layout?{oneSvgPerLine:true,...wrapOptions,lineThickness:(layout.ink-100)/100+(layout.stroke??0)}: {};
- const fonts=layout?{titlefont:`"PingFang SC",sans-serif ${layout.title*18/layout.size}`,tempofont:`serif ${layout.meta*18/layout.size} bold`,annotationfont:`sans-serif ${layout.meta*18/layout.size}`}:{};
+ const titleSize=layout?layout.title*18/layout.size:0,metaSize=layout?layout.meta*14.5/layout.size:0;
+ const fonts=layout?{titlefont:`"PingFang SC",sans-serif ${titleSize}`,tempofont:`serif ${metaSize} bold`,annotationfont:`sans-serif ${metaSize}`}:{};
  if(layout?.faces){
   const {size:body,title,meta}=layout.faces;
-  Object.assign(fonts,{titlefont:title+' '+layout.title*18/layout.size,tempofont:meta+' '+layout.meta*18/layout.size+' bold',
-   annotationfont:meta+' '+layout.meta*18/layout.size,voicefont:body+' 13',gchordfont:body+' 12',vocalfont:body+' 12'});
+  Object.assign(fonts,{titlefont:title+' '+titleSize,tempofont:meta+' '+metaSize+' bold',
+   annotationfont:meta+' '+metaSize,voicefont:body+' 13',gchordfont:body+' 12',vocalfont:body+' 12'});
  }
- const [tune]=ABCJS.renderAbc(target,abc,{add_classes:true,responsive:opts.fitPage||opts.responsive===false?undefined:'resize',staffwidth:width,paddingtop:opts.measureEvery&&!layout?24:8,paddingbottom:8,paddingleft:4,paddingright:4,scale,...(flow?wrapOptions:{}),lineThickness:engraving?.stroke??0,...printOptions,format:{titlefont:'"PingFang SC",sans-serif 16',gchordfont:'sans-serif 12',vocalfont:'sans-serif 12',...fonts}});
+ const [tune]=ABCJS.renderAbc(target,abc,{add_classes:true,responsive:opts.fitPage||opts.responsive===false?undefined:'resize',staffwidth:width,paddingtop:opts.measureEvery&&!layout?24:8,paddingbottom:8,paddingleft:4,paddingright:4,scale,...(flow?wrapOptions:{}),lineThickness:engraving?.stroke??0,...printOptions,format:{titlefont:'"PingFang SC",sans-serif 16',tempofont:'"PingFang SC",serif 11 bold',annotationfont:'"PingFang SC",sans-serif 10.5',gchordfont:'sans-serif 12',vocalfont:'sans-serif 12',...fonts}});
  // abcjs places a wedge and its endpoint dynamic at the same horizontal note anchor.
  for(const svg of target.querySelectorAll('svg')){
   const labels=Array.from(svg.querySelectorAll('.abcjs-dynamics:not([highlight="stroke"])'),el=>el.getBBox());
@@ -373,4 +374,4 @@ async function render(host,lines,opts={}){
 
 window.Staff={toABC,render,loadAbcjs,abcKey,spell};
 })();
-// Modified by AI on 2026-12-24 14:06:00
+// Modified by AI on 2026-12-25 09:53:00

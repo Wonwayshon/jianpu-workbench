@@ -59,7 +59,7 @@ function show(freq){
  $('tunerCents').textContent=`${cents>0?'+':''}${cents} 音分`;
  $('tunerFixed').replaceChildren(jianpu(midi-60,Math.floor((midi-60)/12)));
  const rel=midi-(60+tonic);$('tunerMovable').replaceChildren(jianpu(rel,Math.floor(rel/12)));
- const angle=Math.max(-50,Math.min(50,cents))*0.9;$('tunerNeedle').setAttribute('transform',`rotate(${angle} 150 150)`);
+ const angle=Math.max(-50,Math.min(50,cents))*1.5;$('tunerNeedle').setAttribute('transform',`rotate(${angle} 180 190)`);
  noteSteady(midi,(midiFloat-midi)*100,performance.now());const ok=Math.abs(cents)<=5;$('tunerPanelCard').classList.toggle('in-tune',ok);$('tunerHint').textContent=ok?'音准 ✓':cents<0?'偏低，往上调 / 吹得更集中':'偏高，往下调 / 气息放缓';
 }
 function showErhu(freq, hint='请拉一根空弦'){
@@ -192,4 +192,4 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
 window.Tuner={yin,start,stop,setErhuTargets};
 syncReference();
 })();
-// Modified by AI on 2026-12-09 16:12:38
+// Modified by AI on 2026-12-25 10:08:00

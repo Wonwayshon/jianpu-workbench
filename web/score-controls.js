@@ -436,7 +436,7 @@ sync();
 const bar = $('partBar'), play = $('scorePartPlayback'), disp = $('dispBtn');
 if (!bar || !disp) return;
 const wrap = document.createElement('div'); wrap.className = 'menu-wrap parts-wrap';
-wrap.innerHTML = '<md-outlined-button type="button" id="partsBtn" aria-haspopup="true" aria-expanded="false"><span class="out-pill-k">声部</span><span id="partsBtnLabel"></span></md-outlined-button><div id="partsMenu" class="pop-menu parts-menu" hidden></div>';
+wrap.innerHTML = '<md-outlined-button type="button" id="partsBtn" aria-haspopup="true" aria-expanded="false" trailing-icon><svg slot="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="out-pill-k">声部</span><span id="partsBtnLabel"></span></md-outlined-button><div id="partsMenu" class="pop-menu parts-menu" hidden></div>';
 disp.parentElement.before(wrap);
 const btn = $('partsBtn'), menu = $('partsMenu');
 menu.append(bar, play);
@@ -516,4 +516,4 @@ const ver = (document.querySelector('meta[name="app-version"]') || {}).content |
 if ($('navVersion') && /^\d+\.\d+/.test(ver)) $('navVersion').textContent = ver.match(/^\d+\.\d+/)[0];
 })();
 })();
-// Modified by AI on 2026-12-24 09:53:30
+// Modified by AI on 2026-12-25 09:36:00

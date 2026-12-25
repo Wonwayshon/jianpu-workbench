@@ -54,6 +54,10 @@ const repeat=J.parse('[A] 1 | 2 | 3 |\n[A] |: 4 | 5 :|').lines;
 const continuous=J.flowPreviewLines(repeat,true).find(l=>l.kind==='music');
 assert.deepEqual(Array.from(J.measureTimeline(continuous.tokens),m=>m.events[0].token.degree),[1,2,3,4,5]);
 assert.equal(continuous.tokens.filter(t=>t.text==='|:').length,1);
+const introDouble=J.parse('[A] 0 0 0 0 | 0 0 0 0 |\n[A] 0 0 0 1 ||\n[A] 2 3 4 5 |');
+const introFlow=J.flowSolo(J.mergeRestMeasures(introDouble.lines,J.numberMeasures(introDouble.lines))).filter(l=>l.kind==='music');
+assert.equal(introFlow.length,1,'mid-piece double barline stays inline during continuous reflow');
+assert.ok(introFlow[0].tokens.some(t=>t.t==='bar'&&t.text==='||'));
 const ensemble=J.parse('[A] 1 | 2 |\n[B] 3 | 4 |\n\n[A] 5 |\n[B] 6 |\n@page 2\n[A] 7 |\n[B] 1 |').lines;
 assert.deepEqual(Array.from(J.flowPreviewLines(ensemble).filter(l=>l.kind==='music'),l=>J.measureTimeline(l.tokens).length),[4,4]);
 const modulated=J.parse('@key 1=F\n[A] 1 |\n[B] 3 |\n@page 2\n@key 1=F\n[A] 2 |\n[B] 4 |\n@key 1=G\n[A] 1 |\n[B] 3 |').lines;
@@ -83,4 +87,4 @@ for(const tuning of [false,true])for(const fingering of [false,true]){
  assert.equal(options.annotations,fingering?annotations:undefined);
  assert.equal(controls.scoreErhuKey.selected,false);
 }
-// Modified by AI on 2026-12-13 20:32:51
+// Modified by AI on 2026-12-25 10:00:00

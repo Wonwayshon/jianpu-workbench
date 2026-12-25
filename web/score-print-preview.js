@@ -164,7 +164,7 @@ async function layoutPages(source,kind,keyLabel,values,stage){
    const size=values.size*edition.staffScale;
    const style=getComputedStyle(sheet);
    const faces=Object.fromEntries(Object.keys(values.families).map(part=>[part,style.getPropertyValue('--print-face-'+part).trim()]));
-   await Staff.render(sheet,group,{...source.opts,keyLabel,width:width*24/size,responsive:false,printLayout:{...edition,...values,faces,rules:values.ruleStyle!=='none',size}});
+   await Staff.render(sheet,group,{...source.opts,keyLabel,width:width*24/size,responsive:false,printLayout:{...edition,...values,faces,rules:values.ruleStyle!=='none',size,title:values.title*edition.staffScale,meta:values.meta*edition.staffScale}});
    rows=[...sheet.querySelector('.staff-inner').children];
   }else{
    let lines=group;
@@ -522,4 +522,4 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds,initialL
  d.showModal();status.textContent='正在排版…';queue();
 };
 })();
-// Modified by AI on 2026-12-24 14:10:00
+// Modified by AI on 2026-12-25 09:53:00

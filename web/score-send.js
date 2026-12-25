@@ -113,7 +113,7 @@ function layoutActions() {
   $('sendTo').hidden = !optical || !!active;
   $('sendPick').hidden = !!active || !optical;
   $('sendDensityRow').hidden = !optical || scanning;
-  $('sendFromHelp').textContent = active?.file?.name || '选择文件后开始播放码图。单文件上限 16 MiB。';
+  $('sendFromHelp').textContent = active?.file?.name || '选择文件后播放动态码图（上限 16 MiB）。';
 }
 
 function setLabel(id, text) {
@@ -216,8 +216,8 @@ function select(value) {
   $('sendOptical').setAttribute('aria-pressed', String(optical));
   $('sendScan').hidden = $('sendDensityRow').hidden = !optical;
   $('sendHelp').textContent = optical
-    ? '用 Cimbar 离线扫码传输。发送端显示码图，接收端打开摄像头。'
-    : '连接同一 Wi-Fi 或热点，开启收发后选择对方的笛调之间或 LocalSend。收到曲谱后请先保存，再关闭收发。';
+    ? '离线扫码传输：发送端显示动态码图，接收端摄像头扫码。'
+    : '同一 Wi-Fi 下开启收发，可与笛调之间或 LocalSend 互传曲谱。';
   say('');
 }
 function fail(session, error) {
@@ -497,4 +497,4 @@ new MutationObserver(() => { if (panel.hidden && active) { reset(); say('传输�
 window.addEventListener('pagehide', () => { closeLan(); reset(); });
 select(method);
 })();
-// Modified by AI on 2026-12-10 01:25:59
+// Modified by AI on 2026-12-25 10:15:00
