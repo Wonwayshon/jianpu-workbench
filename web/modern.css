@@ -288,7 +288,8 @@ body[data-tab=score]{--score-pane-gap:12px}
 .output-card .score{border:0;box-shadow:inset 0 0 0 1px var(--line-soft);border-radius:8px}
 .score-render-progress{position:absolute;z-index:2;inset:45% auto auto 50%;translate:-50% 0;display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--ink);font-size:13px;white-space:nowrap;pointer-events:none}
 .score-render-progress md-circular-progress{--md-circular-progress-size:18px;flex:none}
-.score-display-progress{position:static;translate:none;width:max-content;margin:0 0 8px}
+.score-display-progress{position:static;translate:none;width:max-content;margin:0 0 0 auto;padding:4px 10px;font-size:12px}
+.score-display-progress md-circular-progress{--md-circular-progress-size:14px}
 .play-bar{position:sticky;bottom:16px;z-index:5;display:flex;align-items:center;gap:8px;margin-top:16px;padding:10px;background:#fff;border-radius:var(--app-panel-radius,16px);box-shadow:0 8px 28px #0F11151f,0 0 0 1px var(--line)}
 @media(max-width:899px){
  .play-bar{bottom:calc(84px + env(safe-area-inset-bottom))}
@@ -783,7 +784,8 @@ body[data-tab=score] #floatPlayer{display:none!important}
 .viewer-disp-menu>*{margin:0!important}
 .viewer-disp-menu .viewer-reflow,.viewer-disp-menu .viewer-measures{background:transparent!important;border:0!important;padding:0!important;height:auto!important}
 .viewer-disp-menu>button{justify-content:flex-start}
-.viewer-bar .viewer-options{flex-wrap:nowrap}
+.viewer-bar .viewer-options{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}
+.viewer-bar .viewer-options>.viewer-group:empty{display:none}
 /* 换算 (design): summary in the card head, one-row hole strip 「吹孔 ●●●○○○○ 笛尾」, calibrate link top right, 对照表 beside the CTA. */
 #diziExplanation b{color:var(--ink)}#diziExplanation b.accent{color:var(--accent-text)}
 .conv-inputs .card{position:relative}
@@ -1161,28 +1163,55 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
  #pdfPanel .archive-filter-grid select{min-height:var(--control-hit)}
  .sheet :is(.sheet-head,.dialog-actions,.image-pdf-edit-actions)>button{min-height:var(--control-hit);min-width:var(--control-hit)}
 }
-#drillDialog{background:var(--paper)}
-@media(min-width:600px){#drillDialog{width:min(600px,calc(100% - 24px))}}
-#drillDialog .sheet-body{display:flex;flex-direction:column;max-height:inherit;box-sizing:border-box}
-@media(max-width:599px){#drillDialog .sheet-body{max-height:calc(92dvh - 15px);padding-bottom:max(20px,env(safe-area-inset-bottom))}}
+#drillDialog{width:min(620px,calc(100% - 32px));max-height:min(88dvh,760px);margin:auto;padding:0;background:var(--paper);color:var(--ink);overflow:hidden}
+#drillDialog[open]{display:flex;flex-direction:column}
+#drillDialog>.sheet-head{flex:none;margin:0;padding:12px 16px 8px 20px;border-bottom:1px solid var(--line)}
+#drillDialog .drill-body{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto;overscroll-behavior:contain;padding:14px 20px 20px;box-sizing:border-box}
+@media(max-width:599px){
+ #drillDialog{inset:auto 0 0;width:100%;max-width:100%;max-height:92dvh;margin:0;border-radius:22px 22px 0 0}
+ #drillDialog>.sheet-head{padding-block-start:4px}
+ #drillDialog .drill-body{padding:14px 16px max(18px,env(safe-area-inset-bottom))}
+}
 #drillTitle:focus{outline:none}
+.drill-saved-row{display:flex;align-items:center;gap:10px;margin:0;font-size:13px;color:var(--muted)}
+.drill-saved-row app-option-select{flex:1;min-width:0}
 #drillChoose:not([hidden]){display:flex;flex-direction:column;min-height:0;gap:10px}
-#drillChoose h3{margin:0;font-size:15px}
-#drillBars{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,112px),1fr));gap:var(--control-gap);min-height:0;max-height:50dvh;overflow:auto;overscroll-behavior:contain;padding:3px;margin:-3px}
-@media(max-width:479px){#drillBars{grid-template-columns:repeat(auto-fit,minmax(40%,1fr))}}
-#drillBars button{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;text-align:start;min-width:0}
-#drillBars small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
-#drillBars button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--accent);background:var(--accent-soft);color:var(--accent-ink)}
-#drillChoose .dialog-actions{justify-content:space-between;align-items:center;margin:2px 0 0}
-#drillEnter{flex:0 0 auto}
-#drillSession{min-height:0;overflow:auto;overscroll-behavior:contain}
-#drillSelection{min-width:0;overflow-wrap:anywhere}
-#drillSaved{max-width:100%}
+.drill-pick-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+#drillPickMode{--md-outlined-segmented-button-container-height:34px}
+.drill-pick-actions{display:flex;align-items:center;gap:2px}
+.drill-pick-actions md-text-button{--md-text-button-container-height:34px;--md-text-button-leading-space:10px;--md-text-button-trailing-space:10px}
+.drill-pick-hint{margin:0;font-size:12.5px}
+.drill-bar-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;min-height:0;max-height:46dvh;overflow:auto;overscroll-behavior:contain;padding:2px}
+@media(max-width:520px){.drill-bar-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.drill-bar-cell{
+ display:grid;place-items:center;min-height:40px;padding:0;border:0;border-radius:10px;
+ background:var(--fill);color:var(--ink);font:500 14px/1 var(--md-ref-typeface-plain,system-ui);
+ font-variant-numeric:tabular-nums;cursor:pointer;box-shadow:none;
+ transition:background-color 120ms ease,color 120ms ease,transform 100ms ease;
+}
+#drillBars .drill-bar-cell:hover{background:var(--fill-2)}
+#drillBars .drill-bar-cell:active{transform:scale(.95)}
+#drillBars .drill-bar-cell:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#drillBars .drill-bar-cell.is-rest:not([aria-pressed=true]){opacity:.45}
+#drillBars .drill-bar-cell[aria-pressed=true],#drillBars .drill-bar-cell[aria-pressed=true]:hover{background:var(--accent-soft);color:var(--accent-ink);font-weight:600}
+#drillBars .drill-bar-cell[aria-pressed=true].is-edge,#drillBars .drill-bar-cell[aria-pressed=true].is-edge:hover{background:var(--accent);color:var(--on-accent)}
+.drill-choose-foot{justify-content:space-between;align-items:center;gap:12px;margin:4px 0 0;padding-top:10px;border-top:1px solid var(--line-soft)}
+#drillCount{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-variant-numeric:tabular-nums}
+#drillEnter{flex:none}
+#drillSession:not([hidden]){display:flex;flex-direction:column;gap:12px;min-height:0}
+.drill-session-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#drillSelection{min-width:0;font-size:15px;font-weight:600;overflow-wrap:anywhere}
+#drillScore{max-height:44dvh;overflow:auto;padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--line-soft)}
+.drill-transport{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;padding:10px 12px;border-radius:14px;background:var(--bg)}
+.drill-tempo-step{display:inline-flex;align-items:center;gap:2px}
+.drill-tempo-step md-icon-button{width:36px;height:36px;--md-icon-button-state-layer-width:36px;--md-icon-button-state-layer-height:36px;font-size:18px}
+.drill-tempo-field{display:inline-flex;align-items:center;gap:5px;margin:0;font-size:12px;color:var(--muted)}
+#drillTempo{width:4.4em;min-width:0;--md-filled-text-field-top-space:6px;--md-filled-text-field-bottom-space:6px;--md-filled-text-field-leading-space:8px;--md-filled-text-field-trailing-space:8px}
+.drill-switches{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.drill-switches label{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:13px}
+.drill-save-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#drillName{flex:1 1 160px;min-width:0}
 #drillStatus:empty{display:none}
-.drill-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-block:10px}
-.drill-toolbar label{display:inline-flex;align-items:center;gap:5px;margin:0}
-#drillTempo{width:5em}#drillName{flex:1;min-width:8em}
-#drillScore{max-height:50dvh;overflow:auto;padding:8px}
 .note-menu{max-width:calc(100vw - 16px);flex-wrap:wrap}
 #scorePreview .jp-n,#scoreOutput .jp-n,#viewerBody .jp-n,#transOutput .jp-n{-webkit-touch-callout:none;user-select:none}
 .send-tool{max-width:1100px;display:grid;gap:12px;min-width:0}
@@ -1471,8 +1500,9 @@ dialog.score-print-dialog{width:min(1120px,calc(100vw - 32px));max-width:100%;pa
 :is(.print-sheet,.jp-flow-preview).jp-score .jp-line.print-single-measure{justify-content:flex-start}
 .print-sheet[data-edition] .jp-system{margin-block:0;background:white;border:0;border-left:1px solid transparent;border-radius:0}
 .screen-engraving.jp-score>:is(.jp-system,.jp-line){margin-block:0 var(--system-gap)}
-.score.jp-score.screen-engraving[data-edition="compact"]{font-size:20px}
-.score.jp-score.screen-engraving[data-edition="dense"]{font-size:17px}
+.viewer-sheet.jp-flow-preview{font-size:24px;box-sizing:border-box}
+:is(.score.jp-score,.viewer-sheet.jp-flow-preview).screen-engraving[data-edition="compact"]{font-size:20px}
+:is(.score.jp-score,.viewer-sheet.jp-flow-preview).screen-engraving[data-edition="dense"]{font-size:17px}
 .screen-engraving.jp-score .jp-system{border:0;border-radius:0}
 .screen-engraving.hide-part-names .jp-part-label{display:none}
 .screen-engraving:not(.hide-system-rules) .jp-system::before,
@@ -1603,4 +1633,4 @@ dialog.fingering-sheet .fingering-detail-card {
  #scoreAgent{border-radius:0}
  #scoreAgent .agent-content,#scoreAgent footer{padding-inline:14px}
 }
-/* Modified by AI on 2026-12-25 11:55:00 */
+/* Modified by AI on 2026-12-25 13:57:00 */

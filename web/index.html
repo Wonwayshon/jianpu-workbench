@@ -446,7 +446,7 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 <div class="send-tool">
 <div id="lanControls" hidden>
 <div class="card send-lan-bar">
- <div class="send-lan-meta"><span class="send-lan-dot" aria-hidden="true"></span><div class="send-lan-info"><h2>本机收发</h2><span class="subtle" id="lanIdentity"></span></div></div>
+ <div class="send-lan-meta"><span class="send-lan-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0M8.53 16.11a6 6 0 0 1 6.95 0M1.42 9a16 16 0 0 1 21.16 0"/><circle cx="12" cy="19.5" r="1.2" fill="currentColor" stroke="none"/></svg></span><div class="send-lan-info"><div class="send-lan-title"><h2>本机收发</h2><span class="send-lan-badge" aria-hidden="true"></span></div><span class="subtle" id="lanIdentity"></span></div></div>
  <div class="toolbar send-lan-actions" data-controls="compact"><md-outlined-button type="button" id="lanRefresh" hidden>刷新设备</md-outlined-button><md-filled-button type="button" id="lanToggle">开启局域网收发</md-filled-button></div>
 </div>
 <div id="lanOnline" class="send-columns" hidden>
@@ -489,17 +489,17 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 <section class="tool-page" id="metronomePanel" role="tabpanel" aria-labelledby="metronomeTab" hidden><header class="page-head"><h1>节拍器</h1><md-outlined-button type="button" id="metronomeFloat" hidden>打开悬浮窗</md-outlined-button></header><div id="metronomeTool" class="metro-tool card"></div></section>
 <section class="tool-page" id="imagePdfPanel" role="tabpanel" aria-labelledby="imagePdfTab" hidden>
 <header class="page-head image-pdf-head">
-  <div><h1>PDF 编辑</h1><p class="intro">合并和排版乐谱 PDF、图片与文字。</p><md-text-button id="imagePdfRename" hidden title="修改 PDF 文件名" aria-label="修改 PDF 文件名" type="button" trailing-icon aria-haspopup="dialog"><span id="imagePdfFilename" class="ws-piece">乐谱图片</span><svg slot="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m4 16-1 5 5-1L20 8l-4-4zM13.5 6.5l4 4"/></svg></md-text-button></div>
+  <div class="image-pdf-title-row"><h1>PDF 编辑</h1><p class="intro">合并和排版乐谱 PDF、图片与文字。</p><md-text-button id="imagePdfRename" hidden title="修改 PDF 文件名" aria-label="修改 PDF 文件名" type="button" trailing-icon aria-haspopup="dialog"><span id="imagePdfFilename" class="ws-piece">乐谱图片</span><svg slot="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m4 16-1 5 5-1L20 8l-4-4zM13.5 6.5l4 4"/></svg></md-text-button></div>
   <div class="image-pdf-actions">
     <div class="menu-wrap">
-      <md-filled-tonal-button id="imagePdfCreate" type="button" trailing-icon>新建<svg slot="icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m7 10 5 5 5-5z"/></svg></md-filled-tonal-button>
+      <md-filled-tonal-button id="imagePdfCreate" type="button" trailing-icon>新建<svg slot="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></md-filled-tonal-button>
       <div id="imagePdfCreateMenu" class="pop-menu" role="group" aria-label="新建 PDF 的方式" hidden>
         <md-list-item id="imagePdfNew" type="button"><span slot="headline">空白 PDF</span></md-list-item>
         <md-list-item id="imagePdfOpen" type="button"><span slot="headline">从已有 PDF 开始</span></md-list-item>
         <md-list-item id="imagePdfFast" type="button"><span slot="headline">从图片开始（一图一页）</span></md-list-item>
       </div>
     </div>
-    <md-filled-button id="imagePdfSave" type="button" title="导出为新的图片型 PDF" disabled hidden>导出 PDF</md-filled-button>
+    <md-filled-button id="imagePdfSave" type="button" title="导出为新的图片型 PDF" disabled hidden><svg slot="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>导出 PDF</md-filled-button>
   </div>
 </header>
 <div id="imagePdfImportProgress" class="image-pdf-import-progress" role="status" hidden>
@@ -518,11 +518,11 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 <div id="imagePdfWork" class="image-pdf-work" hidden>
   <aside class="image-pdf-sidebar" aria-label="PDF 页面">
     <div class="image-pdf-sidebar-head"><h2>页面</h2><span id="imagePdfPageCount" class="subtle"></span><div class="image-pdf-page-actions">
-      <md-outlined-button id="imagePdfAddPage" type="button" title="插入空白页">加页</md-outlined-button>
-      <md-outlined-button id="imagePdfInsert" type="button" title="在当前页后插入整份 PDF">插入 PDF</md-outlined-button>
+      <md-filled-tonal-button id="imagePdfAddPage" type="button" title="插入空白页"><svg slot="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>加页</md-filled-tonal-button>
+      <md-text-button id="imagePdfInsert" type="button" title="在当前页后插入整份 PDF">导入 PDF</md-text-button>
     </div></div>
     <div id="imagePdfPageList" class="image-pdf-page-list"></div>
-    <div class="image-pdf-order" data-controls="compact"><md-text-button id="imagePdfEarlier" type="button">前移</md-text-button><md-text-button id="imagePdfLater" type="button">后移</md-text-button></div>
+    <div class="image-pdf-order" data-controls="compact"><md-text-button id="imagePdfEarlier" type="button"><svg slot="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>前移</md-text-button><md-text-button id="imagePdfLater" type="button"><svg slot="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>后移</md-text-button></div>
   </aside>
   <div class="image-pdf-workspace">
     <div class="image-pdf-toolbar" data-controls="compact">
@@ -531,29 +531,34 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
         <md-icon-button id="imagePdfRedo" type="button" aria-label="重做" aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Shift+Z" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5m5 5H10a5 5 0 0 0 0 10h2"/></svg></md-icon-button>
       </div>
       <div class="menu-wrap image-pdf-insert">
-        <md-outlined-button id="imagePdfInsertContent" type="button" aria-expanded="false" aria-controls="imagePdfInsertContentMenu">插入</md-outlined-button>
+        <md-filled-tonal-button id="imagePdfInsertContent" type="button" trailing-icon aria-expanded="false" aria-controls="imagePdfInsertContentMenu">＋ 插入<svg slot="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></md-filled-tonal-button>
         <div id="imagePdfInsertContentMenu" class="pop-menu" role="group" aria-label="插入内容" hidden>
-          <md-outlined-button id="imagePdfAddText" type="button">文字</md-outlined-button>
-          <md-outlined-button id="imagePdfAddPhoto" type="button">图片</md-outlined-button>
-          <md-outlined-button id="imagePdfAddShape" type="button">遮盖形状</md-outlined-button>
-          <md-outlined-button id="imagePdfAddInk" type="button">手写批注</md-outlined-button>
-          <md-outlined-button id="imagePdfAddPdfContent" type="button" title="将 9 页以内的 PDF 逐页添加为本页元素">PDF 页面</md-outlined-button>
+          <md-list-item id="imagePdfAddPhoto" type="button"><svg slot="start" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 16-5-5-4 4-2-2-5 5"/></svg><span slot="headline">图片</span></md-list-item>
+          <md-list-item id="imagePdfAddText" type="button"><svg slot="start" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 6h14M12 6v13M8 19h8"/></svg><span slot="headline">文字</span></md-list-item>
+          <md-list-item id="imagePdfAddShape" type="button"><svg slot="start" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/></svg><span slot="headline">遮盖形状</span></md-list-item>
+          <md-list-item id="imagePdfAddInk" type="button"><svg slot="start" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/></svg><span slot="headline">手写批注</span></md-list-item>
+          <md-list-item id="imagePdfAddPdfContent" type="button" title="将 9 页以内的 PDF 逐页添加为本页元素"><svg slot="start" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l5 5v13H6zM15 3v5h5"/></svg><span slot="headline">PDF 页面</span></md-list-item>
         </div>
       </div>
-      <strong id="imagePdfPageTitle"></strong>
-      <md-outlined-button id="imagePdfFit" type="button" aria-label="适应页面" title="适应页面">适应</md-outlined-button>
-      <md-icon-button id="imagePdfMagnify" type="button" aria-label="局部放大镜" aria-pressed="false" title="局部放大镜（3 倍）"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5M7 10h6m-3-3v6"/></svg></md-icon-button>
-      <app-option-select id="imagePdfSize" aria-label="纸张尺寸与方向"><select></select></app-option-select>
-      <div id="imagePdfDirectActions" class="image-pdf-direct-actions" data-controls="compact"></div>
-      <div class="menu-wrap image-pdf-more">
-        <md-icon-button id="imagePdfMore" type="button" aria-label="更多页面操作" title="更多页面操作" aria-expanded="false" aria-controls="imagePdfMoreMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></md-icon-button>
-        <div id="imagePdfMoreMenu" class="pop-menu" hidden>
-          <md-outlined-button id="imagePdfWatermark" type="button" aria-expanded="false" aria-controls="imagePdfWatermarkPanel">水印</md-outlined-button>
-          <md-outlined-button id="imagePdfDeletePage" type="button">删除本页</md-outlined-button>
-          <label class="ui-switch image-pdf-snap-option"><md-switch id="imagePdfSnap" selected></md-switch>对齐贴靠</label>
+      <div class="image-pdf-page-controls" data-controls="compact">
+        <strong id="imagePdfPageTitle"></strong>
+        <app-option-select id="imagePdfSize" aria-label="纸张尺寸与方向"><select></select></app-option-select>
+        <div id="imagePdfDirectActions" class="image-pdf-direct-actions" data-controls="compact"></div>
+        <div class="menu-wrap image-pdf-more">
+          <md-icon-button id="imagePdfMore" type="button" aria-label="更多页面操作" title="更多页面操作" aria-expanded="false" aria-controls="imagePdfMoreMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></md-icon-button>
+          <div id="imagePdfMoreMenu" class="pop-menu" hidden>
+            <md-text-button id="imagePdfWatermark" type="button" aria-expanded="false" aria-controls="imagePdfWatermarkPanel"><svg slot="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 6.5 11.5a6.5 6.5 0 1 0 11 0L12 3Z"/></svg>水印</md-text-button>
+            <md-text-button id="imagePdfDeletePage" type="button"><svg slot="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>删除本页</md-text-button>
+            <label class="ui-switch image-pdf-snap-option"><md-switch id="imagePdfSnap" selected></md-switch>对齐贴靠</label>
+          </div>
         </div>
       </div>
-      <div class="image-pdf-zoom" data-controls="compact"><md-slider id="imagePdfZoom" min="50" max="250" value="100" aria-label="画布缩放"></md-slider><output id="imagePdfZoomValue" for="imagePdfZoom">100%</output></div>
+      <div class="image-pdf-zoom" data-controls="compact">
+        <md-icon-button id="imagePdfMagnify" type="button" aria-label="局部放大镜" aria-pressed="false" title="局部放大镜（3 倍）"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5M7 10h6m-3-3v6"/></svg></md-icon-button>
+        <md-text-button id="imagePdfFit" type="button" aria-label="适应页面" title="适应页面">适应</md-text-button>
+        <md-slider id="imagePdfZoom" min="50" max="250" value="100" aria-label="画布缩放"></md-slider>
+        <output id="imagePdfZoomValue" for="imagePdfZoom">100%</output>
+      </div>
     </div>
     <div class="image-pdf-editor">
     <div class="image-pdf-canvas-area">
@@ -621,7 +626,7 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
       <p id="imagePdfMarkHint" class="sr-only"></p>
     </fieldset>
     <div id="imagePdfScroll" class="image-pdf-scroll" aria-label="页面排版画布">
-      <div class="image-pdf-stage"><div id="imagePdfPaper" class="image-pdf-paper"><md-text-button id="imagePdfPaperEmpty" type="button">添加图片到本页</md-text-button></div></div>
+      <div class="image-pdf-stage"><div id="imagePdfPaper" class="image-pdf-paper"><md-text-button id="imagePdfPaperEmpty" type="button"><svg slot="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 16-5-5-4 4-2-2-5 5"/></svg>添加图片到本页</md-text-button></div></div>
     </div>
     <p class="image-pdf-help subtle">拖拽摆放，拉右下角缩放，拖到左侧缩略图跨页。</p>
     </div>
@@ -740,18 +745,18 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 </dialog>
 <dialog id="erhuPartDialog" class="sheet"><form method="dialog"><div class="sheet-head"><h2>二胡指法适用声部</h2><md-icon-button value="cancel" type="submit" class="sheet-close" aria-label="关闭" title="关闭"><span aria-hidden="true">×</span></md-icon-button></div><p class="subtle">勾选需要推算二胡指法与弓法的声部。</p><div class="toolbar"><md-outlined-button id="erhuSelectAll" type="button">全选</md-outlined-button><md-outlined-button id="erhuSelectNone" type="button">清空</md-outlined-button></div><div id="erhuPartChoices" class="part-display-choices"></div><p id="erhuPartError" class="error" role="alert" hidden></p><md-filled-button id="erhuApplyParts" type="button">应用声部</md-filled-button></form></dialog>
 <dialog id="scoreDisplayDialog" class="sheet" aria-labelledby="scoreDisplayTitle">
-<div class="sheet-head"><h2 id="scoreDisplayTitle">谱面显示</h2><md-icon-button id="closeScoreDisplay" type="button" class="sheet-close" aria-label="关闭" title="关闭"><span aria-hidden="true">×</span></md-icon-button></div>
-<div id="displayRenderProgress" class="score-render-progress score-display-progress" role="status" hidden><md-circular-progress indeterminate aria-hidden="true"></md-circular-progress><span>正在排版…</span></div><div class="score-display-body"><section id="displayPartsSection" aria-labelledby="displayPartsTitle" hidden>
+<div class="sheet-head"><h2 id="scoreDisplayTitle">谱面显示</h2><div id="displayRenderProgress" class="score-render-progress score-display-progress" role="status" hidden><md-circular-progress indeterminate aria-hidden="true"></md-circular-progress><span>正在排版…</span></div><md-icon-button id="closeScoreDisplay" type="button" class="sheet-close" aria-label="关闭" title="关闭"><span aria-hidden="true">×</span></md-icon-button></div>
+<div class="score-display-body"></div></dialog>
+<dialog id="scorePartsDialog" class="sheet" aria-labelledby="scorePartsTitle">
+<div class="sheet-head"><h2 id="scorePartsTitle">声部与混音</h2><md-icon-button id="closeScoreParts" type="button" class="sheet-close" aria-label="关闭" title="关闭"><span aria-hidden="true">×</span></md-icon-button></div>
+<div class="score-parts-body"><div id="scorePartsVisibleSlot"><section id="displayPartsSection" aria-labelledby="displayPartsTitle" hidden>
 <div class="display-parts-head"><h3 id="displayPartsTitle">显示声部</h3><span id="displayPartsCount"></span><md-filter-chip id="displaySoloMode" label="单选"></md-filter-chip><md-text-button type="button" id="displayAllParts">全选</md-text-button></div>
 <div id="partDisplayChoices"></div>
 <details class="part-highlight-settings">
 <summary>声部高亮 <span id="partHighlightCount" class="part-highlight-badge" hidden></span></summary>
 <div id="partHighlightChoices" role="group" aria-label="选择高亮声部"></div>
 <label class="highlight-aux"><span>仅高亮声部显示辅助标记<small>节拍线、小节号和二胡指法与弓法</small></span><md-switch id="partHighlightOnly" aria-label="仅高亮声部显示辅助标记"></md-switch></label>
-</details></section></div></dialog>
-<dialog id="scorePartsDialog" class="sheet" aria-labelledby="scorePartsTitle">
-<div class="sheet-head"><h2 id="scorePartsTitle">声部与混音</h2><md-icon-button id="closeScoreParts" type="button" class="sheet-close" aria-label="关闭" title="关闭"><span aria-hidden="true">×</span></md-icon-button></div>
-<div class="score-parts-body"><div id="scorePartsVisibleSlot"></div><section id="scorePartPlayback" class="score-part-playback" aria-labelledby="scorePartPlaybackTitle" hidden><div class="parts-playback-head"><h3 id="scorePartPlaybackTitle">播放范围</h3><md-outlined-segmented-button-set id="playPartScope" class="material-tabs" aria-label="播放范围"><md-outlined-segmented-button no-checkmark data-scope="all" label="全部声部"></md-outlined-segmented-button><md-outlined-segmented-button no-checkmark data-scope="visible" label="仅当前显示"></md-outlined-segmented-button></md-outlined-segmented-button-set></div><div id="partMixerInline" class="part-mixer" data-controls="compact"></div></section></div></dialog>
+</details></section></div><section id="scorePartPlayback" class="score-part-playback" aria-labelledby="scorePartPlaybackTitle" hidden><div class="parts-playback-head"><h3 id="scorePartPlaybackTitle">播放范围</h3><md-outlined-segmented-button-set id="playPartScope" class="material-tabs" aria-label="播放范围"><md-outlined-segmented-button no-checkmark data-scope="all" label="全部声部"></md-outlined-segmented-button><md-outlined-segmented-button no-checkmark data-scope="visible" label="仅当前显示"></md-outlined-segmented-button></md-outlined-segmented-button-set></div><div id="partMixerInline" class="part-mixer" data-controls="compact"></div></section></div></dialog>
 <aside id="erhuReference" class="erhu-reference" aria-label="二胡弦法悬浮窗" hidden>
 <header><strong>二胡弦法</strong><button type="button" data-pin hidden aria-label="置顶到其他窗口上方" title="置顶到其他窗口上方"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3h8l-1 6 3 4v2H6v-2l3-4zM12 15v6"/></svg></button><button type="button" data-close aria-label="关闭弦法悬浮窗" title="关闭弦法悬浮窗"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
 <small role="status"></small><div><table aria-label="弦法对照"><thead><tr><th>调号</th><th>内弦</th><th>外弦</th></tr></thead><tbody></tbody></table></div>
@@ -792,16 +797,44 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 <md-icon-button id="floatClose" type="button" aria-label="关闭悬浮播放条" title="关闭悬浮播放条"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></md-icon-button>
 </div>
 <dialog id="drillDialog" class="sheet" aria-labelledby="drillTitle">
- <div class="sheet-body">
- <div class="sheet-head"><h2 id="drillTitle" tabindex="-1" autofocus>单抽练习</h2><md-icon-button type="button" id="drillClose" class="sheet-close" aria-label="关闭" title="关闭"><span aria-hidden="true">×</span></md-icon-button></div>
- <label id="drillSavedRow" hidden>已存练习<app-option-select id="drillSaved"><select></select></app-option-select></label>
- <section id="drillChoose"><h3>选择小节</h3><div id="drillBars" role="group" aria-label="原谱小节"></div>
- <div class="dialog-actions"><span id="drillCount" class="subtle" role="status"></span><md-filled-button id="drillEnter" type="button">开始练习</md-filled-button></div></section>
- <section id="drillSession" hidden><div class="drill-toolbar" data-controls="compact"><strong id="drillSelection"></strong><md-outlined-button id="drillReselect" type="button">重选小节</md-outlined-button></div>
- <div id="drillScore" class="score"></div>
- <div class="drill-toolbar" data-controls="compact"><label>速度 <md-filled-text-field type="number" min="20" max="300" step="1" id="drillTempo" aria-label="练习速度 BPM"></md-filled-text-field> BPM</label><label class="ui-switch"><md-switch id="drillClick"></md-switch> 节拍器</label><span id="drillDots" class="beat-dots"></span><md-filled-button type="button" id="drillPlay">播放</md-filled-button></div>
- <div class="drill-toolbar" data-controls="compact"><md-filled-text-field type="text" id="drillName" maxlength="60" aria-label="练习名称" placeholder="练习名称"></md-filled-text-field><md-outlined-button id="drillSave" type="button">随谱存入谱库</md-outlined-button></div>
- </section><p id="drillStatus" class="subtle" role="status"></p></div></dialog>
+<div class="sheet-head"><h2 id="drillTitle" tabindex="-1" autofocus>单抽练习</h2><md-icon-button type="button" id="drillClose" class="sheet-close" aria-label="关闭" title="关闭"><span aria-hidden="true">×</span></md-icon-button></div>
+<div class="sheet-body drill-body">
+ <label id="drillSavedRow" class="drill-saved-row" hidden><span>已存练习</span><app-option-select id="drillSaved"><select></select></app-option-select></label>
+ <section id="drillChoose">
+  <div class="drill-pick-head" data-controls="compact">
+   <md-outlined-segmented-button-set id="drillPickMode" class="material-tabs" aria-label="选小节方式">
+    <md-outlined-segmented-button no-checkmark data-mode="range" selected label="选区间"></md-outlined-segmented-button>
+    <md-outlined-segmented-button no-checkmark data-mode="multi" label="逐节多选"></md-outlined-segmented-button>
+   </md-outlined-segmented-button-set>
+   <div class="drill-pick-actions">
+    <md-text-button type="button" id="drillClear">清空</md-text-button>
+    <md-text-button type="button" id="drillAll">全选</md-text-button>
+   </div>
+  </div>
+  <p id="drillPickHint" class="subtle drill-pick-hint"></p>
+  <div id="drillBars" class="drill-bar-grid" role="group" aria-label="原谱小节"></div>
+  <div class="dialog-actions drill-choose-foot"><span id="drillCount" class="subtle" role="status"></span><md-filled-button id="drillEnter" type="button">开始练习</md-filled-button></div>
+ </section>
+ <section id="drillSession" hidden>
+  <div class="drill-session-head" data-controls="compact"><strong id="drillSelection"></strong><md-outlined-button id="drillReselect" type="button">重选小节</md-outlined-button></div>
+  <div id="drillScore" class="score"></div>
+  <div class="drill-transport" data-controls="compact">
+   <md-filled-button type="button" id="drillPlay">播放</md-filled-button>
+   <div class="drill-tempo-step" role="group" aria-label="练习速度">
+    <md-icon-button type="button" id="drillTempoDown" aria-label="降低 5 BPM">−</md-icon-button>
+    <label class="drill-tempo-field"><md-filled-text-field type="number" no-spinner min="20" max="300" step="1" id="drillTempo" aria-label="练习速度 BPM"></md-filled-text-field><span>BPM</span></label>
+    <md-icon-button type="button" id="drillTempoUp" aria-label="提高 5 BPM">+</md-icon-button>
+   </div>
+   <div class="drill-switches">
+    <label class="ui-switch"><md-switch id="drillLoop" selected></md-switch>循环</label>
+    <label class="ui-switch"><md-switch id="drillClick"></md-switch>节拍器</label>
+   </div>
+   <span id="drillDots" class="beat-dots"></span>
+  </div>
+  <div class="drill-save-row" data-controls="compact"><md-filled-text-field type="text" id="drillName" maxlength="60" aria-label="练习名称" placeholder="输入练习名称（可选保存）"></md-filled-text-field><md-outlined-button id="drillSave" type="button">随谱存入谱库</md-outlined-button></div>
+ </section>
+ <p id="drillStatus" class="subtle" role="status"></p>
+</div></dialog>
 <div id="startHere" class="note-menu" role="menu" hidden><md-filled-button type="button" id="startHerePlay" role="menuitem">从此开始</md-filled-button><md-text-button type="button" role="menuitem" id="startHereDrill">单抽练习</md-text-button><md-text-button type="button" id="startHereEdit" role="menuitem">编辑</md-text-button><md-text-button type="button" id="startHereErhu" role="menuitem" hidden>编辑指法</md-text-button></div>
 <div id="scoreViewer" class="viewer" hidden><div class="viewer-bar">
  <span id="viewerPiece"></span>
@@ -1270,4 +1303,4 @@ updateInstruments();const restoredScoreDraft=restoreScoreDraft();updateScore();
 </script>
 </body>
 </html>
-<!-- Modified by AI on 2026-12-25 11:42:00 -->
+<!-- Modified by AI on 2026-12-25 13:52:00 -->

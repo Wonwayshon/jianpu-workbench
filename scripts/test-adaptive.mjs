@@ -490,8 +490,11 @@ try {
   assert.equal(await columns(),2);
   await resize(375,812);
   assert.equal(await columns(),1);
-  assert.ok(await display.locator('#partDisplayChoices').isVisible());
+  assert.equal(await display.locator('#partDisplayChoices').count(),0);
   await page.locator('#closeScoreDisplay').click();
+  await page.locator('#partsBtn').click();
+  assert.ok(await page.locator('#scorePartsDialog #partDisplayChoices').isVisible());
+  await page.locator('#closeScoreParts').click();
   const draft=(await page.locator('#scoreInput').inputValue())+'\n% 未保存的修改';
   await page.locator('#scoreInput').evaluate((field,text)=>{field.value=text;field.dispatchEvent(new Event('input'))},draft);
   const openNew=async()=>{

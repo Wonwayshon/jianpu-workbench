@@ -169,6 +169,7 @@ let choiceParts=null,highlightOptions='';
 function syncPartBar(){
  const parts=scoreParts(),multi=parts.length>1;
  $('partsBtn').hidden=!multi;$('displayPartsSection').hidden=!parts.length;
+ if($('viewerPartsBtn'))$('viewerPartsBtn').hidden=!multi;
  if(partSel==='__custom'){selectedParts=selectedParts.filter(id=>parts.some(p=>p.id===id));if(!selectedParts.length)partSel='all'}
  else if(!parts.some(p=>p.id===partSel))partSel='all';
  const choices=$('partDisplayChoices'),selected=new Set(visiblePartIds());
@@ -177,6 +178,7 @@ function syncPartBar(){
  $('partsBtnLabel').textContent=btnText;
  $('partsBtn').title='声部：'+btnText;
  $('partsBtn').classList.toggle('on',partSel!=='all');
+ if($('viewerPartsBtn')){$('viewerPartsBtn').title='声部：'+btnText;$('viewerPartsBtn').classList.toggle('on',partSel!=='all')}
  if(choiceParts!==parts){
   choiceParts=parts;
   choices.replaceChildren(...parts.map(part=>{
@@ -569,6 +571,7 @@ function renderMain(){
   previewTicket++;previewProgress(false);
   if($('scoreOutput').closest('.output-card')?.classList.contains('stale'))return;
   $('displayPartsSection').hidden=$('partsBtn').hidden=$('scorePartPlayback').hidden=true;
+  if($('viewerPartsBtn'))$('viewerPartsBtn').hidden=true;
   $('scoreOutput').replaceChildren('输入音符后在这里显示');
   for(const id of ['scorePreview','staffOutput','transOutput','transStaff'])$(id).replaceChildren();
   return;
@@ -1170,25 +1173,54 @@ $('startHereErhu').onclick=()=>{$('startHere').hidden=true;openErhuEditor(startT
 document.addEventListener('pointerdown',e=>{if(!$('startHere').contains(e.target)&&!tokenAt(e.target))$('startHere').hidden=true});
 
 // ---------- practice selected written measures ----------
-let drillIndex=null,drillSelection=new Set(),drillPresets=new Map(),drillLines=[],drillRun=0,drillPlaying=false;
+let drillIndex=null,drillSelection=new Set(),drillPresets=new Map(),drillLines=[],drillRun=0,drillPlaying=false,drillMode='range',drillAnchor=null,drillLoopTimer=0;
 const drill=$('drillDialog');
 const drillNumbers=()=>[...drillSelection].sort((a,b)=>a-b);
+function formatDrillRanges(nums){
+ if(!nums.length)return '';
+ const ranges=[];let start=nums[0],end=nums[0];
+ for(let i=1;i<nums.length;i++){
+  if(nums[i]===end+1)end=nums[i];
+  else{ranges.push(start===end?String(start):`${start}–${end}`);start=end=nums[i]}
+ }
+ ranges.push(start===end?String(start):`${start}–${end}`);
+ return ranges.join('、');
+}
 function stopDrill(){
- ++drillRun;if(drillPlaying)ScorePlayer.stop();drillPlaying=false;$('drillPlay').textContent='播放';$('drillDots').replaceChildren();
+ ++drillRun;clearTimeout(drillLoopTimer);drillLoopTimer=0;
+ if(drillPlaying)ScorePlayer.stop();drillPlaying=false;$('drillPlay').textContent='播放';$('drillDots').replaceChildren();
 }
 function syncDrillSelection(){
- for(const b of $('drillBars').children)b.setAttribute('aria-pressed',String(drillSelection.has(Number(b.value))));
- $('drillCount').textContent='已选 '+drillSelection.size+' 小节';$('drillEnter').disabled=!drillSelection.size;
+ const nums=drillNumbers(),total=drillIndex?.bars.length||0;
+ for(const b of $('drillBars').children){
+  const n=Number(b.dataset.bar),on=drillSelection.has(n);
+  b.setAttribute('aria-pressed',String(on));
+  b.classList.toggle('is-edge',on&&(!drillSelection.has(n-1)||!drillSelection.has(n+1)));
+ }
+ $('drillCount').textContent=nums.length?`第 ${formatDrillRanges(nums)} 小节（共 ${nums.length} 节）`:'未选择小节';
+ $('drillPickHint').textContent=drillMode==='range'
+  ?(drillAnchor!=null?`已选起点第 ${drillAnchor} 小节，再点结束小节框选区间`:'先后点击起止小节，快速框选练习乐句；较暗格为全休止小节')
+  :'点选任意小节单独加入或移出练习';
+ $('drillClear').disabled=!nums.length;
+ $('drillAll').disabled=total>0&&nums.length===total;
+ $('drillEnter').disabled=!nums.length;
+}
+function setDrillMode(mode){
+ drillMode=mode;drillAnchor=null;
+ for(const b of $('drillPickMode').children)if(b.dataset?.mode)b.selected=b.dataset.mode===mode;
+ syncDrillSelection();
 }
 function enterDrill(){
  if(!drillSelection.size)return;stopDrill();
  drillLines=ScoreDrills.excerpt(drillIndex,drillSelection);
+ const displayLines=F(drillLines);
+ const rangeText=formatDrillRanges(drillNumbers());
  $('drillChoose').hidden=true;$('drillSession').hidden=false;$('drillStatus').textContent='';
- $('drillSelection').textContent='第 '+drillNumbers().join('、')+' 小节';
- if(!$('drillName').value)$('drillName').value=('练习 · '+drillNumbers().join('、')).slice(0,60);
- Jianpu.render($('drillScore'),drillLines,{partNames:scoreParts()});
+ $('drillSelection').textContent=`第 ${rangeText} 小节（共 ${drillSelection.size} 节）`;
+ if(!$('drillName').value)$('drillName').value=('练习 · 第 '+rangeText+' 小节').slice(0,60);
+ Jianpu.render($('drillScore'),displayLines,{partNames:scoreParts(),measureEvery:0});
 }
-function chooseDrill(){stopDrill();$('drillSession').hidden=true;$('drillChoose').hidden=false;syncDrillSelection()}
+function chooseDrill(){stopDrill();drillAnchor=null;$('drillSession').hidden=true;$('drillChoose').hidden=false;syncDrillSelection()}
 function fillDrillPresets(){
  drillPresets=ScoreDrills.saved($('scoreInput').value,drillIndex);
  $('drillSavedRow').hidden=!drillPresets.size;
@@ -1199,33 +1231,75 @@ function openDrill(token){
  ScorePlayer.stop();$('startHere').hidden=true;$('drillStatus').textContent='';
  drillIndex=ScoreDrills.indexScore(lastConverted.source.lines);
  const t=token?.src||token,n=drillIndex.byToken.get(t)||drillIndex.byToken.get(t?.chord);
- drillSelection=new Set(n?[n]:[]);$('drillName').value='';$('drillTempo').value=settings.tempo;$('drillClick').selected=settings.metronome;
- fillDrillPresets();$('drillBars').replaceChildren();
- const fragment=document.createDocumentFragment();
+ drillSelection=new Set(n?[n]:[]);drillAnchor=null;$('drillName').value='';$('drillTempo').value=settings.tempo;$('drillClick').selected=settings.metronome;
+ setDrillMode('range');fillDrillPresets();$('drillBars').replaceChildren();
+ const visible=new Set(visiblePartIds()),fragment=document.createDocumentFragment();
  drillIndex.bars.forEach((group,i)=>{
-  const b=document.createElement('md-outlined-button');b.type='button';b.value=i+1;
-  const name=document.createElement('strong');name.textContent='第 '+(i+1)+' 小节';
-  const preview=document.createElement('small');preview.textContent=Jianpu.serialize([{kind:'music',tokens:group[0].chunk}]).trim();
-  b.append(name,preview);fragment.append(b);
+  const activeGroup=group.filter(s=>!s.line.part||visible.has(s.line.part));
+  const checkGroup=activeGroup.length?activeGroup:group;
+  const hasSound=checkGroup.some(s=>s.chunk.some(tok=>tok.t==='note'||tok.t==='chord'||tok.t==='percussion'));
+  const previewSource=checkGroup.find(s=>s.chunk.some(tok=>tok.t==='note'||tok.t==='chord'||tok.t==='percussion'))||checkGroup[0];
+  const preview=Jianpu.serialize([{kind:'music',tokens:previewSource.chunk}]).trim();
+  const b=document.createElement('button');b.type='button';b.className='drill-bar-cell'+(hasSound?'':' is-rest');
+  b.dataset.bar=String(i+1);b.textContent=String(i+1);
+  b.setAttribute('aria-label',`第 ${i+1} 小节${hasSound?'':'（休止）'}`);
+  b.title=`第 ${i+1} 小节 · ${preview}`;
+  fragment.append(b);
  });
  $('drillBars').append(fragment);chooseDrill();drill.showModal();
- $('drillBars').querySelector('[data-aria-pressed=true]')?.scrollIntoView({block:'nearest'});
+ $('drillBars').querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
 }
 $('startHereDrill').onclick=()=>openDrill(startToken);$('openScoreDrills').onclick=()=>openDrill(null);
-$('drillBars').onclick=e=>{const b=e.target.closest('md-outlined-button');if(!b)return;const n=Number(b.value);if(drillSelection.has(n))drillSelection.delete(n);else drillSelection.add(n);syncDrillSelection()};
+$('drillPickMode').onclick=e=>{const b=e.target?.closest?.('[data-mode]');if(b)setDrillMode(b.dataset.mode)};
+$('drillClear').onclick=()=>{drillSelection.clear();drillAnchor=null;syncDrillSelection()};
+$('drillAll').onclick=()=>{drillSelection=new Set(drillIndex.bars.map((_,i)=>i+1));drillAnchor=null;syncDrillSelection()};
+$('drillBars').onclick=e=>{
+ const b=e.target.closest('.drill-bar-cell');if(!b)return;
+ const n=Number(b.dataset.bar);
+ if(drillMode==='range'&&!e.shiftKey){
+  if(drillAnchor==null){drillAnchor=n;drillSelection=new Set([n])}
+  else{
+   const a=Math.min(drillAnchor,n),z=Math.max(drillAnchor,n);
+   drillSelection=new Set();for(let k=a;k<=z;k++)drillSelection.add(k);
+   drillAnchor=null;
+  }
+ }else{
+  if(e.shiftKey&&drillAnchor!=null){
+   const a=Math.min(drillAnchor,n),z=Math.max(drillAnchor,n);
+   for(let k=a;k<=z;k++)drillSelection.add(k);
+  }else{
+   if(drillSelection.has(n))drillSelection.delete(n);else drillSelection.add(n);
+   drillAnchor=n;
+  }
+ }
+ syncDrillSelection();
+};
 $('drillEnter').onclick=enterDrill;$('drillReselect').onclick=chooseDrill;
 $('drillSaved').onchange=()=>{const name=$('drillSaved').value,p=drillPresets.get(name);if(!p)return;
  drillSelection=new Set(p.bars);$('drillTempo').value=p.tempo;$('drillClick').selected=p.click;$('drillName').value=name;enterDrill();
 };
 $('drillClose').onclick=()=>drill.close();drill.addEventListener('close',stopDrill);
 function drillTempo(){const input=$('drillTempo');if(!input.value||!input.reportValidity())return null;return Number(input.value)}
+function nudgeDrillTempo(delta){
+ const cur=Number($('drillTempo').value)||settings.tempo||80;
+ const next=Math.max(20,Math.min(300,cur+delta));
+ $('drillTempo').value=String(next);
+ if(drillPlaying)playDrill((ScorePlayer.position()?.beat||0)*60/next);
+}
+$('drillTempoDown').onclick=()=>nudgeDrillTempo(-5);
+$('drillTempoUp').onclick=()=>nudgeDrillTempo(5);
 async function playDrill(startSeconds){
  const tempo=drillTempo();if(!tempo)return;stopDrill();
  const run=drillRun;drillPlaying=true;$('drillPlay').textContent='停止';$('drillStatus').textContent='';
+ const playLines=settings.partScope==='visible'?F(drillLines):drillLines;
  try{
-  const ok=await ScorePlayer.playReady(drillLines,{...settings,tempo,startSeconds,metronome:$('drillClick').selected,muteMelody:false,time:'auto',countIn:settings.countIn&&startSeconds==null,
+  const ok=await ScorePlayer.playReady(playLines,{...settings,tempo,startSeconds,metronome:$('drillClick').selected,muteMelody:false,time:'auto',countIn:settings.countIn&&startSeconds==null,
    onBeat:(i,n)=>{if(run===drillRun)ScorePlayer.paintBeatDots($('drillDots'),i,n)}},()=>{
-   if(run===drillRun){drillPlaying=false;$('drillPlay').textContent='再练一次';$('drillDots').replaceChildren()}
+   if(run!==drillRun)return;
+   if($('drillLoop').selected){
+    $('drillDots').replaceChildren();
+    drillLoopTimer=setTimeout(()=>{if(run===drillRun&&drillPlaying)playDrill()},Math.round(60000/tempo));
+   }else{drillPlaying=false;$('drillPlay').textContent='再练一次';$('drillDots').replaceChildren()}
   });
   if(!ok&&run===drillRun)stopDrill();
  }catch{if(run===drillRun){stopDrill();$('drillStatus').textContent='音色准备失败，请重试。'}}
@@ -1605,10 +1679,50 @@ function widthFont(lines,w){
  const natural=Math.max(1,probe.getBoundingClientRect().width-12);probe.remove();
  return Math.max(10,Math.min(48,22*(w-12)/natural*.98));
 }
+function reflowProbe(lines,w){
+ const probe=document.createElement('div');probe.className='jp-score viewer-sheet jp-probe jp-flow-preview';probe.style.width=w+'px';document.body.append(probe);
+ if(!probe.clientWidth){probe.remove();return null}
+ const options=erhuOpts(lines,vView,{fit:false,reflowPreview:true,manualOverlay:true,...screenScoreOptions()});
+ const first=lines.findIndex(line=>line.kind==='music'),opening=lines[first];
+ if((vView==='source'||vView==='trans')&&opening?.keyLabel&&!lines.slice(0,first).some(line=>line.name==='key')){
+  options.implicitKey={before:opening,line:{kind:'meta',name:'key',value:opening.keyLabel,pc:opening.keyPc}};
+ }
+ Jianpu.render(probe,lines,options);probe._observer?.disconnect();return probe;
+}
+function packReflowPages(probe,h,out){
+ const isMusic=el=>el.matches?.('.jp-line,.jp-system');
+ const makePage=rows=>{
+  const tokens=new Set();
+  for(const row of rows)for(const cell of row.querySelectorAll('.jp-n')){
+   if(cell._token)tokens.add(cell._token);
+   for(const member of cell._members||[])tokens.add(member);
+  }
+  return {
+   reflowSheet:true,rows,tokens,
+   className:probe.className.replace(/\bjp-probe\b/g,'').trim(),
+   edition:probe.dataset?.edition||'',
+   systemGap:probe.style.getPropertyValue?.('--system-gap')||'',
+   fontSize:probe.style.fontSize||'',
+   arcs:probe._arcs||[],tuplets:probe._tuplets||[],measureLabels:probe._measureLabels||[]
+  };
+ };
+ let cur=[],used=0,pending=[],pendingHeight=0;
+ for(const row of [...probe.children]){
+  const css=getComputedStyle(row),rh=row.getBoundingClientRect().height+(parseFloat(css.marginTop)||0)+(parseFloat(css.marginBottom)||0);
+  if(!isMusic(row)){pending.push(row);pendingHeight+=rh;continue}
+  if(cur.some(isMusic)&&used+pendingHeight+rh>h-4){out.push(makePage(cur));cur=[];used=0}
+  cur.push(...pending,row);used+=pendingHeight+rh;pending=[];pendingHeight=0;
+ }
+ cur.push(...pending);if(cur.length)out.push(makePage(cur));
+}
 function paginate(){
  const {w,h}=box(),out=[];
  const source=vReflow?[reflowLines(vLines())]:splitExplicit(vLines());
  vFont=null;if(vLayout==='width')return source;
+ if(vReflow&&!isStaff(vView)){
+  const probe=reflowProbe(source[0],w);
+  if(probe){packReflowPages(probe,h,out);probe.remove();return out.length?out:[vLines()]}
+ }
  if(!isStaff(vView))vFont=Math.min(...source.map(lines=>widthFont(lines,w)));
  for(const part of source){
   if(isStaff(vView)){const per=Math.max(2,Math.floor(h/Math.max(70,w*0.13)));out.push(...paginateStaffLines(part,per));continue}
@@ -1633,6 +1747,17 @@ async function drawPage(host,lines,endsPiece=true){
   await Staff.render(host,lines,{keyLabel:staffKey(vView,lines),partNames:scoreParts(),...scoreDisplayOptions(lines,vView),...screenScoreOptions(),width:w,fitPage:true});
   return;
  }
+ if(lines?.reflowSheet){
+  const sheet=document.createElement('div');sheet.className=lines.className;
+  if(lines.edition)sheet.dataset.edition=lines.edition;
+  if(lines.systemGap)sheet.style.setProperty('--system-gap',lines.systemGap);
+  if(lines.fontSize)sheet.style.fontSize=lines.fontSize;
+  sheet.append(...lines.rows);host.append(sheet);
+  sheet._arcs=lines.arcs.filter(([a,b])=>sheet.contains(a)||sheet.contains(b));
+  sheet._tuplets=lines.tuplets.filter(([a])=>sheet.contains(a));
+  sheet._measureLabels=lines.measureLabels.filter(l=>sheet.contains(l.row));
+  sheet._endsPiece=endsPiece;Jianpu.redraw(sheet);return;
+ }
  const sheet=document.createElement('div');sheet.className='jp-score viewer-sheet';host.append(sheet);sheet.style.fontSize='22px';
  const options=erhuOpts(lines,vView,{fit:false,...screenScoreOptions()});
  const first=lines.findIndex(line=>line.kind==='music'),opening=lines[first];
@@ -1652,8 +1777,9 @@ async function showPage(i,dir=0){
  const body=$('viewerBody');body.replaceChildren();body.className='viewer-body layout-'+vLayout;
  if(vLayout==='width'){
   const sheet=document.createElement('div');body.append(sheet);
-  if(isStaff(vView))await Staff.render(sheet,vLines(),{keyLabel:staffKey(vView,vLines()),partNames:scoreParts(),...scoreDisplayOptions(vLines(),vView),...screenScoreOptions(),width:body.clientWidth-24});
-  else{sheet.className='jp-score viewer-sheet';sheet.style.fontSize='30px';Jianpu.render(sheet,vLines(),erhuOpts(vLines(),vView,screenScoreOptions()))}
+  const lines=vLines();
+  if(isStaff(vView))await Staff.render(sheet,lines,{keyLabel:staffKey(vView,lines),partNames:scoreParts(),...scoreDisplayOptions(lines,vView),...screenScoreOptions(),width:body.clientWidth-24,reflowPreview:vReflow});
+  else{sheet.className='jp-score viewer-sheet';if(!vReflow)sheet.style.fontSize='30px';Jianpu.render(sheet,lines,erhuOpts(lines,vView,{...screenScoreOptions(),reflowPreview:vReflow}))}
   if(renderId!==viewerRenderId)return;
   $('viewerPage').textContent='';$('viewerPrev').disabled=$('viewerNext').disabled=true;return;
  }
@@ -1710,7 +1836,7 @@ function closeViewer(){
 function clearViewerHighlight(){for(const el of vHighlight)el.classList.remove('jp-playing');vHighlight=[]}
 function pageOf(token){
  const want=vView==='source'?token.src||token:token;
- return vPages.findIndex(p=>p.some(l=>l.kind==='music'&&l.tokens.some(t=>t===want||t.members?.includes(want))));
+ return vPages.findIndex(p=>p.tokens?p.tokens.has(want):p.some(l=>l.kind==='music'&&l.tokens.some(t=>t===want||t.members?.includes(want))));
 }
 let turning=false;
 async function followInViewer(token){
@@ -1780,4 +1906,4 @@ window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open
 
 setView(view);syncTempoLabel();if(lastConverted)window.onScoreConverted();
 })();
-// Modified by AI on 2026-12-25 11:55:00
+// Modified by AI on 2026-12-25 13:57:00

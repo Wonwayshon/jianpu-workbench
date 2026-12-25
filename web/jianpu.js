@@ -924,7 +924,7 @@ function noteCell(t,repeatMarks){
   if(Object.hasOwn(LEVELS,o)){cell.append(el('span','jp-dynamic',o));continue}
   if(o==='breath')main.append(el('span','jp-breath','V'));else cell.append(ornamentMark(o))}
  for(let k=0;k<(t.under||0);k++)lines.append(el('i'));
- cell.prepend(up,main,lines,down);t._cell=cell;cell._token=t.members?.[0]||t;for(const member of t.members||[])member._cell=cell;return cell;
+ cell.prepend(up,main,lines,down);t._cell=cell;cell._token=t.members?.[0]||t;if(t.members)cell._members=t.members;for(const member of t.members||[])member._cell=cell;return cell;
 }
 
 // Draws parsed lines as numbered notation: octave dots, beamed underlines, augmentation dots, slurs,
@@ -1188,14 +1188,20 @@ function drawOverlay(host){
   return Math.min(L.top(a),L.top(b),...cells.map(L.top));
  };
  const arc=(L,x1,x2,y)=>{const p=document.createElementNS(ns,'path'),h=Math.min(0.45*L.em,0.12*Math.abs(x2-x1)+0.2*L.em);p.setAttribute('d',`M${x1} ${y} Q${(x1+x2)/2} ${y-h*2} ${x2} ${y}`);L.svg.append(p)};
+ const inHost=node=>!host.contains||host.contains(node);
  for(const [a,b] of arcs){
-  const ra=rowOf(a),rb=rowOf(b),A=layer(ra),B=layer(rb);
-  const xa=A.X(a.querySelector('.jp-main').getBoundingClientRect()),xb=B.X(b.querySelector('.jp-main').getBoundingClientRect());
-  if(sameRow(a,b))arc(A,xa,xb,spanTop(a,b,A));
-  else{
-   arc(A,xa,ra.clientWidth-4,A.top(a));arc(B,4,xb,B.top(b));
+  const ra=rowOf(a),rb=rowOf(b),hasA=inHost(ra),hasB=inHost(rb);
+  if(!hasA&&!hasB)continue;
+  const A=hasA?layer(ra):null,B=hasB?layer(rb):null;
+  if(hasA&&hasB&&sameRow(a,b)){
+   const xa=A.X(a.querySelector('.jp-main').getBoundingClientRect()),xb=B.X(b.querySelector('.jp-main').getBoundingClientRect());
+   arc(A,xa,xb,spanTop(a,b,A));
+  }else{
+   if(hasA){const xa=A.X(a.querySelector('.jp-main').getBoundingClientRect());arc(A,xa,ra.clientWidth-4,A.top(a))}
+   if(hasB){const xb=B.X(b.querySelector('.jp-main').getBoundingClientRect());arc(B,4,xb,B.top(b))}
    const rows=ra._printLines;
    if(rows&&rows===rb._printLines)for(const row of rows.slice(rows.indexOf(ra)+1,rows.indexOf(rb))){
+    if(!inHost(row))continue;
     const cells=row.querySelectorAll('.jp-n');if(!cells.length)continue;
     const middle=layer(row);arc(middle,4,row.clientWidth-4,Math.min(...Array.from(cells,middle.top)));
    }
@@ -1221,9 +1227,9 @@ function drawOverlay(host){
   const path=document.createElementNS(ns,'path');
   path.setAttribute('class','jp-wedge');path.setAttribute('d',`M${x1} ${y-height(w.from)} L${x2} ${y-height(v.to)} M${x1} ${y+height(w.from)} L${x2} ${y+height(v.to)}`);L.svg.append(path);
  }
- for(const [row,L] of layers)row.append(L.svg);
+ for(const [row,L] of layers)if(inHost(row))row.append(L.svg);
 }
 
 window.Jianpu={editions,parse,markSelection,repairPastedLayout,tempoWarnings,serialize,render,normalize,parseKey,ORNAMENTS,redraw:drawOverlay,fitWidth,justify,alignSystems,groupSystems,filterParts,staffIdentity,measureTimeline,beatGuides,matchRepeats,repeatHighlights,numberMeasures,measureLabel,mergeRestMeasures,flowSolo,measureBreaks,continuousLines,flowPreviewLines};
 })();
-// Modified by AI on 2026-12-25 11:13:00
+// Modified by AI on 2026-12-25 13:57:00

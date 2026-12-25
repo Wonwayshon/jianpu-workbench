@@ -141,6 +141,11 @@ md-outlined-select {min-width:0;max-width:100%;--md-outlined-field-top-space:8px
  #scorePanel .output-card>.play-bar {width:100%;max-width:none;margin-inline:0;padding:8px 12px}
 }
 #scorePanel .play-actions {gap:4px;--md-filled-tonal-button-with-leading-icon-leading-space:12px;--md-filled-tonal-button-with-leading-icon-trailing-space:12px}
+@media screen and (min-width:600px) and (prefers-reduced-motion:no-preference) {
+ body.nav-animating nav[aria-label="工具"] {transition:width 260ms cubic-bezier(.2,0,0,1)}
+ body.nav-animating main {transition:margin-left 260ms cubic-bezier(.2,0,0,1)}
+ body.nav-animating .rail-head #navCollapse svg {transition:transform 220ms cubic-bezier(.2,0,0,1)}
+}
 @media screen and (min-width:600px) {
  #scorePanel .play-pos {flex-direction:row;align-items:center}
  #scorePanel .play-pos-top {flex:none;flex-direction:column;align-items:flex-start}
@@ -497,8 +502,8 @@ md-outlined-segmented-button[label]::after {
  }
  .viewer-model {gap:6px;min-width:0}
  .viewer-options {margin-inline-start:auto;flex:none}
- .viewer-bar #viewerKey {--md-outlined-select-text-field-leading-space:11px;--md-outlined-select-text-field-trailing-space:8px;--md-outlined-field-top-space:6px;--md-outlined-field-bottom-space:6px}
- .viewer-bar #viewerDispBtn {height:36px}
+ .viewer-bar #viewerKey {white-space:nowrap;--md-outlined-select-text-field-leading-space:10px;--md-outlined-select-text-field-trailing-space:6px;--md-outlined-field-top-space:6px;--md-outlined-field-bottom-space:6px}
+ .viewer-bar :is(#viewerDispBtn,#viewerPartsBtn) {height:36px;--md-outlined-button-leading-space:12px;--md-outlined-button-trailing-space:12px}
  /* Edit mode: Row 1 = Close + Source tabs + AI + Help; Row 2 = Preview notation + Key + Playback */
  .viewer.editing .viewer-source {grid-area:1/2/2/6;display:flex;align-items:center;gap:6px;min-width:0}
  .viewer.editing .viewer-bar:has(#viewerPlaybackWarning[hidden]) .viewer-source {grid-area:1/2/2/-1}
@@ -522,7 +527,7 @@ md-outlined-segmented-button[label]::after {
  .viewer-nav md-icon-button {width:32px;height:32px;--md-icon-button-state-layer-width:32px;--md-icon-button-state-layer-height:32px}
  .viewer-bar #viewerKey {--md-outlined-select-text-field-leading-space:9px;--md-outlined-select-text-field-trailing-space:6px}
  .viewer-bar #editAgent {--md-filled-tonal-button-leading-space:8px;--md-filled-tonal-button-trailing-space:8px}
- .viewer-bar #viewerDispBtn {--md-outlined-button-leading-space:10px;--md-outlined-button-trailing-space:10px}
+ .viewer-bar :is(#viewerDispBtn,#viewerPartsBtn) {--md-outlined-button-leading-space:10px;--md-outlined-button-trailing-space:10px}
  .viewer-nav {max-width:100%}
 }
 
@@ -555,7 +560,7 @@ md-outlined-segmented-button[label]::after {
 #startHere #startHerePlay {background:transparent}
 .chart-play {--md-icon-button-icon-color:var(--ink)}
 .chart-play[data-aria-pressed=true] {--md-icon-button-icon-color:var(--on-accent)}
-:is(#drillBars,.api-list) md-outlined-button[data-aria-pressed=true],.api-item.on {--md-outlined-button-outline-color:var(--accent);background:var(--accent-soft);border-radius:16px}
+.api-list md-outlined-button[data-aria-pressed=true],.api-item.on {--md-outlined-button-outline-color:var(--accent);background:var(--accent-soft);border-radius:16px}
 
 #fingeringPanel>.finger-instruments {width:min(100%,30rem);margin-block:0 12px}
 md-outlined-segmented-button-set.chips-seg {display:flex;padding:0;gap:0;background:transparent}
@@ -684,18 +689,23 @@ md-icon-button.sheet-close {flex:none;width:var(--app-hit);height:var(--app-hit)
  body nav[aria-label="工具"] {display:flex;align-items:stretch;padding:0;gap:0;background:var(--rail-surface);overflow:hidden}
  body.keyboard-open nav[aria-label="工具"] {display:none}
  #mainDrawer[hidden],#compactNavigation[hidden],nav #settingsTab[hidden] {display:none!important}
- #mainDrawer {flex:1;min-height:0;overflow:auto;scrollbar-width:thin;--md-navigation-drawer-container-width:100%;--md-navigation-drawer-container-color:var(--rail-surface);--md-navigation-drawer-container-shape:0}
+ #mainDrawer {flex:1;min-height:0;min-width:184px;overflow:auto;scrollbar-width:thin;--md-navigation-drawer-container-width:100%;--md-navigation-drawer-container-color:var(--rail-surface);--md-navigation-drawer-container-shape:0}
  .rail-head {display:flex;align-items:center;flex:none;min-height:60px}
- nav .rail-head .nav-brand {align-items:center;padding:0;margin:0;color:var(--ink);font-size:14px;gap:4px}
+ nav .rail-head .nav-brand {align-items:center;padding:0;margin:0;color:var(--ink);font-size:14px;gap:4px;white-space:nowrap}
  .rail-head .app-logo {display:none}
  nav .rail-head #navCollapse {width:44px;height:44px;min-height:44px;padding:0;margin:0 5px 0 calc(var(--rail-axis) - 22px);border-radius:50%}
  nav .rail-head #navCollapse svg {width:22px;height:22px}
  nav :is(#mainDrawer md-list-item,#settingsTab) {display:block;margin-inline:6px;overflow:hidden;border-radius:24px;--md-list-item-one-line-container-height:var(--app-hit);--md-list-item-leading-space:calc(var(--rail-axis) - 16px);--md-list-item-trailing-space:8px;--md-list-item-label-text-size:14px;--md-list-item-container-color:transparent}
  nav md-list-item:is([aria-selected=true],[data-aria-selected=true]) {--md-list-item-container-color:var(--accent-soft)!important;--md-list-item-label-text-color:var(--accent-ink);color:var(--accent-ink)}
  nav [data-destination] svg {width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
- nav #settingsTab {flex:none;margin-block:8px;--md-list-item-one-line-container-height:52px}
+ nav #settingsTab {flex:none;min-width:172px;margin-block:8px;--md-list-item-one-line-container-height:52px}
  #compactNavigation {width:100%;--md-navigation-bar-container-color:var(--rail-surface);--md-navigation-bar-container-elevation:0;--md-navigation-bar-active-indicator-color:var(--accent-soft);--md-navigation-bar-active-indicator-width:54px}
  #compactNavigation md-navigation-tab {display:flex;min-width:0}
+}
+@media screen and (min-width:600px) and (prefers-reduced-motion:no-preference) {
+ body.nav-animating nav[aria-label="工具"] {transition:width 260ms cubic-bezier(.2,0,0,1)}
+ body.nav-animating main {transition:margin-left 260ms cubic-bezier(.2,0,0,1)}
+ body.nav-animating .rail-head #navCollapse svg {transition:transform 220ms cubic-bezier(.2,0,0,1)}
 }
 @media screen and (min-width:600px) {
  body.nav-collapsed nav[aria-label="工具"] {padding:0;gap:0;align-items:stretch}
@@ -865,11 +875,20 @@ md-icon-button.sheet-close {flex:none;width:var(--app-hit);height:var(--app-hit)
 #scoreSendPanel .send-tool {max-width:1040px;display:grid;gap:16px;min-width:0;padding:0;background:transparent;border:0;box-shadow:none}
 #scoreSendPanel #lanControls {display:grid;gap:16px}
 #scoreSendPanel .send-lan-bar {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 16px;padding:16px 20px;border-radius:var(--app-panel-radius)}
-#scoreSendPanel .send-lan-meta {display:flex;align-items:center;gap:12px;min-width:0}
-#scoreSendPanel .send-lan-dot {width:10px;height:10px;border-radius:50%;flex:none;background:var(--muted);opacity:.45;transition:background-color .2s ease,box-shadow .2s ease,opacity .2s ease}
-#scoreSendPanel #lanControls:has(#lanOnline:not([hidden])) .send-lan-dot {background:var(--ok,#2e9d5b);opacity:1;box-shadow:0 0 0 4px color-mix(in srgb,var(--ok,#2e9d5b) 20%,transparent)}
-#scoreSendPanel .send-lan-info {display:flex;flex-direction:column;gap:2px;min-width:0}
+#scoreSendPanel .send-lan-meta {display:flex;align-items:center;gap:14px;min-width:0}
+#scoreSendPanel .send-lan-icon {display:inline-grid;place-items:center;width:40px;height:40px;border-radius:12px;flex:none;background:var(--fill);color:var(--muted);transition:background-color .2s ease,color .2s ease}
+#scoreSendPanel .send-lan-icon svg {width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#scoreSendPanel #lanControls:has(#lanOnline:not([hidden])) .send-lan-icon {background:var(--ok-bg);color:var(--ok)}
+#scoreSendPanel .send-lan-info {display:flex;flex-direction:column;gap:3px;min-width:0}
+#scoreSendPanel .send-lan-title {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #scoreSendPanel .send-lan-info h2 {margin:0;font-size:15px;font-weight:600;color:var(--ink)}
+#scoreSendPanel .send-lan-badge {display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:500;line-height:1.4;background:var(--fill);color:var(--muted)}
+#scoreSendPanel .send-lan-badge::before {content:"";width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.65}
+#scoreSendPanel .send-lan-badge::after {content:"未开启"}
+#scoreSendPanel #lanControls:has(#lanOnline:not([hidden])) .send-lan-badge {background:var(--ok-bg);color:var(--ok)}
+#scoreSendPanel #lanControls:has(#lanOnline:not([hidden])) .send-lan-badge::before {opacity:1}
+#scoreSendPanel #lanControls:has(#lanOnline:not([hidden])) .send-lan-badge::after {content:"运行中"}
+#scoreSendPanel #lanControls:has(#lanOnline:not([hidden])) #lanToggle {--md-filled-button-container-color:var(--fill);--md-filled-button-label-text-color:var(--ink)}
 #scoreSendPanel #lanIdentity {font-size:13px;font-variant-numeric:tabular-nums;color:var(--muted)}
 #scoreSendPanel #lanIdentity:empty {display:none}
 #scoreSendPanel .send-lan-actions {display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-inline-start:auto}
@@ -1067,4 +1086,4 @@ md-icon-button.sheet-close {flex:none;width:var(--app-hit);height:var(--app-hit)
 .lib-sheet .sheet-head:has(#davHelp) {justify-content:flex-start;gap:4px}
 .lib-sheet #davHelp {margin-inline-end:auto}
 #davPanel #davStatus {margin:0}
-/* Modified by AI on 2026-12-25 11:55:00 */
+/* Modified by AI on 2026-12-25 14:04:00 */

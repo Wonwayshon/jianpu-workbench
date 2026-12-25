@@ -42,14 +42,13 @@ function bindDisplay(trigger,fields,prefix){
  trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-controls',displayDialog.id);
  trigger.onclick=()=>{
   closeMenus();
-  fields.hidden=false;layout.append($('displayPartsSection'));
+  fields.hidden=false;
   trigger.setAttribute('aria-expanded','true');
   displayDialog.addEventListener('close',()=>{
    fields.hidden=true;trigger.setAttribute('aria-expanded','false');
   },{once:true});
   displayDialog.showModal();
   body.scrollTop=0;
-  window.refreshScoreMixer?.();
  };
 }
 bindDisplay($('dispBtn'),$('dispMenu'),'score');
@@ -433,18 +432,26 @@ sync();
 
 // ---------- multi-part scores: one unified 声部 dialog ----------
 (() => {
-const btn = $('partsBtn'), dialog = $('scorePartsDialog'), slot = $('scorePartsVisibleSlot');
-if (!btn || !dialog || !slot) return;
+const btn = $('partsBtn'), dialog = $('scorePartsDialog');
+if (!btn || !dialog) return;
 $('closeScoreParts').onclick = () => dialog.close();
-btn.onclick = () => {
+function openParts(trigger) {
  closeMenus();
- slot.append($('displayPartsSection'));
- btn.setAttribute('aria-expanded', 'true');
- dialog.addEventListener('close', () => btn.setAttribute('aria-expanded', 'false'), { once: true });
+ trigger.setAttribute('aria-expanded', 'true');
+ dialog.addEventListener('close', () => trigger.setAttribute('aria-expanded', 'false'), { once: true });
  dialog.showModal();
  dialog.querySelector('.score-parts-body').scrollTop = 0;
  window.refreshScoreMixer?.();
-};
+}
+btn.onclick = () => openParts(btn);
+const viewerDisp = $('viewerDispBtn')?.parentElement;
+if (viewerDisp) {
+ const vBtn = document.createElement('md-outlined-button');
+ vBtn.type = 'button'; vBtn.id = 'viewerPartsBtn'; vBtn.textContent = '声部'; vBtn.hidden = btn.hidden;
+ vBtn.setAttribute('aria-haspopup', 'dialog'); vBtn.setAttribute('aria-controls', dialog.id); vBtn.setAttribute('aria-expanded', 'false');
+ vBtn.onclick = () => openParts(vBtn);
+ viewerDisp.before(vBtn);
+}
 })();
 
 // ---------- text pane: help pop-over, text / original image, line numbers ----------
@@ -510,4 +517,4 @@ const ver = (document.querySelector('meta[name="app-version"]') || {}).content |
 if ($('navVersion') && /^\d+\.\d+/.test(ver)) $('navVersion').textContent = ver.match(/^\d+\.\d+/)[0];
 })();
 })();
-// Modified by AI on 2026-12-25 11:15:00
+// Modified by AI on 2026-12-25 13:37:00

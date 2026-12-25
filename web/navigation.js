@@ -126,7 +126,7 @@ function mountNavigation(){
  if(!template)return;
  template.replaceWith(template.content);
  const navBtn=$('navCollapse');
- let preferred = false;
+ let preferred = false, navAnimTimer = 0;
  try { preferred = localStorage.getItem('flute.navCollapsed') === '1'; } catch {}
  function syncRail() {
   const collapsed = !drawerSpace.matches || preferred;
@@ -139,7 +139,24 @@ function mountNavigation(){
  navBtn.onclick = () => {
   preferred = !preferred;
   try { localStorage.setItem('flute.navCollapsed', preferred ? '1' : '0'); } catch {}
+  const sub = document.querySelector('.tool-subtabs');
+  const wasSubHidden = sub?.hidden;
+  clearTimeout(navAnimTimer);
+  document.body.classList.add('nav-animating');
+  navAnimTimer = setTimeout(() => document.body.classList.remove('nav-animating'), 280);
   syncRail();sync();
+  const collapsed = document.body.classList.contains('nav-collapsed');
+  const animate = window.AppControls?.animate;
+  if (!animate) return;
+  if (collapsed) {
+   animate($('compactNavigation'), [{opacity:0, translate:'-6px 0'}, {opacity:1, translate:'0 0'}], 220);
+   if (wasSubHidden && sub && !sub.hidden) animate(sub, [{opacity:0, translate:'0 -8px'}, {opacity:1, translate:'0 0'}], 220);
+  } else {
+   animate($('mainDrawer'), [{opacity:0, translate:'-12px 0'}, {opacity:1, translate:'0 0'}], 240);
+   animate($('settingsTab'), [{opacity:0, translate:'-12px 0'}, {opacity:1, translate:'0 0'}], 240);
+   const brand = document.querySelector('nav[aria-label="工具"] .nav-brand');
+   if (brand) animate(brand, [{opacity:0, translate:'-8px 0'}, {opacity:1, translate:'0 0'}], 220);
+  }
  };
  drawerSpace.addEventListener('change',syncRail);
  syncRail();
@@ -172,4 +189,4 @@ function init(){
 window.AppNavigation={names,init,sync};window.showTab=showTab;
 init();
 })();
-// Modified by AI on 2026-12-24 09:53:30
+// Modified by AI on 2026-12-25 14:04:00
