@@ -80,6 +80,8 @@ try {
   }
   await page.locator('#navCollapse').click();
   const rail = page.locator('#compactNavigation');
+  const railTabsFit = await rail.evaluate(el => Array.from(el.children).every(tab => tab.getBoundingClientRect().width <= 72));
+  assert.ok(railTabsFit, 'collapsed rail tabs must fit the 72px rail width');
   const topInset = () => rail.evaluate(el => parseFloat(getComputedStyle(el).paddingTop));
   assert.equal(await topInset(),0,'menu row already provides the top inset');
   await resize(700,800);

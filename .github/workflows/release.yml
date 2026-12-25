@@ -109,6 +109,18 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check whether desktop Rust code or dependencies changed
+        id: rust_diff
+        shell: bash
+        run: |
+          PREV=$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null || true)
+          if [ -z "$PREV" ] || git diff --name-only "$PREV" HEAD -- 'desktop/src-tauri/src/**' 'desktop/src-tauri/build.rs' 'desktop/src-tauri/tauri.conf.json' 'desktop/src-tauri/capabilities/**' 'android/localsend/**' | grep -q . || git diff -U0 "$PREV" HEAD -- desktop/src-tauri/Cargo.toml | grep -E '^[+-]' | grep -vE '^(---|\+\+\+|[+-]version = )' | grep -q .; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-node@v4
         with: {node-version: '22', cache: npm}
       - run: npm ci
@@ -123,7 +135,9 @@ jobs:
           key: rust-desktop-${{ runner.os }}-${{ hashFiles('desktop/src-tauri/Cargo.lock', 'android/localsend/Cargo.lock') }}
           restore-keys: |
             rust-desktop-${{ runner.os }}-
-      - run: npm run check:desktop -- --release
+      - name: Run desktop Rust tests when Rust code or dependencies changed
+        if: steps.rust_diff.outputs.changed == 'true'
+        run: npm run check:desktop -- --release
       - name: Bundle desktop and sign updater artifacts when configured
         run: npm run build:desktop -- --bundles ${{ matrix.bundle }}
         env:

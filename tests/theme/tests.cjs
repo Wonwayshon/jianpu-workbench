@@ -36,13 +36,18 @@ function setup({dark=false,stored={},blocked=false}={}){
     assert.ok(contrast(roles['--md-sys-color-'+background],roles['--md-sys-color-'+foreground])>=4.5,
       accent+' '+mode+' '+background+'/'+foreground);
    }
+   assert.ok(contrast(roles['--md-sys-color-error-container'],roles['--md-sys-color-error'])>=4.5,accent+' '+mode+' error-container/error');
+   assert.ok(contrast(roles['--app-warn-bg'],roles['--app-warn'])>=4.5,accent+' '+mode+' warn');
+   assert.ok(contrast(roles['--app-ok-bg'],roles['--app-ok'])>=4.5,accent+' '+mode+' ok');
    const p0=a.T.partHighlight(0,mode,accent),p1=a.T.partHighlight(1,mode,accent);
    assert.notEqual(p0.surface,p1.surface);
    assert.ok(contrast(p0.surface,p0.ink)>=4.5,accent+' '+mode+' partHighlight 0');
    assert.ok(contrast(p1.surface,p1.ink)>=4.5,accent+' '+mode+' partHighlight 1');
   }
  }
+ // Harmonization shifts semantic alert colors gently toward the active theme hue.
+ assert.notEqual(a.T.tokens('#16A34A','dark')['--md-sys-color-error-container'],a.T.tokens('#4F46E5','dark')['--md-sys-color-error-container']);
  const html=fs.readFileSync('web/index.html','utf8'),css=fs.readFileSync('web/appearance.css','utf8');assert.ok(html.indexOf('theme.js')<html.indexOf('<body'));assert.match(html,/id="themeMode"/);assert.match(css,/@media screen/);assert.match(css,/@media print/);assert.match(css,/#printArea\{[^}]*color-scheme:light/);
  console.log('PASS: three appearance modes, first paint/system changes, saved/manual overrides, shared-window sync, native updates, resolved-theme favicon, blocked storage fallback, all accent contrasts and light print palette.');
 })().catch(e=>{console.error(e);process.exitCode=1});
-// Modified by AI on 2026-12-25 11:55:00
+// Modified by AI on 2026-12-25 14:49:00

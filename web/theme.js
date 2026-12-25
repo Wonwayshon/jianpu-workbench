@@ -22,11 +22,27 @@ const ROLES = [
   'error', 'onError', 'errorContainer', 'onErrorContainer'
 ];
 const ROLE_NAMES = ROLES.map(role => '--md-sys-color-' + role.replace(/[A-Z]/g, letter => '-' + letter.toLowerCase()));
+// Material 3 Blend.harmonize in HCT: rotate semantic hue up to 15° toward the theme seed.
+function harmonizeHue(baseHue, seed) {
+  if (seed.chroma < 5) return baseHue;
+  const diff = ((seed.hue - baseHue + 540) % 360) - 180;
+  return (baseHue + Math.sign(diff) * Math.min(Math.abs(diff) * 0.5, 15) + 360) % 360;
+}
 function tokens(accent, mode = 'light') {
   const color = Hct.fromInt(argbFromHex(accent));
+  const dark = mode === 'dark';
   const Scheme = color.chroma < 5 ? SchemeMonochrome : SchemeTonalSpot;
-  const scheme = new Scheme(color, mode === 'dark', 0);
-  return Object.fromEntries(ROLES.map((role, index) => [ROLE_NAMES[index], hexFromArgb(scheme[role])]));
+  const scheme = new Scheme(color, dark, 0);
+  const out = Object.fromEntries(ROLES.map((role, index) => [ROLE_NAMES[index], hexFromArgb(scheme[role])]));
+  const errHue = harmonizeHue(24, color), warnHue = harmonizeHue(62, color), okHue = harmonizeHue(146, color);
+  out['--md-sys-color-error'] = hexFromArgb(Hct.from(errHue, dark ? 48 : 60, dark ? 82 : 40).toInt());
+  out['--md-sys-color-error-container'] = hexFromArgb(Hct.from(errHue, dark ? 28 : 26, dark ? 20 : 93).toInt());
+  out['--md-sys-color-on-error-container'] = hexFromArgb(Hct.from(errHue, dark ? 40 : 54, dark ? 88 : 30).toInt());
+  out['--app-warn'] = hexFromArgb(Hct.from(warnHue, dark ? 44 : 54, dark ? 84 : 34).toInt());
+  out['--app-warn-bg'] = hexFromArgb(Hct.from(warnHue, dark ? 24 : 30, dark ? 21 : 93).toInt());
+  out['--app-ok'] = hexFromArgb(Hct.from(okHue, dark ? 42 : 48, dark ? 82 : 34).toInt());
+  out['--app-ok-bg'] = hexFromArgb(Hct.from(okHue, dark ? 24 : 24, dark ? 21 : 93).toInt());
+  return out;
 }
 function partHighlight(index, mode = resolved(), accent = read()) {
   const seed = Hct.fromInt(argbFromHex(valid(accent) ? accent : DEFAULT));
@@ -110,4 +126,4 @@ if (media?.addEventListener) media.addEventListener('change', mediaChanged); els
 window.addEventListener('storage', e => { if (!e.key || e.key === KEY || e.key === MODE_KEY) { apply(read()); render(); } });
 window.AppTheme = { DEFAULT, PRESETS, get: read, set, reset, tokens, partHighlight, getMode, setMode, resolved, systemChanged };
 })();
-// Modified by AI on 2026-12-25 11:55:00
+// Modified by AI on 2026-12-25 14:49:00

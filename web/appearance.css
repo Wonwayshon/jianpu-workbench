@@ -25,10 +25,13 @@
   --accent-deep:var(--md-sys-color-on-primary-fixed-variant);
   --danger:var(--md-sys-color-error);
   --danger-bg:var(--md-sys-color-error-container);
+  --warn:var(--app-warn);
+  --warn-bg:var(--app-warn-bg);
+  --ok:var(--app-ok);
+  --ok-bg:var(--app-ok-bg);
 }
 :root[data-theme=dark]{
   --paper:var(--md-sys-color-surface-container-low);
-  --ok:#7DD8A1;--ok-bg:#18382B;--warn:#F5C17A;--warn-bg:#3D2E1C;
 }
 /* Surfaces and controls, including the wide workbench and editing columns. */
 :root[data-theme=dark] :is(header:not(.page-head),body nav[aria-label="工具"],.tool-subtabs,.settings-card,.pop-menu,.play-bar,.viewer,.viewer-bar,.viewer-page,.archive-entry,.archive-detail,.archive-split-list,.finger-detail,.practice-fields .field,.archive-filter-grid>div,.library-actions button,.practice-staff,.edit-left,.pattern-btn,.file-btn,.api-side>button,.api-item:not(.on)){background-color:var(--paper);color:var(--ink)}
@@ -93,4 +96,4 @@
 /* Printed scores remain legible regardless of the on-screen selection and accent colour. */
 #printArea{--ink:#0F1115;--muted:#5B616E;--faint:#6B7180;--line:#D9DCE2;--line-soft:#E7E9EE;--paper:#fff;--bg:#fff;--accent-ink:#47328B;color:#000;background:#fff;color-scheme:light}
 @media print{html{color-scheme:light!important}body{color:#000!important}#printArea .jp-system{background:#fff}#printArea .jp-part-label{color:#333}}
-/* Modified by AI on 2026-12-25 10:08:00 */
+/* Modified by AI on 2026-12-25 14:49:00 */
