@@ -31,8 +31,8 @@ tauri-plugin-updater = { version = "2", default-features = false, features = ["r
 objc2-app-kit = { version = "0.3", default-features = false, features = ["NSWindow"] }
 
 [profile.release]
+# Keep default unwind panic so `cargo test --release` and `tauri build` share compiled release dependencies.
 codegen-units = 1
 lto = "thin"
 opt-level = "s"
 strip = true
-panic = "abort"
