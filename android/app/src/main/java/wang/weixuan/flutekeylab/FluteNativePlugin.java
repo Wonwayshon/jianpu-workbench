@@ -1,6 +1,7 @@
 package wang.weixuan.flutekeylab;
 
 import android.content.Intent;
+import android.provider.CalendarContract;
 import android.net.Uri;
 import android.provider.Settings;
 import androidx.activity.result.ActivityResult;
@@ -222,6 +223,24 @@ public final class FluteNativePlugin extends Plugin {
         Object value = true;
         try {
             switch (action) {
+                case "addCalendarEvent": {
+                    org.json.JSONObject event = a.getJSONObject(0);
+                    Intent insert = new Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)
+                            .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.getLong("start"))
+                            .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, event.getLong("end"))
+                            .putExtra(CalendarContract.Events.TITLE, event.getString("title"))
+                            .putExtra(CalendarContract.Events.EVENT_LOCATION, event.optString("place"))
+                            .putExtra(CalendarContract.Events.DESCRIPTION, event.optString("notes"));
+                    activity.runOnUiThread(() -> {
+                        try {
+                            activity.startActivity(insert);
+                            call.resolve(new JSObject().put("value", true));
+                        } catch (RuntimeException error) {
+                            call.reject("无法打开系统日历");
+                        }
+                    });
+                    return;
+                }
                 case "credentialList": value = activity.vault.metadata(); break;
                 case "storeCredential": value = tools.storeCredential(a.getString(0), a.getString(1), a.getString(2), a.getString(3), a.getString(4)); break;
                 case "deleteCredential": value = tools.deleteCredential(a.getString(0)); break;
@@ -253,4 +272,4 @@ public final class FluteNativePlugin extends Plugin {
         } catch (Exception error) { call.reject("系统操作失败：" + error.getMessage()); }
     }
 }
-// Modified by AI on 2026-12-21 16:06:33
+// Modified by AI on 2026-12-27 19:10:02

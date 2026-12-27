@@ -12,6 +12,7 @@
 | markdown-it 15.0.3 | `web/vendor/markdown-it/LICENSE`（MIT） |
 | abcjs | `web/vendor/abcjs/LICENSE.md`（MIT） |
 | html-to-image 1.11.13（谱面 PDF 导出） | 发布包内的 `vendor/score-export/LICENSE`（MIT） |
+| pdf-lib 1.17.1、node-diff3 3.2.0 及其依赖（演出计划导出与谱文合并） | 发布包内的 `vendor/concert/LICENSES.txt` |
 | PDF.js | `web/vendor/pdfjs/LICENSE`（Apache-2.0） |
 | PDF.js 字符映射、字体与 WASM 组件 | `web/vendor/pdfjs/cmaps/LICENSE`、`standard_fonts/LICENSE_*`、`wasm/LICENSE_*` |
 | jsQR | `web/vendor/jsQR.LICENSE`（Apache-2.0） |

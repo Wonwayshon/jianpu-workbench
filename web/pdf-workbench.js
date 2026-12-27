@@ -705,7 +705,7 @@
   syncScoreSource();
   window.pdfWorkbenchCanLeave=()=>{if(state.busy){alert('正在识别，请先停止或等待完成，再退出。');return false;}return !state.dirty||confirm('还有未存档的识别结果，仍要退出吗？');};
   // Pure functions exposed for deterministic regression tests, without document contents.
-  window.PdfWorkbenchCore={parsePages,joinText,usableText,checkedRecord};
+  window.PdfWorkbenchCore={parsePages,joinText,usableText,checkedRecord,refreshArchives};
   syncControls();setLibraryView(true);scoreArchiveReady=restoreScoreArchive();
 })();
-// Modified by AI on 2026-12-21 14:52:04
+// Modified by AI on 2026-12-27 18:51:17

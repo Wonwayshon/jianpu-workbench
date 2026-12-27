@@ -24,10 +24,14 @@ async function op(storeName,mode,callback){
 const allRaw=()=>op('scores','readonly',s=>s.getAll());
 async function records(){return (await allRaw()).filter(r=>!r.deleted).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt))}
 // Snapshot and replacement share one transaction: a failed write cannot discard the previous version.
-async function putRecord(r,reason='覆盖前版本'){
+async function putRecord(r,reason='覆盖前版本',expectedUpdate){
  const d=await db();return new Promise((resolve,reject)=>{
   const tx=d.transaction(['scores','recovery'],'readwrite'),scores=tx.objectStore('scores'),history=tx.objectStore('recovery'),request=scores.get(r.id);
-  request.onsuccess=()=>{const old=request.result;if(old&&!old.deleted&&JSON.stringify(old)!==JSON.stringify(r)){history.put({id:newFileId(),at:recoveryTime(),reason:r.deleted?'删除前版本':reason,record:old});const all=history.getAll();all.onsuccess=()=>{const entries=all.result.sort((a,b)=>b.at.localeCompare(a.at)),counts=new Map();entries.forEach((e,i)=>{const n=(counts.get(e.record.id)||0)+1;counts.set(e.record.id,n);if(i>=100||n>3)history.delete(e.id)})}}scores.put(r)};
+  request.onsuccess=()=>{const old=request.result;
+   if(expectedUpdate!==undefined&&(!old||old.deleted||old.updatedAt!==expectedUpdate)){
+    tx.abort();reject(new Error('谱库已变更，请重新查看后再写入。'));return;
+   }
+   if(old&&!old.deleted&&JSON.stringify(old)!==JSON.stringify(r)){history.put({id:newFileId(),at:recoveryTime(),reason:r.deleted?'删除前版本':reason,record:old});const all=history.getAll();all.onsuccess=()=>{const entries=all.result.sort((a,b)=>b.at.localeCompare(a.at)),counts=new Map();entries.forEach((e,i)=>{const n=(counts.get(e.record.id)||0)+1;counts.set(e.record.id,n);if(i>=100||n>3)history.delete(e.id)})}}scores.put(r)};
   tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error||new Error('存档保存失败'));tx.onabort=()=>reject(tx.error||new Error('存档保存中断'));
  });
 }
@@ -187,4 +191,4 @@ async function sync(progress=()=>{}){
 
 window.ScoreLibrary={recovery,restoreRecovery,clearRecovery,makeZip,readZip,records,getRecord,putRecord,removeRecord,putFile,getFile,deleteFile,newFileId,extOf,saveBlob,exportZip,readBackupZip,davConfig,saveDavConfig,saveDavConfigAsync,testDav,sync};
 })();
-// Modified by AI on 2026-10-12 09:33:46
+// Modified by AI on 2026-12-27 18:51:17

@@ -716,7 +716,7 @@ md-icon-button.sheet-close {flex:none;width:var(--app-hit);height:var(--app-hit)
   nav:has(#navCollapse[hidden]) #compactNavigation {padding-top:clamp(14px,2vh,22px)}
  }
  @media (max-height:360px) {
-  #compactNavigation md-navigation-tab {height:clamp(48px,21dvh,60px)}
+  #compactNavigation md-navigation-tab {height:clamp(44px,19dvh,60px)}
   #compactNavigation #compactSettingsTab {position:static}
  }
  nav:has(#mainDrawer[hidden]) .rail-head:has(#navCollapse[hidden]) {display:none}
@@ -1086,4 +1086,4 @@ md-icon-button.sheet-close {flex:none;width:var(--app-hit);height:var(--app-hit)
 .lib-sheet .sheet-head:has(#davHelp) {justify-content:flex-start;gap:4px}
 .lib-sheet #davHelp {margin-inline-end:auto}
 #davPanel #davStatus {margin:0}
-/* Modified by AI on 2026-12-25 14:46:00 */
+/* Modified by AI on 2026-12-27 18:56:53 */

@@ -35,6 +35,12 @@ export function buildWeb(target='web'){
  if(!['web','android','desktop'].includes(target))throw Error('Unknown target');
  const dest=target==='web'?path.join(root,'dist/web'):path.join(root,'dist',target,target==='android'?'assets':'web');fs.rmSync(dest,{recursive:true,force:true});fs.mkdirSync(dest,{recursive:true});fs.cpSync(path.join(root,'web'),dest,{recursive:true});fs.cpSync(path.join(root,'platform'),path.join(dest,'platform'),{recursive:true});
  buildMaterialComponents(dest);
+ const concertDir=path.join(dest,'vendor/concert');
+ for(const [name,entry] of [['pdf','export {PDFDocument} from "pdf-lib"'],['merge','export {diff3Merge} from "node-diff3"']]){
+  buildSync({stdin:{contents:entry,resolveDir:root},bundle:true,minify:true,format:'esm',target:'es2020',outfile:path.join(concertDir,name+'.mjs')});
+ }
+ const licenses=['pdf-lib/LICENSE.md','node-diff3/LICENSE.md','@pdf-lib/standard-fonts/LICENSE.md','@pdf-lib/upng/LICENSE','pako/LICENSE','pdf-lib/node_modules/tslib/LICENSE.txt'];
+ fs.writeFileSync(path.join(concertDir,'LICENSES.txt'),licenses.map(file=>file+'\n'+read('node_modules/'+file)).join('\n\n'));
  const captureDir=path.join(dest,'vendor/score-export');
  buildSync({stdin:{contents:"export {toCanvas} from 'html-to-image'",resolveDir:root},bundle:true,minify:true,format:'esm',target:'es2020',outfile:path.join(captureDir,'capture.mjs')});
  fs.copyFileSync(path.join(root,'node_modules/html-to-image/LICENSE'),path.join(captureDir,'LICENSE'));
@@ -95,4 +101,4 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
  switch(task){case 'web':buildWeb(process.argv.includes('--target')?target:'web');break;case 'check':check();break;case 'export-android':exportAndroid();break;case 'checker':buildChecker();break;case 'android':exportAndroid();run('zsh',['scripts/build-android.sh']);break;case 'source':run('python3',['scripts/export-source.py']);break;default:throw Error('Unknown build command: '+task)}
  }catch(e){console.error(e.message);process.exitCode=1}
 }
-// Modified by AI on 2026-12-21 16:06:33
+// Modified by AI on 2026-12-27 18:50:23

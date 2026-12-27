@@ -73,7 +73,12 @@ markHandle.setAttribute('aria-label', '移动水印，可用方向键');
 let watermark = watermarkDefaults(), markPosition = null;
 
 // Document snapshots share the immutable photo files and preview URLs.
-const undo = [], redo = [], ownedPhotos = new Set();
+let undo = [], redo = [], ownedPhotos = new Set();
+let concertSession = null;
+function editorBlocked(){
+ return concertSession ? !concertSession.matches(':modal') || !!document.querySelector('md-dialog[open],#imagePdfEditDialog[open]') :
+  !!document.querySelector('dialog[open],md-dialog[open]');
+}
 let editGroup = null;
 
 function snapshot() {
@@ -120,7 +125,7 @@ function rememberInput(control, label) {
 }
 
 function restoreEdit(from, to, action) {
- if (busy || drag || !from.length || document.querySelector('dialog[open],md-dialog[open]')) return;
+ if (busy || drag || !from.length || editorBlocked()) return;
  const {label, state} = from.pop();
  to.push({label, state: snapshot()});
  editGroup = null;
@@ -968,7 +973,7 @@ for (const id of ['InsertContent', 'More']) {
 $('Undo').onclick = () => restoreEdit(undo, redo, '撤回');
 $('Redo').onclick = () => restoreEdit(redo, undo, '重做');
 document.addEventListener('keydown', event => {
- if ($('Panel').hidden || busy || drag || document.querySelector('dialog[open],md-dialog[open]') || event.defaultPrevented ||
+ if ($('Panel').hidden || busy || drag || editorBlocked() || event.defaultPrevented ||
   event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey) ||
   event.target.closest?.('textarea,input:not([type=range]),app-option-select,md-filled-text-field,md-outlined-select,[contenteditable=true]')) return;
  const key = event.key.toLowerCase();
@@ -1212,20 +1217,81 @@ function clearEditPreview() {
 }
 $('EditDialog').onclose = () => { if (!$('EditDialog').open && editing) clearEditPreview(); };
 
+function projectPdf(){
+ const mark={...watermark};
+ const copy=pages.map(page=>({...page,watermark:mark,items:page.items.map(item=>({...item}))}));
+ return writePdf(copy,(page,index)=>{
+  status('正在生成第 '+(index+1)+' / '+copy.length+' 页…');
+  return renderPage(page,240);
+ });
+}
+
+// Borrow the editor surface, never its pages, history or photo URLs.
+window.editConcertFile=async function(file,pdf){
+ if(busy||drag||editing||concertSession)throw Error('请先完成 PDF 编辑器中的操作。');
+ const panel=$('Panel'),anchor=document.createComment('PDF editor'),dialog=document.createElement('dialog');
+ const home={pages,current,selected,watermark,zoom,editGroup,undo,redo,ownedPhotos,name:$('Filename').textContent,
+  message:$('Status').textContent,x:$('Scroll').scrollLeft,y:$('Scroll').scrollTop};
+ const cancel=element('md-text-button',''),apply=element('md-filled-button','');
+ const progress=element('md-circular-progress','cp-loading');progress.indeterminate=true;
+ progress.setAttribute('aria-label','正在打开原谱');
+ cancel.textContent='取消';apply.textContent='存回演出';
+ dialog.className='cp-ink';dialog.setAttribute('aria-label','排练批注');
+ dialog.oncancel=e=>{e.preventDefault();cancel.click()};
+ stopMarkTool();concertSession=dialog;
+ pages=[];current=selected=editGroup=null;undo=[];redo=[];ownedPhotos=new Set();
+ panel.before(anchor);document.body.append(dialog);dialog.append(progress,panel);
+ panel.hidden=false;actionBar.append(cancel,apply);dialog.showModal();
+ try{
+  if(pdf)await addPdf(file,'open');
+  else{
+   // Keep the photo's aspect ratio. Reopening a marked image must not add a new A4 margin.
+   const photo=await readPhoto(file);
+   const scale=842/Math.max(photo.width,photo.height);
+   const width=photo.width*scale,height=photo.height*scale;
+   const page=makePage({format:'source',landscape:width>height,sourceSize:{width,height}});
+   page.items.push(makePhotoItem(photo,{x:0,y:0,w:width,h:height}));
+   replaceProject([page],file.name);
+  }
+  if(!current)throw Error($('Status').textContent||'无法打开原谱');
+  progress.remove();
+  startDrawing('ink');
+  return await new Promise(resolve=>{
+   cancel.onclick=async()=>{
+    if(busy||drag)return;
+    if(!undo.length||await AppDialogs.confirm({title:'放弃批注？',message:'本次修改不会存回演出。',accept:'放弃'}))resolve(null);
+   };
+   apply.onclick=async()=>{
+    if(busy||drag||$('Save').disabled)return;
+    if(!undo.length){resolve(null);return}
+    setBusy(true);
+    try{
+     const asPdf=pdf||pages.length>1;
+     const blob=asPdf?await projectPdf():(await renderPage({...pages[0],watermark},240)).blob;
+     resolve(new File([blob],file.name.replace(/\.[^.]+$/,'')+(asPdf?'.pdf':'.jpg'),{type:asPdf?'application/pdf':'image/jpeg'}));
+    }catch(error){status('批注保存失败：'+error.message)}
+    finally{setBusy(false)}
+   };
+  });
+ }finally{
+  stopMarkTool();closeMenus();cancel.remove();apply.remove();
+  for(const photo of ownedPhotos)URL.revokeObjectURL(photo.url);
+  ({pages,current,selected,watermark,zoom,editGroup,undo,redo,ownedPhotos}=home);
+  panel.hidden=true;anchor.replaceWith(panel);dialog.close();dialog.remove();concertSession=null;
+  $('Filename').textContent=home.name;$('Zoom').value=zoom*100;
+  syncWatermarkControls();paint();syncHistory();status(home.message);$('Scroll').scrollTo(home.x,home.y);
+ }
+};
+
 $('Save').onclick = async () => {
  if ($('Save').disabled) return;
- const mark = {...watermark};
- const snapshot = pages.map(page => ({...page, watermark: mark, items: page.items.map(item => ({...item}))}));
  const name = ($('Filename').textContent.trim().replace(/[\\/:*?"<>|\x00-\x1f]/g, ' ').trim().replace(/\.pdf$/i, '') || '乐谱图片') + '.pdf';
  setBusy(true);
  try {
-  const blob = await writePdf(snapshot, (page, index) => {
-   status(`正在生成第 ${index + 1} / ${snapshot.length} 页…`);
-   return renderPage(page, 240);
-  });
+  const blob = await projectPdf();
   status('PDF 已生成，请选择保存位置');
   const saved = await Platform.saveBlob(blob, name, 'application/pdf');
-  status(saved === false ? '已取消保存' : Platform.kind === 'android' ? '请在系统文件窗口确认保存' : `PDF 已导出，共 ${snapshot.length} 页`);
+  status(saved === false ? '已取消保存' : Platform.kind === 'android' ? '请在系统文件窗口确认保存' : `PDF 已导出，共 ${pages.length} 页`);
  } catch (error) { status(`导出失败：${error.message || error}`); }
  finally { setBusy(false); }
 };
@@ -1511,4 +1577,4 @@ syncWatermarkControls();
 syncHistory();
 paint();
 })();
-// Modified by AI on 2026-12-11 17:36:54
+// Modified by AI on 2026-12-27 19:17:16

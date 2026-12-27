@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-const names=['instrument','score','practice','fingering','metronome','tuner','scoreSend','erhu','imagePdf','pdf','settings'];
+const names=['instrument','score','practice','fingering','metronome','tuner','scoreSend','erhu','imagePdf','pdf','concert','settings'];
 const tools=['instrument','practice','fingering','metronome','tuner','scoreSend','erhu','imagePdf'];
 // A permanent drawer needs space beside the score and enough height for its destinations.
 const drawerSpace=window.matchMedia('(min-width:1200px) and (min-height:600px)');
@@ -189,4 +189,4 @@ function init(){
 window.AppNavigation={names,init,sync};window.showTab=showTab;
 init();
 })();
-// Modified by AI on 2026-12-25 14:04:00
+// Modified by AI on 2026-12-27 18:50:23

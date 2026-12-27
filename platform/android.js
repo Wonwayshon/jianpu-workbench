@@ -28,7 +28,7 @@ async function request(method,url,headers={},body=null,options={}){
  }catch(e){await native().releaseTransfer(key);throw e}
 }
 async function saveBlob(blob,name,mime){const key=id('save');try{await upload(key,blob);await native().saveTransfer(key,name,mime||blob.type||'application/octet-stream');return true}catch(e){await native().releaseTransfer(key);throw e}}
-registry.android={kind:'android',available:()=>!!native(),ready,request,saveBlob,copyText:async text=>{await native().copyText(text);return true},readClipboard:async()=>(await native().readClipboard())||'',printScore:async title=>title&&native().printScoreTitled?native().printScoreTitled(String(title)):native().printScore(),setImmersive:async on=>native().setImmersive(on),setTheme:async scheme=>native().setTheme?.(scheme==='dark'),systemTheme:async()=>native().systemTheme?.(),openExternal:async url=>{if(native().openExternal)native().openExternal(url);else location.href=url},
+registry.android={addCalendarEvent:plugin?event=>call('addCalendarEvent',event):undefined,kind:'android',available:()=>!!native(),ready,request,saveBlob,copyText:async text=>{await native().copyText(text);return true},readClipboard:async()=>(await native().readClipboard())||'',printScore:async title=>title&&native().printScoreTitled?native().printScoreTitled(String(title)):native().printScore(),setImmersive:async on=>native().setImmersive(on),setTheme:async scheme=>native().setTheme?.(scheme==='dark'),systemTheme:async()=>native().systemTheme?.(),openExternal:async url=>{if(native().openExternal)native().openExternal(url);else location.href=url},
  lanTransfer:plugin?(action,id='')=>plugin.lanTransfer({action,id}).then(result=>result.value):undefined,
  updateAbi:plugin?()=>call('updateAbi'):undefined,
  installUpdate:plugin?async({version,installer},onProgress)=>{
@@ -39,4 +39,4 @@ registry.android={kind:'android',available:()=>!!native(),ready,request,saveBlob
  showErhuOverlay:plugin?(rows,dark,onlyIfOpen=false)=>call('showErhuOverlay',rows,dark,onlyIfOpen):undefined,
  credentials};
 })();
-// Modified by AI on 2026-12-21 16:06:33
+// Modified by AI on 2026-12-27 18:51:17

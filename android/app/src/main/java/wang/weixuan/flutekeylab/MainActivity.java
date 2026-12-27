@@ -73,7 +73,7 @@ public final class MainActivity extends BridgeActivity {
     private ValueCallback<Uri[]> pendingImage;
     private String pendingText;
     private String pendingFileKind = "image";
-    private boolean pendingMultipleImages;
+    private boolean pendingMultipleFiles;
 
     String systemTheme() {
         return (getApplicationContext().getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES ? "dark" : "light";
@@ -196,12 +196,14 @@ public final class MainActivity extends BridgeActivity {
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
                 String accept = String.join(",", parameters.getAcceptTypes()).toLowerCase(Locale.ROOT);
                 // The scanner's image/* input opens Photos. Its separate format-filtered input uses Files.
-                pendingFileKind = accept.equals("image/*") ? "photo"
+                boolean multiple = parameters.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE;
+                pendingFileKind = multiple && accept.contains("pdf") && accept.contains("image") ? "attachments"
+                        : accept.equals("image/*") ? "photo"
                         : accept.contains("pdf") && accept.contains("image/heic") ? "transfer"
                         : accept.contains("pdf") && accept.contains("image") ? "score" : accept.contains("pdf") ? "pdf"
                         : accept.contains("json") || accept.contains("zip") ? "json" : "image";
-                pendingMultipleImages = pendingFileKind.equals("image") && parameters.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE;
-                if (pendingMultipleImages) intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                pendingMultipleFiles = multiple && (pendingFileKind.equals("image") || pendingFileKind.equals("attachments"));
+                if (pendingMultipleFiles) intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                 if (pendingFileKind.equals("photo")) {
                     intent = new ActivityResultContracts.PickVisualMedia().createIntent(MainActivity.this,
                             new PickVisualMediaRequest.Builder()
@@ -211,6 +213,9 @@ public final class MainActivity extends BridgeActivity {
                 } else if (pendingFileKind.equals("transfer")) {
                     intent.setType("*/*");
                     intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/pdf", "image/*"});
+                } else if (pendingFileKind.equals("attachments")) {
+                    intent.setType("*/*");
+                    intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/pdf", "image/png", "image/jpeg", "image/webp"});
                 } else if (pendingFileKind.equals("score")) {
                     intent.setType("*/*");
                     intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/pdf", "image/png", "image/jpeg", "image/webp",
@@ -616,6 +621,7 @@ public final class MainActivity extends BridgeActivity {
                 }
             }
             boolean pdf = "application/pdf".equals(mime) || name.endsWith(".pdf");
+            if (pendingFileKind.equals("attachments")) return pdf || image;
             if (pendingFileKind.equals("pdf")) return pdf;
             if (pendingFileKind.equals("transfer")) return pdf || (mime != null && mime.startsWith("image/"));
             if (pendingFileKind.equals("score")) {
@@ -633,9 +639,9 @@ public final class MainActivity extends BridgeActivity {
             LinkedHashSet<Uri> picked = new LinkedHashSet<>();
             if (result == RESULT_OK && data != null) {
                 ClipData clip = data.getClipData();
-                if (pendingMultipleImages && clip != null) {
+                if (pendingMultipleFiles && clip != null) {
                     for (int i = 0; i < Math.min(clip.getItemCount(), 160); i++) picked.add(clip.getItemAt(i).getUri());
-                    if (clip.getItemCount() > 160) toast("最多选取前 160 张图片。");
+                    if (clip.getItemCount() > 160) toast("最多选取前 160 个文件。");
                 } else if (data.getData() != null) {
                     picked.add(data.getData());
                 }
@@ -706,4 +712,4 @@ public final class MainActivity extends BridgeActivity {
         webView = null;
     }
 }
-// Modified by AI on 2026-12-24 09:24:00
+// Modified by AI on 2026-12-27 19:10:02

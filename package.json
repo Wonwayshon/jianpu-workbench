@@ -12,6 +12,7 @@
     "build:checker": "node scripts/build.mjs checker",
     "test": "node scripts/test.mjs",
     "test:adaptive": "node scripts/test-adaptive.mjs",
+    "test:concert": "node scripts/test-concert.mjs",
     "check": "node scripts/build.mjs check",
     "release:source": "node scripts/build.mjs source",
     "package:mac": "node scripts/package-mac.mjs",
@@ -36,7 +37,9 @@
   "license": "GPL-3.0-only",
   "dependencies": {
     "@capacitor/android": "8.5.3",
-    "@capacitor/core": "8.5.3"
+    "@capacitor/core": "8.5.3",
+    "node-diff3": "3.2.0",
+    "pdf-lib": "1.17.1"
   },
   "overrides": {
     "xcode": {
