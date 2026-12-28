@@ -250,6 +250,73 @@
   function exportFile(filename,mime,text) {
     return Platform.saveBlob(new Blob([text],{type:mime+';charset=utf-8'}),filename,mime);
   }
+  let textExportUI=null;
+  function openTextExport(record) {
+    if(!textExportUI){
+      const dlg=document.createElement('dialog');
+      dlg.id='textExportDialog';dlg.className='sheet text-export-sheet';dlg.setAttribute('aria-label','导出文字预览');
+      const body=document.createElement('div');body.className='sheet-body';
+      const head=document.createElement('div');head.className='sheet-head';
+      const title=document.createElement('h2');
+      const close=AppSheets.closeButton();close.onclick=()=>dlg.close();
+      head.append(title,close);
+      const bar=document.createElement('div');bar.className='text-export-bar';
+      const modes=document.createElement('md-outlined-segmented-button-set');
+      modes.className='material-tabs';modes.setAttribute('aria-label','导出内容');
+      const pureBtn=document.createElement('md-outlined-segmented-button');
+      pureBtn.setAttribute('no-checkmark','');pureBtn.setAttribute('label','纯谱文');
+      const fullBtn=document.createElement('md-outlined-segmented-button');
+      fullBtn.setAttribute('no-checkmark','');fullBtn.setAttribute('label','完整存档');
+      modes.append(pureBtn,fullBtn);
+      const meta=document.createElement('span');meta.className='text-export-meta';
+      bar.append(modes,meta);
+      const pre=document.createElement('pre');pre.className='text-export-preview';pre.tabIndex=0;
+      const foot=document.createElement('div');foot.className='text-export-foot';
+      const status=document.createElement('span');status.className='text-export-status';status.setAttribute('role','status');
+      const actions=document.createElement('div');actions.className='text-export-actions';
+      const saveBtn=document.createElement('md-outlined-button');saveBtn.type='button';saveBtn.textContent='保存 .txt';
+      const copyBtn=document.createElement('md-filled-button');copyBtn.type='button';copyBtn.textContent='复制文字';
+      actions.append(saveBtn,copyBtn);foot.append(status,actions);
+      body.append(head,bar,pre,foot);dlg.append(body);document.body.append(dlg);
+      dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
+      textExportUI={dlg,title,modes,pureBtn,fullBtn,meta,pre,status,saveBtn,copyBtn,copyTimer:0};
+    }
+    const ui=textExportUI;
+    const pure=ArchiveWorkspace.textFor(record.results).trim(),full=archiveText(record);
+    let mode=pure?'pure':'full';
+    const current=()=>mode==='pure'?pure:full;
+    const resetCopy=()=>{clearTimeout(ui.copyTimer);ui.copyBtn.textContent='复制文字'};
+    const sync=()=>{
+      const text=current();
+      const lines=text?text.split(/\r\n?|\n/).length:0;
+      ui.pureBtn.setAttribute('aria-pressed',String(mode==='pure'));ui.pureBtn.selected=mode==='pure';
+      ui.fullBtn.setAttribute('aria-pressed',String(mode==='full'));ui.fullBtn.selected=mode==='full';
+      ui.pre.textContent=text;ui.pre.scrollTop=0;
+      ui.meta.textContent=`${lines} 行 · ${text.length} 字`;
+      ui.status.textContent='';resetCopy();
+    };
+    ui.title.textContent=`导出文字 · ${record.title}`;
+    ui.modes.hidden=!pure||pure===full;
+    ui.pureBtn.onclick=()=>{if(mode!=='pure'){mode='pure';sync()}};
+    ui.fullBtn.onclick=()=>{if(mode!=='full'){mode='full';sync()}};
+    ui.copyBtn.onclick=async()=>{
+      try{
+        const ok=await Platform.copyText(current());
+        if(!ok){ui.status.textContent='无法直接复制，可选中上方文字手动复制';return}
+        ui.status.textContent='已复制到剪贴板';
+        clearTimeout(ui.copyTimer);ui.copyBtn.textContent='已复制';
+        ui.copyTimer=setTimeout(()=>{ui.copyBtn.textContent='复制文字'},1600);
+      }catch(error){ui.status.textContent='复制失败：'+(error?.message||error)}
+    };
+    ui.saveBtn.onclick=async()=>{
+      try{
+        await exportFile(record.title+'.txt','text/plain',current());
+        ui.status.textContent=`已保存 ${record.title}.txt`;
+      }catch(error){ui.status.textContent='保存失败：'+(error?.message||error)}
+    };
+    sync();
+    if(!ui.dlg.open)ui.dlg.showModal();
+  }
   async function openArchive(record) {
     if(!await canReplace())return;
     const clean=checkedRecord(record),fileMeta=clean.fileId?{fileId:clean.fileId,fileName:clean.fileName,fileType:clean.fileType,fileSize:clean.fileSize}:null;
@@ -566,7 +633,7 @@
         actions.push(['编辑',()=>editArchive(record)]);
         if(record.fileId)actions.push(['原文件',()=>downloadOriginal(record)]);
         actions.push([record.fileId?'更换原文件':'关联 PDF / 图片',()=>relinkFile(record)]);
-        if(record.results.length)actions.push(['导出文字',()=>exportFile(record.title+'.txt','text/plain',archiveText(record))]);
+        if(record.results.length)actions.push(['导出文字',()=>openTextExport(record)]);
         actions.push(['删除',async()=>{if(!await AppDialogs.confirm({message:`将「${record.title}」移至本机回收站？删除状态也会通过 WebDAV 同步，原文件暂保留供恢复。`}))return;await ScoreLibrary.removeRecord(record.id);if(state.archiveId===record.id){state.archiveId=null;state.createdAt=null;state.fileMeta=null;markDirty();}await refreshArchives();},'archive-delete']);
         for(const [label,action,style] of actions){
           const button=document.createElement(label===actions[0][0]||style==='archive-delete'?'md-filled-button':'md-outlined-button');button.type='button';button.textContent=label;if(style)button.classList.add(style,'destructive-action');button.onclick=()=>Promise.resolve().then(action).catch(error=>report('pdfArchiveStatus',error.message,true));body.append(button);
@@ -692,7 +759,7 @@
       await ScoreLibrary.saveBlob(blob,`${byId('pdfTitle').value||'谱面'}-第${row.page}页.${blob.type==='image/png'?'png':'jpg'}`,blob.type);
     }catch(error){report('pdfResultStatus',error.message,true);}
   };
-  byId('pdfExportText').onclick=()=>{try{const record=makeRecord();exportFile(record.title+'.txt','text/plain',archiveText(record));}catch(error){report('pdfResultStatus',error.message,true);}};
+  byId('pdfExportText').onclick=()=>{try{openTextExport(makeRecord());}catch(error){report('pdfResultStatus',error.message,true);}};
   byId('pdfToScore').onclick=async()=>{const row=currentResult();if(!row?.reviewed)return;
     try{const record=state.archiveId?await ScoreLibrary.getRecord(state.archiveId):null;if(record&&!record.deleted&&record.results.some(r=>r.page===row.page))bindScore(record,[row.page]);else window.detachScoreArchive();original=recordOriginal(record||{},[row]);if(state.file&&(isImage(state.file)||state.doc))original.file=state.file;byId('scoreInput').value=row.text;updateScore();showTab('score');window.setScorePane?.('text');byId('scoreInput').focus()}catch(error){report('pdfResultStatus',error.message,true)}
   };
@@ -708,4 +775,4 @@
   window.PdfWorkbenchCore={parsePages,joinText,usableText,checkedRecord,refreshArchives};
   syncControls();setLibraryView(true);scoreArchiveReady=restoreScoreArchive();
 })();
-// Modified by AI on 2026-12-27 18:51:17
+// Modified by AI on 2026-12-28 11:44:00

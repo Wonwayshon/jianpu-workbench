@@ -1086,4 +1086,15 @@ md-icon-button.sheet-close {flex:none;width:var(--app-hit);height:var(--app-hit)
 .lib-sheet .sheet-head:has(#davHelp) {justify-content:flex-start;gap:4px}
 .lib-sheet #davHelp {margin-inline-end:auto}
 #davPanel #davStatus {margin:0}
-/* Modified by AI on 2026-12-27 18:56:53 */
+.text-export-sheet {width:min(640px,calc(100vw - 24px));max-height:86dvh}
+.text-export-sheet .sheet-body {display:grid;gap:12px}
+.text-export-sheet .sheet-head h2 {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.text-export-bar {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px}
+.text-export-bar md-outlined-segmented-button-set {flex:0 1 auto}
+.text-export-meta {font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;margin-inline-start:auto}
+.text-export-preview {margin:0;padding:12px 14px;max-height:min(48dvh,380px);overflow:auto;overscroll-behavior:contain;border-radius:12px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--line-soft);color:var(--ink);font:13.5px/1.65 ui-monospace,"SF Mono",Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.text-export-foot {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px}
+.text-export-status {font-size:13px;color:var(--muted);min-width:0}
+.text-export-status:empty {display:none}
+.text-export-actions {display:flex;align-items:center;gap:8px;margin-inline-start:auto}
+/* Modified by AI on 2026-12-28 11:44:00 */
