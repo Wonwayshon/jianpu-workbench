@@ -1,30 +1,104 @@
-// Keep each set list, including its local originals, atomic and independent of library sync.
+// Store immutable attachment bytes separately from the frequently edited set list.
 let db;
-export async function plans(){
- const request=indexedDB.open('flute-concerts',2);
- db=await new Promise((resolve,reject)=>{
+async function open(){
+ if(db)return db;
+ db=new Promise((resolve,reject)=>{
+  const request=indexedDB.open('flute-concerts',3);
   request.onupgradeneeded=e=>{
    if(e.oldVersion<1)request.result.createObjectStore('plans',{keyPath:'id'});
-   request.result.createObjectStore('files');
+   if(e.oldVersion<2)request.result.createObjectStore('files');
+   request.result.createObjectStore('dav');
   };
+  request.onsuccess=()=>{
+   const connection=request.result;
+   connection.onversionchange=()=>{connection.close();db=null};
+   resolve(connection);
+  };
+  request.onerror=()=>reject(request.error);
+  request.onblocked=()=>reject(Error('请关闭其他窗口中的旧版演出计划后重试。'));
+ }).catch(error=>{db=null;throw error});
+ return db;
+}
+function result(request){
+ return new Promise((resolve,reject)=>{
   request.onsuccess=()=>resolve(request.result);
   request.onerror=()=>reject(request.error);
  });
- const list=db.transaction('plans').objectStore('plans').getAll();
- return new Promise((resolve,reject)=>{
-  list.onsuccess=()=>resolve(list.result.sort((a,b)=>b.updated-a.updated));
-  list.onerror=()=>reject(list.error);
+}
+export async function plans(){
+ const list=await result((await open()).transaction('plans').objectStore('plans').getAll());
+ return list.sort((a,b)=>b.updated-a.updated);
+}
+// Staged files are invisible to the set list until the final transaction.
+// Mark them so an interrupted app can reclaim abandoned downloads later.
+function stageFiles(update){
+ return open().then(connection=>new Promise((resolve,reject)=>{
+  const tx=connection.transaction(['files','dav'],'readwrite');
+  update(tx.objectStore('files'),tx.objectStore('dav'));
+  tx.oncomplete=resolve;
+  tx.onabort=()=>reject(tx.error||Error('演出附件暂存失败，请检查可用空间。'));
+ }));
+}
+export async function stageFile(bytes,staged){
+ const key=uid(),mark=['download',Date.now(),key];
+ await stageFiles((files,dav)=>{files.add(bytes,key);dav.add(key,mark)});
+ staged.push(mark);
+ return key;
+}
+export function discardFiles(staged){
+ return stageFiles((files,dav)=>{
+  for(const mark of staged){files.delete(mark[2]);dav.delete(mark)}
  });
+}
+export async function syncSnapshot(scope){
+ await stageFiles((files,dav)=>{
+  const stale=dav.openCursor(IDBKeyRange.bound(['download'],['download',Date.now()-86400000]));
+  stale.onsuccess=()=>{
+   const cursor=stale.result;
+   if(cursor){files.delete(cursor.value);cursor.delete();cursor.continue()}
+  };
+ });
+ const tx=(await open()).transaction(['plans','dav']);
+ const [local,base]=await Promise.all([result(tx.objectStore('plans').getAll()),result(tx.objectStore('dav').get(scope))]);
+ return {local,base:base||{versions:{},hashes:{}}};
+}
+
+// Commit the downloaded plans, their originals and the sync baseline together.
+// A revision change while the network was busy must never replace a newer local edit.
+export async function applySync(scope,snapshot,base,changes,staged){
+ const connection=await open();
+ await new Promise((resolve,reject)=>{
+  const tx=connection.transaction(['plans','files','dav'],'readwrite');
+  const store=tx.objectStore('plans'),files=tx.objectStore('files'),dav=tx.objectStore('dav');
+  const previous=dav.get(scope),read=store.getAll();
+  read.onsuccess=()=>{
+   if(previous.result?.stamp!==snapshot.base.stamp||read.result.length!==snapshot.local.length||
+    read.result.some((plan,i)=>plan.id!==snapshot.local[i].id||plan.revision!==snapshot.local[i].revision)){
+    tx.abort();reject(Error('演出计划在同步期间已变更，请重新同步。'));return;
+   }
+   const keep=new Set(changes.flatMap(c=>filesOf(c.next).map(f=>f.key)));
+   for(const {old,next} of changes){
+    for(const f of filesOf(old))if(!keep.has(f.key))files.delete(f.key);
+    if(next)store.put({...next,revision:(old?.revision||0)+1});
+    else store.delete(old.id);
+   }
+   for(const mark of staged)dav.delete(mark);
+   dav.put({...base,stamp:uid()},scope);
+  };
+  tx.oncomplete=resolve;
+  tx.onabort=()=>reject(tx.error||Error('演出计划同步写入失败，请检查存储空间。'));
+ });
+ if(changes.length)window.dispatchEvent(new Event('concert-sync'));
 }
 
 // WebKit can reject IndexedDB Blobs. Keep immutable bytes separate so changing display
 // options or switching between scores only writes the set list.
-function filesOf(plan){
+export function filesOf(plan){
  return plan?.items.flatMap(item=>item.files.flatMap(f=>f.original?[f,f.original]:[f]))||[];
 }
 export async function fileBlob(file){
  if(file.blob)return file.blob;
- const read=db.transaction('files').objectStore('files').get(file.key);
+ const read=(await open()).transaction('files').objectStore('files').get(file.key);
  return new Promise((resolve,reject)=>{
   read.onsuccess=()=>read.result?resolve(new Blob([read.result],{type:file.type})):reject(Error('附件已不可用，请重新添加'));
   read.onerror=()=>reject(read.error);
@@ -39,9 +113,10 @@ export async function savePlan(plan,remove=false){
   }
   keep.add(file.key);
  }
- next.revision=(plan.revision||0)+1;next.updated=Date.now();
+ const connection=await open();
+ next.version=uid();next.revision=(plan.revision||0)+1;next.updated=Date.now();
  return new Promise((resolve,reject)=>{
-  const tx=db.transaction(['plans','files'],'readwrite'),store=tx.objectStore('plans'),files=tx.objectStore('files');
+  const tx=connection.transaction(['plans','files'],'readwrite'),store=tx.objectStore('plans'),files=tx.objectStore('files');
   const read=store.get(plan.id);
   read.onsuccess=()=>{
    if(read.result?.revision!==plan.revision){
@@ -56,7 +131,7 @@ export async function savePlan(plan,remove=false){
  });
 }
 export const uid=()=>ScoreLibrary.newFileId();
-export const song=()=>({id:uid(),kind:'song',title:'',text:'',files:[],display:{},settings:{}});
+export const song=()=>({id:uid(),kind:'song',title:'',text:'',files:[],display:window.scoreDisplayDefaults(),settings:{}});
 export function attachment(file){
  const pdf=file.type==='application/pdf'||/\.pdf$/i.test(file.name);
  if(!pdf&&!/\.(png|webp|jpe?g)$/i.test(file.name)&&!/^image\/(png|jpeg|webp)$/.test(file.type))throw Error('请选择 PDF、JPG、PNG 或 WebP 文件');
@@ -125,4 +200,4 @@ export async function calendar(plan){
  const saved=await Platform.saveBlob(new Blob([text],{type:'text/calendar;charset=utf-8'}),filename(plan.title)+'.ics','text/calendar');
  if(saved!==false)await AppDialogs.notice('用系统日历打开保存的 .ics 文件，确认添加日程。','添加到日历');
 }
-// Modified by AI on 2026-12-27 19:03:40
+// Modified by AI on 2026-12-28 14:29:32

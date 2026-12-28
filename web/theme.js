@@ -18,7 +18,7 @@ const ROLES = [
   'tertiary', 'onTertiary', 'tertiaryContainer', 'onTertiaryContainer',
   'surface', 'surfaceContainerLowest', 'surfaceContainerLow', 'surfaceContainer',
   'surfaceContainerHigh', 'surfaceContainerHighest', 'onSurface', 'onSurfaceVariant',
-  'outline', 'outlineVariant', 'inverseSurface', 'inverseOnSurface', 'inversePrimary',
+  'outline', 'outlineVariant', 'shadow', 'inverseSurface', 'inverseOnSurface', 'inversePrimary',
   'error', 'onError', 'errorContainer', 'onErrorContainer'
 ];
 const ROLE_NAMES = ROLES.map(role => '--md-sys-color-' + role.replace(/[A-Z]/g, letter => '-' + letter.toLowerCase()));
@@ -126,4 +126,4 @@ if (media?.addEventListener) media.addEventListener('change', mediaChanged); els
 window.addEventListener('storage', e => { if (!e.key || e.key === KEY || e.key === MODE_KEY) { apply(read()); render(); } });
 window.AppTheme = { DEFAULT, PRESETS, get: read, set, reset, tokens, partHighlight, getMode, setMode, resolved, systemChanged };
 })();
-// Modified by AI on 2026-12-25 14:49:00
+// Modified by AI on 2026-12-28 15:40:02

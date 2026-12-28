@@ -51,6 +51,34 @@ try{
  if(stored&&Object.hasOwn(Jianpu.editions,stored.edition))appearance.edition=stored.edition;
  for(const key of ['names','rules','autoWrap'])if(typeof stored?.[key]==='boolean')appearance[key]=stored[key];
 }catch{}
+// Settings, the workbench and the reader edit the same device preferences.
+const displaySurfaces=['score','viewer','pref'];
+function refreshDisplay(){
+ if($('scorePanel').hidden&&!viewerOpen){
+  pendingDisplay.observe($('scorePanel'),{attributes:true,attributeFilter:['hidden']});
+  return;
+ }
+ renderMain();
+ if(viewerOpen)rebuild(vIndex,true);
+}
+const pendingDisplay=new MutationObserver(()=>{
+ if($('scorePanel').hidden)return;
+ pendingDisplay.disconnect();
+ renderMain();
+});
+function bindDisplaySwitch(controls,initial,storageKey,update){
+ function sync(value){
+  for(const control of controls)control.selected=value;
+ }
+ sync(initial);
+ for(const control of controls)control.onchange=()=>{
+  const value=control.selected;
+  sync(value);
+  try{localStorage.setItem(storageKey,value?'1':'0')}catch{}
+  update(value,control);
+  refreshDisplay();
+ };
+}
 const appearanceGroups=['score','viewer'].map(prefix=>{
  const group=document.createElement('div');
  group.className='score-appearance';
@@ -58,39 +86,38 @@ const appearanceGroups=['score','viewer'].map(prefix=>{
   +(prefix==='score'?'<label class="ui-switch switch-row">按宽度自动换行<md-switch data-field="autoWrap" aria-label="按宽度自动换行"></md-switch></label>':'')
   +'<label class="ui-switch switch-row">乐器名称<md-switch data-field="names" aria-label="乐器名称"></md-switch></label>'
   +'<label class="ui-switch switch-row">段落线<md-switch data-field="rules" aria-label="段落线"></md-switch></label>';
- const select=group.querySelector('app-option-select');
- for(const [id,{name}] of Object.entries(Jianpu.editions))select.add(new Option(name,id));
- select.onchange=()=>changeAppearance('edition',select.value);
- for(const toggle of group.querySelectorAll('md-switch'))toggle.onchange=()=>changeAppearance(toggle.dataset.field,toggle.selected);
  $(prefix+'MergeRests').closest('label').before(group);
  return group;
 });
+appearanceGroups.push($('prefLayout'));
+for(const group of appearanceGroups){
+ const select=group.querySelector('app-option-select');
+ for(const [id,{name}] of Object.entries(Jianpu.editions))select.add(new Option(name,id));
+ select.onchange=()=>changeAppearance('edition',select.value);
+ for(const toggle of group.querySelectorAll('md-switch[data-field]'))toggle.onchange=()=>changeAppearance(toggle.dataset.field,toggle.selected);
+}
 function syncAppearance(){
  for(const group of appearanceGroups){
   group.querySelector('app-option-select').value=appearance.edition;
-  for(const toggle of group.querySelectorAll('md-switch'))toggle.selected=appearance[toggle.dataset.field];
+  for(const toggle of group.querySelectorAll('md-switch[data-field]'))toggle.selected=appearance[toggle.dataset.field];
  }
 }
 function changeAppearance(key,value){
  appearance[key]=value;syncAppearance();
  try{localStorage.setItem('flute.scoreAppearance',JSON.stringify(appearance))}catch{}
- renderMain();if(viewerOpen)rebuild(vIndex,true);else ScorePlayer.refreshCursor();
+ refreshDisplay();
 }
 syncAppearance();
 const measureCache=new WeakMap(),beatGuideCache=new WeakMap();
 let beatGuideOn=false;
 try{beatGuideOn=localStorage.getItem('flute.beatGuide')==='1'}catch{}
-for(const prefix of ['score','viewer']){
- const beatSwitch=$(prefix+'BeatGuide');beatSwitch.selected=beatGuideOn;
- beatSwitch.nextElementSibling.hidden=!beatGuideOn;
- beatSwitch.onchange=()=>{
-  beatGuideOn=beatSwitch.selected;
-  $('scoreBeatGuide').selected=$('viewerBeatGuide').selected=beatGuideOn;
-  for(const id of ['scoreBeatGuide','viewerBeatGuide'])$(id).nextElementSibling.hidden=!beatGuideOn;
-  try{localStorage.setItem('flute.beatGuide',beatGuideOn?'1':'0')}catch{}
-  renderMain();if(viewerOpen)rebuild(vIndex,true);else ScorePlayer.refreshCursor();
- };
+function syncBeatKey(){
+ for(const id of ['scoreBeatGuide','viewerBeatGuide'])$(id).nextElementSibling.hidden=!beatGuideOn;
 }
+bindDisplaySwitch(displaySurfaces.map(prefix=>$(prefix+'BeatGuide')),beatGuideOn,'flute.beatGuide',value=>{
+ beatGuideOn=value;syncBeatKey();
+});
+syncBeatKey();
 function scoreDisplayOptions(lines,v=view,staff=isStaff(v),showTuning=$('scoreErhuKey').selected){
  const whole=v==='draft'?lines:v==='source'?lastConverted?.source?.lines:v==='trans'?(transAllLines||lines):lastConverted?.lines;
  const source=whole||lines,options={mergeRests,measureEvery:measureOn?measureEvery:0,engraving:{...Jianpu.editions[appearance.edition],...appearance}};
@@ -123,16 +150,9 @@ window.scoreDisplayOptions=scoreDisplayOptions;
 const repeatCache=new WeakMap();
 let repeatHighlight=false;
 try{repeatHighlight=localStorage.getItem('flute.repeatHighlight')==='1'}catch{}
-const repeatControls=['scoreRepeatHighlight','viewerRepeatHighlight'].map($);
-for(const control of repeatControls){
- control.selected=repeatHighlight;
- control.onchange=()=>{
-  repeatHighlight=control.selected;
-  for(const button of repeatControls)button.selected=repeatHighlight;
-  try{localStorage.setItem('flute.repeatHighlight',repeatHighlight?'1':'0')}catch{}
-  renderMain();if(viewerOpen)rebuild(vIndex,true);else ScorePlayer.refreshCursor();
- };
-}
+bindDisplaySwitch(displaySurfaces.map(prefix=>$(prefix+'RepeatHighlight')),repeatHighlight,'flute.repeatHighlight',value=>{
+ repeatHighlight=value;
+});
 function screenScoreOptions(){
  const visible=new Set(visiblePartIds()),colors=new Map();
  scoreParts().forEach((part,index)=>{
@@ -143,7 +163,7 @@ function screenScoreOptions(){
  return {partHighlights:colors,highlightOnly:highlightOnly&&colors.size>0,repeatMarks:repeatHighlight&&source?repeatCache.get(source):null};
 }
 function syncMeasureControls(){
- for(const prefix of ['score','viewer']){
+ for(const prefix of displaySurfaces){
   $(prefix+'MergeRests').selected=mergeRests;
   $(prefix+'MeasureNumbers').selected=measureOn;
   $(prefix+'MeasureEvery').value=measureEvery;
@@ -154,9 +174,9 @@ function syncMeasureControls(){
 }
 function changeMeasureControls(prefix){mergeRests=$(prefix+'MergeRests').selected;measureOn=$(prefix+'MeasureNumbers').selected;measureEvery=Math.max(1,Math.min(100,Math.floor(Number($(prefix+'MeasureEvery').value)||4)));
  try{localStorage.setItem('flute.mergeRests',mergeRests?'1':'0');localStorage.setItem('flute.measureNumbers',measureOn?'1':'0');localStorage.setItem('flute.measureEvery',String(measureEvery))}catch{}
- syncMeasureControls();renderMain();if(viewerOpen)rebuild(vIndex);
+ syncMeasureControls();refreshDisplay();
 }
-for(const prefix of ['score','viewer']){
+for(const prefix of displaySurfaces){
  for(const suffix of ['MeasureNumbers','MeasureEvery','MergeRests'])$(prefix+suffix).onchange=()=>changeMeasureControls(prefix);
  for(const [suffix,delta] of [['MeasureLess',-1],['MeasureMore',1]])$(prefix+suffix).onclick=()=>{
   $(prefix+'MeasureEvery').value=measureEvery+delta;changeMeasureControls(prefix);
@@ -439,17 +459,12 @@ function fillTunings(){
  labelKeys();
 }
 try{$('erhuFinger').selected=localStorage.getItem('flute.erhuFinger')==='1'}catch{}
-const keySwitch=$('scoreErhuKey'),viewerKeySwitch=$('viewerErhuKey');
+const keySwitch=$('scoreErhuKey');
 try{
  const saved=localStorage.getItem('flute.scoreErhuKey')??localStorage.getItem('flute.erhuKey');
  keySwitch.selected=saved==='1'||(saved!=='0'&&$('erhuFinger').selected);
 }catch{}
-viewerKeySwitch.selected=keySwitch.selected;
-keySwitch.onchange=viewerKeySwitch.onchange=event=>{
- keySwitch.selected=viewerKeySwitch.selected=event.target.selected;
- try{localStorage.setItem('flute.scoreErhuKey',keySwitch.selected?'1':'0')}catch{}
- syncErhuBar();renderMain();if(viewerOpen)rebuild(vIndex,true);else ScorePlayer.refreshCursor();
-};
+bindDisplaySwitch(displaySurfaces.map(prefix=>$(prefix+'ErhuKey')),keySwitch.selected,'flute.scoreErhuKey',()=>syncErhuBar());
 fillTunings();
 function erhuPartIds(){
  const parts=scoreParts();if(parts.length<2)return parts.length?[parts[0].id]:[''];
@@ -522,7 +537,20 @@ function syncErhuBar(){
  $('fluteBar').hidden=!(view==='flute'||view==='staff');$('erhuBar').hidden=!canFinger;
  $('erhuTuning').hidden=!(keySwitch.selected||canFinger&&$('erhuFinger').selected);fillTunings();
 }
-$('erhuFinger').onchange=$('erhuTuning').onchange=()=>{try{localStorage.setItem('flute.erhuFinger',$('erhuFinger').selected?'1':'0');localStorage.setItem('flute.erhuTuning',$('erhuTuning').value)}catch{}syncErhuBar();renderMain();if($('erhuFinger').selected&&scoreParts().length>1&&!erhuPartIds().length)chooseErhuParts()};
+bindDisplaySwitch(['erhuFinger','viewerErhu','prefErhu'].map($),$('erhuFinger').selected,'flute.erhuFinger',(on,control)=>{
+ syncErhuBar();
+ if(on&&control!==$('prefErhu')&&scoreParts().length>1&&!erhuPartIds().length)chooseErhuParts();
+});
+$('erhuTuning').onchange=()=>{
+ try{localStorage.setItem('flute.erhuTuning',$('erhuTuning').value)}catch{}
+ syncErhuBar();refreshDisplay();
+};
+// Only newly added concert songs take a snapshot. Keep part IDs and print settings local to each score.
+window.scoreDisplayDefaults=()=>({
+ edition:appearance.edition,names:appearance.names,rules:appearance.rules,flow:appearance.autoWrap,
+ numbers:measureOn,interval:measureEvery,rests:mergeRests,beats:beatGuideOn,repeats:repeatHighlight,
+ fingers:$('prefErhu').selected,tuning:keySwitch.selected
+});
 
 // ---------- rendering ----------
 const renderedViews=new Map();
@@ -1139,7 +1167,7 @@ function showStartHere(x,y,token){
 // 编辑: in full screen go to edit mode at this note; on the page select its text in 乐谱文本.
 async function editAtNote(token){
  const src=token.src||token;if(!src.line)return;
- if(viewerOpen){if(!vEdit){vEdit=true;$('scoreViewer').classList.add('editing');syncFloatPlayer();await rebuild(vIndex)}editSelect(src);return}
+ if(viewerOpen){if(!vEdit){vEdit=true;syncReaderTools();syncFloatPlayer();await rebuild(vIndex)}editSelect(src);return}
  const ta=$('scoreInput'),lines=ta.value.replace(/\r\n?/g,'\n').split('\n');let start=0;for(let i=0;i<src.line-1&&i<lines.length;i++)start+=lines[i].length+1;
  start+=src.col||0;const end=start+(src.len||1)+(src.erhuLen||0);
  window.setScorePane?.('text');ta.focus();ta.setSelectionRange(start,end);
@@ -1438,7 +1466,7 @@ function setEditorOriginal(show){
 $('editTextTab').onclick=()=>setEditorOriginal(false);
 $('editOriginalTab').onclick=()=>setEditorOriginal(true);
 async function openEditor(){
- if(!lastConverted)return;const hasOriginal=!!window.scoreOriginal();$('editOriginalTab').disabled=!hasOriginal;$('editOriginalTab').title=hasOriginal?'查看原谱':'这份曲谱没有关联原谱';vEdit=true;$('scoreViewer').classList.add('editing');syncFloatPlayer();
+ if(!lastConverted)return;const hasOriginal=!!window.scoreOriginal();$('editOriginalTab').disabled=!hasOriginal;$('editOriginalTab').title=hasOriginal?'查看原谱':'这份曲谱没有关联原谱';vEdit=true;syncReaderTools();syncFloatPlayer();
  await openViewer();
 }
 const editLines=()=>$('scoreInput').value.replace(/\r\n?/g,'\n').split('\n');
@@ -1618,7 +1646,11 @@ $('viewerBody').addEventListener('click',e=>{if(!vEdit||releaseOriginal)return;c
 let viewerOpen=false,vView='flute',vPages=[],vIndex=0,vHighlight=[],savedScroll=0,viewerRenderId=0;
 // Layout preference; "auto" shows two pages in landscape and one page in portrait. vLayout is the layout in use.
 let vLayoutPref=(()=>{try{return localStorage.getItem('flute.viewerLayout.v2')||'auto'}catch{return 'auto'}})(),vLayout='page';
-function applyLayout(){vLayout=vLayoutPref==='auto'?(innerWidth>innerHeight?'two':'page'):vLayoutPref}
+function applyLayout(){
+ vLayout=vLayoutPref==='auto'?(innerWidth>innerHeight?'two':'page'):vLayoutPref;
+ // Reserve the navigation row before measuring pages, even on the first spread.
+ $('viewerFoot').hidden=vLayout==='width';
+}
 // Continuous layout ignores fixed pages; full-score separators still delimit systems.
 let vReflow=(()=>{try{return localStorage.getItem('flute.viewerReflow')!=='0'}catch{return true}})(),followHold=false;
 let followTimer;
@@ -1741,13 +1773,7 @@ function paginate(){
 }
 // Font is fixed before packing, so fitting a dense row never leaves already-paginated pages half empty.
 function computeFont(){if(isStaff(vView)||vLayout==='width')vFont=null}
-async function drawPage(host,lines,endsPiece=true){
- const {w,h}=box();host.replaceChildren();host.style.width=w+'px';host.style.height=h+'px';
- if(isStaff(vView)){
-  await Staff.render(host,lines,{keyLabel:staffKey(vView,lines),partNames:scoreParts(),...scoreDisplayOptions(lines,vView),...screenScoreOptions(),width:w,fitPage:true});
-  return;
- }
- if(lines?.reflowSheet){
+function drawRows(host,lines,endsPiece){
   const sheet=document.createElement('div');sheet.className=lines.className;
   if(lines.edition)sheet.dataset.edition=lines.edition;
   if(lines.systemGap)sheet.style.setProperty('--system-gap',lines.systemGap);
@@ -1757,7 +1783,14 @@ async function drawPage(host,lines,endsPiece=true){
   sheet._tuplets=lines.tuplets.filter(([a])=>sheet.contains(a));
   sheet._measureLabels=lines.measureLabels.filter(l=>sheet.contains(l.row));
   sheet._endsPiece=endsPiece;Jianpu.redraw(sheet);return;
+}
+async function drawPage(host,lines,endsPiece=true){
+ const {w,h}=box();host.replaceChildren();host.style.width=w+'px';host.style.height=h+'px';
+ if(isStaff(vView)){
+  await Staff.render(host,lines,{keyLabel:staffKey(vView,lines),partNames:scoreParts(),...scoreDisplayOptions(lines,vView),...screenScoreOptions(),width:w,fitPage:true});
+  return;
  }
+ if(lines?.reflowSheet)return drawRows(host,lines,endsPiece);
  const sheet=document.createElement('div');sheet.className='jp-score viewer-sheet';host.append(sheet);sheet.style.fontSize='22px';
  const options=erhuOpts(lines,vView,{fit:false,...screenScoreOptions()});
  const first=lines.findIndex(line=>line.kind==='music'),opening=lines[first];
@@ -1788,7 +1821,58 @@ async function showPage(i,dir=0){
  $('viewerPrev').disabled=vIndex===0;$('viewerNext').disabled=last>=vPages.length;
  if(dir)window.AppControls?.animate(body,[{translate:`${dir*28}px 0`,opacity:.35},{translate:'0 0',opacity:1}],210);
 }
-async function rebuild(keep=0,follow=false){
+// Read the first visible note, including staff notes and merged rests, before a layout change.
+const readerPositions=new WeakMap();
+function readerAnchor(body){
+ // A new line width can put earlier notes on the same row, or clamp the last
+ // scroll position. Reuse the exact note until the reader moves again.
+ const saved=readerPositions.get(body);
+ readerPositions.delete(body);
+ if(saved&&body.contains(saved.el)&&Math.abs(body.scrollTop-saved.top)<2)return saved.token;
+ const top=body.getBoundingClientRect().top;
+ for(const cell of body.querySelectorAll('.jp-n,.abcjs-note,.abcjs-rest,.abcjs-note path,.abcjs-rest path')){
+  if(cell._token&&cell.getBoundingClientRect().bottom>top+2)return cell._token;
+ }
+}
+function restoreAnchor(body,token){
+ const el=[token?._cell,...(token?._staffEls||[])].find(e=>e&&body.contains(e));
+ if(!el)return;
+ const row=el.closest('.jp-system')||el.closest('.jp-line')||el;
+ body.scrollTop+=row.getBoundingClientRect().top-body.getBoundingClientRect().top-(row===el?50:12);
+ readerPositions.set(body,{el,token,top:body.scrollTop});
+}
+function readerMode(paged,change){
+ const el=document.createElement('md-outlined-segmented-button-set');
+ el.className='material-tabs reader-mode';el.setAttribute('aria-label','阅读方式');
+ for(const label of ['滚动','翻页']){
+  const b=document.createElement('md-outlined-segmented-button');
+  b.noCheckmark=true;b.setAttribute('label',label);
+  b.onclick=()=>{const value=label==='翻页';if(value!==paged){sync(value);change(value)}};
+  el.append(b);
+ }
+ function sync(value){
+  paged=value;
+  for(const [i,b] of [...el.children].entries()){
+   b.selected=!!i===paged;b.setAttribute('aria-pressed',String(b.selected));
+  }
+ }
+ sync(paged);return {el,sync};
+}
+function bindSwipe(body,turn,signal){
+ let start;
+ body.addEventListener('touchstart',e=>{
+  start=e.touches.length===1?e.touches[0]:null;
+ },{passive:true,signal});
+ body.addEventListener('touchcancel',()=>{start=null},{signal});
+ body.addEventListener('touchend',e=>{
+  if(!start)return;
+  const t=e.changedTouches[0],dx=t.clientX-start.clientX,dy=t.clientY-start.clientY;
+  start=null;
+  if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)turn(dx<0?1:-1);
+ },{signal});
+}
+window.ScoreReader={readerMode,bindSwipe,readerAnchor,restoreAnchor,packReflowPages,drawRows,paginateStaffLines};
+async function rebuild(keep=0,follow=false,anchor){
  if(!viewerOpen)return;
  const ticket=++viewerBuildTicket,current=()=>viewerOpen&&ticket===viewerBuildTicket;
  try{
@@ -1797,8 +1881,9 @@ async function rebuild(keep=0,follow=false){
   if(vEdit)await buildEditor();
   else{
    vPages=paginate();computeFont();
-   const token=follow&&ScorePlayer.currentToken(),page=token?pageOf(token):-1;
+   const token=anchor||(follow&&ScorePlayer.currentToken()),page=token?pageOf(token):-1;
    await showPage(page>=0?page:keep);
+   if(current()&&anchor&&vLayout==='width')restoreAnchor($('viewerBody'),anchor);
   }
   if(current()&&follow)ScorePlayer.refreshCursor();
  }finally{if(current())viewerProgress(false)}
@@ -1807,7 +1892,6 @@ let viewerBuildTicket=0;
 function viewerProgress(on){$('viewerRenderProgress').hidden=$('displayRenderProgress').hidden=!on}
 // The erhu toggle in the viewer mirrors the card's switch and only shows for the numbered original / transposed views.
 function syncViewerErhu(){$('viewerBeatWrap').hidden=isStaff(vView);fillErhuParts();$('viewerErhuParts').hidden||=!(vView==='source'||vView==='trans');$('viewerErhuWrap').hidden=!(vView==='source'||vView==='trans');$('viewerErhu').selected=$('erhuFinger').selected}
-$('viewerErhu').onchange=()=>{$('erhuFinger').selected=$('viewerErhu').selected;$('erhuFinger').onchange();rebuild(vIndex)};
 function setViewerView(v){
  if(vEdit){clearTimeout(editTimer);flushEdit(false)}
  const keyChanged=(v==='trans')!==(vView==='trans');
@@ -1818,15 +1902,16 @@ function setViewerView(v){
 }
 async function openViewer(){
  if(!lastConverted?.hasMusic)return;savedScroll=scrollY;viewerOpen=true;$('scoreViewer').hidden=false;document.body.classList.add('viewer-open');
- $('viewerPiece').textContent=sheetTitle(lastConverted.source,'');
+ $('viewerPiece').textContent=sheetTitle(lastConverted.source,'')||'未命名乐谱';
  $('viewerLayout').value=vLayoutPref;applyLayout();vView=view;if(vView==='trans')refreshTransLines();syncViewerErhu();for(const [k,id] of Object.entries(VIEWER_BUTTONS))$(id).setAttribute('aria-pressed',String(k===vView));
  await new Promise(r=>requestAnimationFrame(r));await rebuild(0,true);
 }
 function closeViewer(){
+ window.AppControls.closeMenu();
  if($('scoreAgent').open)$('scoreAgent').close();
  viewerRenderId++;viewerBuildTicket++;viewerProgress(false);
  if(perform)setPerform(false);
- if(vEdit){setEditorOriginal(false);clearTimeout(editTimer);flushEdit(false);vEdit=false;editorBuildId++;$('scoreViewer').classList.remove('editing')}
+ if(vEdit){setEditorOriginal(false);clearTimeout(editTimer);flushEdit(false);vEdit=false;editorBuildId++;syncReaderTools()}
  window.ErhuDeveloper?.endReview();viewerOpen=false;$('scoreViewer').hidden=true;document.body.classList.remove('viewer-open');$('viewerBody').replaceChildren();clearViewerHighlight();
  syncFloatPlayer();
  // The viewer re-rendered tokens into its own cells; draw the card again so highlights land there.
@@ -1879,7 +1964,34 @@ window.refreshDeveloperScore=()=>{renderMain();if(viewerOpen)rebuild(vIndex)};
 window.openScoreViewer=async()=>{setView('source');await openViewer()};
 $('fullView').onclick=openViewer;$('editView').onclick=openEditor;$('viewerClose').onclick=closeViewer;
 $('viewerTrans').onclick=()=>setViewerView('trans');$('viewerFlute').onclick=()=>setViewerView('flute');$('viewerSource').onclick=()=>setViewerView('source');$('viewerStaff').onclick=()=>setViewerView('staff');
-$('viewerLayout').onchange=()=>{vLayoutPref=$('viewerLayout').value;try{localStorage.setItem('flute.viewerLayout.v2',vLayoutPref)}catch{}applyLayout();rebuild(vIndex)};
+let pageLayout=vLayoutPref==='width'?'auto':vLayoutPref;
+try{if(vLayoutPref==='width')pageLayout=localStorage.getItem('flute.viewerPages')||'auto'}catch{}
+const reading=readerMode(vLayoutPref!=='width',paged=>{
+ $('viewerLayout').value=paged?pageLayout:'width';
+ $('viewerLayout').dispatchEvent(new Event('change'));
+});
+const menu=$('viewerMenu'),middle=document.querySelector('.viewer-middle');
+menu.querySelector('.reader-method').append(reading.el);
+function syncReaderTools(){
+ window.AppControls.closeMenu();
+ $('scoreViewer').classList.toggle('editing',vEdit);
+ if(vEdit)document.querySelector('.viewer-tools').before(middle);
+ else menu.prepend(middle);
+}
+syncReaderTools();
+window.AppControls.bindMenu($('viewerMenuBtn'),menu);
+$('viewerAudioOptions').onclick=()=>{window.AppControls.closeMenu();$('viewerPlaySettings').click()};
+$('viewerLayout').onchange=()=>{
+ const anchor=readerAnchor($('viewerBody'));
+ vLayoutPref=$('viewerLayout').value;
+ if(vLayoutPref!=='width')pageLayout=vLayoutPref;
+ reading.sync(vLayoutPref!=='width');
+ try{
+  localStorage.setItem('flute.viewerLayout.v2',vLayoutPref);
+  localStorage.setItem('flute.viewerPages',pageLayout);
+ }catch{}
+ applyLayout();rebuild(vIndex,false,anchor);
+};
 $('viewerPrev').onclick=()=>{holdScoreFollow();showPage(vIndex-(vLayout==='two'?2:1),-1)};$('viewerNext').onclick=()=>{holdScoreFollow();showPage(vIndex+(vLayout==='two'?2:1),1)};
 $('viewerReflow').selected=vReflow;$('viewerReflow').onchange=()=>{vReflow=$('viewerReflow').selected;try{localStorage.setItem('flute.viewerReflow',vReflow?'1':'0')}catch{}rebuild(0)};
 document.addEventListener('keydown',e=>{
@@ -1891,22 +2003,31 @@ document.addEventListener('keydown',e=>{
   else closeViewer();
   return;
  }
+ if(!menu.hidden&&!vEdit)return;
+ if(!vEdit&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&['PageUp','PageDown'].includes(e.key)){
+  e.preventDefault();const dir=e.key==='PageUp'?-1:1;
+  if(vLayout==='width'){
+   holdScoreFollow();const body=$('viewerBody');body.scrollBy({top:dir*body.clientHeight*.9});
+  }else (dir>0?$('viewerNext'):$('viewerPrev')).click();
+  return;
+ }
  if(e.target.closest?.('input,textarea,select,button,summary,app-option-select,md-filled-text-field,md-slider,md-outlined-select,md-outlined-segmented-button,md-icon-button,md-filled-icon-button,[contenteditable=true]'))return;
  if(vEdit&&e.key!==' ')return;
- if(e.key==='ArrowRight'||e.key==='PageDown')$('viewerNext').click();
- if(e.key==='ArrowLeft'||e.key==='PageUp')$('viewerPrev').click();
+ if(e.key==='ArrowRight')$('viewerNext').click();
+ if(e.key==='ArrowLeft')$('viewerPrev').click();
  if(e.key===' '){e.preventDefault();toggle()}
 });
-let swipe=null;$('viewerBody').addEventListener('touchstart',e=>{swipe=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null},{passive:true});
-$('viewerBody').addEventListener('touchend',e=>{if(!swipe||vLayout==='width'||vEdit)return;const t=e.changedTouches[0],dx=t.clientX-swipe.x,dy=t.clientY-swipe.y;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)(dx<0?$('viewerNext'):$('viewerPrev')).click();swipe=null});
+bindSwipe($('viewerBody'),dir=>{
+ if(vLayout!=='width'&&!vEdit)(dir>0?$('viewerNext'):$('viewerPrev')).click();
+});
 // In edit mode only a width change re-lays out (the on-screen keyboard changes the height while typing).
 let resizeTimer=0,lastW=innerWidth;addEventListener('resize',()=>{if(!viewerOpen)return;if(vEdit&&innerWidth===lastW)return;lastW=innerWidth;clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{applyLayout();rebuild(vIndex,!followHold&&ScorePlayer.isPlaying())},250)});
 // Android back button closes the viewer first.
 window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open],md-dialog[open]')].at(-1);if(modal){
  if(modal.localName!=='dialog'||modal.dispatchEvent(new Event('cancel',{cancelable:true})))modal.close();
  return true;
-}if($('erhuPartDialog').open){$('erhuPartDialog').close();return true}if(dialog.open){dialog.close();return true}if(viewerOpen&&perform){setPerform(false);return true}if(viewerOpen){closeViewer();return true}if(!$('startHere').hidden){$('startHere').hidden=true;return true}return false};
+}if(viewerOpen&&!menu.hidden){window.AppControls.closeMenu(true);return true}if($('erhuPartDialog').open){$('erhuPartDialog').close();return true}if(dialog.open){dialog.close();return true}if(viewerOpen&&perform){setPerform(false);return true}if(viewerOpen){closeViewer();return true}if(!$('startHere').hidden){$('startHere').hidden=true;return true}return false};
 
 setView(view);syncTempoLabel();if(lastConverted)window.onScoreConverted();
 })();
-// Modified by AI on 2026-12-27 19:10:02
+// Modified by AI on 2026-12-28 14:29:32

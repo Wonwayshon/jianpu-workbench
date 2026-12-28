@@ -37,7 +37,7 @@
   const index = panel.querySelector('.settings-index');
   const back = document.getElementById('settingsBack');
   const categories = [
-    ['setLook','显示模式与主题色'], ['setPlay','默认音色'], ['setOcr','识谱模型与服务'],
+    ['setLook','显示模式与主题色'], ['setScore','默认排版与读谱标记'], ['setPlay','默认音色'], ['setOcr','识谱模型与服务'],
     ['setLib','WebDAV、备份与恢复'], ['setPriv','本机数据与权限'], ['setApp','版本与更新'], ['setDev','开发者选项']
   ];
   const groups = new Map();
@@ -102,4 +102,4 @@
   new MutationObserver(() => render()).observe(panel,{attributes:true,attributeFilter:['hidden']});
   render();
 })();
-// Modified by AI on 2026-12-11 16:32:07
+// Modified by AI on 2026-12-28 14:28:51

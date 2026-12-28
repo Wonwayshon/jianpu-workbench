@@ -26,16 +26,95 @@ try{
  const original=await $('#scoreInput').inputValue();
  await action('新建计划');await field('计划名称','演出测试');
  await $('.cp-dates input').first().fill('2027-01-12T19:30');
- await field('地点','音乐厅');await action('保存');
+ await field('地点','音乐厅');
+ await field('新标签','民乐');await click('[title="添加标签"]');
+ await field('新标签','春季');await action('保存');
  await action('添加环节');await field('环节名称','开场');
- await $('.cp-input').fill('## 主持人\n请将手机调至**静音**。');
+ const script=$('.cp-cue-editor textarea'),tabs=$('.cp-cue-tabs'),doc=$('.cp-markdown');
+ const selectScript=part=>script.evaluate((el,part)=>{
+  el.focus();const index=el.value.indexOf(part);el.setSelectionRange(index,index+part.length);
+ },part);
+ const format=label=>$('.cp-format [title="'+label+'"]').click();
+ await tabs.locator('[label=对照]').click();
+ await script.fill('主持人\n请将手机调至静音。\n灯光渐亮\n主持人上场');
+ await selectScript('主持人');
+ await $('.cp-type').click();
+ await $('.cp-style-menu [data-style=h2]').click();
+ await doc.locator('h2').waitFor();
+ await page.waitForFunction(()=>document.activeElement===document.querySelector('.cp-cue-editor textarea'));
+ await selectScript('静音');await format('加粗');
+ assert.equal(await doc.locator('strong').textContent(),'静音');
+ await selectScript('灯光渐亮\n主持人上场');
+ await format('项目符号');await doc.locator('ul li').last().waitFor();
+ assert.equal(await doc.locator('ul li').count(),2);
+ await format('编号列表');
+ assert.match(await script.inputValue(),/1\. 灯光渐亮\n2\. 主持人上场$/);
+ await script.press('ArrowRight');await script.press('Enter');
+ assert.ok((await script.inputValue()).endsWith('\n3. '));
+ await script.press('Enter');
+ assert.ok((await script.inputValue()).endsWith('主持人上场\n'));
+ assert.ok(await tabs.isVisible());
+ for(const width of [320,820]){
+  await page.setViewportSize({width,height:740});
+  await selectScript('灯光渐亮');
+  await tabs.locator('[label="预览"]').click();
+  assert.equal(await script.isVisible(),false);
+  assert.ok(await doc.isVisible());
+  assert.equal(await doc.locator('ol li').count(),2);
+  await tabs.locator('[label="编辑"]').click();
+  assert.equal(await doc.isVisible(),false);
+  assert.equal(await script.evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),'灯光渐亮');
+ }
+ await page.setViewportSize({width:1280,height:800});
+ await tabs.locator('[label=对照]').click();
+ assert.ok(await script.isVisible()&&await doc.isVisible());
+ const menu=$('.cp-insert-menu');
+ await script.evaluate(el=>{el.focus();el.setSelectionRange(el.value.length,el.value.length)});
+ await script.press('/');
+ await menu.getByText('待办清单').click();
+ await page.keyboard.insertText('话筒确认');
+ await doc.locator('md-checkbox').click();
+ assert.match(await script.inputValue(),/- \[x\] 话筒确认/);
+ await script.evaluate(el=>{el.focus();el.setSelectionRange(el.value.length,el.value.length)});
+ await $('.cp-add-block').click();await menu.getByText('表格').click();
+ await $('dialog[aria-label=插入表格] md-filled-button').click();
+ await doc.locator('table').waitFor();
+ assert.equal(await doc.locator('th').count(),3);
+ await script.evaluate(el=>el.setSelectionRange(el.value.length,el.value.length));
+ const png=await page.evaluate(()=>{
+  const c=document.createElement('canvas'),ctx=c.getContext('2d');
+  c.width=128;c.height=40;ctx.fillStyle='red';ctx.fillRect(0,0,c.width,c.height);
+  return c.toDataURL().split(',')[1];
+ });
+ await $('.cp-writing input[type=file]').setInputFiles({name:'走位.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+ await doc.locator('img').waitFor();
+ await $('.cp-add-block').click();await menu.getByText('高亮提示').click();
+ await $('.cp-notice-picker').getByText('重要',{exact:true}).click();
+ await page.keyboard.insertText('等舞监手势');
+ await doc.locator('[data-notice=IMPORTANT]').getByText('等舞监手势').waitFor();
+ assert.ok(await doc.locator('.cp-notice').evaluate(block=>{
+  const center=el=>{const rect=el.getBoundingClientRect();return rect.top+rect.height/2};
+  const line=center(block.querySelector('p'));
+  return [...block.querySelectorAll('.cp-notice-title,svg')].every(el=>Math.abs(center(el)-line)<1);
+ }),'notice icon, title and text align');
  await action('保存');
  const example='@title 排练\n@time 4/4\n1 2 3 4 |\n5 - - - |\n6 - - - |';
  const library=text=>page.evaluate(async text=>{
   await ScoreLibrary.putRecord(PdfWorkbenchCore.checkedRecord({id:'score-demo',title:'分谱',results:[{page:1,text}]}));
  },text);
  await library(example);
- await action('从谱库导入');await click('.cp-pick md-checkbox');await action('加入 1 曲');
+ await action('添加曲目');await action('从谱库选择');
+ const songSearch=$('.cp-dialog md-filled-text-field input');
+ await songSearch.focus();
+ const nav=$('nav[aria-label="工具"]');
+ for(const width of [1120,600,390]){
+  await page.setViewportSize({width,height:410});
+  await page.waitForFunction(()=>document.body.classList.contains('keyboard-open'));
+  assert.equal(await nav.isVisible(),width>=600,'navigation with keyboard at '+width);
+ }
+ await page.setViewportSize({width:1280,height:800});
+ await page.waitForFunction(()=>!document.body.classList.contains('keyboard-open'));
+ await click('.cp-pick md-checkbox');await action('加入 1 曲');
  await click('[title="编辑曲目"]');
  await $('.cp-input').fill(example.replace('1 2','2 2'));
  const pdf=await PDFDocument.create();
@@ -60,19 +139,52 @@ try{
  await action('保存合并结果');
  await action('排序');await click('.cp-entry [title="上移"]');await action('完成');
  assert.match(await $('.cp-entry').first().textContent(),/分谱/);
- for(const width of [900,390,320]){
+ for(const width of [900,390,371,320]){
   await page.setViewportSize({width,height:780});
-  assert.ok(await page.evaluate(()=>[...document.querySelectorAll('body,.cp-main,.cp-items,.cp-hero')].every(el=>el.scrollWidth<=el.clientWidth+1)));
+  await page.waitForFunction(()=>{
+   const title=document.querySelector('.cp-hero strong'),actions=document.querySelector('.cp-actions');
+   return title.getBoundingClientRect().right<=actions.getBoundingClientRect().left+1&&
+    [...document.querySelectorAll('body,.cp-main,.cp-items,.cp-hero')].every(el=>el.scrollWidth<=el.clientWidth+1);
+  });
  }
- await action('演奏');await $('.cp-stage .cp-page canvas').first().waitFor();
+ await action('开始演出');await $('.cp-stage .cp-page canvas').first().waitFor();
+ const mode=label=>click('.cp-stage .reader-mode [label="'+label+'"]');
+ await mode('翻页');
+ await click('.cp-stage [title="下一页"]');
+ await $('.cp-stage [data-page="2"] canvas').waitFor();
+ assert.equal(await $('.cp-stage .cp-page:visible').count(),1);
+ await mode('滚动');await $('.cp-stage [data-page="1"]').waitFor();
+ await mode('翻页');
  await click('.cp-tabs [title="red.png"]');await $('.cp-stage img').waitFor();
+ await click('.cp-stage [title="上一页"]');await $('.cp-stage img[alt="green.png"]').waitFor();
+ await mode('滚动');
  await action('下一曲');await $('.cp-markdown strong').waitFor();
+ await doc.locator('img').waitFor();
+ assert.equal(await doc.locator('md-checkbox').evaluate(el=>el.checked),true);
+ assert.equal(await doc.locator('tbody tr').count(),2);
+ assert.equal(await doc.locator('.cp-notice-title').textContent(),'重要');
  await page.keyboard.press('ArrowLeft');await $('.cp-stage img').waitFor();
  await click('[title="显示设置"]');await $('.cp-toggles md-switch').first().click();await action('应用到本曲');
  await $('.cp-stage .staff-score svg').first().waitFor();
  await click('.cp-stage [title="关闭"]');
  assert.equal(await $('#scoreInput').inputValue(),original);
  await click('[title="导出整场 PDF"]');
+ const openPrint=async i=>{
+  await $('.cp-export [aria-label^="排版 · "]').nth(i).click();
+  await $('.score-print-dialog [data-save]:not([disabled])').waitFor();
+ };
+ const setGap=async value=>{
+  await $('.score-print-dialog .print-flow md-slider').evaluate((el,value)=>{
+   el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}));
+  },value);
+  await click('.score-print-dialog [data-save]');
+  await $('.score-print-dialog').waitFor({state:'detached'});
+ };
+ await openPrint(0);await setGap(26);
+ await openPrint(0);
+ const readGap=()=>$('.score-print-dialog .print-flow md-slider').evaluate(el=>el.value);
+ assert.equal(await readGap(),26);
+ await click('.score-print-dialog [data-close]');
  await $('.cp-export md-checkbox').nth(2).click();
  const download=page.waitForEvent('download',{timeout:20000});
  await click('.cp-export md-filled-button');
@@ -102,7 +214,214 @@ try{
   }finally{await task.destroy()}
  },bytes.toString('base64'));
  assert.ok(samples.every((s,i)=>i===3?s.red>1000:s.dark>40),JSON.stringify(samples));
+ assert.ok(samples.at(-1).red>100,'cue image missing from exported PDF');
  assert.deepEqual(errors,[]);
  console.log('PASS: independent rehearsal edits, merge, persistence, ordering, responsive navigation and mixed PDF page contents.');
+ // Two isolated browser profiles share one in-memory DAV server, never a user's account.
+ const remote=new Map(),calls=[];
+ let seq=0,corrupt=false,stale=false;
+ const second=await browser.newPage({viewport:{width:360,height:780},colorScheme:'dark'});
+ second.setDefaultTimeout(7500);
+ second.on('pageerror',e=>errors.push(e.message));
+ await second.goto(url+'#concert');
+ await second.locator('#concertPanel .cp-empty').waitFor();
+ for(const device of [page,second]){
+  // WebKit's request inspector omits Blob bodies. Expose the identical bytes to the test route.
+  if(process.env.BROWSER==='webkit')await device.evaluate(()=>{
+   const send=window.fetch;
+   window.fetch=async (url,options)=>send(url,String(url).startsWith('https://dav.test/')&&options?.body instanceof Blob?
+    {...options,body:await options.body.arrayBuffer()}:options);
+  });
+  await device.route('https://dav.test/**',async route=>{
+   const req=route.request(),path=new URL(req.url()).pathname,method=req.method();
+   const headers={'access-control-allow-origin':'*','access-control-expose-headers':'etag',
+    'access-control-allow-headers':'authorization, content-type, if-match, if-none-match',
+    'access-control-allow-methods':'GET, PUT, DELETE, MKCOL'};
+   const reply=(status,body='')=>route.fulfill({status,headers,body});
+   if(method==='OPTIONS')return reply(200);
+   calls.push(method+' '+path);
+   const old=remote.get(path);
+   if(method==='MKCOL')return reply(201);
+   if(method==='GET'){
+    if(!old)return reply(404);
+    headers.etag=old.etag;
+    return reply(200,corrupt&&path.endsWith('.bin')&&--corrupt===0?'damaged':old.data);
+   }
+   if(method==='DELETE'){remote.delete(path);return reply(200)}
+   if(method==='PUT'){
+    const match=req.headers()['if-match'];
+    if(match&&match!==old?.etag||old&&req.headers()['if-none-match']==='*'||
+     stale&&path.endsWith('/concerts/manifest.json'))return reply(412);
+    remote.set(path,{etag:'"'+(++seq)+'"',data:req.postDataBuffer()});
+    return reply(201);
+   }
+   return reply(400);
+  });
+  await device.evaluate(async()=>{
+   await ScoreLibrary.saveDavConfigAsync({url:'https://dav.test/',user:'demo',pass:'test-only',folder:'shared'});
+  });
+ }
+ const sync=device=>device.evaluate(async()=>(await ScoreLibrary.sync()).concerts);
+ const readPlans=device=>device.evaluate(async()=>{
+  const {plans,fileBlob,filesOf}=await import('./concert-data.js');
+  return Promise.all((await plans()).map(async p=>({
+   name:p.title,notes:p.notes,tags:p.tags,start:p.start,place:p.place,items:p.items.map(({files,...item})=>item),
+   files:await Promise.all(filesOf(p).map(async f=>[f.name,(await fileBlob(f)).size]))
+  })));
+ });
+ const edit=(device,notes)=>device.evaluate(async notes=>{
+  const {plans,savePlan}=await import('./concert-data.js');
+  const [p]=await plans();
+  await savePlan({...p,notes});
+ },notes);
+ await page.evaluate(async()=>{
+  const {plans,savePlan,attachment}=await import('./concert-data.js');
+  const [plan]=await plans(),files=plan.items[0].files;
+  files[0]={...attachment(new File(['ink'],'批注.pdf',{type:'application/pdf'})),id:files[0].id,original:files[0]};
+  await savePlan(plan);
+ });
+ assert.equal((await sync(page)).up,1);
+ const originalPlan=await readPlans(page);
+ assert.equal(originalPlan[0].files.length,5);
+ assert.deepEqual(originalPlan[0].tags,['民乐','春季']);
+ assert.equal(originalPlan[0].items[0].print.layout.gap,26);
+ assert.equal(originalPlan[0].items[0].display.gap,undefined);
+ corrupt=3;
+ await assert.rejects(sync(second),/校验失败/);
+ assert.deepEqual(await readPlans(second),[]);
+ const fileCount=device=>device.evaluate(()=>new Promise((resolve,reject)=>{
+  const open=indexedDB.open('flute-concerts');
+  open.onsuccess=()=>{
+   const count=open.result.transaction('files').objectStore('files').count();
+   count.onsuccess=()=>{open.result.close();resolve(count.result)};
+   count.onerror=()=>reject(count.error);
+  };
+ }));
+ assert.equal(await fileCount(second),0,'failed downloads must discard staged files');
+ corrupt=false;
+ assert.equal((await sync(second)).down,1);
+ await second.locator('.cp-plans').getByText('演出测试',{exact:true}).click();
+ await second.locator('.cp-entry').nth(1).waitFor();
+ assert.deepEqual(await readPlans(second),originalPlan);
+ calls.length=0;
+ await edit(second,'新版备注');
+ stale=true;
+ await assert.rejects(sync(second),/重新同步/);
+ stale=false;
+ assert.equal((await sync(second)).up,1);
+ assert.equal((await sync(page)).down,1);
+ assert.equal((await readPlans(page))[0].notes,'新版备注');
+ assert.ok(!calls.some(path=>path.endsWith('.bin')),'metadata-only edits must not transfer attachments');
+ await edit(page,'甲');await edit(second,'乙');
+ await sync(page);
+ assert.equal((await sync(second)).conflicts,1);
+ await sync(page);
+ for(const device of [page,second]){
+  const list=await readPlans(device);
+  assert.deepEqual(list.map(p=>p.notes).sort(),['乙','甲']);
+  assert.ok(list.some(p=>p.name.endsWith('冲突副本')));
+  for(const p of list)assert.deepEqual(p.files,originalPlan[0].files);
+ }
+ await second.evaluate(async()=>{
+  const {plans,savePlan}=await import('./concert-data.js');
+  await savePlan((await plans()).find(p=>p.notes==='乙'),true);
+ });
+ assert.equal((await sync(second)).removed,1);
+ assert.equal((await sync(page)).removed,1);
+ const remaining=await readPlans(page);
+ assert.equal(remaining.length,1);
+ assert.deepEqual(remaining[0].files,originalPlan[0].files);
+ assert.equal(await fileCount(page),5);
+ await edit(second,'另一端已修改');
+ await page.evaluate(async()=>{
+  const {plans,savePlan}=await import('./concert-data.js');
+  await savePlan((await plans())[0],true);
+ });
+ await sync(page);
+ assert.equal((await sync(second)).conflicts,1);
+ await sync(page);
+ assert.equal((await readPlans(page))[0].notes,'另一端已修改');
+ calls.length=0;
+ await second.evaluate(()=>document.getElementById('settingsDav').click());
+ await second.locator('#davConcerts').click();
+ assert.equal(await second.evaluate(()=>ScoreLibrary.davConfig().concerts),false);
+ assert.equal(await sync(second),undefined);
+ assert.ok(!calls.some(path=>path.includes('concerts/')));
+ await second.locator('#davConcerts').click();
+ await second.evaluate(()=>{
+  for(const [id,value] of Object.entries({davUrl:'https://dav.test/',davUser:'demo',davPass:'test-only',davFolder:'shared'})){
+   document.getElementById(id).value=value;
+  }
+ });
+ await second.locator('#davSync').click();
+ await second.locator('#davStatus').filter({hasText:'同步完成'}).waitFor();
+ assert.match(await second.locator('#davStatus').textContent(),/演出计划上传 0、下载 0、删除 0/);
+ assert.ok(await second.locator('#davPanel').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+ assert.deepEqual(errors,[]);
+ await page.reload();
+ await $('.cp-results .cp-listing').first().waitFor();
+ const search=$('#concertSearch input');
+ await search.fill('音乐厅 分谱');
+ assert.equal(await $('.cp-results .cp-listing').count(),1);
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'concertSearch');
+ await search.fill('不存在');await action('清空筛选');
+ await click('[title="按演出时间筛选"]');
+ await $('.cp-time-dialog').getByText('时间待定',{exact:true}).click();
+ assert.equal(await $('.cp-results .cp-listing').count(),0);
+ await click('[title="按演出时间筛选"]');
+ const dates=$('.cp-time-dialog input[type=date]');
+ await dates.first().fill('2027-01-13');await dates.last().fill('2027-01-12');
+ await action('应用日期');await $('.cp-time-dialog .error').waitFor();
+ await dates.first().fill('2027-01-12');await action('应用日期');
+ await click('.cp-results .cp-listing');
+ await action('添加曲目');await action('新建曲目');await field('曲名','长谱');
+ await $('.cp-input').fill('@title 长谱\n'+('1 2 3 4 | 5 6 7 1 |\n').repeat(65));
+ await action('保存');await $('.cp-edit').waitFor({state:'detached'});
+ await click('.cp-entry .cp-listing');
+ await mode('翻页');await click('.cp-stage [title="下一页"]');
+ await mode('滚动');
+ assert.ok(await $('.cp-stage .cp-view').evaluate(el=>el.scrollTop>0),'remember numbered page');
+ await click('.cp-stage [title="关闭"]');
+ await click('[title="导出整场 PDF"]');
+ await openPrint(1);assert.notEqual(await readGap(),26);await setGap(8);
+ await openPrint(0);assert.equal(await readGap(),26);
+ await click('.score-print-dialog [data-close]');await click('.cp-export [title="关闭"]');
+ await click('[title="全部计划"]');await click('[title="清除时间筛选"]');
+ await action('新建计划');await field('计划名称','另一场');
+ await $('.cp-tag-editor md-filter-chip').first().click();await action('保存');
+ await click('[title="全部计划"]');
+ const filters=$('.cp-tag-filter md-filter-chip');
+ await filters.first().click();assert.equal(await $('.cp-results .cp-listing').count(),2);
+ await filters.last().click();assert.equal(await $('.cp-results .cp-listing').count(),1);
+ const touch=await browser.newPage({hasTouch:true,isMobile:true,viewport:{width:390,height:720}});
+ touch.setDefaultTimeout(6000);
+ touch.on('pageerror',e=>errors.push(e.message));
+ await touch.goto(url+'#concert');
+ await touch.evaluate(async()=>{
+  const {editItem}=await import('./concert-stage.js');
+  editItem({kind:'cue',title:'演练',text:'开场',files:[],settings:{},display:{}},()=>{});
+ });
+ const body=touch.locator('textarea.cp-input');
+ await body.tap();
+ await touch.locator('.cp-type').tap();
+ await touch.locator('.cp-style-menu [data-style=h3]').tap();
+ assert.equal(await body.inputValue(),'### 开场');
+ for(const width of [320,1180,390]){
+  await touch.setViewportSize({width,height:430});
+  await touch.waitForFunction(width=>{
+   const segments=document.querySelector('.cp-cue-tabs');
+   return segments.childElementCount===(width>900?3:2)&&parseFloat(getComputedStyle(segments.lastElementChild).borderTopRightRadius)>=20;
+  },width);
+  const bounds=await touch.locator('.cp-cue-tools').boundingBox();
+  assert.ok(bounds.height<=58&&bounds.y+bounds.height<=431,'single-row touch toolbar at '+width);
+ }
+ await touch.locator('.cp-cue-tools [title=插入内容]').tap();
+ await touch.locator('.cp-insert-menu').getByText('环节模板').tap();
+ await touch.getByText('换场检查',{exact:true}).tap();
+ assert.match(await body.inputValue(),/调整座椅/);
+ await touch.close();
+ assert.deepEqual(errors,[]);
+ console.log('PASS: tags, dates, score creation, reading modes and independent PDF presets.');
+ console.log('PASS: WebDAV device restore, original and annotated files, malformed bytes, retry, incremental transfer, conflicts, deletion, scope switch.');
 }finally{await browser?.close();server.kill()}
-// Modified by AI on 2026-12-27 19:08:23
+// Modified by AI on 2026-12-28 15:34:24

@@ -20,6 +20,24 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(url + '/#score');
   await page.locator('#playScore').waitFor();
+  const checkIndicator = async selector => {
+    await page.waitForFunction(selector => {
+      const group=document.querySelector(selector);
+      const selected=Array.from(group.children).filter(b=>b.selected);
+      if(selected.length!==1||!selected[0].offsetWidth)return false;
+      const active=selected[0],thumb=getComputedStyle(group,'::before');
+      if(thumb.content==='none'||thumb.transform==='none')return false;
+      const x=new DOMMatrix(thumb.transform).m41;
+      return Math.abs(x-active.offsetLeft)<1 && Math.abs(parseFloat(thumb.width)-active.offsetWidth)<1
+        && x>=group.scrollLeft-1 && x+active.offsetWidth<=group.scrollLeft+group.clientWidth+1;
+    },selector,{timeout:3000});
+  };
+  await checkIndicator('#scoreNotationTabs');
+  await page.locator('#notationStaff').click();
+  await checkIndicator('#scoreNotationTabs');
+  await page.locator('#notationStaff button').press('Home');
+  await page.waitForFunction(()=>document.querySelector('#notationJp').selected);
+  await checkIndicator('#scoreNotationTabs');
   await page.locator('#editView').click();
   const originalTab=page.locator('#editOriginalTab'),textTab=page.locator('#editTextTab');
   await originalTab.waitFor();
@@ -29,6 +47,17 @@ try {
     await page.emulateMedia({colorScheme:scheme});
     await page.waitForFunction(mode=>document.documentElement.dataset.theme===mode,scheme);
     assert.equal(await outline(originalTab),await outline(textTab),'disabled and enabled segment borders in '+scheme);
+    await checkIndicator('.edit-source-tabs');
+    const expected=scheme==='dark'?'primary-container':'surface-container-lowest';
+    assert.ok(await textTab.evaluate((el,role)=>{
+      const set=el.parentElement;
+      const probe=document.createElement('span');
+      probe.style.color='var(--md-sys-color-'+role+')';
+      document.body.append(probe);
+      const match=getComputedStyle(probe).color===getComputedStyle(set,'::before').backgroundColor;
+      probe.remove();
+      return match;
+    },expected),'thumb follows the '+scheme+' Material scheme');
   }
   await page.locator('#viewerClose').click();
 
@@ -134,10 +163,33 @@ try {
   await page.locator('#fullView').click();
   await page.locator('#viewerPage').waitFor();
   await checkViewerBar();
+  await page.locator('#viewerMenuBtn').click();
+  await page.locator('.score-menu-sheet #viewerAudioOptions').click();
+  await page.locator('#playDialog').waitFor();
+  await page.locator('#playDialog').evaluate(el=>el.close());
   await resize(1024,780);
   await checkViewerBar();
   await page.locator('#viewerClose').click();
   await resize(1366,820);
+
+  // Toggling the navigation row must not change which spread contains the anchor.
+  await page.evaluate(()=>{
+    scoreInput.value='@title 排练\n@time 4/4\n'+('1 2 3 4 | 5 6 7 1 |\n').repeat(100);
+    updateScore();window.setScoreView('source');
+  });
+  await page.locator('#fullView').click();
+  await page.locator('#viewerNext:not([disabled])').click();
+  await page.waitForFunction(()=>viewerPage.textContent.startsWith('3–4'));
+  const spreadLabel=await page.locator('#viewerPage').textContent();
+  await page.locator('#viewerMenuBtn').click();
+  await page.locator('#viewerMenu .reader-mode [label="滚动"]').click();
+  await page.waitForFunction(()=>viewerFoot.hidden&&viewerBody.scrollTop>0);
+  await page.locator('#viewerMenu .reader-mode [label="翻页"]').click();
+  await page.waitForFunction(()=>!viewerFoot.hidden&&viewerPage.textContent);
+  assert.equal(await page.locator('#viewerPage').textContent(),spreadLabel);
+  await page.locator('#viewerDispBtn').click();
+  await page.locator('#closeScoreDisplay').click();
+  await page.locator('#viewerClose').click();
 
   // A dense written line can extend past abcjs's own SVG width on a two-page spread.
   await page.evaluate(()=>{
@@ -318,6 +370,13 @@ try {
   await page.locator('#practiceNext').click();
   assert.ok(await page.locator('#practiceStaff svg').count());
   assert.ok(await page.locator('#practiceCompact').isVisible());
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const octaves=page.locator('.compact-octs');
+  await octaves.locator('md-outlined-segmented-button').first().locator('button').press('End');
+  await page.waitForFunction(()=>document.querySelector('.compact-octs').lastElementChild.selected);
+  await checkIndicator('.compact-octs');
+  assert.equal(await octaves.evaluate(el=>getComputedStyle(el,'::before').transitionDuration),'0s');
+  await page.emulateMedia({reducedMotion:'no-preference'});
   await page.evaluate(() => showTab('fingering'));
   const row = page.locator('.chart-fingering:visible').first();
   await row.click();
@@ -570,6 +629,7 @@ try {
   await resize(1323,820);
   await page.evaluate(()=>showTab('fingering'));
   assert.ok(await page.evaluate(()=>{window.scrollTo(0,document.documentElement.scrollHeight);return window.scrollY>0}),'long fingering table remains scrollable');
+  await testScorePreferences(browser,url,errors);
   await testScorePrintLayout(browser,url,errors);
   await testScoreAgent(browser,url,errors);
   assert.deepEqual(errors,[]);
@@ -577,6 +637,43 @@ try {
 } finally {
   await browser?.close();
   preview.kill();
+}
+
+async function testScorePreferences(browser,url,errors){
+  const page=await browser.newPage({viewport:{width:320,height:760},hasTouch:true});
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(url+'/#settings');
+  await page.locator('.settings-index [href="#settings/setScore"]').click();
+  await page.locator('#prefLayout app-option-select').click();
+  await page.getByRole('option',{name:'紧凑合奏'}).click();
+  for(const id of ['prefBeatGuide','prefMeasureNumbers','prefMeasureMore','prefErhuKey'])await page.locator('#'+id).click();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&prefMeasureMore.getBoundingClientRect().right<=innerWidth));
+  await page.setViewportSize({width:1150,height:800});
+  await page.evaluate(async()=>{
+    const {song}=await import('./concert-data.js');
+    window.firstSong=song();
+    showTab('score');
+    setScoreView('source');
+    scoreInput.value='@time 4/4\n1 2 3 4 | 5 4 3 2 |';
+    updateScore();
+  });
+  await page.locator('#scorePreview .jp-beat-guide').first().waitFor();
+  await page.locator('#dispBtn').click();
+  assert.deepEqual(await page.evaluate(()=>[scoreBeatGuide.selected,viewerBeatGuide.selected,viewerErhuKey.selected,
+    Number(scoreMeasureEvery.value),document.querySelector('#dispMenu app-option-select').value]),[true,true,true,5,'compact']);
+  await page.locator('#scoreBeatGuide').click();
+  await page.locator('#scoreMergeRests').click();
+  await page.locator('#closeScoreDisplay').click();
+  assert.deepEqual(await page.evaluate(async()=>{
+    const {song}=await import('./concert-data.js');
+    return [firstSong.display.beats,firstSong.display.rests,song().display.beats,song().display.rests];
+  }),[true,false,false,true]);
+  await page.reload();
+  await page.locator('#dispBtn').waitFor();
+  assert.deepEqual(await page.evaluate(()=>[prefBeatGuide.selected,prefMergeRests.selected,viewerBeatGuide.selected,
+    scoreMergeRests.selected,Number(viewerMeasureEvery.value),document.querySelector('#prefLayout app-option-select').value]),
+    [false,true,false,true,5,'compact']);
+  await page.close();
 }
 
 async function testScorePrintLayout(browser,url,errors){
@@ -781,4 +878,4 @@ async function testScoreAgent(browser,url,errors){
   assert.equal(await input.inputValue(),source.slice(0,source.indexOf("1' -"))+'3 - - - |\n[胡] 2 - - - :|');
   await page.close();
 }
-// Modified by AI on 2026-12-24 14:10:00
+// Modified by AI on 2026-12-28 15:40:36

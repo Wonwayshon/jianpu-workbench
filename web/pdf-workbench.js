@@ -684,20 +684,38 @@
   byId('davHelp').onclick=()=>AppDialogs.notice([
     '所有设备请使用同一 HTTPS 地址和远端文件夹。坚果云需在「安全选项」中生成第三方应用密码。',
     '同步保留较新的存档，覆盖前在本机保留历史版本，删除也会同步。原文件只在变化时传输。',
+    '开启演出计划后，节目单、曲目显示设置、原谱和批注会随谱库一起同步。删除也会同步。两端都修改时会保留冲突副本，删除与修改冲突时保留修改。',
     'Android 和桌面使用系统凭据保护，网页版密码仅在本次会话保留。'
   ].join('\n\n'),'同步与凭据说明');
-  function davForm(){return {...ScoreLibrary.davConfig(),url:byId('davUrl').value.trim(),user:byId('davUser').value.trim(),pass:byId('davPass').value||(byId('davPass').dataset.stored==='1'?SecureCredentials.TOKEN:''),folder:byId('davFolder').value.trim()||'笛调之间'};}
-  function showDavConfig(){const c=ScoreLibrary.davConfig();byId('davForget').hidden=!c.pass;byId('davUrl').value=c.url;byId('davUser').value=c.user;byId('davPass').dataset.stored=c.pass===SecureCredentials.TOKEN?'1':'0';byId('davPass').value=c.pass===SecureCredentials.TOKEN?'':c.pass;byId('davPass').placeholder=c.pass===SecureCredentials.TOKEN?'已安全保存；留空保持':'密码 / 应用密码';byId('davFolder').value=c.folder;byId('davConnection').open=!c.url||!c.pass;byId('davLast').textContent=c.lastSync?`上次同步：${new Date(c.lastSync).toLocaleString()}`:'尚未同步';}
+  function davForm(){return {...ScoreLibrary.davConfig(),concerts:byId('davConcerts').selected,url:byId('davUrl').value.trim(),user:byId('davUser').value.trim(),pass:byId('davPass').value||(byId('davPass').dataset.stored==='1'?SecureCredentials.TOKEN:''),folder:byId('davFolder').value.trim()||'笛调之间'};}
+  function showDavConfig(){const c=ScoreLibrary.davConfig();byId('davConcerts').selected=c.concerts!==false;byId('davForget').hidden=!c.pass;byId('davUrl').value=c.url;byId('davUser').value=c.user;byId('davPass').dataset.stored=c.pass===SecureCredentials.TOKEN?'1':'0';byId('davPass').value=c.pass===SecureCredentials.TOKEN?'':c.pass;byId('davPass').placeholder=c.pass===SecureCredentials.TOKEN?'已安全保存；留空保持':'密码 / 应用密码';byId('davFolder').value=c.folder;byId('davConnection').open=!c.url||!c.pass;byId('davLast').textContent=c.lastSync?`上次同步：${new Date(c.lastSync).toLocaleString()}`:'尚未同步';}
   if(byId('davPreset'))byId('davPreset').onchange=()=>{if(byId('davPreset').value)byId('davUrl').value=byId('davPreset').value;report('davStatus','已填入地址，请填写账号和密码后保存。');};
   byId('davForget').onclick=async()=>{try{await SecureCredentials.removeAsync('webdav');if(!await ScoreLibrary.saveDavConfigAsync({...ScoreLibrary.davConfig(),pass:''}))throw new Error('清除设置失败');showDavConfig();report('davStatus','已清除保存的密码，需要重新填写后才能同步。')}catch(error){report('davStatus',error.message,true)}};
   byId('davSave').onclick=async()=>{const ok=await ScoreLibrary.saveDavConfigAsync(davForm());if(ok)showDavConfig();report('davStatus',ok?'已安全保存':'保存失败：修改服务地址或账号后请重新填写密码。',!ok)};
   byId('davTest').onclick=()=>withNetworkProgress(byId('davTest'),async()=>{byId('davTest').disabled=true;report('davStatus','正在连接…');try{await ScoreLibrary.testDav(davForm());report('davStatus','连接成功，远端文件夹已就绪。记得点「保存设置」。');}catch(error){report('davStatus',`连接失败：${error.message}`,true);}finally{byId('davTest').disabled=false;}});
+  byId('davConcerts').onchange=()=>{
+    const config=ScoreLibrary.davConfig();
+    if(!ScoreLibrary.saveDavConfig({...config,concerts:byId('davConcerts').selected})){
+      byId('davConcerts').selected=config.concerts!==false;
+      report('davStatus','同步范围保存失败，请重试。',true);
+    }
+  };
   byId('davSync').onclick=async()=>{
     if(state.dirty&&!await AppDialogs.confirm({message:'当前识别结果还没保存，同步不会包含它们。继续同步吗？'}))return;
     return withNetworkProgress(byId('davSync'),async()=>{
-    byId('davSync').disabled=true;
-    try{if(!await ScoreLibrary.saveDavConfigAsync(davForm()))throw new Error('凭据保存失败，修改地址或账号后请重新填写密码');const r=await ScoreLibrary.sync(step=>report('davStatus',`${step}…`));report('davStatus',`同步完成：上传 ${r.up} 份、下载 ${r.down} 份、删除 ${r.removed} 份。`);showDavConfig();await refreshArchives();}
-    catch(error){report('davStatus',`同步失败：${error.message}`,true);}finally{byId('davSync').disabled=false;}
+    const controls=['davSync','davConcerts','davSave','davForget'].map(id=>byId(id));
+    for(const control of controls)control.disabled=true;
+    try{
+      if(!await ScoreLibrary.saveDavConfigAsync(davForm()))throw new Error('凭据保存失败，修改地址或账号后请重新填写密码');
+      const r=await ScoreLibrary.sync(step=>report('davStatus',step+'…'));
+      const stats=(name,result)=>name+'上传 '+result.up+'、下载 '+result.down+'、删除 '+result.removed+'。';
+      const plans=r.concerts;
+      const message=stats('谱库',r)+(plans?stats('演出计划',plans):'')+
+        (plans?.conflicts?'已保留 '+plans.conflicts+' 场冲突中的修改，请在演出计划中核对。':'');
+      report('davStatus','同步完成：'+message);showDavConfig();
+    }catch(error){report('davStatus','同步失败：'+error.message,true)}
+    finally{for(const control of controls)control.disabled=false;await refreshArchives()}
+
     });
   };
   showDavConfig();

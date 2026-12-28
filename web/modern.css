@@ -1179,7 +1179,7 @@ body:not([data-tab=score]):has(#floatPlayer:not([hidden])) main{padding-bottom:1
 .drill-saved-row app-option-select{flex:1;min-width:0}
 #drillChoose:not([hidden]){display:flex;flex-direction:column;min-height:0;gap:10px}
 .drill-pick-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
-#drillPickMode{--md-outlined-segmented-button-container-height:34px}
+#drillPickMode{--segment-height:36px}
 .drill-pick-actions{display:flex;align-items:center;gap:2px}
 .drill-pick-actions md-text-button{--md-text-button-container-height:34px;--md-text-button-leading-space:10px;--md-text-button-trailing-space:10px}
 .drill-pick-hint{margin:0;font-size:12.5px}
@@ -1635,4 +1635,4 @@ dialog.fingering-sheet .fingering-detail-card {
  #scoreAgent{border-radius:0}
  #scoreAgent .agent-content,#scoreAgent footer{padding-inline:14px}
 }
-/* Modified by AI on 2026-12-25 14:49:00 */
+/* Modified by AI on 2026-12-28 15:38:04 */

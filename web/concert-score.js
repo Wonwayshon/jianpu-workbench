@@ -1,10 +1,5 @@
 import {fileBlob} from './concert-data.js';
 
-export function markdown(text){
- const md=window.markdownit({html:false,breaks:true,linkify:false}).disable(['image','link','autolink']);
- return md.render(text);
-}
-
 export function sources(item){
  if(item.kind==='cue')return [{id:'cue',name:'环节文稿'}];
  const files=item.files.slice();
@@ -26,7 +21,7 @@ export function scoreFor(item){
  if(!lines.some(l=>l.kind==='music'))throw Error('请在显示中至少选择一个声部。');
  const options={partNames:parts.filter(p=>!hidden.has(p.id)),reflowPreview:d.flow!==false,
   engraving:{...Jianpu.editions[edition],edition,names:d.names!==false,rules:d.rules!==false},
-  measureEvery:d.numbers?4:0,mergeRests:!!d.rests,openingTempos:new Set()};
+  measureEvery:d.numbers?Math.max(1,Math.min(100,Math.floor(Number(d.interval)||4))):0,mergeRests:!!d.rests,openingTempos:new Set()};
  for(const line of lines){
   if(line.kind==='music')break;
   if(line.name==='tempo')options.openingTempos.add(line);
@@ -101,11 +96,11 @@ export async function showFile(host,file,signal){
     if(active())target.replaceChildren(canvas);
    })().catch(e=>{if(active())target.textContent='第 '+target.dataset.page+' 页无法显示 · '+e.message});
   }
- },{root:host,rootMargin:'100% 0px'});
+ },{root:host.parentElement,rootMargin:'100% 0px'});
  for(let i=1;i<=pdf.numPages;i++){
   const page=document.createElement('div');page.dataset.page=i;page.style.aspectRatio=size.width+' / '+size.height;
   page.style.setProperty('--ratio',size.width/size.height);
   page.className='cp-page';page.setAttribute('aria-label','第 '+i+' 页');host.append(page);observer.observe(page);
  }
 }
-// Modified by AI on 2026-12-27 19:06:16
+// Modified by AI on 2026-12-28 15:18:35

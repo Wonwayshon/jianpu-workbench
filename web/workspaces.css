@@ -59,6 +59,12 @@
  .settings-details {min-inline-size:0}
  .settings-details .settings-group h2 {font-size:20px;color:var(--ink);font-weight:600;margin:0 0 12px}
  .settings-details .settings-row {padding:14px 16px}
+ .score-preferences {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,272px),1fr));gap:var(--workspace-gap)}
+ .score-preferences h3 {font-size:14px;color:var(--muted);margin:0 0 8px 4px}
+ .score-preferences .settings-card+h3 {margin-top:16px}
+ .score-preferences .settings-row {justify-content:space-between;min-height:52px;margin:0;padding:6px 14px;color:var(--ink);font-size:15px;cursor:pointer}
+ .score-preferences app-option-select {width:min(60%,168px)}
+ #prefMeasureStep {margin:4px 8px}
  #settingsBack {margin-bottom:8px}
  #settingsBack svg {width:18px;height:18px}
  .settings-workspace:not([data-detail])>.settings-details,.settings-workspace[data-detail]>.settings-index {display:none}
@@ -123,4 +129,4 @@
  .image-pdf-page-list {contain:none;min-height:0}
  .image-pdf-sidebar {min-height:0}
 }
-/* Modified by AI on 2026-12-11 16:32:07 */
+/* Modified by AI on 2026-12-28 14:28:51 */

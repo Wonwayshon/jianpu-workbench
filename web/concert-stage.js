@@ -1,12 +1,17 @@
 import {node,group,grow,row,small,button,tool,modal,field,choice,listing,toggle,movers,run} from './concert-ui.js';
-import {sources,markdown,drawScore,scoreFor,showFile} from './concert-score.js';
+import {cueTabs,cueWriting} from './concert-cue.js';
+import {renderCue,toggleTask} from './concert-markdown.js';
+import {sources,drawScore,scoreFor,showFile} from './concert-score.js';
 import {mergeText,writeArchive,attachment,fileBlob} from './concert-data.js';
 
-function showContent(host,item,source,signal){
+function showContent(host,item,source,signal,changeTask){
  host.replaceChildren();host.scrollTop=host.scrollLeft=0;
  if(!source){host.append(small('暂无乐谱，点击编辑可添加谱文或原谱。'));return}
  if(item.kind==='cue'){
-  const body=node('article','cp-markdown');body.innerHTML=markdown(item.text);host.append(body);return;
+  const body=node('article','cp-markdown');
+  host.append(body);
+  renderCue(body,item,signal,changeTask).catch(error=>{if(!signal.aborted)body.textContent=error.message});
+  return;
  }
  host.classList.toggle('cp-fit',!!item.display.fitPage);
  const target=group(source.id==='text'?'viewer-sheet jp-score cp-sheet':'cp-files');
@@ -17,22 +22,99 @@ function showContent(host,item,source,signal){
  },{once:true});
  work.catch(error=>{if(!signal.aborted)host.replaceChildren(small(error.message))});
 }
-function sourceBar(item,active,select){
- const tabs=group('cp-tabs');
- const options=sources(item);
+function syncSources(tabs,options,active,select){
  tabs.hidden=options.length<2;
  let images=0,pdfs=0;
- options.forEach(source=>{
+ options.forEach((source,i)=>{
   const label=source.id==='text'?source.name:(source.pdf?'PDF '+(++pdfs):'图片 '+(++images));
-  const b=button(label,()=>select(source),source.id===active?.id?'filled-tonal':'text');
-  b.title=source.name;b.setAttribute('aria-pressed',String(active?.id===source.id));tabs.append(b);
+  const b=tabs.children[i]||node('md-outlined-segmented-button');
+  b.noCheckmark=true;b.setAttribute('label',label);b.title=source.name;
+  b.selected=source.id===active?.id;b.onclick=()=>select(source);
+  if(!b.parentElement)tabs.append(b);
  });
- return tabs;
+ while(tabs.childElementCount>options.length)tabs.lastElementChild.remove();
+}
+
+// Keep the score objects local to the performance. Their note nodes are the
+// anchors used to move between a continuous sheet and measured pages.
+function musicReader(view,item,signal){
+ const {readerAnchor,restoreAnchor,packReflowPages,drawRows,paginateStaffLines}=ScoreReader;
+ const {lines,options,kind,keyLabel}=scoreFor(item);
+ let pages=[],revision=0;
+ function clear(){
+  const old=view.firstElementChild;
+  old?._observer?.disconnect();old?._staffObserver?.disconnect();clearTimeout(old?._staffResizeTimer);
+  view.replaceChildren();view.scrollTop=0;
+ }
+ signal.addEventListener('abort',clear,{once:true});
+ function show(index){
+  clear();
+  const host=group('cp-reader-page');
+  view.append(host);
+  if(kind==='staff'){
+   Staff.render(host,pages[index],{...options,keyLabel,width:host.clientWidth,fitPage:true,shouldRender:()=>host.isConnected})
+    .catch(e=>host.textContent=e.message);
+  }else drawRows(host,pages[index],index===pages.length-1);
+ }
+ async function layout(paged){
+  const anchor=readerAnchor(view),ticket=++revision;
+  clear();
+  const host=group('viewer-sheet jp-score cp-sheet');
+  view.append(host);
+  if(!paged){
+   if(kind==='staff')await Staff.render(host,lines,{...options,keyLabel,shouldRender:()=>host.isConnected});
+   else Jianpu.render(host,lines,options);
+   if(anchor&&ticket===revision&&!signal.aborted)restoreAnchor(view,anchor);
+   return;
+  }
+  const height=Math.max(1,view.clientHeight-24);
+  if(kind==='staff'){
+   const per=Math.max(1,Math.floor(height/Math.max(80,view.clientWidth*.13)));
+   pages=paginateStaffLines(lines,per);
+  }else{
+   pages=[];
+   host.className='viewer-sheet jp-score cp-reader-probe';
+   Jianpu.render(host,lines,{...options,manualOverlay:true});
+   packReflowPages(host,height,pages);
+  }
+  const index=anchor?pages.findIndex(p=>p.tokens?p.tokens.has(anchor):p.some(l=>l.tokens?.includes(anchor))):0;
+  return {count:pages.length,index:Math.max(0,index),show};
+ }
+ return layout;
+}
+
+function fileReader(view,item,source,signal,select){
+ const host=group('cp-files');view.append(host);
+ const ready=showFile(host,source,signal);
+ let revision=0;
+ return async paged=>{
+  const ticket=++revision;
+  await ready;
+  if(signal.aborted||ticket!==revision)return;
+  const pages=[...host.children],top=view.getBoundingClientRect().top;
+  const index=Math.max(0,pages.findIndex(p=>!p.hidden&&p.getBoundingClientRect().bottom>top+2));
+  view.classList.toggle('cp-fit',paged||!!item.display.fitPage);
+  if(!paged){
+   for(const page of pages)page.hidden=false;
+   view.scrollTop+=pages[index].getBoundingClientRect().top-top;
+   return;
+  }
+  view.scrollTop=0;
+  if(!source.pdf){
+   const images=item.files.filter(f=>!f.pdf);
+   return {count:images.length,index:images.indexOf(source),show(i){if(images[i]!==source)select(images[i])}};
+  }
+  return {count:pages.length,index,show(i){
+   for(const [j,page] of pages.entries())page.hidden=j!==i;
+  }};
+ };
 }
 
 export function stage(getPlan,index,update){
- const m=modal('演奏','cp-stage'),view=group('cp-view'),bar=group('cp-bar');
+ const m=modal('演出','cp-stage'),view=group('cp-view'),bar=group('cp-bar');
  const head=m.head;
+ const tabs=node('md-outlined-segmented-button-set','cp-tabs');
+ tabs.setAttribute('aria-label','乐谱来源');
  const list=tool('演出目录','list',()=>{
   const plan=getPlan(),menu=modal(plan.title);
   plan.items.forEach((entry,i)=>{
@@ -62,7 +144,51 @@ export function stage(getPlan,index,update){
  });
  head.insertBefore(settings,m.close);head.insertBefore(edit,m.close);
  m.body.replaceChildren(bar,view);m.foot.append(prev,position,next);
- let item,active,render;
+ let item,active,render,layout,pager,paged=false;
+ try{paged=localStorage.getItem('flute.concert.paged')==='1'}catch{}
+ const mode=ScoreReader.readerMode(paged,value=>{
+  paged=value;
+  try{localStorage.setItem('flute.concert.paged',paged?'1':'0')}catch{}
+  refresh();
+ });
+ bar.append(tabs,mode.el,fit,annotate);
+ const back=tool('上一页','back',()=>turn(-1)),forward=tool('下一页','next',()=>turn(1));
+ const number=small(''),nav=group('viewer-nav',back,number,forward);
+ nav.hidden=true;nav.setAttribute('aria-label','翻页');nav.setAttribute('role','group');
+ position.after(nav);
+ const track=small('');m.heading.after(track);
+ function turn(step){
+  if(!pager||pager.index+step<0||pager.index+step>=pager.count)return;
+  pager.index+=step;
+  number.textContent=(pager.index+1)+' / '+pager.count;
+  back.disabled=pager.index===0;forward.disabled=pager.index===pager.count-1;
+  pager.show(pager.index);
+ }
+ let ticket=0;
+ async function refresh(){
+  const id=++ticket;
+  pager=null;
+  const pages=!!layout&&paged;
+  view.classList.toggle('cp-paged',pages);
+  nav.hidden=!pages;position.hidden=pages;track.hidden=!pages;fit.hidden=pages||annotate.hidden;
+  if(!layout)return;
+  try{
+   const result=await layout(pages);
+   if(id!==ticket||m.signal.aborted||!result)return;
+   pager=result;turn(0);
+  }catch(e){if(id===ticket&&!m.signal.aborted)view.replaceChildren(small(e.message))}
+ }
+ let timer;
+ const resize=new ResizeObserver(()=>{
+  if(paged&&active?.id==='text'){clearTimeout(timer);timer=setTimeout(refresh,120)}
+ });
+ resize.observe(view);
+ ScoreReader.bindSwipe(view,turn,m.signal);
+ view.onclick=e=>{
+  if(!pager||getSelection()?.toString())return;
+  const box=view.getBoundingClientRect();
+  turn(e.clientX<box.left+box.width/2?-1:1);
+ };
  function go(to){
   const plan=getPlan();
   if(!plan.items[to]||!m.d.open)return;
@@ -71,27 +197,37 @@ export function stage(getPlan,index,update){
   prev.disabled=index===0;next.disabled=index===plan.items.length-1;
   const options=sources(item);active=options.find(s=>s.id===item.active)||options[0];
   settings.hidden=item.kind==='cue'||!item.text.trim();
-  const tabs=sourceBar(item,active,async source=>{
+  const select=run(async source=>{
    if(source.id===active.id)return;
    await update({...item,active:source.id});if(index===to)go(to);
   });
-  bar.replaceChildren(tabs);
-  if(active?.pdf!==undefined){
-   fit.setAttribute('aria-pressed',String(!!item.display.fitPage));
-   bar.append(fit,annotate);
-  }
-  bar.hidden=tabs.hidden&&active?.pdf===undefined;
-  requestAnimationFrame(()=>tabs.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'}));
-  render?.abort();render=new AbortController();showContent(view,item,active,render.signal);
+  syncSources(tabs,options,active,select);
+  track.textContent='节目 '+position.textContent;
+  annotate.hidden=active?.pdf===undefined;
+  fit.setAttribute('aria-pressed',String(!!item.display.fitPage));
+  bar.hidden=!active||item.kind==='cue';
+  render?.abort();render=new AbortController();view.replaceChildren();view.scrollTop=view.scrollLeft=0;
+  view.classList.remove('cp-fit');layout=null;
+  try{
+   if(bar.hidden)showContent(view,item,active,render.signal,async line=>{
+    const cue=item,next={...cue,text:toggleTask(cue.text,line)};
+    view.inert=true;
+    try{await update(next);if(item===cue)item=next}
+    finally{view.inert=false}
+   });
+   else layout=active.id==='text'?musicReader(view,item,render.signal):fileReader(view,item,active,render.signal,select);
+  }catch(e){view.append(small(e.message))}
+  refresh();
  }
- m.signal.addEventListener('abort',()=>render?.abort());
+ m.signal.addEventListener('abort',()=>{resize.disconnect();clearTimeout(timer);render?.abort()});
  // Disabling the last Next button can leave keyboard focus on the document body.
  document.addEventListener('keydown',e=>{
   if(e.defaultPrevented||document.querySelector('md-dialog[open]')||Array.from(document.querySelectorAll('dialog[open]')).at(-1)!==m.d)return;
   if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
   if(['PageDown','PageUp','ArrowUp','ArrowDown'].includes(e.key)){
    e.preventDefault();
-   view.scrollBy({top:view.clientHeight*(e.key==='PageUp'||e.key==='ArrowUp'?-.9:.9)});
+   const step=e.key==='PageUp'||e.key==='ArrowUp'?-1:1;
+   if(pager)turn(step);else view.scrollBy({top:view.clientHeight*.9*step});
   }
   if(['ArrowLeft','ArrowRight'].includes(e.key)){
    e.preventDefault();go(index+(e.key==='ArrowLeft'?-1:1));
@@ -143,14 +279,25 @@ export function editItem(original,save,fresh=false){
  const m=modal((fresh?'添加':'编辑')+(cue?'环节':'曲目'),'cp-edit');
  const title=field(cue?'环节名称':'曲名',item.title);
  const text=node('textarea','cp-input');text.spellcheck=false;text.value=item.text;
- text.setAttribute('aria-label',cue?'Markdown 文稿':'排练谱文');text.placeholder=cue?'用 Markdown 写下主持词、走位和换场提示…':'在这里输入或粘贴谱文，也可以只添加 PDF 和图片。';
+ text.setAttribute('aria-label',cue?'Markdown 文稿':'排练谱文');if(!cue)text.placeholder='在这里输入或粘贴谱文，也可以只添加 PDF 和图片。';
  const preview=group('cp-view'),left=group('cp-write',text),split=group('cp-split',left,preview);
  const tools=group('cp-tools'),files=group('cp-attachments');
- let timer,render,dirty=false;
+ let timer,render,dirty=false,previewPending=false;
  function refresh(){
+  timer=null;previewPending=false;
   render?.abort();render=new AbortController();
   const source=sources(item).find(s=>s.id===item.active)||sources(item)[0];
-  showContent(preview,item,source,render.signal);
+  const scroll=preview.scrollTop;
+  const rendered=item.text;
+  showContent(preview,item,source,render.signal,line=>{
+   if(text.value!==rendered){refresh();return}
+   const start=text.selectionStart,end=text.selectionEnd,top=text.scrollTop,position=preview.scrollTop;
+   text.value=toggleTask(text.value,line);
+   text.setSelectionRange(start,end);text.scrollTop=top;
+   dirty=true;item.text=text.value;refresh();
+   preview.scrollTop=position;
+  });
+  if(cue)preview.scrollTop=scroll;
  }
  function fileRows(){
   files.replaceChildren();
@@ -214,24 +361,43 @@ export function editItem(original,save,fresh=false){
   });
   tools.insertBefore(pitch,display);
   left.prepend(tools,files);
- }else left.prepend(small('Markdown 文稿'));
+ }else{
+  m.d.classList.add('cp-cue-dialog');
+  split.classList.add('cp-cue-editor');
+  m.close.before(cueTabs(split,()=>{
+   if(previewPending){clearTimeout(timer);refresh()}
+  },m.signal));
+  title.label='';title.placeholder='请输入环节标题';title.classList.add('cp-cue-title');
+  left.append(...cueWriting(text,item,m));
+  for(const [action,name] of [['undo','撤销'],['redo','重做']]){
+   const b=tool(name,action,()=>{text.focus({preventScroll:true});document.execCommand(action)});
+   b.className='cp-history';b.onmousedown=e=>e.preventDefault();
+   m.close.before(b);
+  }
+  preview.setAttribute('aria-label','文稿预览');
+ }
  function changed(){
   dirty=true;item.text=text.value;
-  if(item.active!=='text'){item.active='text';fileRows()}
-  clearTimeout(timer);timer=setTimeout(refresh,180);
+  if(!cue&&item.active!=='text'){item.active='text';fileRows()}
+  clearTimeout(timer);previewPending=true;
+  if(!cue||split.dataset.mode!=='edit')timer=setTimeout(refresh,180);
  }
  title.oninput=()=>dirty=true;text.oninput=changed;
  async function persist(){
   item.title=title.value.trim()||ArchiveWorkspace.titleField(text.value)?.name;
   if(!item.title){title.focus();throw Error('请填写名称。')}
-  await save({...item,text:text.value});m.dismiss();
+  const retained=cue?item.files.filter(f=>!f.ref||text.value.includes(']('+f.ref+')')):item.files;
+  await save({...item,text:text.value,files:retained});m.dismiss();
  }
  m.close.onclick=run(async()=>{
-  if(!dirty||await AppDialogs.confirm({title:'放弃本次编辑？',message:'尚未保存的谱文、附件和手写修改将被丢弃。',accept:'放弃'}))m.dismiss();
+  if(!dirty||await AppDialogs.confirm({title:'放弃本次编辑？',message:cue?'尚未保存的环节文稿将被丢弃。':'尚未保存的谱文、附件和手写修改将被丢弃。',accept:'放弃'}))m.dismiss();
  });
  m.signal.addEventListener('abort',()=>{clearTimeout(timer);render?.abort()});
- m.body.append(title,split);m.foot.append(grow(small(cue?'环节文稿':'仅保存到本场演出')),button('保存',persist,'filled'));
- fileRows();refresh();if(fresh)title.focus();
+ m.body.append(title,split);
+ const saveButton=button('保存',persist,'filled');
+ if(cue){m.foot.remove();m.close.before(saveButton)}
+ else m.foot.append(grow(small('仅保存到本场演出')),saveButton);
+ fileRows();if(cue)previewPending=true;else refresh();if(fresh)title.focus();
 }
 
 
@@ -287,4 +453,4 @@ export async function libraryActions(item,save){
  },'add'));
  m.body.append(small('同步只处理谱文。图片、PDF 和手写批注保留在本场演出中。'));
 }
-// Modified by AI on 2026-12-27 19:17:16
+// Modified by AI on 2026-12-28 15:40:02

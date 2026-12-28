@@ -185,10 +185,19 @@ async function sync(progress=()=>{}){
  manifest.updatedAt=new Date().toISOString();
  const res=await dav(c,'PUT','manifest.json',{text:JSON.stringify(manifest)},{'Content-Type':'application/json; charset=utf-8',...(mres.headers?.etag?{'If-Match':mres.headers.etag}:mres.status===404?{'If-None-Match':'*'}:{})});
  if(res.status>=300)throw new Error(`更新远端清单失败：HTTP ${res.status}`);
+ let concerts;
+ if(c.concerts!==false){
+  try{
+   const {syncConcerts}=await import('./concert-dav.js');
+   await ensureDir(c,'concerts/');
+   const scope=JSON.stringify([davBase(c),c.user]);
+   concerts=await syncConcerts(scope,(method,path,body,headers)=>dav(c,method,'concerts/'+path,body,headers),progress);
+  }catch(error){throw Error('谱库已同步，演出计划未完成：'+error.message)}
+ }
  c.lastSync=new Date().toISOString();saveDavConfig(c);
- return {up,down,removed};
+ return {up,down,removed,concerts};
 }
 
 window.ScoreLibrary={recovery,restoreRecovery,clearRecovery,makeZip,readZip,records,getRecord,putRecord,removeRecord,putFile,getFile,deleteFile,newFileId,extOf,saveBlob,exportZip,readBackupZip,davConfig,saveDavConfig,saveDavConfigAsync,testDav,sync};
 })();
-// Modified by AI on 2026-12-27 18:51:17
+// Modified by AI on 2026-12-28 09:16:08

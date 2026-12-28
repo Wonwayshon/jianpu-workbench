@@ -320,10 +320,10 @@ if (!opts) return;
 const wrap = document.createElement('div'); wrap.className = 'menu-wrap viewer-disp';
 const btn = document.createElement('md-outlined-button'); btn.type = 'button'; btn.id = 'viewerDispBtn'; btn.setAttribute('aria-haspopup', 'true'); btn.setAttribute('aria-expanded', 'false');
 const menu = document.createElement('div'); menu.id = 'viewerDispMenu'; menu.hidden = true;
-wrap.append(btn); opts.append(wrap);
+wrap.append(btn); $('viewerAudioOptions').before(wrap);
 function label() {
 const on = [$('viewerReflow') && $('viewerReflow').selected && '连续排版', $('viewerMeasureNumbers') && $('viewerMeasureNumbers').selected && '小节号', $('viewerErhu') && $('viewerErhu').selected && !$('viewerErhuWrap').hidden && '二胡指法', $('viewerErhuKey').selected && '二胡定调', $('viewerBeatGuide').selected && !$('viewerBeatWrap').hidden && '节拍线', $('viewerRepeatHighlight').selected && '反复记号配色'].filter(Boolean);
-btn.textContent = '显示';
+btn.textContent = '显示设置';
 btn.classList.toggle('on', on.length > 0);
 btn.title = on.length ? '已开启：' + on.join('、') : '谱面显示选项';
 btn.setAttribute('aria-label', '显示，' + btn.title);
@@ -517,4 +517,4 @@ const ver = (document.querySelector('meta[name="app-version"]') || {}).content |
 if ($('navVersion') && /^\d+\.\d+/.test(ver)) $('navVersion').textContent = ver.match(/^\d+\.\d+/)[0];
 })();
 })();
-// Modified by AI on 2026-12-25 13:37:00
+// Modified by AI on 2026-12-28 11:28:37

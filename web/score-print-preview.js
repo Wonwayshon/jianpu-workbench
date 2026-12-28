@@ -248,12 +248,14 @@ function exportPartPicker(settings,score,initialIds,onChange){
  }
  all.onclick=()=>{for(const cb of inputs)cb.checked=true;sync();onChange()};
  sync();
- return lines=>{
-  const ids=inputs.filter(input=>input.checked).map(input=>input.value);
-  if(ids.length===inputs.length)return lines;
-  const kept=Jianpu.filterParts(lines,ids);
-  return ids.includes('')?kept:kept.filter(line=>line.kind!=='music'||line.part);
- };
+ return ()=>inputs.filter(input=>input.checked).map(input=>input.value);
+}
+function printParts(lines,ids){
+ if(!ids)return lines;
+ const available=[...new Set(lines.filter(l=>l.kind==='music').map(l=>l.part||''))];
+ if(available.every(id=>ids.includes(id))||!available.some(id=>ids.includes(id)))return lines;
+ const kept=Jianpu.filterParts(lines,ids);
+ return ids.includes('')?kept:kept.filter(line=>line.kind!=='music'||line.part);
 }
 
 async function capturePrintPage(node,toCanvas){
@@ -272,7 +274,7 @@ async function capturePrintPage(node,toCanvas){
 }
 
 // Share the print layout, without opening or mutating the workbench preview.
-window.renderScorePrintPages=async function(score,addPage){
+window.renderScorePrintPages=async function(score,addPage,preset){
  const {toCanvas}=await import('./vendor/score-export/capture.mjs');
  const stage=make('div','score-print-measure'),page=make('div','score-print-page');
  const wrap=make('div','');wrap.style.cssText='position:fixed;top:0;left:-20000px;pointer-events:none';
@@ -281,7 +283,7 @@ window.renderScorePrintPages=async function(score,addPage){
  const parts=new Set(score.lines.filter(l=>l.kind==='music'&&l.part).map(l=>l.part));
  try{
   await document.fonts.ready;
-  const sheets=await layoutPages(printCopy(score.lines,score.options),score.kind,score.keyLabel,{
+  const sheets=await layoutPages(printCopy(printParts(score.lines,preset?.ids),score.options),score.kind,score.keyLabel,preset?.layout??{
    edition,names,ruleStyle:rules?'line':'none',gap:editions[edition].gap,
    size:parts.size>1&&score.kind==='jianpu'?19:24,title:20,meta:15,number:10,
    weights:{size:100,title:100,meta:100,number:100},families:{size:'',title:'',meta:'',number:''}
@@ -296,7 +298,7 @@ window.renderScorePrintPages=async function(score,addPage){
 window.printScoreSheet=function(lines,heading,caption,kind='jianpu',keyLabel,options=null){
  openScorePrintPreview(()=>({lines,heading,kind,keyLabel,options:options||{...window.scoreDisplayOptions?.(lines,'draft'),measureNumbers:Jianpu.numberMeasures(lines)}}));
 };
-window.openScorePrintPreview=function(readScore,optionsPanel,initialIds,initialLayout={}){
+window.openScorePrintPreview=function(readScore,optionsPanel,initialIds,initialLayout={},songPrint){
  const d=make('dialog','sheet score-print-dialog');
  d.setAttribute('aria-label','PDF 排版预览');
  d.innerHTML=`<div class="score-print-head">
@@ -318,7 +320,12 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds,initialL
   </div>
  </div>`;
  const controls=d.querySelector('.score-print-controls'),viewport=d.querySelector('.score-print-view'),paper=d.querySelector('.score-print-paper');
- const save=d.querySelector('[data-save]'),print=d.querySelector('[data-print]'),status=d.querySelector('[role=status]'),values={edition:initialLayout.edition??'classic',names:initialLayout.names??true,ruleStyle:initialLayout.rules===false?'none':'line'};
+ const save=d.querySelector('[data-save]'),print=d.querySelector('[data-print]'),status=d.querySelector('[role=status]'),values={edition:initialLayout.edition??'classic',names:initialLayout.names??true,ruleStyle:initialLayout.ruleStyle??(initialLayout.rules===false?'none':'line')};
+ if(songPrint){
+  const heading=d.querySelector('h2');
+  heading.className='cp-ellipsis';heading.textContent='导出排版 · '+songPrint.title;
+  print.hidden=true;save.textContent='应用到本曲';save.title='仅用于整场 PDF';
+ }
  const settings=d.querySelector('.print-settings'),wide=matchMedia('(min-width:641px)');
  const adapt=()=>{settings.open=wide.matches};adapt();wide.addEventListener('change',adapt);
  const editionField=make('label','pdf-field print-edition'),editionSelect=document.createElement('app-option-select');
@@ -334,7 +341,7 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds,initialL
  const flowInfo=printGroup('flow','版式与分页',flow);
  const markInfo=marks&&printGroup('marks','谱面标记',marks);
  let frame=0,rendering=false,revision=0,pages=[],score=null,source=null,filterParts;
- let customSize=false;
+ let customSize=!!initialLayout.size;
  const fonts={
   size:{label:'正文',px:24,min:14,max:48,ratio:null},
   title:{label:'标题',px:20,min:12,max:48,ratio:20/24},
@@ -355,7 +362,7 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds,initialL
  const gap=slider(flow);
  flow.prepend(gap.input.parentElement);
  function setGap(value){values.gap=value;gap.show('谱行间距',value,0,40,1,value+' px')}
- setGap(editions[values.edition].gap);
+ setGap(initialLayout.gap??editions[values.edition].gap);
  gap.input.oninput=()=>{setGap(Number(gap.input.value));queue()};
  editionSelect.onchange=()=>{values.edition=editionSelect.value;setGap(editions[values.edition].gap);queue()};
 
@@ -399,7 +406,12 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds,initialL
  };
  custom.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();custom.blur();face.focus()}};
  for(const [id,font] of Object.entries(fonts)){
-  font.family='';
+  font.family=initialLayout.families?.[id]||'';
+  if(font.family)catalog.addFontOption(font.family);
+  if(initialLayout.size){
+   font.px=initialLayout[id];weights[id]=initialLayout.weights[id];
+   font.ratio=initialLayout.ratios?.[id]??null;
+  }
   const button=document.createElement('md-outlined-segmented-button');button.noCheckmark=true;button.dataset.part=id;button.setAttribute('label',font.label);parts.append(button);
   button.onclick=()=>{active=id;syncFace();syncFonts()};
  }
@@ -475,6 +487,7 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds,initialL
   revision++;save.disabled=print.disabled=true;
   if(!frame&&!rendering)frame=requestAnimationFrame(render);
  }
+ let renderedLayout;
  async function render(){
   frame=0;if(!d.open)return;
   const id=revision;
@@ -483,7 +496,7 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds,initialL
    if(!source){
     score=readScore();
     if(filterParts===undefined)filterParts=exportPartPicker(settings,score,initialIds,()=>{source=null;queue()});
-    source=printCopy(filterParts?filterParts(score.lines):score.lines,score.options);
+    source=printCopy(printParts(score.lines,filterParts?.()),score.options);
     if(!customSize){
      const ensemble=score.kind==='jianpu'&&new Set(source.lines.filter(line=>line.kind==='music'&&line.part).map(line=>line.part)).size>1;
      fonts.size.px=ensemble?19:24;
@@ -504,8 +517,10 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds,initialL
    updateSummaries();
    const sizes=Object.fromEntries(Object.entries(fonts).map(([key,font])=>[key,tenth(px(font))]));
    const families=Object.fromEntries(Object.entries(fonts).map(([part,font])=>[part,font.family]));
-   const result=await layoutPages(source,score.kind,score.keyLabel,{...values,...sizes,families,ink:weights.size,weights:{...weights}},stage);
+   const layout={...values,...sizes,families,ink:weights.size,weights:{...weights}};
+   const result=await layoutPages(source,score.kind,score.keyLabel,layout,stage);
    if(!d.open||id!==revision)return;
+   renderedLayout=layout;
    pages=result;
    paper.replaceChildren(...pages.map((sheet,i)=>{const page=make('div','score-print-page');page.setAttribute('aria-label','第 '+(i+1)+' 页');page.append(sheet);return page}));
    status.textContent='A4 · 共 '+pages.length+' 页';fit();save.disabled=print.disabled=!pages.length;
@@ -517,6 +532,15 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds,initialL
  }
  save.onclick=async()=>{
   if(save.disabled)return;
+  if(songPrint){
+   settings.inert=true;save.disabled=true;
+   try{
+    const ratios=Object.fromEntries(Object.entries(fonts).map(([key,font])=>[key,font.ratio]));
+    await songPrint.apply({layout:{...renderedLayout,ratios},ids:filterParts?.()??null});
+    close();
+   }catch(e){settings.inert=false;save.disabled=false;status.textContent=e.message}
+   return;
+  }
   const pageNodes=Array.from(paper.children),size=ImagePdf.pageSize(false);
   const wasInert=settings.inert;
   settings.inert=true;save.disabled=print.disabled=true;
@@ -548,4 +572,4 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds,initialL
  d.showModal();status.textContent='正在排版…';queue();
 };
 })();
-// Modified by AI on 2026-12-27 19:00:18
+// Modified by AI on 2026-12-28 11:23:59

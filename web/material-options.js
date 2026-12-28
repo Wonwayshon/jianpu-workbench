@@ -1,3 +1,65 @@
+// Material's selected property doesn't reflect to an attribute. Observe its Lit
+// lifecycle so keyboard, direct property writes and dynamically built sets agree.
+const pendingTracks = new Set();
+const activeSegments = new WeakMap();
+function alignTrack(group) {
+ if (!group?.isConnected || !group.classList.contains('material-sliding')) return;
+ const active = [...group.children].find(button => button.selected && button.offsetWidth);
+ const previous = activeSegments.get(group);
+ if (!active) {
+  group.removeAttribute('data-slide');
+  activeSegments.delete(group);
+  group.style.removeProperty('--segment-width');
+  return;
+ }
+ activeSegments.set(group,active);
+ // offsetLeft stays relative to the track even while it scrolls or its dialog scales.
+ const left = active.offsetLeft, right = left + active.offsetWidth;
+ if (group.scrollWidth > group.clientWidth) {
+  if (left < group.scrollLeft + 4) group.scrollLeft = left - 4;
+  else if (right > group.scrollLeft + group.clientWidth - 4) group.scrollLeft = right - group.clientWidth + 4;
+ }
+ const x = left+'px', width = active.offsetWidth+'px';
+ if (group.style.getPropertyValue('--segment-x') === x && group.style.getPropertyValue('--segment-width') === width) return;
+ group.toggleAttribute('data-slide', previous?.parentElement === group && previous !== active);
+ group.style.setProperty('--segment-x',x);
+ group.style.setProperty('--segment-width',width);
+}
+function queueTrack(group) {
+ if (!group) return;
+ if (!pendingTracks.size) requestAnimationFrame(() => {
+  pendingTracks.forEach(alignTrack);
+  pendingTracks.clear();
+ });
+ pendingTracks.add(group);
+}
+const segmentSizes = new ResizeObserver(entries => {
+ const groups = new Set(entries.map(({target}) => target.parentElement));
+ groups.forEach(alignTrack);
+});
+customElements.get('md-outlined-segmented-button-set').addInitializer(host => {
+ host.addController({hostUpdated:() => {
+  host.classList.toggle('material-sliding',!host.multiselect);
+  queueTrack(host);
+ }});
+});
+customElements.get('md-outlined-segmented-button').addInitializer(host => {
+ let group;
+ host.addController({
+  hostConnected:() => {
+   group = host.parentElement;
+   segmentSizes.observe(host);
+   queueTrack(group);
+  },
+  hostUpdated:() => queueTrack(group),
+  hostDisconnected:() => {
+   segmentSizes.unobserve(host);
+   queueTrack(group);
+   group = null;
+  }
+ });
+});
+
 // The native option collection keeps synchronous value, index and optgroup semantics
 // for editors that populate choices before mounting. Material owns the visible field and menu.
 class MaterialOptions extends HTMLElement {
@@ -102,4 +164,4 @@ window.withNetworkProgress = async (button, operation) => {
   button.removeAttribute('aria-busy');
  }
 };
-// Modified by AI on 2026-12-14 02:00:11
+// Modified by AI on 2026-12-28 15:40:02
