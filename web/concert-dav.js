@@ -16,6 +16,18 @@ function readIndex(text){
  }
  return data.plans;
 }
+function checkPrint(print){
+ const {layout,marks,ids:parts}=print;
+ check(object(layout)&&object(marks)&&Object.values(marks).every(v=>typeof v==='boolean')&&
+  (!parts||Array.isArray(parts)&&parts.every(id=>typeof id==='string'))&&
+  Object.hasOwn(Jianpu.editions,layout.edition)&&['line','bracket','none'].includes(layout.ruleStyle)&&
+  typeof layout.names==='boolean'&&Number.isFinite(layout.gap)&&layout.gap>=0&&layout.gap<=40);
+ for(const field of ['size','title','meta','number']){
+  const size=layout[field],weight=layout.weights?.[field],ratio=layout.ratios?.[field];
+  check(Number.isFinite(size)&&size>0&&size<=100&&Number.isFinite(weight)&&weight>=50&&weight<=320&&
+   (ratio==null||Number.isFinite(ratio)&&ratio>0&&ratio<=2)&&typeof layout.families?.[field]==='string');
+ }
+}
 function checkPlan(plan,id,entry){
  check(plan?.id===id&&plan.version===entry.version&&Number.isSafeInteger(plan.updated)&&
   ['title','start','end','place','notes'].every(k=>typeof plan[k]==='string')&&Array.isArray(plan.items));
@@ -27,22 +39,25 @@ function checkPlan(plan,id,entry){
    (item.display.hidden===undefined||Array.isArray(item.display.hidden))&&
    (item.base===undefined||typeof item.base==='string')&&
    (item.sourceId===undefined||typeof item.sourceId==='string'&&/^[\w-]{1,100}$/.test(item.sourceId)));
-  if(item.print){
-   const {layout,marks,ids:parts}=item.print;
-   check(object(layout)&&object(marks)&&Object.values(marks).every(v=>typeof v==='boolean')&&
-    (!parts||Array.isArray(parts)&&parts.every(id=>typeof id==='string'))&&
-    Object.hasOwn(Jianpu.editions,layout.edition)&&['line','bracket','none'].includes(layout.ruleStyle)&&
-    typeof layout.names==='boolean'&&Number.isFinite(layout.gap)&&layout.gap>=0&&layout.gap<=40);
-   for(const field of ['size','title','meta','number']){
-    const size=layout[field],weight=layout.weights?.[field],ratio=layout.ratios?.[field];
-    check(Number.isFinite(size)&&size>0&&size<=100&&Number.isFinite(weight)&&weight>=50&&weight<=320&&
-     (ratio==null||Number.isFinite(ratio)&&ratio>0&&ratio<=2)&&typeof layout.families?.[field]==='string');
-   }
-  }
+  if(item.print)checkPrint(item.print);
   ids.add(item.id);
   for(const f of item.files){
    check(validId(f?.id)&&!ids.has(f.id)&&(!f.original||object(f.original)&&!f.original.original));
    ids.add(f.id);
+  }
+ }
+ if(plan.views!==undefined){
+  check(Array.isArray(plan.views)&&plan.views.length<=32);
+  const viewIds=new Set();
+  for(const v of plan.views){
+   check(object(v)&&validId(v.id)&&!viewIds.has(v.id)&&typeof v.name==='string'&&v.name.trim()&&v.name.length<=32&&object(v.overrides));
+   viewIds.add(v.id);
+   for(const [itemId,ov] of Object.entries(v.overrides)){
+    check(validId(itemId)&&object(ov));
+    if(ov.display!==undefined)check(object(ov.display)&&(ov.display.hidden===undefined||Array.isArray(ov.display.hidden)));
+    if(ov.print!==undefined)checkPrint(ov.print);
+    if(ov.active!==undefined)check(typeof ov.active==='string');
+   }
   }
  }
  const hashes=new Set(entry.files);

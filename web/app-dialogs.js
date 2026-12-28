@@ -44,7 +44,7 @@
  }
  function askName(value,{title='保存到谱库',label='存档名称',accept='保存',validate,maxLength=120}={}){
   const input=document.createElement('md-filled-text-field');
-  input.id='nameDialogInput';input.label=label;input.maxLength=maxLength;
+  input.id='nameDialogInput';input.label=label;input.setAttribute('maxlength',String(maxLength));
   input.required=true;input.value=String(value||'').slice(0,maxLength);
   input.oninput=()=>input.setCustomValidity('');
   return promptDialog({title,content:input,accept,className:'name-sheet',cancelValue:null,acceptValue:()=>{

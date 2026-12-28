@@ -224,12 +224,12 @@ export function cueWriting(text,item,{d:dialog,signal}){
  }
  function inputMode(touch){
   dialog.classList.toggle('cp-touch',touch);
-  text.placeholder=touch?'请输入正文':'输入“/”快速插入内容，或写下主持词、换场提示…';
+  text.placeholder=touch?'请输入文稿正文':'输入“/”快速插入内容，或写下主持词、换场提示…';
   fit();
  }
- inputMode(matchMedia('(pointer:coarse)').matches);
+ inputMode(matchMedia('(pointer:coarse) and (hover:none)').matches);
  dialog.addEventListener('pointerdown',event=>{
-  if(event.target.closest('.cp-writing textarea,.cp-cue-title'))inputMode(event.pointerType!=='mouse');
+  if(event.target.closest('.cp-writing textarea,.cp-cue-title'))inputMode(event.pointerType==='touch');
  });
  dialog.addEventListener('pointermove',event=>{
   if(event.pointerType==='mouse'&&!event.buttons&&dialog.classList.contains('cp-touch')&&event.target===text)inputMode(false);
@@ -435,4 +435,4 @@ function cueToolbar(text){
  sync();
  return bar;
 }
-// Modified by AI on 2026-12-28 15:38:04
+// Modified by AI on 2026-12-28 17:45:00

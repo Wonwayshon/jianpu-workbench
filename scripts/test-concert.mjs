@@ -15,6 +15,7 @@ try{
  assert.ok(url);
  browser=process.env.BROWSER==='webkit'?await webkit.launch():await chromium.launch({channel:'chrome'});
  const page=await browser.newPage({viewport:{width:1280,height:800}});
+ await page.addInitScript(()=>{if(!localStorage.getItem('flute.webdav.v1'))localStorage.setItem('flute.webdav.v1',JSON.stringify({url:'https://dav.test/',user:'demo'}))});
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  page.setDefaultTimeout(7500);
@@ -29,7 +30,7 @@ try{
  await field('地点','音乐厅');
  await field('新标签','民乐');await click('[title="添加标签"]');
  await field('新标签','春季');await action('保存');
- await action('添加环节');await field('环节名称','开场');
+ await action('添加环节');await field('环节名称','开场');await action('创建并编辑');
  const script=$('.cp-cue-editor textarea'),tabs=$('.cp-cue-tabs'),doc=$('.cp-markdown');
  const selectScript=part=>script.evaluate((el,part)=>{
   el.focus();const index=el.value.indexOf(part);el.setSelectionRange(index,index+part.length);
@@ -142,17 +143,33 @@ try{
  for(const width of [900,390,371,320]){
   await page.setViewportSize({width,height:780});
   await page.waitForFunction(()=>{
-   const title=document.querySelector('.cp-hero strong'),actions=document.querySelector('.cp-actions');
-   return title.getBoundingClientRect().right<=actions.getBoundingClientRect().left+1&&
-    [...document.querySelectorAll('body,.cp-main,.cp-items,.cp-hero')].every(el=>el.scrollWidth<=el.clientWidth+1);
+   const bar=document.querySelector('.cp-setlist-bar'),title=bar?.querySelector('strong'),tools=bar?.querySelector('.cp-tools');
+   const noOverlap=!title||!tools||title.getBoundingClientRect().bottom<=tools.getBoundingClientRect().top+1||title.getBoundingClientRect().right<=tools.getBoundingClientRect().left+1;
+   return noOverlap&&[...document.querySelectorAll('body,.cp-main,.cp-items,.cp-hero,.cp-setlist-bar')].every(el=>el.scrollWidth<=el.clientWidth+1);
   });
  }
  await action('开始演出');await $('.cp-stage .cp-page canvas').first().waitFor();
+ const closeStage=async()=>{await click('.cp-stage [title="关闭"]');await $('md-dialog[open] md-filled-button').click()};
  const mode=label=>click('.cp-stage .reader-mode [label="'+label+'"]');
  await mode('翻页');
  await click('.cp-stage [title="下一页"]');
  await $('.cp-stage [data-page="2"] canvas').waitFor();
  assert.equal(await $('.cp-stage .cp-page:visible').count(),1);
+ // Switch to next song and back: page 2 position is preserved within this stage session.
+ await action('下一曲');await $('.cp-markdown strong').waitFor();
+ await action('上一曲');await $('.cp-stage [data-page="2"] canvas').waitFor();
+ assert.equal(await $('.cp-stage .viewer-nav small').textContent(),'2 / 2');
+ // Cancelling exit confirmation keeps stage open and retains current page.
+ await click('.cp-stage [title="关闭"]');
+ await $('md-dialog[open] md-text-button').click();
+ assert.equal(await $('.cp-stage .viewer-nav small').textContent(),'2 / 2');
+ // Landscape two-page spread shows both PDF pages side by side.
+ await page.setViewportSize({width:1280,height:800});
+ await mode('双页');
+ await $('.cp-stage .cp-files.cp-spread').waitFor();
+ assert.equal(await $('.cp-stage .cp-page:visible').count(),2);
+ assert.equal(await $('.cp-stage .viewer-nav small').textContent(),'1–2 / 2');
+ await page.setViewportSize({width:320,height:780});
  await mode('滚动');await $('.cp-stage [data-page="1"]').waitFor();
  await mode('翻页');
  await click('.cp-tabs [title="red.png"]');await $('.cp-stage img').waitFor();
@@ -166,7 +183,7 @@ try{
  await page.keyboard.press('ArrowLeft');await $('.cp-stage img').waitFor();
  await click('[title="显示设置"]');await $('.cp-toggles md-switch').first().click();await action('应用到本曲');
  await $('.cp-stage .staff-score svg').first().waitFor();
- await click('.cp-stage [title="关闭"]');
+ await closeStage();
  assert.equal(await $('#scoreInput').inputValue(),original);
  await click('[title="导出整场 PDF"]');
  const openPrint=async i=>{
@@ -221,6 +238,7 @@ try{
  const remote=new Map(),calls=[];
  let seq=0,corrupt=false,stale=false;
  const second=await browser.newPage({viewport:{width:360,height:780},colorScheme:'dark'});
+ await second.addInitScript(()=>{if(!localStorage.getItem('flute.webdav.v1'))localStorage.setItem('flute.webdav.v1',JSON.stringify({url:'https://dav.test/',user:'demo'}))});
  second.setDefaultTimeout(7500);
  second.on('pageerror',e=>errors.push(e.message));
  await second.goto(url+'#concert');
@@ -381,7 +399,7 @@ try{
  await mode('翻页');await click('.cp-stage [title="下一页"]');
  await mode('滚动');
  assert.ok(await $('.cp-stage .cp-view').evaluate(el=>el.scrollTop>0),'remember numbered page');
- await click('.cp-stage [title="关闭"]');
+ await closeStage();
  await click('[title="导出整场 PDF"]');
  await openPrint(1);assert.notEqual(await readGap(),26);await setGap(8);
  await openPrint(0);assert.equal(await readGap(),26);
@@ -394,6 +412,7 @@ try{
  await filters.first().click();assert.equal(await $('.cp-results .cp-listing').count(),2);
  await filters.last().click();assert.equal(await $('.cp-results .cp-listing').count(),1);
  const touch=await browser.newPage({hasTouch:true,isMobile:true,viewport:{width:390,height:720}});
+ await touch.addInitScript(()=>{if(!localStorage.getItem('flute.webdav.v1'))localStorage.setItem('flute.webdav.v1',JSON.stringify({url:'https://dav.test/',user:'demo'}))});
  touch.setDefaultTimeout(6000);
  touch.on('pageerror',e=>errors.push(e.message));
  await touch.goto(url+'#concert');
@@ -420,8 +439,73 @@ try{
  await touch.getByText('换场检查',{exact:true}).tap();
  assert.match(await body.inputValue(),/调整座椅/);
  await touch.close();
+
+ // Multi-instrument view profiles: independent per-song display & print overrides, shared setlist, stage switcher & export.
+ const vp=await browser.newPage({viewport:{width:1280,height:800}});
+ await vp.addInitScript(()=>{if(!localStorage.getItem('flute.webdav.v1'))localStorage.setItem('flute.webdav.v1',JSON.stringify({url:'https://dav.test/',user:'demo'}))});
+ vp.setDefaultTimeout(7500);
+ vp.on('pageerror',e=>errors.push(e.message));
+ await vp.goto(url+'#concert');
+ await vp.locator('#concertPanel').getByText('新建计划',{exact:true}).last().click();
+ await vp.locator('.cp-dialog md-filled-text-field[data-aria-label="计划名称"] input').fill('合奏视角测试');
+ await vp.locator('.cp-dialog').getByText('保存',{exact:true}).last().click();
+ await vp.locator('#concertPanel').getByText('添加曲目',{exact:true}).last().click();
+ await vp.locator('.cp-dialog').getByText('新建曲目',{exact:true}).last().click();
+ await vp.locator('.cp-dialog md-filled-text-field[data-aria-label="曲名"] input').fill('合奏曲');
+ await vp.locator('.cp-dialog textarea.cp-input').fill('@title 合奏曲\n@key 1=F\n@time 4/4\n@part 笛 · 竹笛\n@part 胡 · 二胡\n@part 琵 · 琵琶\n[笛] 1 2 3 5 |\n[胡] 6, 1 2 3 |\n[琵] 1 0 5 0 |');
+ await vp.locator('.cp-dialog').getByText('保存',{exact:true}).last().click();
+ await vp.locator('.cp-edit').waitFor({state:'detached'});
+ // Create 二胡 view: show 笛+胡, highlight 胡
+ await vp.locator('.cp-add-view').click();
+ await vp.locator('.cp-dialog md-filled-text-field[data-aria-label="视角名称"] input').fill('二胡');
+ await vp.locator('.cp-dialog').getByText('保存',{exact:true}).last().click();
+ await vp.locator('.cp-entry [title="显示设置"]').first().click();
+ await vp.locator('.cp-part-item',{hasText:'琵'}).click();
+ await vp.locator('.cp-hl-grid md-filter-chip',{hasText:'胡'}).click();
+ await vp.locator('.cp-dialog').getByText('应用到本曲',{exact:true}).last().click();
+ // Create 竹笛 view (fresh): show 笛+琵, highlight 笛
+ await vp.locator('.cp-add-view').click();
+ await vp.locator('.cp-dialog md-filled-text-field[data-aria-label="视角名称"] input').fill('竹笛');
+ await vp.locator('.cp-view-source').evaluate(el=>{el.value='__none__';el.dispatchEvent(new Event('change',{bubbles:true}))});
+ await vp.locator('.cp-dialog').getByText('保存',{exact:true}).last().click();
+ await vp.locator('.cp-entry [title="显示设置"]').first().click();
+ await vp.locator('.cp-part-item',{hasText:'胡'}).click();
+ await vp.locator('.cp-hl-grid md-filter-chip',{hasText:'笛'}).click();
+ await vp.locator('.cp-dialog').getByText('应用到本曲',{exact:true}).last().click();
+ // Verify stage renders 竹笛 (竹笛+琵琶) and switches live to 二胡 (竹笛+二胡)
+ await vp.locator('#concertPanel').getByText('开始演出',{exact:true}).last().click();
+ await vp.locator('.cp-stage .jp-score').waitFor();
+ const diziText=await vp.locator('.cp-stage .jp-score').textContent();
+ assert.ok(diziText.includes('竹笛')&&diziText.includes('琵琶')&&!diziText.includes('二胡'),'竹笛 view hides 二胡');
+ await vp.locator('.cp-stage-view').evaluate(el=>{el.value=el.options[1].value;el.dispatchEvent(new Event('change',{bubbles:true}))});
+ await vp.waitForFunction(()=>document.querySelector('.cp-stage .jp-score')?.textContent?.includes('二胡'));
+ const erhuText=await vp.locator('.cp-stage .jp-score').textContent();
+ assert.ok(erhuText.includes('竹笛')&&erhuText.includes('二胡')&&!erhuText.includes('琵琶'),'二胡 view hides 琵琶');
+ await vp.locator('.cp-stage [title="关闭"]').click();
+ await vp.locator('md-dialog[open] md-filled-button, md-dialog[open] md-filled-tonal-button').first().click();
+ // Verify export dialog exposes view chips and 导出全部视角
+ await vp.locator('#concertPanel').getByText('导出 PDF',{exact:true}).last().click();
+ assert.equal(await vp.locator('.cp-export-views md-filter-chip').count(),3);
+ assert.equal(await vp.locator('.cp-export').getByText('导出全部视角',{exact:true}).count(),1);
+ await vp.locator('.cp-export [title="关闭"]').click();
+ // Simulate unexpected app close during stage -> reload -> quick recovery prompt restores stage & view
+ await vp.locator('#concertPanel').getByText('开始演出',{exact:true}).last().click();
+ await vp.locator('.cp-stage .jp-score').waitFor();
+ await vp.reload();
+ await vp.locator('md-dialog[open]').getByText('恢复上次演出？').waitFor();
+ await vp.locator('md-dialog[open] md-filled-button, md-dialog[open] md-filled-tonal-button').first().click();
+ await vp.locator('.cp-stage .jp-score').waitFor();
+ await vp.locator('.cp-stage [title="关闭"]').click();
+ await vp.locator('md-dialog[open] md-filled-button, md-dialog[open] md-filled-tonal-button').first().click();
+ await vp.locator('.cp-stage').waitFor({state:'hidden'});
+ // After explicit exit, reloading must NOT prompt again
+ await vp.reload();
+ await vp.waitForTimeout(450);
+ assert.equal(await vp.locator('md-dialog[open]').count(),0);
+ await vp.close();
+
  assert.deepEqual(errors,[]);
- console.log('PASS: tags, dates, score creation, reading modes and independent PDF presets.');
+ console.log('PASS: tags, dates, score creation, reading modes, multi-instrument views and independent PDF presets.');
  console.log('PASS: WebDAV device restore, original and annotated files, malformed bytes, retry, incremental transfer, conflicts, deletion, scope switch.');
 }finally{await browser?.close();server.kill()}
 // Modified by AI on 2026-12-28 15:34:24

@@ -3,7 +3,7 @@
 const registry=window.FlutePlatformAdapters||(window.FlutePlatformAdapters={});
 const capacitor=window.Capacitor?.getPlatform?.()==='android',plugin=capacitor?window.Capacitor.Plugins.FluteNative:null;
 const metadata=new Map(),TOKEN='__FLUTE_STORED_CREDENTIAL__',call=(action,...args)=>plugin.invoke({action,args}).then(r=>r.value);
-const capNative=plugin?Object.fromEntries(['httpRequest','httpFetch','uploadChunk','releaseTransfer','saveTransfer','copyText','readClipboard','printScore','printScoreTitled','setImmersive','setTheme','systemTheme','openExternal'].map(action=>[action,(...args)=>call(action,...args)])):null;
+const capNative=plugin?Object.fromEntries(['httpRequest','httpFetch','uploadChunk','releaseTransfer','takeIncomingFile','vaultList','vaultReadText','vaultWriteText','vaultCommitUpload','vaultRemove','saveTransfer','copyText','readClipboard','printScore','printScoreTitled','setImmersive','setTheme','systemTheme','openExternal'].map(action=>[action,(...args)=>call(action,...args)])):null;
 const native=()=>capNative||window.AndroidTools;
 const ready=plugin?call('credentialList').then(entries=>{for(const e of entries)metadata.set(e.id,e)}):Promise.resolve();ready.catch(()=>{});
 const credentials=plugin?{
@@ -28,7 +28,38 @@ async function request(method,url,headers={},body=null,options={}){
  }catch(e){await native().releaseTransfer(key);throw e}
 }
 async function saveBlob(blob,name,mime){const key=id('save');try{await upload(key,blob);await native().saveTransfer(key,name,mime||blob.type||'application/octet-stream');return true}catch(e){await native().releaseTransfer(key);throw e}}
-registry.android={addCalendarEvent:plugin?event=>call('addCalendarEvent',event):undefined,kind:'android',available:()=>!!native(),ready,request,saveBlob,copyText:async text=>{await native().copyText(text);return true},readClipboard:async()=>(await native().readClipboard())||'',printScore:async title=>title&&native().printScoreTitled?native().printScoreTitled(String(title)):native().printScore(),setImmersive:async on=>native().setImmersive(on),setTheme:async scheme=>native().setTheme?.(scheme==='dark'),systemTheme:async()=>native().systemTheme?.(),openExternal:async url=>{if(native().openExternal)native().openExternal(url);else location.href=url},
+async function takeIncomingFile(){
+ if(!native()?.takeIncomingFile)return null;
+ const raw=await native().takeIncomingFile();if(!raw)return null;
+ const meta=JSON.parse(raw);if(!meta?.key)return null;
+ try{
+  const blob=await (await fetch(new URL(`/transfer/${meta.key}.down`,location.href))).blob();
+  const type=meta.mime||blob.type||'application/octet-stream',name=meta.name||'incoming';
+  return typeof File==='function'?new File([blob],name,{type}):Object.assign(new Blob([blob],{type}),{name});
+ }finally{await native().releaseTransfer?.(meta.key)}
+}
+let incomingCb=null;
+window.__nativeIncomingFile=()=>{if(!incomingCb)return;takeIncomingFile().then(file=>{if(file)incomingCb?.(file)}).catch(()=>{})};
+function onIncomingFile(cb){incomingCb=cb;return ()=>{if(incomingCb===cb)incomingCb=null}}
+const vault={
+ list:async prefix=>JSON.parse((await native().vaultList(prefix))||'[]'),
+ readText:async path=>{const v=await native().vaultReadText(path);return v==null?null:String(v)},
+ writeText:async(path,text)=>{await native().vaultWriteText(path,text);return true},
+ async readBlob(path,type='application/octet-stream'){
+  const res=await fetch(new URL('/vault/'+path,location.href));
+  if(res.status===404)return null;
+  if(!res.ok)throw new Error('读取本机文件失败');
+  const blob=await res.blob();
+  return type&&blob.type!==type?new Blob([blob],{type}):blob;
+ },
+ async writeBlob(path,blob){
+  const key=id('v');
+  try{await upload(key,blob);await native().vaultCommitUpload(path,key);return true}
+  catch(e){await native().releaseTransfer?.(key);throw e}
+ },
+ remove:async path=>!!(await native().vaultRemove(path))
+};
+registry.android={addCalendarEvent:plugin?event=>call('addCalendarEvent',event):undefined,kind:'android',storageMode:'native',vault,available:()=>!!native(),ready,request,saveBlob,takeIncomingFile,onIncomingFile,copyText:async text=>{await native().copyText(text);return true},readClipboard:async()=>(await native().readClipboard())||'',printScore:async title=>title&&native().printScoreTitled?native().printScoreTitled(String(title)):native().printScore(),setImmersive:async on=>native().setImmersive(on),setTheme:async scheme=>native().setTheme?.(scheme==='dark'),systemTheme:async()=>native().systemTheme?.(),openExternal:async url=>{if(native().openExternal)native().openExternal(url);else location.href=url},
  lanTransfer:plugin?(action,id='')=>plugin.lanTransfer({action,id}).then(result=>result.value):undefined,
  updateAbi:plugin?()=>call('updateAbi'):undefined,
  installUpdate:plugin?async({version,installer},onProgress)=>{
@@ -39,4 +70,4 @@ registry.android={addCalendarEvent:plugin?event=>call('addCalendarEvent',event):
  showErhuOverlay:plugin?(rows,dark,onlyIfOpen=false)=>call('showErhuOverlay',rows,dark,onlyIfOpen):undefined,
  credentials};
 })();
-// Modified by AI on 2026-12-27 18:51:17
+// Modified by AI on 2026-12-28 16:45:00

@@ -1,7 +1,15 @@
 'use strict';
 (() => {
 const names=['instrument','score','practice','fingering','metronome','tuner','scoreSend','erhu','imagePdf','pdf','concert','settings'];
+const primaryNames=['score','pdf','concert'];
 const tools=['instrument','practice','fingering','metronome','tuner','scoreSend','erhu','imagePdf'];
+const toggleable=[...primaryNames,...tools];
+const labels={score:'转谱',pdf:'谱库',concert:'演出计划',instrument:'调性换算',practice:'识谱练习',fingering:'指法表',metronome:'节拍器',tuner:'调音器',scoreSend:'曲谱发送',erhu:'二胡定弦',imagePdf:'PDF 编辑'};
+const HIDDEN_KEY='flute.hiddenNav',DAV_KEY='flute.webdav.v1',storageNames=['pdf','concert'];
+function hasWebDav(){
+ try{const c=JSON.parse(localStorage.getItem(DAV_KEY)||'{}');return !!(c.url&&c.user)}catch{return false}
+}
+const isBrowserToolbox=()=>window.Platform?.kind==='browser'&&!hasWebDav();
 // A permanent drawer needs space beside the score and enough height for its destinations.
 const drawerSpace=window.matchMedia('(min-width:1200px) and (min-height:600px)');
 const $=id=>document.getElementById(id);
@@ -9,6 +17,86 @@ const mainTabs=()=>Array.from(document.querySelectorAll('nav[aria-label="工具"
 const toolTabs=()=>Array.from(document.querySelectorAll('.tool-subtabs [data-tool]'));
 const navigationSelector='nav[aria-label="工具"],.tool-subtabs';
 let lastTool='instrument',initialized=false,lastFocus=null;
+function readHidden(){
+ try{
+  const raw=JSON.parse(localStorage.getItem(HIDDEN_KEY)||'[]');
+  return new Set(Array.isArray(raw)?raw.filter(id=>toggleable.includes(id)):[]);
+ }catch{return new Set()}
+}
+let hiddenSet=readHidden();
+const visibleTools=()=>tools.filter(id=>!hiddenSet.has(id));
+function saveHidden(){
+ try{
+  const list=toggleable.filter(id=>hiddenSet.has(id));
+  if(list.length)localStorage.setItem(HIDDEN_KEY,JSON.stringify(list));
+  else localStorage.removeItem(HIDDEN_KEY);
+ }catch{}
+}
+function applyVisibility(){
+ const toolbox=isBrowserToolbox();
+ document.body.classList?.toggle?.('browser-toolbox',toolbox);
+ const shownTools=visibleTools();
+ if(shownTools.length&&hiddenSet.has(lastTool))lastTool=shownTools[0];
+ for(const id of primaryNames){
+  const hide=hiddenSet.has(id)||(toolbox&&storageNames.includes(id));
+  const tab=$(id+'Tab');if(tab)tab.hidden=hide;
+  const compact=$('compact'+id[0].toUpperCase()+id.slice(1)+'Tab');if(compact)compact.hidden=hide;
+ }
+ for(const id of tools){
+  const hide=hiddenSet.has(id);
+  const tab=$(id+'Tab');if(tab)tab.hidden=hide;
+ }
+ const group=$('navToolsGroup');if(group)group.hidden=!shownTools.length;
+ const toolsBtn=$('toolsTab');if(toolsBtn)toolsBtn.hidden=!shownTools.length;
+ for(const tab of toolTabs())tab.hidden=hiddenSet.has(tab.dataset.tool);
+ const dir=$('toolDirectoryList');
+ if(dir)for(const item of dir.children)item.hidden=hiddenSet.has(item.dataset.tool);
+ const choose=$('chooseTool');if(choose)choose.hidden=shownTools.length<=1;
+ const available=toolbox?toggleable.filter(id=>!storageNames.includes(id)):toggleable;
+ const shownCount=available.filter(id=>!hiddenSet.has(id)).length;
+ const reset=$('navPrefsReset');if(reset)reset.disabled=!available.some(id=>hiddenSet.has(id));
+ const count=$('navPrefsCount');if(count)count.textContent=`已显示 ${shownCount} / ${available.length}`;
+ for(const box of [$('navPrefsPrimary'),$('navPrefsTools')]){
+  if(!box)continue;
+  for(const tile of box.querySelectorAll('[data-nav-item]')){
+   const locked=toolbox&&storageNames.includes(tile.dataset.navItem);
+   tile.hidden=locked;
+   tile.setAttribute('aria-checked',String(!hiddenSet.has(tile.dataset.navItem)&&!locked));
+  }
+ }
+}
+function setItemVisible(id,visible){
+ if(!toggleable.includes(id))return;
+ if(visible)hiddenSet.delete(id);else hiddenSet.add(id);
+ saveHidden();sync();
+}
+function resetVisible(){
+ if(!hiddenSet.size)return;
+ hiddenSet.clear();saveHidden();sync();
+}
+function mountNavPrefs(){
+ const primaryBox=$('navPrefsPrimary'),toolsBox=$('navPrefsTools');
+ if(!primaryBox||!toolsBox)return;
+ const fill=(host,ids)=>{
+  host.replaceChildren(...ids.map(id=>{
+   const tile=document.createElement('button');
+   tile.type='button';tile.className='nav-pref-tile';tile.setAttribute('role','switch');
+   tile.dataset.navItem=id;tile.setAttribute('aria-checked',String(!hiddenSet.has(id)));
+   const ripple=document.createElement('md-ripple');
+   const iconWrap=document.createElement('span');iconWrap.className='nav-pref-icon';iconWrap.setAttribute('aria-hidden','true');
+   const srcSvg=$(id+'Tab')?.querySelector('svg');
+   if(srcSvg){const svg=srcSvg.cloneNode(true);svg.removeAttribute('slot');iconWrap.append(svg)}
+   const name=document.createElement('span');name.className='nav-pref-name';name.textContent=labels[id]||id;
+   const check=document.createElement('span');check.className='nav-pref-state';check.setAttribute('aria-hidden','true');
+   check.innerHTML='<svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>';
+   tile.append(ripple,iconWrap,name,check);
+   tile.onclick=()=>setItemVisible(id,hiddenSet.has(id));
+   return tile;
+  }));
+ };
+ fill(primaryBox,primaryNames);fill(toolsBox,tools);
+ const reset=$('navPrefsReset');if(reset)reset.onclick=resetVisible;
+}
 function revealTool(strip) {
  if(strip.hidden || !(strip.scrollWidth > strip.clientWidth))return;
  const tab=strip.querySelector(':is([aria-selected="true"],[data-aria-selected="true"])');
@@ -18,6 +106,7 @@ function revealTool(strip) {
  else if(item.right>bounds.right)strip.scrollLeft+=item.right-bounds.right+8;
 }
 function sync(){
+ applyVisibility();
  const name=document.body.dataset.tab||'instrument',tool=tools.includes(name);
  const compact=!drawerSpace.matches||document.body.classList.contains('nav-collapsed');
  const bar=$('compactNavigation'),drawer=$('mainDrawer');
@@ -29,23 +118,28 @@ function sync(){
  if(bar.activeIndex!==compactIndex)bar.activeIndex=compactIndex;
  const selected=compact?compactTabs[compactIndex]:$(name+'Tab');
  for(const b of mainTabs()){
-  const on=b===selected;if(b.getAttribute('aria-selected')!==String(on))b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;
+  const on=b===selected;if(b.getAttribute('aria-selected')!==String(on))b.setAttribute('aria-selected',String(on));b.tabIndex=on&&!b.hidden?0:-1;
  }
  $('toolsTab').setAttribute('aria-controls',lastTool+'Panel');
- const sub=document.querySelector('.tool-subtabs');sub.hidden=!(compact&&tool);
+ const sub=document.querySelector('.tool-subtabs');sub.hidden=!(compact&&tool&&visibleTools().length>0);
  for(const b of toolTabs()){
-  const on=b.dataset.tool===name;if(b.getAttribute('aria-selected')!==String(on))b.setAttribute('aria-selected',String(on));b.tabIndex=on&&!sub.hidden?0:-1;
+  const on=b.dataset.tool===name;if(b.getAttribute('aria-selected')!==String(on))b.setAttribute('aria-selected',String(on));b.tabIndex=on&&!sub.hidden&&!b.hidden?0:-1;
  }
  revealTool(sub);
  // Collapsing or resizing can hide the focused navigation item. Keep focus on a usable tab.
  const active=document.activeElement;
  const focus=active?.closest?.(navigationSelector)?active:active===document.body?lastFocus:null;
- if(focus&&!focus.getClientRects().length)selected?.focus();
+ if(focus&&!focus.getClientRects().length)(selected&&!selected.hidden?selected:$('settingsTab'))?.focus();
 }
 function tabFromLocation(){
  const hash=window.location.hash.slice(1);
  const name=hash.startsWith('settings/')?'settings':hash;
- return names.includes(name)?name:'instrument';
+ if(names.includes(name)){
+  if(isBrowserToolbox()&&storageNames.includes(name))return !hiddenSet.has('score')?'score':'settings';
+  return name;
+ }
+ const available=isBrowserToolbox()?toggleable.filter(id=>!storageNames.includes(id)):toggleable;
+ return !hiddenSet.has('instrument')?'instrument':(available.find(id=>!hiddenSet.has(id))||'settings');
 }
 function animateTab(prev,name){
  if(!prev||prev===name)return;
@@ -103,7 +197,8 @@ function bindToolSwipe(panel,index,strip){
   if(event.touches.length!==1 || !event.cancelable){start=null;return}
   if(!start.locked){
    if(Math.max(Math.abs(dx),Math.abs(dy))<8)return;
-   if(Math.abs(dx)<Math.abs(dy)*1.4 || !tools[index-Math.sign(dx)]){start=null;return}
+   const list=visibleTools(),pos=list.indexOf(tools[index]);
+   if(Math.abs(dx)<Math.abs(dy)*1.4 || pos<0 || !list[pos-Math.sign(dx)]){start=null;return}
    start.locked=true;
   }
   event.preventDefault();
@@ -114,9 +209,9 @@ function bindToolSwipe(panel,index,strip){
   const dx=event.changedTouches[0].clientX-drag.x, distance=Math.abs(dx);
   const fast=distance/Math.max(1,event.timeStamp-drag.time)>.45;
   if(distance<Math.min(panel.clientWidth*.22,92) && !(distance>35 && fast))return;
-  const next=tools[index-Math.sign(dx)];
+  const list=visibleTools(),pos=list.indexOf(tools[index]),next=pos>=0?list[pos-Math.sign(dx)]:null;
   if(!next)return;
-  toolTabs().find(tab=>tab.dataset.tool===next).click();
+  toolTabs().find(tab=>tab.dataset.tool===next)?.click();
  });
  panel.addEventListener('touchcancel',()=>{start=null});
 }
@@ -168,7 +263,8 @@ function init(){
  for(const b of $('compactNavigation').children){
   if(b.dataset.destination!=='tools')b.onclick=()=>$(b.dataset.destination+'Tab').click();
  }
- $('toolsTab').onclick=()=>showTab(lastTool);
+ $('toolsTab').onclick=()=>{const shown=visibleTools();if(shown.length)showTab(shown.includes(lastTool)?lastTool:shown[0])};
+ mountNavPrefs();
  for(const b of mainTabs())b.onkeydown=e=>move(e,mainTabs());
  for(const b of toolTabs()){
   b.onclick=()=>showTab(b.dataset.tool);b.onkeydown=e=>move(e,toolTabs());
@@ -183,10 +279,12 @@ function init(){
  if('ontouchstart' in window)tools.forEach((name,index)=>bindToolSwipe($(name+'Panel'),index,strip));
  if(window.ResizeObserver)new ResizeObserver(()=>revealTool(strip)).observe(strip);
  drawerSpace.addEventListener('change',sync);
+ window.addEventListener('storage',e=>{if(!e.key||e.key===HIDDEN_KEY||e.key===DAV_KEY){hiddenSet=readHidden();sync()}});
+ window.addEventListener('flute-dav-changed',()=>{sync();if(isBrowserToolbox()&&storageNames.includes(document.body.dataset.tab))showTab('score')});
  window.addEventListener('hashchange',()=>showTab(tabFromLocation(),false));
  showTab(tabFromLocation(),false);
 }
-window.AppNavigation={names,init,sync};window.showTab=showTab;
+window.AppNavigation={names,tools,toggleable,init,sync,isBrowserToolbox,hidden:()=>[...hiddenSet],setItemVisible,resetVisible};window.showTab=showTab;
 init();
 })();
-// Modified by AI on 2026-12-27 18:50:23
+// Modified by AI on 2026-12-28 16:56:00

@@ -248,6 +248,12 @@ public final class FluteNativePlugin extends Plugin {
                 case "readClipboard": value = tools.readClipboard(); break;
                 case "uploadChunk": value = tools.uploadChunk(a.getString(0), a.getString(1)); break;
                 case "releaseTransfer": tools.releaseTransfer(a.getString(0)); break;
+                case "takeIncomingFile": value = tools.takeIncomingFile(); break;
+                case "vaultList": value = tools.vaultList(a.getString(0)); break;
+                case "vaultReadText": value = tools.vaultReadText(a.getString(0)); break;
+                case "vaultWriteText": value = tools.vaultWriteText(a.getString(0), a.getString(1)); break;
+                case "vaultCommitUpload": value = tools.vaultCommitUpload(a.getString(0), a.getString(1)); break;
+                case "vaultRemove": value = tools.vaultRemove(a.getString(0)); break;
                 case "saveTransfer": tools.saveTransfer(a.getString(0), a.getString(1), a.optString(2, "application/octet-stream")); break;
                 case "httpRequest": tools.httpRequest(a.getString(0), a.getString(1), a.getString(2), a.getString(3), a.optString(4, "")); break;
                 case "httpFetch": tools.httpFetch(a.getString(0), a.getString(1), a.getString(2), a.getString(3), a.getString(4), a.optString(5, "")); break;
@@ -272,4 +278,4 @@ public final class FluteNativePlugin extends Plugin {
         } catch (Exception error) { call.reject("系统操作失败：" + error.getMessage()); }
     }
 }
-// Modified by AI on 2026-12-27 19:10:02
+// Modified by AI on 2026-12-28 16:45:00

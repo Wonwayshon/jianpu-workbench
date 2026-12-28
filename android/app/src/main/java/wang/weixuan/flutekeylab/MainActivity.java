@@ -63,6 +63,7 @@ public final class MainActivity extends BridgeActivity {
     private static final int MIC_PERMISSION = 1004;
     private PermissionRequest pendingMic;
     private File transferDir;
+    private File vaultDir;
     private File pendingTransfer;
     private WebView webView;
     private boolean darkAppearance;
@@ -74,6 +75,8 @@ public final class MainActivity extends BridgeActivity {
     private String pendingText;
     private String pendingFileKind = "image";
     private boolean pendingMultipleFiles;
+    private final Object incomingLock = new Object();
+    private volatile String pendingIncoming;
 
     String systemTheme() {
         return (getApplicationContext().getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES ? "dark" : "light";
@@ -130,6 +133,8 @@ public final class MainActivity extends BridgeActivity {
         if (!transferDir.isDirectory()) transferDir.mkdirs();
         File[] stale = transferDir.listFiles();
         if (stale != null) for (File f : stale) f.delete();
+        vaultDir = new File(getFilesDir(), "vault");
+        if (!vaultDir.isDirectory()) vaultDir.mkdirs();
         root.requestApplyInsets();
         WebSettings settings = webView.getSettings();
         WebView.setWebContentsDebuggingEnabled(false);
@@ -157,6 +162,13 @@ public final class MainActivity extends BridgeActivity {
                 if ("https".equals(uri.getScheme()) && path != null && path.matches("/transfer/[A-Za-z0-9_-]{1,80}\\.down")) {
                     try {
                         return new WebResourceResponse("application/octet-stream", null, new FileInputStream(new File(transferDir, path.substring(10))));
+                    } catch (IOException error) { return localError("Not found"); }
+                }
+                if ("https".equals(uri.getScheme()) && path != null && path.startsWith("/vault/")) {
+                    File target = vaultFile(path.substring(7));
+                    if (target == null || !target.isFile()) return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, new ByteArrayInputStream(new byte[0]));
+                    try {
+                        return new WebResourceResponse("application/octet-stream", null, new FileInputStream(target));
                     } catch (IOException error) { return localError("Not found"); }
                 }
                 return super.shouldInterceptRequest(view, request);
@@ -242,6 +254,95 @@ public final class MainActivity extends BridgeActivity {
         });
         trustedDocument = isAppPage(Uri.parse(webView.getUrl() == null ? START : webView.getUrl()));
         webView.loadUrl(START);
+        handleIncomingIntent(getIntent());
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIncomingIntent(intent);
+    }
+
+    private void handleIncomingIntent(Intent intent) {
+        if (intent == null || transferDir == null) return;
+        String action = intent.getAction();
+        Uri uri = null;
+        if (Intent.ACTION_SEND.equals(action)) {
+            uri = Build.VERSION.SDK_INT >= 33
+                    ? intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class)
+                    : intent.getParcelableExtra(Intent.EXTRA_STREAM);
+            if (uri == null && intent.getClipData() != null && intent.getClipData().getItemCount() > 0)
+                uri = intent.getClipData().getItemAt(0).getUri();
+        } else if (Intent.ACTION_VIEW.equals(action)) {
+            uri = intent.getData();
+        } else {
+            return;
+        }
+        intent.setAction(null);
+        if (uri == null || !"content".equals(uri.getScheme())) return;
+        final Uri target = uri;
+        final String fallbackMime = intent.getType();
+        new Thread(() -> {
+            File out = null;
+            try {
+                String mime = getContentResolver().getType(target);
+                if (mime == null || mime.isEmpty() || "application/octet-stream".equals(mime)) mime = fallbackMime;
+                String name = "";
+                try (Cursor cursor = getContentResolver().query(target, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+                    if (cursor != null && cursor.moveToFirst() && cursor.getString(0) != null) name = cursor.getString(0);
+                } catch (RuntimeException ignored) { }
+                String lower = name.toLowerCase(Locale.ROOT);
+                boolean pdf = "application/pdf".equals(mime) || lower.endsWith(".pdf");
+                boolean image = (mime != null && mime.startsWith("image/"))
+                        || lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".webp");
+                if (!pdf && !image) {
+                    runOnUiThread(() -> toast("暂仅支持接收 PDF 或图片乐谱"));
+                    return;
+                }
+                if (mime == null || mime.isEmpty() || "application/octet-stream".equals(mime) || mime.endsWith("/*")) {
+                    mime = pdf ? "application/pdf" : lower.endsWith(".png") ? "image/png" : lower.endsWith(".webp") ? "image/webp" : "image/jpeg";
+                }
+                if (name.trim().isEmpty()) name = pdf ? "分享的乐谱.pdf" : "分享的乐谱.jpg";
+                name = name.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_");
+                if (name.length() > 150) name = name.substring(0, 150);
+                String key = "in_" + System.currentTimeMillis() + "_" + Integer.toHexString(System.identityHashCode(target));
+                out = transferFile(key, ".down");
+                if (out == null) return;
+                long received = 0;
+                try (InputStream in = getContentResolver().openInputStream(target); FileOutputStream fos = new FileOutputStream(out)) {
+                    if (in == null) throw new IOException("无法读取分享的文件");
+                    byte[] buf = new byte[65536];
+                    for (int n; (n = in.read(buf)) > 0; ) {
+                        received += n;
+                        if (received > 80L * 1024 * 1024) throw new IOException("文件超过 80 MB 限制");
+                        fos.write(buf, 0, n);
+                    }
+                }
+                JSONObject meta = new JSONObject()
+                        .put("key", key)
+                        .put("name", name)
+                        .put("mime", mime)
+                        .put("size", received);
+                String previous;
+                synchronized (incomingLock) {
+                    previous = pendingIncoming;
+                    pendingIncoming = meta.toString();
+                }
+                if (previous != null) {
+                    try {
+                        File old = transferFile(new JSONObject(previous).optString("key"), ".down");
+                        if (old != null) old.delete();
+                    } catch (Exception ignored) { }
+                }
+                runOnUiThread(() -> {
+                    if (webView != null && trustedDocument)
+                        webView.evaluateJavascript("window.__nativeIncomingFile && window.__nativeIncomingFile()", null);
+                });
+            } catch (Exception error) {
+                if (out != null) out.delete();
+                runOnUiThread(() -> toast("接收文件失败：" + (error.getMessage() == null ? "无法读取" : error.getMessage())));
+            }
+        }, "incoming-file").start();
     }
 
     boolean trustedPage() { return trustedDocument; }
@@ -249,6 +350,32 @@ public final class MainActivity extends BridgeActivity {
     private File transferFile(String id, String suffix) {
         if (id == null || !id.matches("[A-Za-z0-9_-]{1,80}")) return null;
         return new File(transferDir, id + suffix);
+    }
+
+    private static boolean validVaultPrefix(String prefix) {
+        return "scores".equals(prefix) || "files".equals(prefix) || "recovery".equals(prefix)
+                || "concerts/plans".equals(prefix) || "concerts/files".equals(prefix)
+                || "concerts/dav".equals(prefix) || "meta".equals(prefix);
+    }
+
+    private static boolean validVaultName(String name) {
+        return name != null && !name.isEmpty() && name.length() <= 120
+                && !name.equals(".") && !name.equals("..") && !name.contains("..")
+                && name.matches("[A-Za-z0-9._-]+");
+    }
+
+    private File vaultPrefixDir(String prefix) {
+        if (vaultDir == null || !validVaultPrefix(prefix)) return null;
+        return new File(vaultDir, prefix);
+    }
+
+    private File vaultFile(String relPath) {
+        if (vaultDir == null || relPath == null) return null;
+        int slash = relPath.lastIndexOf('/');
+        if (slash <= 0 || slash >= relPath.length() - 1) return null;
+        String prefix = relPath.substring(0, slash), name = relPath.substring(slash + 1);
+        if (!validVaultPrefix(prefix) || !validVaultName(name)) return null;
+        return new File(new File(vaultDir, prefix), name);
     }
 
     /** Minimal HTTP/1.1 client over TLS: any method, fixed-length body, chunked or length-delimited response. */
@@ -514,6 +641,84 @@ public final class MainActivity extends BridgeActivity {
             if (up != null) up.delete();
             if (down != null) down.delete();
         }
+        public String takeIncomingFile() {
+            if (!trustedDocument) return "";
+            synchronized (incomingLock) {
+                String value = pendingIncoming;
+                pendingIncoming = null;
+                return value == null ? "" : value;
+            }
+        }
+        public String vaultList(String prefix) throws Exception {
+            if (!trustedDocument) return "[]";
+            File dir = vaultPrefixDir(prefix);
+            if (dir == null) throw new IOException("无效的存储目录");
+            org.json.JSONArray list = new org.json.JSONArray();
+            File[] items = dir.listFiles();
+            if (items != null) {
+                for (File f : items) {
+                    String name = f.getName();
+                    if (!f.isFile() || name.startsWith(".") || !validVaultName(name)) continue;
+                    list.put(new JSONObject().put("path", prefix + "/" + name).put("size", f.length()).put("mtime", f.lastModified()));
+                }
+            }
+            return list.toString();
+        }
+        public String vaultReadText(String relPath) throws IOException {
+            if (!trustedDocument) return null;
+            File target = vaultFile(relPath);
+            if (target == null) throw new IOException("无效的存储路径");
+            if (!target.isFile()) return null;
+            if (target.length() > 25L * 1024 * 1024) throw new IOException("文本文件超过 25 MB 限制");
+            ByteArrayOutputStream out = new ByteArrayOutputStream((int) target.length());
+            try (InputStream in = new FileInputStream(target)) {
+                byte[] buf = new byte[16384];
+                for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+            }
+            return new String(out.toByteArray(), StandardCharsets.UTF_8);
+        }
+        public boolean vaultWriteText(String relPath, String text) throws IOException {
+            if (!trustedDocument) return false;
+            File target = vaultFile(relPath);
+            if (target == null || text == null) throw new IOException("无效的存储路径");
+            byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+            if (bytes.length > 25 * 1024 * 1024) throw new IOException("文本文件超过 25 MB 限制");
+            File parent = target.getParentFile();
+            if (parent != null && !parent.isDirectory()) parent.mkdirs();
+            File tmp = new File(parent, "." + target.getName() + ".tmp." + System.nanoTime());
+            try (FileOutputStream fos = new FileOutputStream(tmp)) { fos.write(bytes); fos.getFD().sync(); }
+            if (!tmp.renameTo(target)) {
+                tmp.delete();
+                throw new IOException("写入本机文件失败");
+            }
+            return true;
+        }
+        public boolean vaultCommitUpload(String relPath, String transferId) throws IOException {
+            if (!trustedDocument) return false;
+            File target = vaultFile(relPath);
+            File up = transferFile(transferId, ".up");
+            if (target == null || up == null || !up.isFile()) throw new IOException("上传缓存不可用");
+            if (up.length() > 80L * 1024 * 1024) { up.delete(); throw new IOException("原文件超过 80 MB 限制"); }
+            File parent = target.getParentFile();
+            if (parent != null && !parent.isDirectory()) parent.mkdirs();
+            File tmp = new File(parent, "." + target.getName() + ".tmp." + System.nanoTime());
+            try (InputStream in = new FileInputStream(up); FileOutputStream out = new FileOutputStream(tmp)) {
+                byte[] buf = new byte[65536];
+                for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+                out.getFD().sync();
+            } finally { up.delete(); }
+            if (!tmp.renameTo(target)) {
+                tmp.delete();
+                throw new IOException("保存原文件失败");
+            }
+            return true;
+        }
+        public boolean vaultRemove(String relPath) throws IOException {
+            if (!trustedDocument) return false;
+            File target = vaultFile(relPath);
+            if (target == null) throw new IOException("无效的存储路径");
+            return !target.exists() || target.delete();
+        }
         /**
          * HTTPS request with any method (WebDAV needs MKCOL / PROPFIND). Body: none, the given UTF-8 text, or the
          * uploaded transfer buffer. The response body is written to /transfer/{id}.down for the page to fetch;
@@ -712,4 +917,4 @@ public final class MainActivity extends BridgeActivity {
         webView = null;
     }
 }
-// Modified by AI on 2026-12-27 19:10:02
+// Modified by AI on 2026-12-28 16:45:00

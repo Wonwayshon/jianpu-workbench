@@ -20,6 +20,17 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(url + '/#score');
   await page.locator('#playScore').waitFor();
+  // Browser starts in toolbox mode until WebDAV is configured.
+  assert.equal(await page.evaluate(() => document.body.classList.contains('browser-toolbox')), true, 'browser without WebDAV starts in toolbox mode');
+  assert.equal(await page.locator('#pdfTab').isVisible(), false, 'library tab hidden in browser toolbox mode');
+  assert.equal(await page.locator('#concertTab').isVisible(), false, 'concert tab hidden in browser toolbox mode');
+  assert.equal(await page.locator('#archiveScore').isVisible(), false, 'save-to-archive hidden in browser toolbox mode');
+  await page.evaluate(() => {
+    localStorage.setItem('flute.webdav.v1', JSON.stringify({url: 'https://dav.invalid/', user: 'demo'}));
+    window.dispatchEvent(new Event('flute-dav-changed'));
+  });
+  assert.equal(await page.locator('#pdfTab').isVisible(), true, 'library tab unlocks after WebDAV config');
+  assert.equal(await page.locator('#concertTab').isVisible(), true, 'concert tab unlocks after WebDAV config');
   const checkIndicator = async selector => {
     await page.waitForFunction(selector => {
       const group=document.querySelector(selector);
@@ -467,12 +478,15 @@ try {
     await page.keyboard.press('Escape');
   }
   await page.locator('#pdfLibraryTab').click();
-  assert.equal(await page.locator('#libImport').textContent(),'从文件识谱');
+  await page.locator('#libraryAddButton').click();
+  assert.ok((await page.locator('#libImport').textContent()).includes('从文件导入'));
   await page.locator('#libImport').click();
+  assert.equal(await page.locator('#libraryAddMenu').isVisible(),false);
   assert.ok(await page.locator('#pdfImportView').isVisible());
 
   const scan = page.locator('#scanDialog');
   for (const entry of ['paste-text','paste-image','drop-image','select-image']) {
+    await page.locator('#libraryAddButton').click();
     await page.locator('#pdfScan').click();
     assert.equal(await scan.locator('.scan-view').isVisible(),false,'image and clipboard flows open without camera permission');
     const title = `扫码回归 ${entry}`;
@@ -505,6 +519,7 @@ try {
     assert.ok((await page.locator('#pdfArchiveStatus').textContent()).includes(title));
   }
   await resize(320,700);
+  await page.locator('#libraryAddButton').click();
   await page.locator('#pdfScan').click();
   assert.ok((await scan.boundingBox()).width<=320);
   await page.locator('#scanPhoto').setInputFiles({name:'invalid.png',mimeType:'image/png',buffer:Buffer.from('invalid')});
@@ -878,4 +893,4 @@ async function testScoreAgent(browser,url,errors){
   assert.equal(await input.inputValue(),source.slice(0,source.indexOf("1' -"))+'3 - - - |\n[胡] 2 - - - :|');
   await page.close();
 }
-// Modified by AI on 2026-12-28 15:40:36
+// Modified by AI on 2026-12-28 17:00:00

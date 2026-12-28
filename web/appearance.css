@@ -23,6 +23,10 @@
   --accent-line:var(--md-sys-color-outline);
   --accent-on-dark:var(--md-sys-color-primary-fixed-dim);
   --accent-deep:var(--md-sys-color-on-primary-fixed-variant);
+  --tertiary:var(--md-sys-color-tertiary);
+  --on-tertiary:var(--md-sys-color-on-tertiary);
+  --tertiary-soft:var(--md-sys-color-tertiary-container);
+  --tertiary-ink:var(--md-sys-color-on-tertiary-container);
   --danger:var(--md-sys-color-error);
   --danger-bg:var(--md-sys-color-error-container);
   --warn:var(--app-warn);
@@ -50,10 +54,10 @@
 :root[data-theme=dark] #scorePanel .score-work>.score-controls{background:var(--paper)}
 :root[data-theme=dark] #scorePanel .editor-wrap,:root[data-theme=dark] .viewer.editing .edit-right{background:var(--bg)}
 :root[data-theme=dark] .viewer.editing .viewer-sym{background:var(--paper);border-color:var(--line)}
-:root[data-theme=dark] :is(#fullView,#tunerToggle,.timbre-chip[aria-checked=true],.import-src-on,#copyStatus:not(:empty)){background:var(--fill-2);color:var(--ink)}
+:root[data-theme=dark] :is(#tunerToggle,.timbre-chip[aria-checked=true],.import-src-on,#copyStatus:not(:empty)){background:var(--fill-2);color:var(--ink)}
 :root[data-theme=dark] :is(.archive-entry.selected,.pattern-btn[aria-checked=true]){background:var(--accent-soft);color:var(--accent-ink)}
 :root[data-theme=dark] .library-actions button.primary{background:var(--accent);color:var(--on-accent)}
-:root[data-theme=dark] .theme-swatch,:root[data-theme=dark] .theme-swatch:hover{background:var(--swatch)}
+:root[data-theme=dark] .theme-swatch,:root[data-theme=dark] .theme-swatch:hover{background-color:transparent}
 :root[data-theme=dark] .theme-swatch[aria-checked=true]{box-shadow:0 0 0 3px var(--paper),0 0 0 5px var(--accent)}
 :root[data-theme=dark] .api-form #apiDelete{color:var(--danger)}
 /* Musical notation uses native colours, never a whole-page inversion filter. */
@@ -90,10 +94,12 @@
 :root[data-theme=dark] .chart-holes :is(circle,path)[fill="#294459"]{fill:var(--ink)}
 :root[data-theme=dark] .chart-holes circle[fill="white"],:root[data-theme=dark] .chart-holes circle[fill="#fff"]{fill:var(--paper)}
 :root[data-theme=dark] .chart-holes :is(circle,path)[stroke="#294459"]{stroke:var(--ink)}
-:root[data-theme=dark] .result button{background:var(--fill-2);color:var(--ink)}
+:root[data-theme=dark] .conv-chain li{background:color-mix(in srgb,var(--bg) 44%,transparent)}
+:root[data-theme=dark] .erhu-tuning .erhu-tone{background:color-mix(in srgb,var(--bg) 48%,transparent)}
+:root[data-theme=dark] .erhu-tuning .erhu-tone:hover{background:color-mix(in srgb,var(--bg) 68%,transparent)}
 :root[data-theme=dark] .erhu-card.selected .erhu-string{background:var(--fill)}
 }
 /* Printed scores remain legible regardless of the on-screen selection and accent colour. */
 #printArea{--ink:#0F1115;--muted:#5B616E;--faint:#6B7180;--line:#D9DCE2;--line-soft:#E7E9EE;--paper:#fff;--bg:#fff;--accent-ink:#47328B;color:#000;background:#fff;color-scheme:light}
 @media print{html{color-scheme:light!important}body{color:#000!important}#printArea .jp-system{background:#fff}#printArea .jp-part-label{color:#333}}
-/* Modified by AI on 2026-12-25 14:49:00 */
+/* Modified by AI on 2026-12-28 18:10:00 */

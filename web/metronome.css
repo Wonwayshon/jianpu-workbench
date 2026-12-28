@@ -8,7 +8,7 @@
 #metronomePanel .metro-lights i{width:clamp(10px,5%,16px);height:auto;aspect-ratio:1;border:1px solid var(--line)}
 #metronomePanel .metro-lights i.first{width:clamp(14px,6%,20px);border-color:var(--faint)}
 #metronomePanel .metro-lights i.on{outline:2px solid var(--accent);outline-offset:2px}
-#metronomePanel .metro-lights[data-accent=true] i.first.on{outline-color:#e07b24}
+#metronomePanel .metro-lights[data-accent=true] i.first.on{outline-color:var(--tertiary,var(--warn))}
 .metro-tool label{display:grid;gap:3px;min-width:0;margin:0;font-size:12px;font-weight:500;color:var(--muted)}
 .metro-tool .metro-tempo{width:88px}
 .metro-tool :is(input[type=number],select,button){min-height:38px;font:inherit}
@@ -27,7 +27,7 @@
 .metro-lights{display:flex;align-items:center;gap:5px;min-height:26px;margin:0}
 .metro-lights i{width:9px;height:9px;flex:none;border-radius:50%;background:var(--fill-2);transition:none}
 .metro-lights i.on{background:var(--accent)}
-.metro-lights[data-accent=true] i.first.on{background:#e07b24}
+.metro-lights[data-accent=true] i.first.on{background:var(--tertiary,var(--warn))}
 .metro-status{margin:0;color:var(--muted);font-size:13px}
 .metro-overlay{--paper:#fff;--ink:#0f1115;--muted:#5b616e;--line:#e7e9ee;--fill-2:#eceef2;--accent:#4f46e5;box-sizing:border-box;margin:0;background:var(--paper);color:var(--ink);font:14px/1.35 system-ui,sans-serif}
 [data-theme=dark] .metro-overlay{color-scheme:dark;--paper:#17191f;--ink:#eef0f5;--muted:#b5bac6;--line:#383c47;--fill-2:#303542;--accent:#a5b4fc}
@@ -59,4 +59,4 @@
 .metro-overlay .metro-tool label{font-size:12px}
 .metro-overlay .metro-accent{align-self:stretch;min-height:0;gap:6px;color:var(--ink)}
 .metro-overlay :focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-/* Modified by AI on 2026-12-11 17:15:19 */
+/* Modified by AI on 2026-12-28 18:10:00 */

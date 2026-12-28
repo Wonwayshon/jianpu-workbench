@@ -129,6 +129,16 @@
     el._uiAnim?.cancel();
     el._uiAnim = el.animate(frames, {duration, easing: 'cubic-bezier(.05,.7,.1,1)'});
   }
+  // Suppress stuck programmatic :focus-visible rings after closing dialogs via mouse/touch; restore immediately on keyboard nav.
+  const rootEl = document.documentElement;
+  rootEl.dataset.inputModality = 'pointer';
+  document.addEventListener('pointerdown', () => { rootEl.dataset.inputModality = 'pointer'; }, {capture: true, passive: true});
+  document.addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+      rootEl.dataset.inputModality = 'keyboard';
+    }
+  }, true);
   window.AppControls = {bindMenu:bind, closeMenu:close, animate};
 })();
-// Modified by AI on 2026-12-25 11:15:00
+// Modified by AI on 2026-12-28 17:52:00

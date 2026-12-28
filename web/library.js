@@ -38,17 +38,128 @@ async function putRecord(r,reason='覆盖前版本',expectedUpdate){
 async function keepRecovery(record,reason){if(!record||record.deleted)return;await op('recovery','readwrite',store=>{store.put({id:newFileId(),at:recoveryTime(),reason,record});const all=store.getAll();all.onsuccess=()=>{const counts=new Map();all.result.sort((a,b)=>b.at.localeCompare(a.at)).forEach((e,i)=>{const n=(counts.get(e.record.id)||0)+1;counts.set(e.record.id,n);if(i>=100||n>3)store.delete(e.id)})};return null})}
 async function recovery(){return (await op('recovery','readonly',s=>s.getAll())).sort((a,b)=>b.at.localeCompare(a.at))}
 async function restoreRecovery(id){const item=await op('recovery','readonly',s=>s.get(id));if(!item)throw new Error('恢复记录已不存在');const now=new Date().toISOString(),r={...item.record,id:'score-restored-'+newFileId().slice(5),title:item.record.title+' · 恢复副本',createdAt:now,updatedAt:now};await putRecord(r);return r}
+const nativeVault=()=>window.Platform?.storageMode==='native'?window.Platform.vault:null;
+let fileMigration=null;
+function ensureNativeFiles(){
+ const v=nativeVault();
+ if(!v)return Promise.resolve();
+ if(!fileMigration)fileMigration=(async()=>{
+  if(await v.readText('meta/scores-files-v1.json')==='1')return;
+  const old=await op('files','readonly',s=>s.getAll());
+  for(const f of old){
+   if(!f?.id||!f.blob)continue;
+   const mime=f.type||f.blob.type||'application/octet-stream';
+   const size=f.size||f.blob.size||0;
+   await v.writeBlob('files/'+f.id+'.bin',f.blob);
+   await v.writeText('files/'+f.id+'.meta.json',JSON.stringify({id:f.id,name:f.name||'score',type:mime,size,...(f.sha256?{sha256:f.sha256}:{})}));
+   await op('files','readwrite',s=>s.delete(f.id));
+  }
+  await v.writeText('meta/scores-files-v1.json','1');
+ })().catch(err=>{fileMigration=null;throw err});
+ return fileMigration;
+}
 async function clearRecovery(){
- const d=await db();await new Promise((resolve,reject)=>{const tx=d.transaction(['scores','recovery','files'],'readwrite'),hist=tx.objectStore('recovery'),files=tx.objectStore('files'),req=tx.objectStore('scores').getAll();hist.clear();req.onsuccess=()=>{const keep=new Set(req.result.filter(r=>!r.deleted).map(r=>r.fileId)),cursor=files.openCursor();cursor.onsuccess=()=>{const c=cursor.result;if(c){if(!keep.has(c.key))c.delete();c.continue()}}};tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)});
+ const v=nativeVault();
+ if(v)await ensureNativeFiles();
+ const d=await db();
+ let keep=new Set();
+ await new Promise((resolve,reject)=>{const tx=d.transaction(['scores','recovery','files'],'readwrite'),hist=tx.objectStore('recovery'),files=tx.objectStore('files'),req=tx.objectStore('scores').getAll();hist.clear();req.onsuccess=()=>{keep=new Set(req.result.filter(r=>!r.deleted).map(r=>r.fileId).filter(Boolean));const cursor=files.openCursor();cursor.onsuccess=()=>{const c=cursor.result;if(c){if(!keep.has(c.key))c.delete();c.continue()}}};tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)});
+ if(v){
+  const list=await v.list('files');
+  const ids=new Set(list.map(e=>e.path.replace(/^files\//,'').replace(/\.(bin|meta\.json)$/,'')).filter(Boolean));
+  for(const id of ids)if(!keep.has(id))await deleteFile(id);
+ }
 }
 const getRecord=id=>op('scores','readonly',s=>s.get(id));
-const putFile=f=>op('files','readwrite',s=>s.put(f));
-const getFile=id=>op('files','readonly',s=>s.get(id));
-const deleteFile=id=>op('files','readwrite',s=>s.delete(id));
+async function putFile(f){
+ const v=nativeVault();
+ if(!v)return op('files','readwrite',s=>s.put(f));
+ await ensureNativeFiles();
+ const mime=f.type||f.blob?.type||'application/octet-stream',size=f.size??f.blob?.size??0;
+ await v.writeBlob('files/'+f.id+'.bin',f.blob);
+ await v.writeText('files/'+f.id+'.meta.json',JSON.stringify({id:f.id,name:f.name||'score',type:mime,size,...(f.sha256?{sha256:f.sha256}:{})}));
+}
+async function getFile(id){
+ const v=nativeVault();
+ if(!v)return op('files','readonly',s=>s.get(id));
+ await ensureNativeFiles();
+ const raw=await v.readText('files/'+id+'.meta.json');
+ let meta=null;
+ if(raw){try{meta=JSON.parse(raw)}catch{}}
+ const blob=await v.readBlob('files/'+id+'.bin',meta?.type||'application/octet-stream');
+ if(!blob)return undefined;
+ return {id,name:meta?.name||'score',type:meta?.type||blob.type||'application/octet-stream',size:blob.size,blob,...(meta?.sha256?{sha256:meta.sha256}:{})};
+}
+async function deleteFile(id){
+ const v=nativeVault();
+ if(!v)return op('files','readwrite',s=>s.delete(id));
+ await ensureNativeFiles();
+ await Promise.all([v.remove('files/'+id+'.bin'),v.remove('files/'+id+'.meta.json')]);
+}
+async function listFileMeta(){
+ const v=nativeVault();
+ if(!v)return (await op('files','readonly',s=>s.getAll())).map(f=>({id:f.id,name:f.name||'',type:f.type||f.blob?.type||'',size:f.size||f.blob?.size||0}));
+ await ensureNativeFiles();
+ const entries=await v.list('files'),bins=entries.filter(e=>e.path.endsWith('.bin'));
+ return Promise.all(bins.map(async e=>{
+  const id=e.path.slice(6,-4);
+  let meta=null;try{const raw=await v.readText('files/'+id+'.meta.json');if(raw)meta=JSON.parse(raw)}catch{}
+  return {id,name:meta?.name||'',type:meta?.type||'',size:e.size||meta?.size||0};
+ }));
+}
+async function sha256Hex(blob){
+ if(!crypto?.subtle)return '';
+ const buf=await blob.arrayBuffer();
+ const digest=await crypto.subtle.digest('SHA-256',buf);
+ return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function storeFile(blob,name,type){
+ const mime=type||blob.type||'application/octet-stream';
+ const hash=await sha256Hex(blob);
+ const id=hash?'file-sha-'+hash.slice(0,24):newFileId();
+ if(hash){
+  const existing=await getFile(id);
+  if(existing&&existing.size===blob.size)return {id,name:name||existing.name,type:mime,size:blob.size,deduped:true};
+ }
+ await putFile({id,blob,name:name||'score',type:mime,size:blob.size,...(hash?{sha256:hash}:{})});
+ return {id,name:name||'score',type:mime,size:blob.size,deduped:false};
+}
+async function pruneUnusedFiles(){
+ const v=nativeVault();
+ if(v){
+  await ensureNativeFiles();
+  const [live,hist,files]=await Promise.all([allRaw(),op('recovery','readonly',s=>s.getAll()),listFileMeta()]);
+  const keep=new Set([...live.filter(r=>!r.deleted).map(r=>r.fileId),...hist.map(h=>h.record?.fileId)].filter(Boolean));
+  let freed=0,count=0;
+  for(const f of files){if(!keep.has(f.id)){await deleteFile(f.id);freed+=f.size||0;count++}}
+  return {freed,count};
+ }
+ const d=await db();let freed=0,count=0;
+ await new Promise((resolve,reject)=>{
+  const tx=d.transaction(['scores','recovery','files'],'readwrite');
+  const sReq=tx.objectStore('scores').getAll(),rReq=tx.objectStore('recovery').getAll(),files=tx.objectStore('files');
+  let live=null,hist=null;
+  const run=()=>{
+   if(!live||!hist)return;
+   const keep=new Set([...live.filter(r=>!r.deleted).map(r=>r.fileId),...hist.map(h=>h.record?.fileId)].filter(Boolean));
+   const cur=files.openCursor();
+   cur.onsuccess=()=>{const c=cur.result;if(!c)return;if(!keep.has(c.key)){freed+=c.value?.size||c.value?.blob?.size||0;count++;c.delete()}c.continue()};
+  };
+  sReq.onsuccess=()=>{live=sReq.result;run()};rReq.onsuccess=()=>{hist=rReq.result;run()};
+  tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+ });
+ return {freed,count};
+}
 async function removeRecord(id){
  const r=await getRecord(id);if(!r)return;
  // Original files remain available to recovery snapshots. Explicit cleanup removes only unreferenced files.
  await putRecord({id,deleted:true,updatedAt:new Date().toISOString()});
+}
+async function removeRecordFile(id){
+ const r=await getRecord(id);if(!r||r.deleted||!r.fileId)return null;
+ const next={...r,fileId:null,fileName:'',fileType:'',fileSize:0,updatedAt:new Date().toISOString()};
+ await putRecord(next,'移除原文件前版本');
+ return next;
 }
 function newFileId(){return 'file-'+Date.now().toString(36)+'-'+Array.from(crypto.getRandomValues(new Uint8Array(6)),v=>v.toString(16).padStart(2,'0')).join('')}
 function extOf(name,type){const m=/\.([A-Za-z0-9]{1,5})$/.exec(name||'');if(m)return m[1].toLowerCase();return {'application/pdf':'pdf','image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[type]||'bin'}
@@ -123,9 +234,79 @@ async function readBackupZip(blob){
 }
 
 // ---------- WebDAV sync ----------
-const DAV_STORE='flute.webdav.v1';
+const DAV_STORE='flute.webdav.v1',DAV_FILES_STORE='flute.webdav.files.v1';
+function readSyncedFiles(){try{const m=JSON.parse(localStorage.getItem(DAV_FILES_STORE)||'{}');return m&&typeof m==='object'&&!Array.isArray(m)?m:{}}catch{return {}}}
+function saveSyncedFiles(map){try{localStorage.setItem(DAV_FILES_STORE,JSON.stringify(map))}catch{}}
+function markRemoteFile(fileId,remoteName){if(!fileId||!remoteName)return;const map=readSyncedFiles();map[fileId]=remoteName;saveSyncedFiles(map)}
+function hasRemoteFile(fileId){const c=davConfig();if(!c.url||!c.user||!fileId)return '';return readSyncedFiles()[fileId]||''}
+async function fetchFile(record){
+ if(!record?.fileId)return null;
+ const local=await getFile(record.fileId);
+ if(local)return local;
+ const c=davConfig();
+ if(!c.url||!c.user)return null;
+ const remote=readSyncedFiles()[record.fileId]||`${record.fileId}.${extOf(record.fileName,record.fileType)}`;
+ const fres=await dav(c,'GET','files/'+encodeURIComponent(remote));
+ if(fres.status!==200)return null;
+ const blob=await fres.blob();
+ if(blob.size>80*1024*1024)throw new Error('远端原文件超过 80 MB');
+ const entry={id:record.fileId,blob,name:record.fileName||remote,type:record.fileType||blob.type||'application/octet-stream',size:blob.size};
+ await putFile(entry);markRemoteFile(record.fileId,remote);
+ return entry;
+}
+async function releaseCachedFile(fileId){
+ if(!hasRemoteFile(fileId))throw new Error('该原文件尚未确认同步到 WebDAV，不能释放本机副本。');
+ const local=await getFile(fileId);
+ if(!local)return 0;
+ await deleteFile(fileId);
+ return local.size||local.blob?.size||0;
+}
+async function readConcertBytes(){
+ let bytes=0;
+ const v=nativeVault();
+ if(v){try{for(const e of await v.list('concerts/files'))bytes+=e.size||0}catch{}}
+ try{
+  if(!indexedDB.databases)return bytes;
+  const dbs=await indexedDB.databases();
+  if(!dbs.some(d=>d.name==='flute-concerts'))return bytes;
+  const d=await new Promise((resolve,reject)=>{const req=indexedDB.open('flute-concerts');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});
+  try{
+   const stores=[...d.objectStoreNames];if(!stores.length)return bytes;
+   await new Promise((resolve,reject)=>{
+    const tx=d.transaction(stores,'readonly');
+    for(const name of stores){const req=tx.objectStore(name).getAll();req.onsuccess=()=>{for(const v of req.result||[])bytes+=v?.blob?.size||v?.byteLength||new Blob([JSON.stringify(v)]).size}}
+    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
+   });
+   return bytes;
+  }finally{d.close()}
+ }catch{return bytes}
+}
+async function storageStats(){
+ const [rawScores,rawFiles,rawRec,concertBytes]=await Promise.all([
+  allRaw(),listFileMeta(),op('recovery','readonly',s=>s.getAll()),readConcertBytes()
+ ]);
+ const live=rawScores.filter(r=>!r.deleted);
+ const textBytes=new Blob([JSON.stringify(live)]).size;
+ const recoveryBytes=new Blob([JSON.stringify(rawRec)]).size;
+ const fileMap=new Map(rawFiles.map(f=>[f.id,f]));
+ const refCounts=new Map();
+ for(const r of live)if(r.fileId)refCounts.set(r.fileId,(refCounts.get(r.fileId)||0)+1);
+ let filesBytes=0,reclaimableFileBytes=0,reclaimableFileCount=0;
+ for(const f of rawFiles){
+  const sz=f.size||f.blob?.size||0;filesBytes+=sz;
+  if(!refCounts.has(f.id)){reclaimableFileBytes+=sz;reclaimableFileCount++}
+ }
+ const syncedMap=readSyncedFiles(),davReady=!!(davConfig().url&&davConfig().user);
+ const items=live.filter(r=>r.fileId).map(r=>{
+  const f=fileMap.get(r.fileId),mime=f?.type||r.fileType||'',name=f?.name||r.fileName||'';
+  const size=f?(f.size||f.blob?.size||0):(r.fileSize||0);
+  const isImg=/^image\//i.test(mime)||/\.(png|jpe?g|webp)$/i.test(name);
+  return {recordId:r.id,title:r.title,fileId:r.fileId,fileName:name,fileType:mime,size,isImage:isImg,localCached:!!f,remoteSynced:davReady&&!!syncedMap[r.fileId],sharedCount:refCounts.get(r.fileId)||1};
+ }).sort((a,b)=>b.size-a.size);
+ return {totalBytes:textBytes+filesBytes+recoveryBytes+concertBytes,textBytes,filesBytes,fileCount:rawFiles.length,recoveryBytes,recoveryCount:rawRec.length,reclaimableFileBytes,reclaimableFileCount,concertBytes,davReady,items};
+}
 function davConfig(){const empty={url:'',user:'',pass:'',folder:'笛调之间',lastSync:''};try{const c={...empty,...JSON.parse(localStorage.getItem(DAV_STORE)||'{}')};if(window.SecureCredentials&&c.pass&&c.pass!==SecureCredentials.TOKEN){if(!saveDavConfig(c))return {...c,pass:'',storageError:'旧密码安全迁移未完成，请重新填写并保存。'};c.pass=SecureCredentials.TOKEN}return c}catch{return empty}}
-function saveDavConfig(c){try{const next={...c};if(window.SecureCredentials)next.pass=SecureCredentials.protect('webdav','basic',c.url,c.user,c.pass);localStorage.setItem(DAV_STORE,JSON.stringify(next));return true}catch{return false}}
+function saveDavConfig(c){try{const next={...c};if(window.SecureCredentials)next.pass=SecureCredentials.protect('webdav','basic',c.url,c.user,c.pass);localStorage.setItem(DAV_STORE,JSON.stringify(next));window.dispatchEvent?.(new Event('flute-dav-changed'));return true}catch{return false}}
 async function saveDavConfigAsync(c){try{const next={...c};if(window.SecureCredentials&&next.pass)next.pass=await SecureCredentials.prepare('webdav','basic',c.url,c.user,c.pass);return saveDavConfig(next)}catch{return false}}
 function davBase(c){
  if(!/^https:\/\//i.test(c.url.trim()))throw new Error('服务器地址需要以 https:// 开头。');
@@ -163,8 +344,8 @@ async function sync(progress=()=>{}){
   if(l&&(!r||l.updatedAt>r.updatedAt)){
    await preserveRemote(c,id,r);
    if(l.deleted){if(r&&!r.deleted){await dav(c,'DELETE',`records/${encodeURIComponent(id)}.json`)}manifest.records[id]={updatedAt:l.updatedAt,deleted:true};removed++;continue}
-   let file=null;
-   if(l.fileId){const f=await getFile(l.fileId);if(f){file=`${l.fileId}.${extOf(f.name,f.type)}`;if(r?.file!==file){const res=await dav(c,'PUT','files/'+encodeURIComponent(file),{blob:f.blob},{'Content-Type':f.type||'application/octet-stream'});if(res.status>=300)throw new Error(`上传文件失败：HTTP ${res.status}`)}}}
+   let file=r?.file||null;
+   if(l.fileId){const f=await getFile(l.fileId);if(f){file=`${l.fileId}.${extOf(f.name,f.type)}`;if(r?.file!==file){const res=await dav(c,'PUT','files/'+encodeURIComponent(file),{blob:f.blob},{'Content-Type':f.type||'application/octet-stream'});if(res.status>=300)throw new Error(`上传文件失败：HTTP ${res.status}`)}markRemoteFile(l.fileId,file)}else if(r?.file&&r.file.startsWith(l.fileId+'.')){file=r.file;markRemoteFile(l.fileId,file)}}
 
    const res=await dav(c,'PUT',`records/${encodeURIComponent(id)}.json`,{text:JSON.stringify(l)},{'Content-Type':'application/json; charset=utf-8'});
    if(res.status>=300)throw new Error(`上传存档失败：HTTP ${res.status}`);
@@ -173,9 +354,12 @@ async function sync(progress=()=>{}){
    if(r.deleted){if(l&&!l.deleted){await putRecord({id,deleted:true,updatedAt:r.updatedAt});removed++}continue}
    const res=await dav(c,'GET',`records/${encodeURIComponent(id)}.json`);if(res.status!==200)throw new Error(`下载存档失败：HTTP ${res.status}`);
    const raw=JSON.parse(await res.text());if(raw.id!==id||raw.deleted)throw new Error('远端存档标识不一致');const record=window.PdfWorkbenchCore.checkedRecord(raw);if(record.fileSize>80*1024*1024)throw new Error('远端原文件超过 80 MB');
-   if(r.file&&record.fileId&&!(await getFile(record.fileId))){
-    const fres=await dav(c,'GET','files/'+encodeURIComponent(r.file));
-    if(fres.status===200){const blob=await fres.blob();if(blob.size>80*1024*1024)throw new Error('远端原文件超过 80 MB');await putFile({id:record.fileId,blob,name:record.fileName||r.file,type:record.fileType||blob.type,size:blob.size})}
+   if(r.file&&record.fileId){
+    markRemoteFile(record.fileId,r.file);
+    if(!(await getFile(record.fileId))){
+     const fres=await dav(c,'GET','files/'+encodeURIComponent(r.file));
+     if(fres.status===200){const blob=await fres.blob();if(blob.size>80*1024*1024)throw new Error('远端原文件超过 80 MB');await putFile({id:record.fileId,blob,name:record.fileName||r.file,type:record.fileType||blob.type,size:blob.size})}
+    }
    }
    // Retain old originals until recovery is explicitly cleared.
    await putRecord(record);down++;
@@ -198,6 +382,6 @@ async function sync(progress=()=>{}){
  return {up,down,removed,concerts};
 }
 
-window.ScoreLibrary={recovery,restoreRecovery,clearRecovery,makeZip,readZip,records,getRecord,putRecord,removeRecord,putFile,getFile,deleteFile,newFileId,extOf,saveBlob,exportZip,readBackupZip,davConfig,saveDavConfig,saveDavConfigAsync,testDav,sync};
+window.ScoreLibrary={recovery,restoreRecovery,clearRecovery,makeZip,readZip,records,getRecord,putRecord,removeRecord,removeRecordFile,putFile,storeFile,getFile,fetchFile,deleteFile,pruneUnusedFiles,releaseCachedFile,hasRemoteFile,storageStats,newFileId,extOf,saveBlob,exportZip,readBackupZip,davConfig,saveDavConfig,saveDavConfigAsync,testDav,sync};
 })();
-// Modified by AI on 2026-12-28 09:16:08
+// Modified by AI on 2026-12-28 16:52:00

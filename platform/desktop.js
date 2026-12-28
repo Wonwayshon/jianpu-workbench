@@ -20,7 +20,22 @@ async function request(method,url,headers={},body=null,options={}){
  const bytes=Uint8Array.from(atob(res.body),c=>c.charCodeAt(0)),blob=new Blob([bytes]);
  return {status:res.status,headers:res.headers,blob:async()=>blob,text:async()=>{if(blob.size>(options.textLimit||25*1024*1024))throw new Error('文字响应过大');return blob.text()}};
 }
-registry.desktop={kind:'desktop',available,ready,credentials,request,
+const vault={
+ list:prefix=>invoke('vault_list',{prefix}),
+ readText:path=>invoke('vault_read_text',{path}),
+ writeText:(path,text)=>invoke('vault_write_text',{path,text}).then(()=>true),
+ async readBlob(path,type='application/octet-stream'){
+  try{const buf=await invoke('vault_read_bytes',{path});return new Blob([buf],{type})}
+  catch(e){if(String(e?.message||e).includes('NOT_FOUND'))return null;throw e}
+ },
+ async writeBlob(path,blob){
+  const bytes=new Uint8Array(await blob.arrayBuffer());
+  await window.__TAURI_INTERNALS__.invoke('vault_write_bytes',bytes,{headers:{'x-vault-path':path}});
+  return true;
+ },
+ remove:path=>invoke('vault_remove',{path})
+};
+registry.desktop={kind:'desktop',storageMode:'native',vault,available,ready,credentials,request,
  lanTransfer:(action,id='')=>invoke('lan_transfer',{action,id}),
  canInstallUpdate:()=>invoke('can_install_update'),
  installUpdate:async({version},onProgress)=>{
@@ -29,6 +44,22 @@ registry.desktop={kind:'desktop',available,ready,credentials,request,
  },
  showMetronomeOverlay:(settings,dark)=>invoke('show_metronome_overlay',{settings,dark}),
  showErhuOverlay:(rows,dark,onlyIfOpen=false)=>invoke('show_erhu_overlay',{rows,dark,onlyIfOpen}),
- saveBlob:async(blob,name)=>invoke('save_file',{name,data:await toBase64(blob)}),copyText:async text=>{await invoke('copy_text',{text});return true},readClipboard:()=>invoke('read_clipboard'),printScore:title=>withTitle(title,()=>invoke('print_score')),setImmersive:on=>invoke('set_immersive',{on}),setTheme:(scheme,mode=scheme)=>invoke('set_theme',{mode}),openExternal:url=>invoke('open_external',{url})};
+ saveBlob:async(blob,name)=>invoke('save_file',{name,data:await toBase64(blob)}),
+ async exportToDirectory(items,onProgress){
+  const dirName=await invoke('pick_export_dir');
+  if(!dirName)return null;
+  let written=0;
+  try{
+   for(let i=0;i<items.length;i++){
+    const {relPath,blob}=items[i];
+    onProgress?.(i+1,items.length,relPath);
+    const bytes=new Uint8Array(await blob.arrayBuffer());
+    await window.__TAURI_INTERNALS__.invoke('write_export_file',bytes,{headers:{'x-export-relpath':encodeURIComponent(relPath)}});
+    written++;
+   }
+   return {dirName,count:written};
+  }finally{invoke('clear_export_dir').catch(()=>{})}
+ },
+ copyText:async text=>{await invoke('copy_text',{text});return true},readClipboard:()=>invoke('read_clipboard'),printScore:title=>withTitle(title,()=>invoke('print_score')),setImmersive:on=>invoke('set_immersive',{on}),setTheme:(scheme,mode=scheme)=>invoke('set_theme',{mode}),openExternal:url=>invoke('open_external',{url})};
 })();
-// Modified by AI on 2026-12-04 23:35:45
+// Modified by AI on 2026-12-28 16:45:00

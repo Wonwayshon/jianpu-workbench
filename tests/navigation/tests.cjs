@@ -1,11 +1,11 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-function setup(hash=''){
- const classes=new Set(),media={matches:true,addEventListener(type,fn){this.changed=fn}},body={dataset:{},classList:{contains:name=>classes.has(name)}};
- const listeners={},document={body,activeElement:null,addEventListener(type,fn){listeners[type]=fn}},elements={},sub={hidden:true};
+function setup(hash='',stored={},extraWindow={}){
+ const classes=new Set(),media={matches:true,addEventListener(type,fn){this.changed=fn}},body={dataset:{},classList:{contains:name=>classes.has(name),toggle:(name,on)=>{on?classes.add(name):classes.delete(name)}}};
+ const disk=new Map(Object.entries(stored)),listeners={},document={body,activeElement:null,addEventListener(type,fn){listeners[type]=fn}},elements={},sub={hidden:true};
  const compact=()=>!media.matches||classes.has('nav-collapsed');
  function button(id,tool){
-  const b={id,dataset:tool?{tool}:{},attrs:{},tabIndex:-1,getAttribute(k){return this.attrs[k]??null},setAttribute(k,v){this.attrs[k]=v},
-   getClientRects(){return (tool?!sub.hidden:id==='navCollapse'?media.matches:id==='toolsTab'||id.startsWith('compact')?compact():!compact())?[{}]:[]},
+  const b={id,hidden:false,dataset:tool?{tool}:{},attrs:{},tabIndex:-1,getAttribute(k){return this.attrs[k]??null},setAttribute(k,v){this.attrs[k]=v},
+   getClientRects(){return !this.hidden&&(tool?!sub.hidden:id==='navCollapse'?media.matches:id==='toolsTab'||id.startsWith('compact')?compact():!compact())?[{}]:[]},
    closest(){return this},focus(){if(this.getClientRects().length){document.activeElement=this;listeners.focusin?.({target:this})}},click(){this.onclick?.()}};
   elements[id]=b;return b;
  }
@@ -16,13 +16,14 @@ function setup(hash=''){
  });
  main.splice(main.indexOf(elements.toolsTab),1);
  main.push(...compactTabs);
- elements.mainDrawer={};elements.compactNavigation={children:compactTabs};
+ elements.mainDrawer={};elements.compactNavigation={children:compactTabs};elements.navToolsGroup={hidden:false};
  const children=['instrument','practice','fingering','metronome','tuner','scoreSend','erhu','imagePdf'].map(n=>button('sub-'+n,n));button('navCollapse');
  for(const name of ['instrument','score','practice','fingering','metronome','tuner','scoreSend','erhu','imagePdf','pdf','concert','settings'])elements[name+'Panel']={hidden:true};
  document.getElementById=id=>elements[id];document.querySelector=()=>sub;
  document.querySelectorAll=selector=>selector.startsWith('nav')?main:children;
  const location={hash};
- const window={location,history:{state:null,replaceState(_state,_title,hash){location.hash=hash}},addEventListener(type,fn){listeners[type]=fn},matchMedia:()=>media,scrollTo(){}};const c=vm.createContext({window,document});
+ const localStorage={getItem:k=>disk.get(k)??null,setItem:(k,v)=>disk.set(k,v),removeItem:k=>disk.delete(k)};
+ const window={location,history:{state:null,replaceState(_state,_title,hash){location.hash=hash}},addEventListener(type,fn){listeners[type]=fn},matchMedia:()=>media,scrollTo(){},...extraWindow};const c=vm.createContext({window,document,localStorage});
  vm.runInContext(fs.readFileSync('web/navigation.js','utf8'),c);window.AppNavigation.init();
  function key(b,name,extra={}){let prevented=false;b.onkeydown({key:name,currentTarget:b,preventDefault(){prevented=true},...extra});return prevented}
  function blurHidden(){if(document.activeElement?.getClientRects&&!document.activeElement.getClientRects().length)document.activeElement=body}
@@ -34,7 +35,7 @@ function setup(hash=''){
   const focusable=main.filter(b=>b.tabIndex===0);assert.equal(focusable.length,1);assert.ok(focusable[0].getClientRects().length);
   const activeTools=children.filter(b=>b.tabIndex===0);assert.equal(activeTools.length,sub.hidden?0:1);
  }
- return {window,body,e:elements,main,children,sub,key,resize,collapse,current,document};
+ return {window,body,e:elements,main,children,sub,key,resize,collapse,current,document,listeners,disk};
 }
 const html=fs.readFileSync('web/index.html','utf8');
 for(const panel of html.matchAll(/<section\b[^>]*role="tabpanel"[^>]*>/g))assert.match(panel[0],/\bhidden\b/,'no tab is painted before the route is selected');
@@ -75,5 +76,32 @@ stripCase.window.showTab('imagePdf');
 assert.equal(strip.scrollLeft,178);
 stripCase.window.showTab('instrument');
 assert.equal(strip.scrollLeft,0);
-console.log('PASS: expanded/collapsed/phone/tablet tool access, visible keyboard order, remembered tool, selected panels, focus recovery and resize transitions.');
-// Modified by AI on 2026-12-27 18:50:23
+// Custom navigation visibility: hide primary/tool items, keep settings fixed, hide tools group when all tools off.
+const vis=setup('#settings');
+vis.window.AppNavigation.setItemVisible('concert',false);
+assert.equal(vis.e.concertTab.hidden,true);assert.equal(vis.e.compactConcertTab.hidden,true);
+vis.window.AppNavigation.setItemVisible('settings',false);
+assert.equal(vis.e.settingsTab.hidden,false);assert.equal(vis.e.compactSettingsTab.hidden,false);
+vis.window.AppNavigation.setItemVisible('instrument',false);
+assert.equal(vis.e.instrumentTab.hidden,true);assert.equal(vis.e['sub-instrument'].hidden,true);
+assert.equal(vis.e.toolsTab.hidden,false);assert.equal(vis.e.navToolsGroup.hidden,false);
+vis.e.toolsTab.click();vis.current('practice');
+for(const id of vis.window.AppNavigation.tools)vis.window.AppNavigation.setItemVisible(id,false);
+assert.equal(vis.e.toolsTab.hidden,true);assert.equal(vis.e.navToolsGroup.hidden,true);
+vis.window.AppNavigation.resetVisible();
+assert.equal(vis.e.concertTab.hidden,false);assert.equal(vis.e.toolsTab.hidden,false);
+// Default route skips hidden destinations and falls back to settings if all others are hidden.
+const fallback=setup('',{'flute.hiddenNav':JSON.stringify(['score','pdf','concert','instrument','practice','fingering','metronome','tuner','scoreSend','erhu','imagePdf'])});
+fallback.current('settings');
+// Browser toolbox mode hides library & concert until WebDAV is configured, then unlocks them live.
+const webBox=setup('#concert',{},{Platform:{kind:'browser'}});
+webBox.current('score');
+assert.equal(webBox.window.AppNavigation.isBrowserToolbox(),true);
+assert.equal(webBox.body.classList.contains('browser-toolbox'),true);
+assert.equal(webBox.e.pdfTab.hidden,true);assert.equal(webBox.e.concertTab.hidden,true);
+webBox.disk.set('flute.webdav.v1',JSON.stringify({url:'https://dav.example',user:'demo'}));
+webBox.listeners['flute-dav-changed']();
+assert.equal(webBox.window.AppNavigation.isBrowserToolbox(),false);
+assert.equal(webBox.e.pdfTab.hidden,false);assert.equal(webBox.e.concertTab.hidden,false);
+console.log('PASS: expanded/collapsed/phone/tablet tool access, visible keyboard order, remembered tool, selected panels, focus recovery, resize transitions, custom item visibility and browser toolbox WebDAV unlock.');
+// Modified by AI on 2026-12-28 17:00:00

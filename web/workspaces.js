@@ -20,8 +20,9 @@
   chooser.onclick = () => {
     for (const item of tools.children) item.setAttribute('aria-current', String(item.dataset.tool === document.body.dataset.tab));
     directory.showModal();
-    tools.querySelector('[aria-current=true]')?.focus({preventScroll:true});
+    (tools.querySelector('[aria-current=true]:not([hidden])') || tools.querySelector('md-list-item:not([hidden])'))?.focus({preventScroll:true});
   };
+  window.AppNavigation?.sync();
   document.getElementById('toolDirectoryClose').onclick = () => directory.close();
   directory.addEventListener('click', event => { if (event.target === directory) directory.close(); });
   new MutationObserver(() => {
@@ -37,8 +38,8 @@
   const index = panel.querySelector('.settings-index');
   const back = document.getElementById('settingsBack');
   const categories = [
-    ['setLook','显示模式与主题色'], ['setScore','默认排版与读谱标记'], ['setPlay','默认音色'], ['setOcr','识谱模型与服务'],
-    ['setLib','WebDAV、备份与恢复'], ['setPriv','本机数据与权限'], ['setApp','版本与更新'], ['setDev','开发者选项']
+    ['setLook','显示模式与莫奈配色'], ['setNav','自定义侧栏与底栏入口'], ['setScore','默认排版与读谱标记'], ['setPlay','默认音色'], ['setOcr','识谱模型与服务'],
+    ['setLib','WebDAV、备份与恢复'], ['setApp','版本、更新与开发者选项']
   ];
   const groups = new Map();
   for (const [id,description] of categories) {
@@ -102,4 +103,4 @@
   new MutationObserver(() => render()).observe(panel,{attributes:true,attributeFilter:['hidden']});
   render();
 })();
-// Modified by AI on 2026-12-28 14:28:51
+// Modified by AI on 2026-12-28 16:02:00

@@ -92,10 +92,11 @@ async function cuePages(item,append){
  }finally{life.abort();wrap.remove()}
 }
 
-export async function exportPlan(plan,selected,progress,signal){
+export async function exportPlan(plan,selected,progress,signal,viewName=''){
  const {PDFDocument}=await import('./vendor/concert/pdf.mjs');
  const pdf=await PDFDocument.create();
- pdf.setTitle(plan.title);pdf.setCreator('笛调之间');
+ const docTitle=viewName?`${plan.title} · ${viewName}`:plan.title;
+ pdf.setTitle(docTitle);pdf.setCreator('笛调之间');
  function check(){if(signal.aborted)throw Error('已取消导出')}
  async function append(blob,fit=false){
   check();
@@ -122,7 +123,8 @@ export async function exportPlan(plan,selected,progress,signal){
  check();progress('正在合并 '+pdf.getPageCount()+' 页…');
  const bytes=await pdf.save();
  check();
- const result=await Platform.saveBlob(new Blob([bytes],{type:'application/pdf'}),filename(plan.title)+'.pdf','application/pdf');
+ const outName=filename(viewName?`${plan.title} - ${viewName}`:plan.title)+'.pdf';
+ const result=await Platform.saveBlob(new Blob([bytes],{type:'application/pdf'}),outName,'application/pdf');
  return result===false?0:pdf.getPageCount();
 }
 // Modified by AI on 2026-12-28 15:28:51

@@ -5,6 +5,7 @@ use tauri::{Manager, WebviewWindow};
 use url::Url;
 
 mod updates;
+mod vault;
 
 const TOKEN: &str = "__FLUTE_STORED_CREDENTIAL__";
 const SERVICE: &str = "wang.weixuan.flutekeylab.credentials.v1";
@@ -121,6 +122,72 @@ async fn lan_transfer(app: tauri::AppHandle, action: String, id: String) -> Resu
         }
     }
 }
+struct ExportTarget(Mutex<Option<std::path::PathBuf>>);
+
+fn decode_percent(raw:&str)->Result<String,String>{
+    let bytes=raw.as_bytes();
+    let mut out=Vec::with_capacity(bytes.len());
+    let mut i=0;
+    while i<bytes.len(){
+        if bytes[i]==b'%'{
+            if i+2>=bytes.len(){return Err("导出路径编码无效".into());}
+            let hex=std::str::from_utf8(&bytes[i+1..i+3]).map_err(|_|"导出路径编码无效")?;
+            let val=u8::from_str_radix(hex,16).map_err(|_|"导出路径编码无效")?;
+            out.push(val);i+=3;
+        }else{out.push(bytes[i]);i+=1;}
+    }
+    String::from_utf8(out).map_err(|_|"导出路径编码无效".into())
+}
+
+fn sanitize_export_relpath(raw:&str)->Result<std::path::PathBuf,String>{
+    let decoded=decode_percent(raw)?;
+    let parts:Vec<&str>=decoded.split('/').collect();
+    if parts.is_empty()||parts.len()>2{return Err("导出路径层级无效".into());}
+    let mut rel=std::path::PathBuf::new();
+    for seg in parts{
+        if seg.is_empty()||seg=="."||seg==".."||seg.starts_with('.')||seg.len()>180
+            ||seg.chars().any(|c|matches!(c,'\\'|'/'|':'|'*'|'?'|'"'|'<'|'>'|'|'|'\0')||c.is_control())
+        {
+            return Err("导出文件名包含不允许的字符".into());
+        }
+        rel.push(seg);
+    }
+    Ok(rel)
+}
+
+#[tauri::command]
+async fn pick_export_dir(target:tauri::State<'_,ExportTarget>)->Result<Option<String>,String>{
+    let Some(dir)=rfd::AsyncFileDialog::new().set_title("选择导出文件夹").pick_folder().await else {return Ok(None)};
+    let path=dir.path().to_path_buf();
+    let name=path.file_name().and_then(|n|n.to_str()).unwrap_or("已选目录").to_string();
+    *target.0.lock().map_err(|_|"导出状态不可用")?=Some(path);
+    Ok(Some(name))
+}
+
+#[tauri::command]
+fn clear_export_dir(target:tauri::State<'_,ExportTarget>)->Result<(),String>{
+    *target.0.lock().map_err(|_|"导出状态不可用")?=None;
+    Ok(())
+}
+
+#[tauri::command]
+fn write_export_file(target:tauri::State<'_,ExportTarget>,request:tauri::ipc::Request<'_>)->Result<bool,String>{
+    let root=target.0.lock().map_err(|_|"导出状态不可用")?.clone().ok_or("请先选择导出目录")?;
+    let header=request.headers().get("x-export-relpath").and_then(|v|v.to_str().ok()).ok_or("缺少导出文件名")?;
+    let rel=sanitize_export_relpath(header)?;
+    let bytes=match request.body(){
+        tauri::ipc::InvokeBody::Raw(v)=>v.as_slice(),
+        _=>return Err("导出内容无效".into()),
+    };
+    if bytes.len()>100*1024*1024{return Err("单个文件超过 100 MB 导出限制".into());}
+    let dest=root.join(&rel);
+    if let Some(parent)=dest.parent(){
+        std::fs::create_dir_all(parent).map_err(|_|"无法创建曲目文件夹，请检查目录权限")?;
+    }
+    std::fs::write(&dest,bytes).map_err(|_|"写入文件失败，请检查磁盘空间与权限")?;
+    Ok(true)
+}
+
 #[tauri::command]
 async fn save_file(name:String,data:String)->Result<bool,String>{
     if data.len()>400*1024*1024{return Err("导出内容超过大小限制".into());}
@@ -295,10 +362,14 @@ fn erhu_overlay_action(window: WebviewWindow, action: &str, height: Option<u32>)
 }
 
 pub fn run(){
-    let commands: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![credential_list,credential_store,credential_remove,http_request,save_file,lan_transfer,copy_text,read_clipboard,print_score,set_theme,set_immersive,open_external,show_erhu_overlay,show_metronome_overlay,erhu_overlay_action,updates::can_install_update,updates::install_update];
-    tauri::Builder::default()
-    .plugin(tauri_plugin_updater::Builder::new().build())
+    let commands: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![credential_list,credential_store,credential_remove,http_request,save_file,pick_export_dir,write_export_file,clear_export_dir,lan_transfer,copy_text,read_clipboard,print_score,set_theme,set_immersive,open_external,show_erhu_overlay,show_metronome_overlay,erhu_overlay_action,updates::can_install_update,updates::install_update,vault::vault_list,vault::vault_read_text,vault::vault_write_text,vault::vault_read_bytes,vault::vault_write_bytes,vault::vault_remove];
+    let mut builder = tauri::Builder::default();
+    if updates::can_install_update() {
+        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    }
+    builder
     .manage(updates::UpdateLock::default())
+    .manage(ExportTarget(Mutex::new(None)))
     .manage(State {credentials:Mutex::new(()),slots:tokio::sync::Semaphore::new(4),client:reqwest::Client::builder().user_agent(concat!("JianpuWorkbench/",env!("CARGO_PKG_VERSION"))).redirect(reqwest::redirect::Policy::none()).timeout(Duration::from_secs(250)).connect_timeout(Duration::from_secs(20)).build().expect("HTTPS client")})
     .setup(|app|{tauri::WebviewWindowBuilder::new(app,"main",tauri::WebviewUrl::App("index.html".into())).title("笛调之间").inner_size(1280.0,840.0).min_inner_size(760.0,540.0)
         .disable_drag_drop_handler()
@@ -338,4 +409,11 @@ mod tests {use super::*;
  }
  #[test]fn endpoint_policy(){assert!(endpoint("http://service.test/a").is_err());assert!(endpoint("https://user:pass@service.test/a").is_err());assert!(endpoint("https://service.test/a#b").is_err());}
  #[test]fn credential_boundaries(){let root=endpoint("https://service.test/dav/").unwrap();for t in ["https://other.test/dav/file","https://service.test/dav2/file","https://service.test:444/dav/file","https://service.test/dav/../outside","https://service.test/dav/a%2fb"]{assert!(!allowed(&root,&endpoint(t).unwrap(),"basic"));}assert!(allowed(&root,&endpoint("https://service.test/dav/file").unwrap(),"basic"));let api=endpoint("https://service.test/chat").unwrap();assert!(allowed(&api,&api,"bearer"));assert!(!allowed(&api,&endpoint("https://service.test/chat/other").unwrap(),"bearer"));}
+ #[test]fn export_relpath_policy(){
+     assert!(sanitize_export_relpath("%E6%99%B4%E9%9B%AF%E6%9B%B2/%E6%99%B4%E9%9B%AF%E6%9B%B2.pdf").is_ok());
+     assert!(sanitize_export_relpath("score.png").is_ok());
+     for bad in ["../a.pdf","a/../b.pdf","a/b/c.pdf",".hidden.pdf","a\\b.pdf","C:score.pdf",""]{
+         assert!(sanitize_export_relpath(bad).is_err(), "expected err for {bad}");
+     }
+ }
 }

@@ -64,7 +64,7 @@ function tagChoices(tags,selected,change){
 }
 export function planTags(plans,plan){
  const names=labels(plans),selected=new Set(plan?.tags);
- const input=field('新标签');input.maxLength=32;
+ const input=field('新标签');input.setAttribute('maxlength','32');
  const choices=tagChoices(names,selected);
  function add(){
   const value=input.value.trim();

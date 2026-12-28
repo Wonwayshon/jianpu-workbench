@@ -192,7 +192,14 @@
   #imagePdfPanel :is(#imagePdfEmpty,#imagePdfWork):not([hidden]),
   #settingsPanel .settings-group:not([hidden]),
   #settingsPanel .settings-workspace:not([data-detail])>.settings-index {animation:m3-fade-through 200ms var(--m3-ease-decel)}
-  .menu-wrap>.pop-menu:not([hidden]) {animation:ui-menu-in 170ms var(--m3-ease-decel);transform-origin:top right}
+  .menu-wrap>.pop-menu:not([hidden]),
+  .app-popup:not([hidden]),
+  .cp-insert-menu:not([hidden]) {animation:ui-menu-in 170ms var(--m3-ease-decel);transform-origin:top right}
+  .cp-insert-menu:not([hidden]) {transform-origin:top left}
+  .cp-applied:not([hidden]),
+  .cp-stage .cp-view>:is(.cp-sheet,.cp-markdown,.cp-files,.cp-reader-page,.cp-muted),
+  [data-motion=fade]:not([hidden]) {animation:m3-fade-through 180ms var(--m3-ease-decel)}
+  [data-motion=pop]:not([hidden]) {animation:m3-pop-in 200ms var(--m3-ease-decel)}
   #scoreAgent {
     translate:100% 0;
     transition:translate 240ms cubic-bezier(.32,.72,0,1),overlay 240ms allow-discrete,display 240ms allow-discrete;
@@ -205,9 +212,49 @@
   #scoreAgent::backdrop {opacity:0;transition:opacity 220ms ease,overlay 220ms allow-discrete,display 220ms allow-discrete}
   #scoreAgent[open]::backdrop {opacity:1}
   @starting-style {#scoreAgent[open]::backdrop {opacity:0}}
+  /* Automatic M3 enter/exit motion for every dialog across the app (no per-feature wiring needed). */
+  dialog:not([open]) {pointer-events:none}
+  dialog:is(.cp-stage,.cp-ink,[data-motion=fullscreen]) {
+    opacity:0;translate:0 10px;
+    transition:opacity 160ms ease,translate 160ms ease,overlay 160ms allow-discrete,display 160ms allow-discrete;
+  }
+  dialog:is(.cp-stage,.cp-ink,[data-motion=fullscreen])[open] {
+    opacity:1;translate:0 0;
+    transition:opacity 220ms var(--m3-ease-decel),translate 220ms var(--m3-ease-decel),overlay 220ms allow-discrete,display 220ms allow-discrete;
+  }
+  @starting-style {dialog:is(.cp-stage,.cp-ink,[data-motion=fullscreen])[open] {opacity:0;translate:0 10px}}
+  dialog:is(.cp-stage,.cp-ink,[data-motion=fullscreen])::backdrop {opacity:0;transition:opacity 160ms ease,overlay 160ms allow-discrete,display 160ms allow-discrete}
+  dialog:is(.cp-stage,.cp-ink,[data-motion=fullscreen])[open]::backdrop {opacity:1;transition:opacity 200ms ease,overlay 200ms allow-discrete,display 200ms allow-discrete}
+  @starting-style {dialog:is(.cp-stage,.cp-ink,[data-motion=fullscreen])[open]::backdrop {opacity:0}}
+  dialog:not(#scoreAgent,.sheet,.cp-stage,.cp-ink,[data-motion=fullscreen],[data-motion=none]) {
+    opacity:0;translate:0 10px;scale:.97;
+    transition:opacity 150ms ease,translate 150ms ease,scale 150ms ease,overlay 150ms allow-discrete,display 150ms allow-discrete;
+  }
+  dialog:not(#scoreAgent,.sheet,.cp-stage,.cp-ink,[data-motion=fullscreen],[data-motion=none])[open] {
+    opacity:1;translate:0 0;scale:1;
+    transition:opacity 210ms var(--m3-ease-decel),translate 210ms var(--m3-ease-decel),scale 210ms var(--m3-ease-decel),overlay 210ms allow-discrete,display 210ms allow-discrete;
+  }
+  @starting-style {dialog:not(#scoreAgent,.sheet,.cp-stage,.cp-ink,[data-motion=fullscreen],[data-motion=none])[open] {opacity:0;translate:0 10px;scale:.97}}
+  dialog:not(#scoreAgent,.sheet,.cp-stage,.cp-ink,[data-motion=fullscreen],[data-motion=none])::backdrop {opacity:0;transition:opacity 150ms ease,overlay 150ms allow-discrete,display 150ms allow-discrete}
+  dialog:not(#scoreAgent,.sheet,.cp-stage,.cp-ink,[data-motion=fullscreen],[data-motion=none])[open]::backdrop {opacity:1;transition:opacity 190ms ease,overlay 190ms allow-discrete,display 190ms allow-discrete}
+  @starting-style {dialog:not(#scoreAgent,.sheet,.cp-stage,.cp-ink,[data-motion=fullscreen],[data-motion=none])[open]::backdrop {opacity:0}}
   @media(min-width:600px){
-    dialog.sheet[open] {animation:ui-modal-in 210ms var(--m3-ease-decel)}
-    dialog.sheet[open]::backdrop {animation:m3-fade-in 180ms ease}
+    dialog.sheet:not([data-motion=none]) {
+      opacity:0;translate:0 10px;scale:.97;
+      transition:opacity 150ms ease,translate 150ms ease,scale 150ms ease,overlay 150ms allow-discrete,display 150ms allow-discrete;
+    }
+    dialog.sheet:not([data-motion=none])[open] {
+      opacity:1;translate:0 0;scale:1;
+      transition:opacity 210ms var(--m3-ease-decel),translate 210ms var(--m3-ease-decel),scale 210ms var(--m3-ease-decel),overlay 210ms allow-discrete,display 210ms allow-discrete;
+    }
+    @starting-style {dialog.sheet:not([data-motion=none])[open] {opacity:0;translate:0 10px;scale:.97}}
+    dialog.sheet:not([data-motion=none])::backdrop {opacity:0;transition:opacity 150ms ease,overlay 150ms allow-discrete,display 150ms allow-discrete}
+    dialog.sheet:not([data-motion=none])[open]::backdrop {opacity:1;transition:opacity 190ms ease,overlay 190ms allow-discrete,display 190ms allow-discrete}
+    @starting-style {dialog.sheet:not([data-motion=none])[open]::backdrop {opacity:0}}
+  }
+  @media(max-width:599px){
+    dialog.sheet.erhu-edit-sheet[open] {animation:ui-modal-in 190ms var(--m3-ease-decel)}
+    dialog.sheet.erhu-edit-sheet[open]::backdrop {animation:m3-fade-in 160ms ease}
   }
 }
 @keyframes ui-menu-in {from{opacity:0;translate:var(--menu-offset,0px) -4px;scale:.96}to{opacity:1;translate:var(--menu-offset,0px) 0;scale:1}}
@@ -235,4 +282,6 @@
 @media(any-pointer:coarse) {
   #archiveSaveOptions {min-width:44px;min-height:44px}
 }
-/* Modified by AI on 2026-12-25 11:15:00 */
+/* Modal containers never show an outer focus ring; inner controls manage their own focus. */
+dialog:is(:focus,:focus-visible),md-dialog:is(:focus,:focus-visible) {outline:none}
+/* Modified by AI on 2026-12-28 17:38:00 */

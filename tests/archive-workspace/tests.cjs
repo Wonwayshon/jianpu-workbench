@@ -30,9 +30,10 @@ vm.runInContext(source.slice(source.indexOf('  // Workbench association'),source
  const current=db.get(record.id);c.state.archiveId=record.id;c.state.results=structuredClone(current.results);c.state.results[1].text='6 7 |';c.state.dirty=true;c.byId('pdfTitle').value=current.title;c.bindScore(current,[5]);c.byId('scoreInput').value='6 7 |';await c.saveScoreArchive();assert.equal(c.state.dirty,false);assert.equal(db.get(record.id).results[1].text,'6 7 |');
  c.window.detachScoreArchive();const beforeCancel=puts;c.AppDialogs.askName=async()=>null;await c.saveScoreArchive();assert.equal(puts,beforeCancel);assert.equal(c.byId('archiveScore').disabled,false);assert.match(c.byId('copyStatus').textContent,/取消/);
  let finishName;c.AppDialogs.askName=()=>new Promise(resolve=>{finishName=resolve});const pendingSave=c.saveScoreArchive();await c.saveScoreArchive();assert.equal(puts,beforeCancel);finishName('单次保存');await pendingSave;assert.equal(puts,beforeCancel+1,'repeated clicks during naming create only one record');
- let opened=0;c.window.openScoreViewer=async()=>{opened++};await c.loadToScore(record,{fullscreen:true});assert.equal(opened,1);
+ let opened=0,lastClose=null;c.window.openScoreViewer=async(opts)=>{opened++;lastClose=opts?.onClose||null};await c.loadToScore(record,{fullscreen:true});assert.equal(opened,1);lastClose?.();
  const oldText=c.byId('scoreInput').value;c.byId('scoreInput').value='未保存文字';c.AppDialogs.confirm=async()=>false;
- await c.loadToScore(record,{fullscreen:true});assert.equal(opened,1);assert.equal(c.byId('scoreInput').value,'未保存文字','cancel preserves the current draft and does not open the viewer');
+ await c.loadToScore(record,{fullscreen:true});assert.equal(opened,2,'fullscreen preview opens without asking to overwrite the draft');lastClose?.();assert.equal(c.byId('scoreInput').value,'未保存文字','closing preview restores the unsaved draft untouched');
+ await c.loadToScore(record);assert.equal(c.byId('scoreInput').value,'未保存文字','cancel on load-to-score preserves the current draft');
  c.AppDialogs.confirm=async()=>true;c.byId('scoreInput').value=oldText;
  const remembered=c.scoreDraftArchive;
  c.window.detachScoreArchive();

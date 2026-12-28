@@ -5,6 +5,9 @@
 // or a pasted code.
 (() => {
 const PREFIX='DTZJ1:',TEXT_PREFIX='DTZJ1B:',B45='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:';
+// External scanners (WeChat, iOS/Android camera) open the GitHub Releases download page;
+// the hash fragment stays local and Flute Key Lab extracts DTZJ1: directly.
+const DOWNLOAD_URL='https://github.com/Wonwayshon/jianpu-workbench/releases/latest#';
 // Capacity of QR version 40 in alphanumeric mode at error correction L / M.
 const MAX_L=4296,MAX_M=3391;
 
@@ -58,14 +61,20 @@ async function decode(code){
  return {title:data.t,note:typeof data.n==='string'?data.n:'',pages:data.p.map(([page,text])=>({page,text:joinMarks(text,(marks.get(page)||[]).filter(([at])=>at<=text.length))}))};
 }
 
-function qrSvg(code,{level=code.length>MAX_M?'L':'M'}={}){
- let qr=null;
+function qrSvg(code,{level=code.length>MAX_M?'L':'M',link=code.startsWith(PREFIX)}={}){
+ let qr=null,linked=false;
  if(!['M','L'].includes(level))throw new Error('无效的二维码纠错等级。');
  if(code.length>(level==='M'?MAX_M:MAX_L))return null;
- qr=qrcode(0,level);qr.addData(code,'Alphanumeric');qr.make();
+ if(link){
+  try{
+   const q=qrcode(0,level);q.addData(DOWNLOAD_URL,'Byte');q.addData(code,'Alphanumeric');q.make();
+   qr=q;linked=true;
+  }catch{/* Near version-40 limit: fall back to raw Alphanumeric code so max capacity is preserved. */}
+ }
+ if(!qr){qr=qrcode(0,level);qr.addData(code,'Alphanumeric');qr.make()}
  const n=qr.getModuleCount(),q=4;let d='';
  for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(qr.isDark(r,c))d+=`M${c+q} ${r+q}h1v1h-1z`;
- return {svg:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n+2*q} ${n+2*q}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`,modules:n,level,path:d};
+ return {svg:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n+2*q} ${n+2*q}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`,modules:n,level,path:d,linked};
 }
 
 // Workers are local and bounded. Closing the sheet aborts every pending compression attempt.
@@ -135,6 +144,7 @@ async function show(record){
  else $('shareInfo').textContent='这份曲谱超出单张二维码容量，请复制分享码发送。';
  const metrics=[pages+' 页文字',code.length+' 个分享码字符'];
  if(q)metrics.push(q.modules+' × '+q.modules+' 码点');
+ if(q?.linked)metrics.push('微信/相机扫码跳转下载页');
  if(marked)metrics.push(marked+' 处二胡标记');
  if(result.savedBytes)metrics.push('加强压缩节省 '+result.savedBytes+' 字节');
  $('shareMetrics').textContent=metrics.join(' · ');details.hidden=false;

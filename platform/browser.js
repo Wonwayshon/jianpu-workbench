@@ -83,6 +83,6 @@ async function showErhuOverlay(rows,dark,onlyIfOpen=false){
  positionReference(box.x,box.y);
  return 'inline';
 }
-registry.browser={kind:'browser',showErhuOverlay,available:()=>true,ready:Promise.resolve(),request,copyText,readClipboard:()=>navigator.clipboard.readText(),saveBlob,printScore:async title=>withTitle(title,()=>window.print()),setImmersive:async()=>{},openExternal:async url=>window.open(url,'_blank','noopener')};
+registry.browser={kind:'browser',storageMode:'browser',showErhuOverlay,available:()=>true,ready:Promise.resolve(),request,copyText,readClipboard:()=>navigator.clipboard.readText(),saveBlob,printScore:async title=>withTitle(title,()=>window.print()),setImmersive:async()=>{},openExternal:async url=>window.open(url,'_blank','noopener')};
 })();
-// Modified by AI on 2026-12-21 08:38:48
+// Modified by AI on 2026-12-28 16:52:00

@@ -25,7 +25,7 @@ function buildMaterialComponents(dest){
  buildSync({stdin:{contents:modules.map(id=>`import '@material/web/${id}.js';`).concat("import './web/material-options.js';").join('\n'),resolveDir:root},
   bundle:true,minify:true,format:'iife',target:'es2020',outfile:path.join(dir,'components.js')});
  buildSync({
-  stdin:{contents:"export {argbFromHex, hexFromArgb, Hct, SchemeTonalSpot, SchemeMonochrome} from '@material/material-color-utilities';",resolveDir:root},
+  stdin:{contents:"export {argbFromHex, hexFromArgb, Hct, SchemeTonalSpot, SchemeExpressive, SchemeVibrant, SchemeFruitSalad, SchemeFidelity, SchemeMonochrome, QuantizerCelebi, Score} from '@material/material-color-utilities';",resolveDir:root},
   bundle:true,minify:true,format:'iife',globalName:'MaterialColors',target:'es2020',outfile:path.join(dir,'colors.js')
  });
  const packages=['@material/web','@material/material-color-utilities','lit','lit-element','lit-html','@lit/reactive-element','tslib'];
@@ -101,4 +101,4 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
  switch(task){case 'web':buildWeb(process.argv.includes('--target')?target:'web');break;case 'check':check();break;case 'export-android':exportAndroid();break;case 'checker':buildChecker();break;case 'android':exportAndroid();run('zsh',['scripts/build-android.sh']);break;case 'source':run('python3',['scripts/export-source.py']);break;default:throw Error('Unknown build command: '+task)}
  }catch(e){console.error(e.message);process.exitCode=1}
 }
-// Modified by AI on 2026-12-27 18:50:23
+// Modified by AI on 2026-12-28 15:56:00

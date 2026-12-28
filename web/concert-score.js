@@ -26,15 +26,27 @@ export function scoreFor(item){
   if(line.kind==='music')break;
   if(line.name==='tempo')options.openingTempos.add(line);
  }
+ if(Array.isArray(d.highlights)&&d.highlights.length){
+  const activeSet=new Set(d.highlights),colors=new Map();
+  parts.forEach((part,idx)=>{
+   if(!hidden.has(part.id)&&activeSet.has(part.id)){
+    const role=window.AppTheme?.partHighlight?AppTheme.partHighlight(idx):{surface:`hsl(${((210+idx*137.508)%360).toFixed(2)} 42% 52%)`};
+    colors.set(part.id,role.surface);
+   }
+  });
+  if(colors.size){options.partHighlights=colors;options.highlightOnly=!!d.highlightOnly}
+ }
  if(d.repeats)options.repeatMarks=Jianpu.repeatHighlights(data.source.lines);
  if(d.rests||d.numbers)options.measureNumbers=Jianpu.numberMeasures(lines);
  if(d.beats&&!d.staff)options.beatGuides=Jianpu.beatGuides(lines);
  if(d.tuning||d.fingers){
-  const key=lines.find(l=>l.kind==='music').keyPc??0,tuning=ErhuFingering.autoTuning(key);
+  const key=lines.find(l=>l.kind==='music').keyPc??0;
+  const customTuning=typeof d.erhuTuning==='string'&&d.erhuTuning&&d.erhuTuning!=='auto'?d.erhuTuning.split(',').map(Number):null;
+  const tuning=customTuning?.length===2&&customTuning.every(Number.isFinite)?customTuning:ErhuFingering.autoTuning(key);
   if(d.tuning)options.erhuKey=pc=>'（'+ErhuFingering.stringDegrees(tuning,pc).join('，')+'）';
   if(d.fingers&&!d.staff){
    const map=new Map();
-   const erhu=parts.filter(p=>/二胡/.test(p.name)).map(p=>p.id);
+   const erhu=Array.isArray(d.erhuParts)&&d.erhuParts.length?d.erhuParts:parts.filter(p=>/二胡/.test(p.name)).map(p=>p.id);
    for(const id of new Set(lines.filter(l=>l.kind==='music').map(l=>l.part))){
     if(erhu.length&&!erhu.includes(id))continue;
     const part=lines.filter(l=>l.kind!=='music'||l.part===id);
@@ -103,4 +115,4 @@ export async function showFile(host,file,signal){
   page.className='cp-page';page.setAttribute('aria-label','第 '+i+' 页');host.append(page);observer.observe(page);
  }
 }
-// Modified by AI on 2026-12-28 15:18:35
+// Modified by AI on 2026-12-28 17:30:00

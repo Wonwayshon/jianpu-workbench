@@ -1,6 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 (async()=>{
- const calls=[],disk=new Map(),vault=new Map([['ocr-old',{id:'ocr-old',kind:'bearer',url:'https://model.test/chat/completions',user:''}]]),uploads=new Map();let fail=false,ctx;
+ const calls=[],disk=new Map(),vault=new Map([['ocr-old',{id:'ocr-old',kind:'bearer',url:'https://model.test/chat/completions',user:''}]]),uploads=new Map();let fail=false,incoming='',ctx;
  const plugin={async invoke({action,args}){
   calls.push({action,args});await new Promise(r=>setTimeout(r,1));
   if(fail&&action==='httpRequest')throw Error('dispatch failed');
@@ -14,6 +14,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
   if(action==='httpFetch')queueMicrotask(()=>ctx.window.__nativeFetchDone(args[0],200,'{}',''));
   if(action==='systemTheme')value='dark';
   if(action==='readClipboard')value='native clipboard';
+  if(action==='takeIncomingFile'){value=incoming;incoming=''}
   if(action==='showErhuOverlay')value=args[2]?'closed':'permission';
   return {value};
  }};
@@ -39,6 +40,12 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  const file=await P.request('GET','https://dav.test/');assert.equal(await file.text(),'download');assert.ok(calls.some(c=>c.action==='releaseTransfer'));
  fail=true;await assert.rejects(P.request('POST','https://model.test',{},null,{model:true}),/dispatch failed/);fail=false;
  await S.removeAsync('webdav');assert.equal(S.has('webdav'),false);
- console.log('PASS: Capacitor async bridge, old credential metadata/binding, secret-free settings, ordered binary chunks, callback dispatch failure cleanup, clipboard and vault deletion.');
+ incoming=JSON.stringify({key:'in_1',name:'shared.pdf',mime:'application/pdf',size:8});
+ const taken=await P.takeIncomingFile();assert.equal(taken.name,'shared.pdf');assert.equal(await taken.text(),'download');
+ let notified=null;const off=P.onIncomingFile(f=>{notified=f});
+ incoming=JSON.stringify({key:'in_2',name:'photo.jpg',mime:'image/jpeg',size:8});
+ ctx.window.__nativeIncomingFile();await new Promise(r=>setTimeout(r,20));
+ assert.equal(notified?.name,'photo.jpg');off();
+ console.log('PASS: Capacitor async bridge, old credential metadata/binding, secret-free settings, ordered binary chunks, incoming share bridge, callback dispatch failure cleanup, clipboard and vault deletion.');
 })().catch(e=>{console.error(e);process.exitCode=1});
-// Modified by AI on 2026-12-09 16:57:27
+// Modified by AI on 2026-12-28 16:30:00

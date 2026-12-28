@@ -549,7 +549,7 @@ $('erhuTuning').onchange=()=>{
 window.scoreDisplayDefaults=()=>({
  edition:appearance.edition,names:appearance.names,rules:appearance.rules,flow:appearance.autoWrap,
  numbers:measureOn,interval:measureEvery,rests:mergeRests,beats:beatGuideOn,repeats:repeatHighlight,
- fingers:$('prefErhu').selected,tuning:keySwitch.selected
+ fingers:$('prefErhu').selected,tuning:keySwitch.selected,erhuTuning:$('erhuTuning')?.value||'auto'
 });
 
 // ---------- rendering ----------
@@ -1350,9 +1350,16 @@ $('drillSave').onclick=async()=>{
 
 // ---------- PDF export: choose notation, key, bar numbers and erhu markings ----------
 let printReflow=false;
-function openPdfDialog(){
- if(!lastConverted)return;
- const options=document.createElement('div');options.className='print-score-options';
+function openPdfDialog(e){
+ const custom=e?.data?e:null;
+ const target=custom?.data||lastConverted;
+ if(!target)return;
+ const prevConverted=lastConverted;
+ lastConverted=target;
+ let options,parts,partList;
+ try{
+ options=document.createElement('div');options.className='print-score-options';
+ options._custom=custom;
  options.innerHTML=`<div class="print-basics">
   <div class="pdf-field"><span>记谱法</span><md-outlined-segmented-button-set class="material-tabs" aria-label="记谱法">
    <md-outlined-segmented-button no-checkmark data-n="jp" label="简谱"></md-outlined-segmented-button>
@@ -1377,19 +1384,20 @@ function openPdfDialog(){
   <label class="pdf-switch">二胡指法与弓法<md-switch id="pdfErhu"></md-switch></label>
  </div>`;
  const field=id=>options.querySelector('#'+id);
- const parts=scoreParts(),partList=document.createElement('fieldset');
+ parts=scoreParts();partList=document.createElement('fieldset');
  if(parts.length>1){
   const legend=document.createElement('legend');legend.textContent='二胡声部';partList.append(legend);
-  const selected=erhuPartIds();
+  const selected=custom?parts.filter(p=>/二胡/.test(p.name)).map(p=>p.id):erhuPartIds();
+  const checkedIds=selected.length?selected:parts.map(p=>p.id);
   for(const part of parts){
    const label=document.createElement('label'),cb=document.createElement('md-checkbox');
-   cb.value=part.id;cb.checked=selected.includes(part.id);
+   cb.value=part.id;cb.checked=checkedIds.includes(part.id);
    label.append(cb,part.name||part.id);partList.append(label);
   }
   options.querySelector('.print-marks').append(partList);
  }
- options.dataset.n=isStaff(view)?'staff':'jp';
- field('pdfKey').value=view==='trans'?'trans':view==='flute'?'fixed':'orig';
+ options.dataset.n=custom?'jp':(isStaff(view)?'staff':'jp');
+ field('pdfKey').value=custom?'orig':(view==='trans'?'trans':view==='flute'?'fixed':'orig');
  field('pdfMergeRests').selected=mergeRests;field('pdfReflow').selected=printReflow;field('pdfMeasures').selected=measureOn;field('pdfInterval').value=measureEvery;
  field('pdfErhuKey').selected=keySwitch.selected;field('pdfBeats').selected=beatGuideOn;field('pdfErhu').selected=$('erhuFinger').selected;
  const interval=field('pdfInterval'),steps=options.querySelectorAll('.step-value md-icon-button');
@@ -1414,10 +1422,14 @@ function openPdfDialog(){
   options.dataset.n=button.dataset.n;options.dispatchEvent(new Event('change'));
  };
  sync();options.addEventListener('change',sync);
- openScorePrintPreview(()=>exportPdf(options),options,partSel==='all'?undefined:[...visiblePartIds(),''],appearance);
+ const initParts=custom?undefined:(partSel==='all'?undefined:[...visiblePartIds(),'']);
+ openScorePrintPreview(()=>exportPdf(options),options,initParts,appearance);
+ }finally{lastConverted=prevConverted}
 }
 function exportPdf(d){
- const staff=d.dataset.n==='staff',key=d.querySelector('#pdfKey').value,name=sheetTitle(lastConverted.source,'');
+ const custom=d._custom,prevConverted=lastConverted;
+ if(custom?.data)lastConverted=custom.data;
+ const staff=d.dataset.n==='staff',key=d.querySelector('#pdfKey').value,name=sheetTitle(lastConverted.source,custom?.title||'');
  const showTuning=d.querySelector('#pdfErhuKey').selected;
  const printable=lines=>d.querySelector('#pdfReflow').selected?reflowLines(lines):lines;
  const parts=d.querySelector('fieldset')?[...d.querySelectorAll('fieldset md-checkbox')].filter(cb=>cb.checked).map(cb=>cb.value):undefined;
@@ -1440,9 +1452,18 @@ function exportPdf(d){
   }else{
    const lines=lastConverted.source.lines;return {lines:printable(lines),heading:`${name||'简谱'}`,kind:'jianpu',options:erhuOpts(lines,'source',{},parts,showTuning)};
   }
- }finally{mergeRests=keepMerge;measureEvery=keepEvery;beatGuideOn=keepBeats;transAllLines=keepAll;lastErhuMap=keepMap;measureOn=keepMeasure;$('erhuFinger').selected=keepErhu}
+ }finally{lastConverted=prevConverted;mergeRests=keepMerge;measureEvery=keepEvery;beatGuideOn=keepBeats;transAllLines=keepAll;lastErhuMap=keepMap;measureOn=keepMeasure;$('erhuFinger').selected=keepErhu}
 }
 $('printScore').onclick=openPdfDialog;
+window.openScorePdfExport=function(record){
+ const text=ArchiveWorkspace.textFor(record.results).trim();
+ const s=record.settings||{};
+ const key=Number(s.key||0),spelling=s.spelling||'auto';
+ const flat=spelling==='flat'||(spelling==='auto'&&[1,3,5,8,10].includes(key));
+ const data=convertScore(text,key,Number(s.octave||4),Number(s.shift||0),flat,spelling);
+ if(!data.hasMusic)throw new Error('这份存档的谱文还没有可排版的音符。');
+ openPdfDialog({data,title:record.title});
+};
 
 // ---------- edit mode (full-screen, side by side) ----------
 // Text on the left, each line beside the row it draws (@page separators line up too); the preview on the right
@@ -1900,8 +1921,11 @@ function setViewerView(v){
  for(const [k,id] of Object.entries(VIEWER_BUTTONS))$(id).setAttribute('aria-pressed',String(k===v));
  syncViewerErhu();rebuild(keyChanged?0:vIndex,true);
 }
-async function openViewer(){
- if(!lastConverted?.hasMusic)return;savedScroll=scrollY;viewerOpen=true;$('scoreViewer').hidden=false;document.body.classList.add('viewer-open');
+let viewerCloseHook=null;
+async function openViewer(opts){
+ if(!lastConverted?.hasMusic)return;
+ viewerCloseHook=opts?.onClose||null;
+ savedScroll=scrollY;viewerOpen=true;$('scoreViewer').hidden=false;document.body.classList.add('viewer-open');
  $('viewerPiece').textContent=sheetTitle(lastConverted.source,'')||'未命名乐谱';
  $('viewerLayout').value=vLayoutPref;applyLayout();vView=view;if(vView==='trans')refreshTransLines();syncViewerErhu();for(const [k,id] of Object.entries(VIEWER_BUTTONS))$(id).setAttribute('aria-pressed',String(k===vView));
  await new Promise(r=>requestAnimationFrame(r));await rebuild(0,true);
@@ -1913,10 +1937,15 @@ function closeViewer(){
  if(perform)setPerform(false);
  if(vEdit){setEditorOriginal(false);clearTimeout(editTimer);flushEdit(false);vEdit=false;editorBuildId++;syncReaderTools()}
  window.ErhuDeveloper?.endReview();viewerOpen=false;$('scoreViewer').hidden=true;document.body.classList.remove('viewer-open');$('viewerBody').replaceChildren();clearViewerHighlight();
+ const onClose=viewerCloseHook;viewerCloseHook=null;
+ if(onClose){
+  if(ScorePlayer.isPlaying())ScorePlayer.stop();
+  onClose();
+ }
  syncFloatPlayer();
  // The viewer re-rendered tokens into its own cells; draw the card again so highlights land there.
  renderMain();scrollTo(0,savedScroll);ScorePlayer.refreshCursor();
- window.AppControls?.animate($('scorePanel'),[{opacity:.4},{opacity:1}],190);
+ if(!$('scorePanel').hidden)window.AppControls?.animate($('scorePanel'),[{opacity:.4},{opacity:1}],190);
 }
 function clearViewerHighlight(){for(const el of vHighlight)el.classList.remove('jp-playing');vHighlight=[]}
 function pageOf(token){
@@ -1961,7 +1990,7 @@ window.openDeveloperScore=async data=>{
  showTab('score');renderMain();setView('source');await openViewer();return true;
 };
 window.refreshDeveloperScore=()=>{renderMain();if(viewerOpen)rebuild(vIndex)};
-window.openScoreViewer=async()=>{setView('source');await openViewer()};
+window.openScoreViewer=async(opts)=>{setView('source');await openViewer(opts)};
 $('fullView').onclick=openViewer;$('editView').onclick=openEditor;$('viewerClose').onclick=closeViewer;
 $('viewerTrans').onclick=()=>setViewerView('trans');$('viewerFlute').onclick=()=>setViewerView('flute');$('viewerSource').onclick=()=>setViewerView('source');$('viewerStaff').onclick=()=>setViewerView('staff');
 let pageLayout=vLayoutPref==='width'?'auto':vLayoutPref;

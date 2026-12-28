@@ -9,8 +9,14 @@ let twoPanes = false;
 const empty = pane.firstElementChild;
 let row = null, id = null;
 const bodyOf = (r) => r._body || (r._body = r.querySelector('.archive-entry-body'));
+let detachedDel = null, detachedEdit = null;
 function release() {
-if (row && row.isConnected && bodyOf(row) && bodyOf(row).parentNode !== row) row.append(bodyOf(row));
+if (row && row.isConnected && bodyOf(row)) {
+ if (detachedEdit && detachedEdit.parentNode !== bodyOf(row)) bodyOf(row).prepend(detachedEdit);
+ if (detachedDel && detachedDel.parentNode !== bodyOf(row)) bodyOf(row).append(detachedDel);
+ if (bodyOf(row).parentNode !== row) row.append(bodyOf(row));
+}
+detachedDel = null; detachedEdit = null;
 if (row) row.classList.remove('selected');
 row = null;
 }
@@ -21,6 +27,9 @@ r.classList.add('selected'); r.open = false;
 const head = document.createElement('div'); head.className = 'archive-detail-head';
 const icon = r.querySelector('.archive-icon'), title = r.querySelector('.archive-head'), status = r.querySelector('.archive-status');
 for (const n of [icon, title, status]) if (n) head.append(n.cloneNode(true));
+const body = bodyOf(r);
+detachedEdit = body?.querySelector('.archive-edit-btn') || null;
+if (detachedEdit) head.append(detachedEdit);
 // Multi-page archives: how many recognised pages have been checked against the original (design: 校对进度).
 const m = (title?.querySelector('small')?.textContent || '').match(/^(\d+) 页 · (\d+) 页已校对/);
 const parts = [head];
@@ -30,7 +39,10 @@ const label = document.createElement('div'); label.innerHTML = '<span>校对进�
 const bar = document.createElement('div'); bar.className = 'archive-progress-bar'; const fill = document.createElement('i'); fill.style.width = Math.round(Number(m[2]) / Number(m[1]) * 100) + '%'; bar.append(fill);
 prog.append(label, bar); parts.push(prog);
 }
-pane.replaceChildren(...parts, bodyOf(r));
+detachedDel = body?.querySelector('.archive-delete') || null;
+const foot = detachedDel ? Object.assign(document.createElement('div'), { className: 'archive-detail-foot' }) : null;
+if (foot) foot.append(detachedDel);
+pane.replaceChildren(...parts, body, ...(foot ? [foot] : []));
 }
 function wire() {
 for (const r of list.querySelectorAll('details.archive-entry')) {
@@ -95,6 +107,12 @@ window.AppControls.bindMenu($('libraryMenuButton'), $('libraryManageMenu'), {foc
 $('libraryManageMenu').addEventListener('click', event => {
  if (event.target.closest('md-list-item')) window.AppControls.closeMenu(true);
 }, true);
+if ($('libraryAddButton') && $('libraryAddMenu')) {
+ window.AppControls.bindMenu($('libraryAddButton'), $('libraryAddMenu'), {focusFirst:true});
+ $('libraryAddMenu').addEventListener('click', event => {
+  if (event.target.closest('md-list-item')) window.AppControls.closeMenu(true);
+ }, true);
+}
 if ($('libRecovery') && openRecovery) $('libRecovery').onclick = openRecovery;
 if ($('libBackup') && openBackup) $('libBackup').onclick = openBackup;
 for (const [id, open] of [['settingsDav', openDav], ['settingsBackup', openBackup], ['settingsRecovery', openRecovery]]) if ($(id) && open) $(id).onclick = open;
@@ -111,4 +129,4 @@ $('davPanel').closest('dialog').addEventListener('close', davState);
 davState();
 }
 })();
-// Modified by AI on 2026-12-11 17:08:09
+// Modified by AI on 2026-12-28 18:10:00
