@@ -15,6 +15,9 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       published: ${{ steps.existing.outputs.published }}
+      has_android: ${{ steps.existing.outputs.has_android }}
+      has_windows: ${{ steps.existing.outputs.has_windows }}
+      has_macos: ${{ steps.existing.outputs.has_macos }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,6 +28,7 @@ jobs:
         id: existing
         run: node scripts/ci-release.mjs published
         env:
+          JIANPU_UPDATER_PUBLIC_KEY: ${{ vars.JIANPU_UPDATER_PUBLIC_KEY }}
           GH_TOKEN: ${{ github.token }}
       - if: steps.existing.outputs.published != 'true'
         run: npm run security:check
@@ -39,12 +43,13 @@ jobs:
           path: |
             outputs/flute-key-lab-project-*.zip
           if-no-files-found: error
+
   android:
     permissions:
       contents: read
       id-token: write
       attestations: write
-    if: needs.verify.outputs.published != 'true'
+    if: needs.verify.outputs.published != 'true' && needs.verify.outputs.has_android != 'true'
     needs: verify
     runs-on: ubuntu-latest
     steps:
@@ -86,27 +91,40 @@ jobs:
           name: release-android
           path: outputs/flute-key-lab-*.apk
           if-no-files-found: error
-  desktop:
+
+  publish-android:
+    if: needs.verify.outputs.published != 'true' && needs.android.result == 'success'
+    needs: [verify, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      attestations: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-source
+          path: outputs
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-android
+          path: outputs
+      - name: Publish Android assets
+        run: node scripts/ci-release.mjs publish android
+        env:
+          JIANPU_UPDATER_PUBLIC_KEY: ${{ vars.JIANPU_UPDATER_PUBLIC_KEY }}
+          GH_TOKEN: ${{ github.token }}
+
+  windows:
     permissions:
       contents: read
       id-token: write
       attestations: write
-    if: needs.verify.outputs.published != 'true'
+    if: needs.verify.outputs.published != 'true' && needs.verify.outputs.has_windows != 'true'
     needs: verify
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-15
-            bundle: app
-            subjects: |
-              outputs/flute-key-lab-macos-arm64-*.dmg
-              outputs/flute-key-lab-macos-arm64-*.zip
-              outputs/flute-key-lab-macos-arm64-*.app.tar.gz
-          - os: windows-latest
-            bundle: nsis
-            subjects: outputs/flute-key-lab-windows-x64-*.exe
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
         with:
@@ -138,49 +156,32 @@ jobs:
       - name: Run desktop Rust tests when Rust code or dependencies changed
         if: steps.rust_diff.outputs.changed == 'true'
         run: npm run check:desktop -- --release
-      - name: Bundle desktop and sign updater artifacts when configured
-        run: npm run build:desktop -- --bundles ${{ matrix.bundle }}
+      - name: Bundle Windows installer and sign updater artifacts when configured
+        run: npm run build:desktop -- --bundles nsis
         env:
           JIANPU_UPDATER_PUBLIC_KEY: ${{ vars.JIANPU_UPDATER_PUBLIC_KEY }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-      - name: Collect signed Mac updater
-        if: runner.os == 'macOS'
-        run: node scripts/ci-release.mjs mac-updater
-        env:
-          JIANPU_UPDATER_PUBLIC_KEY: ${{ vars.JIANPU_UPDATER_PUBLIC_KEY }}
-      - name: Package Mac DMG and ZIP
-        if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          test "$(uname -m)" = arm64
-          npm run package:mac
-          VERSION=$(node -p 'require("./project.json").version')
-          ditto -c -k --sequesterRsrc --keepParent 'desktop/src-tauri/target/release/bundle/macos/笛调之间.app' "outputs/flute-key-lab-macos-arm64-$VERSION.zip"
       - name: Collect Windows installer
-        if: runner.os == 'Windows'
         run: node scripts/ci-release.mjs windows
         env:
           JIANPU_UPDATER_PUBLIC_KEY: ${{ vars.JIANPU_UPDATER_PUBLIC_KEY }}
-      - name: Attest desktop packages
+      - name: Attest Windows installer
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: ${{ matrix.subjects }}
+          subject-path: outputs/flute-key-lab-windows-x64-*.exe
           create-storage-record: false
       - uses: actions/upload-artifact@v4
         with:
-          name: release-${{ runner.os }}
+          name: release-Windows
           path: |
-            outputs/flute-key-lab-macos-arm64-*.dmg
-            outputs/flute-key-lab-macos-arm64-*.zip
             outputs/flute-key-lab-windows-x64-*.exe
             outputs/flute-key-lab-windows-x64-*.exe.sig
-            outputs/flute-key-lab-macos-arm64-*.app.tar.gz
-            outputs/flute-key-lab-macos-arm64-*.app.tar.gz.sig
           if-no-files-found: error
-  publish:
-    if: needs.verify.outputs.published != 'true'
-    needs: [verify, android, desktop]
+
+  publish-windows:
+    if: needs.verify.outputs.published != 'true' && needs.windows.result == 'success'
+    needs: [verify, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -191,11 +192,113 @@ jobs:
         with: {node-version: '22'}
       - uses: actions/download-artifact@v4
         with:
-          pattern: release-*
-          merge-multiple: true
+          name: release-source
           path: outputs
-      - name: Verify assets, publish and retain the latest Release
-        run: node scripts/ci-release.mjs publish
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-Windows
+          path: outputs
+      - name: Publish Windows assets
+        run: node scripts/ci-release.mjs publish windows
+        env:
+          JIANPU_UPDATER_PUBLIC_KEY: ${{ vars.JIANPU_UPDATER_PUBLIC_KEY }}
+          GH_TOKEN: ${{ github.token }}
+
+  macos:
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    if: needs.verify.outputs.published != 'true' && needs.verify.outputs.has_macos != 'true'
+    needs: verify
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check whether desktop Rust code or dependencies changed
+        id: rust_diff
+        shell: bash
+        run: |
+          PREV=$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null || true)
+          if [ -z "$PREV" ] || git diff --name-only "$PREV" HEAD -- 'desktop/src-tauri/src/**' 'desktop/src-tauri/build.rs' 'desktop/src-tauri/tauri.conf.json' 'desktop/src-tauri/capabilities/**' 'android/localsend/**' | grep -q . || git diff -U0 "$PREV" HEAD -- desktop/src-tauri/Cargo.toml | grep -E '^[+-]' | grep -vE '^(---|\+\+\+|[+-]version = )' | grep -q .; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        with: {node-version: '22', cache: npm}
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            desktop/src-tauri/target
+            !desktop/src-tauri/target/*/bundle
+          key: rust-desktop-${{ runner.os }}-${{ hashFiles('desktop/src-tauri/Cargo.lock', 'android/localsend/Cargo.lock') }}
+          restore-keys: |
+            rust-desktop-${{ runner.os }}-
+      - name: Run desktop Rust tests when Rust code or dependencies changed
+        if: steps.rust_diff.outputs.changed == 'true'
+        run: npm run check:desktop -- --release
+      - name: Bundle macOS app and sign updater artifacts when configured
+        run: npm run build:desktop -- --bundles app
+        env:
+          JIANPU_UPDATER_PUBLIC_KEY: ${{ vars.JIANPU_UPDATER_PUBLIC_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      - name: Collect signed Mac updater
+        run: node scripts/ci-release.mjs mac-updater
+        env:
+          JIANPU_UPDATER_PUBLIC_KEY: ${{ vars.JIANPU_UPDATER_PUBLIC_KEY }}
+      - name: Package Mac DMG and ZIP
+        shell: bash
+        run: |
+          test "$(uname -m)" = arm64
+          npm run package:mac
+          VERSION=$(node -p 'require("./project.json").version')
+          ditto -c -k --sequesterRsrc --keepParent 'desktop/src-tauri/target/release/bundle/macos/笛调之间.app' "outputs/flute-key-lab-macos-arm64-$VERSION.zip"
+      - name: Attest macOS packages
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            outputs/flute-key-lab-macos-arm64-*.dmg
+            outputs/flute-key-lab-macos-arm64-*.zip
+            outputs/flute-key-lab-macos-arm64-*.app.tar.gz
+          create-storage-record: false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macOS
+          path: |
+            outputs/flute-key-lab-macos-arm64-*.dmg
+            outputs/flute-key-lab-macos-arm64-*.zip
+            outputs/flute-key-lab-macos-arm64-*.app.tar.gz
+            outputs/flute-key-lab-macos-arm64-*.app.tar.gz.sig
+          if-no-files-found: error
+
+  publish-macos:
+    if: needs.verify.outputs.published != 'true' && needs.macos.result == 'success'
+    needs: [verify, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      attestations: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-source
+          path: outputs
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-macOS
+          path: outputs
+      - name: Publish macOS assets
+        run: node scripts/ci-release.mjs publish macos
         env:
           JIANPU_UPDATER_PUBLIC_KEY: ${{ vars.JIANPU_UPDATER_PUBLIC_KEY }}
           GH_TOKEN: ${{ github.token }}

@@ -14,7 +14,9 @@ const assert=require('node:assert/strict');
  }
  assert.throws(()=>updaterManifest(repo,project.version,'',()=>''),/signature/);
  const workflow=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../.github/workflows/release.yml'),'utf8');
- assert.match(workflow,/node scripts\/ci-release.mjs published/);assert.equal((workflow.match(/if: needs\.verify\.outputs\.published != 'true'/g)||[]).length,3);
+ assert.match(workflow,/node scripts\/ci-release.mjs published/);
+ assert.equal((workflow.match(/if: needs\.verify\.outputs\.published != 'true'/g)||[]).length,6);
+ for(const part of ['android','windows','macos'])assert.match(workflow,new RegExp(`node scripts/ci-release\\.mjs publish ${part}`));
  assert.ok(!workflow.includes('build:audition'));assert.ok(!workflow.includes('instrument-audition.html'));
  assert.equal(verifyTag(`v${project.version}`),`v${project.version}`);assert.throws(()=>verifyTag('v0.0.1'));
  const files=expectedFiles().map(name=>({name,size:10,hash:'a'.repeat(64)})),assets=files.map(f=>({...f,state:'uploaded',digest:`sha256:${f.hash}`}));
