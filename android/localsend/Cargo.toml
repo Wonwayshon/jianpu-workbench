@@ -24,5 +24,4 @@ jni = "0.21"
 lto = "thin"
 opt-level = "s"
 strip = true
-codegen-units = 1
 panic = "abort"

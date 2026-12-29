@@ -19,8 +19,8 @@ jobs:
       has_windows: ${{ steps.existing.outputs.has_windows }}
       has_macos: ${{ steps.existing.outputs.has_macos }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: {node-version: '22', cache: npm}
       - run: npm ci
       - run: node scripts/ci-release.mjs validate
@@ -37,7 +37,7 @@ jobs:
       - if: steps.existing.outputs.published != 'true'
         run: npm run release:source
       - if: steps.existing.outputs.published != 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-source
           path: |
@@ -53,28 +53,22 @@ jobs:
     needs: verify
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: {node-version: '22', cache: npm}
       - run: npm ci
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with: {distribution: temurin, java-version: '21', cache: gradle}
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-            android/localsend/target
-          key: rust-android-${{ hashFiles('android/localsend/Cargo.lock') }}
-          restore-keys: |
-            rust-android-
-      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
           packages: platform-tools
           log-accepted-android-sdk-licenses: false
       - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.3.13750724'
       - run: rustup target add aarch64-linux-android x86_64-linux-android
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: "android/localsend -> target"
+          shared-key: "android-lan"
       - name: Build and verify original release signature
         run: node scripts/ci-android.mjs
         env:
@@ -86,7 +80,7 @@ jobs:
         with:
           subject-path: outputs/flute-key-lab-*.apk
           create-storage-record: false
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-android
           path: outputs/flute-key-lab-*.apk
@@ -100,14 +94,14 @@ jobs:
       contents: write
       attestations: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: {node-version: '22'}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: release-source
           path: outputs
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: release-android
           path: outputs
@@ -126,7 +120,7 @@ jobs:
     needs: verify
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Check whether desktop Rust code or dependencies changed
@@ -139,23 +133,16 @@ jobs:
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: {node-version: '22', cache: npm}
       - run: npm ci
-      - uses: actions/cache@v4
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-            desktop/src-tauri/target
-            !desktop/src-tauri/target/*/bundle
-          key: rust-desktop-${{ runner.os }}-${{ hashFiles('desktop/src-tauri/Cargo.lock', 'android/localsend/Cargo.lock') }}
-          restore-keys: |
-            rust-desktop-${{ runner.os }}-
+          workspaces: "desktop/src-tauri -> target"
+          shared-key: "desktop"
       - name: Run desktop Rust tests when Rust code or dependencies changed
         if: steps.rust_diff.outputs.changed == 'true'
-        run: npm run check:desktop -- --release
+        run: npm run check:desktop
       - name: Bundle Windows installer and sign updater artifacts when configured
         run: npm run build:desktop -- --bundles nsis
         env:
@@ -171,7 +158,7 @@ jobs:
         with:
           subject-path: outputs/flute-key-lab-windows-x64-*.exe
           create-storage-record: false
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-Windows
           path: |
@@ -187,14 +174,14 @@ jobs:
       contents: write
       attestations: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: {node-version: '22'}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: release-source
           path: outputs
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: release-Windows
           path: outputs
@@ -213,7 +200,7 @@ jobs:
     needs: verify
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Check whether desktop Rust code or dependencies changed
@@ -226,23 +213,16 @@ jobs:
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: {node-version: '22', cache: npm}
       - run: npm ci
-      - uses: actions/cache@v4
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-            desktop/src-tauri/target
-            !desktop/src-tauri/target/*/bundle
-          key: rust-desktop-${{ runner.os }}-${{ hashFiles('desktop/src-tauri/Cargo.lock', 'android/localsend/Cargo.lock') }}
-          restore-keys: |
-            rust-desktop-${{ runner.os }}-
+          workspaces: "desktop/src-tauri -> target"
+          shared-key: "desktop"
       - name: Run desktop Rust tests when Rust code or dependencies changed
         if: steps.rust_diff.outputs.changed == 'true'
-        run: npm run check:desktop -- --release
+        run: npm run check:desktop
       - name: Bundle macOS app and sign updater artifacts when configured
         run: npm run build:desktop -- --bundles app
         env:
@@ -268,7 +248,7 @@ jobs:
             outputs/flute-key-lab-macos-arm64-*.zip
             outputs/flute-key-lab-macos-arm64-*.app.tar.gz
           create-storage-record: false
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-macOS
           path: |
@@ -286,14 +266,14 @@ jobs:
       contents: write
       attestations: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: {node-version: '22'}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: release-source
           path: outputs
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: release-macOS
           path: outputs

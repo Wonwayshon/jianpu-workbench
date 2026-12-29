@@ -10,6 +10,7 @@ export const project=JSON.parse(fs.readFileSync(path.join(root,'project.json'),'
 if(!/^\d+\.\d+\.\d+$/.test(project.version)||!Number.isInteger(project.androidVersionCode)||project.androidVersionCode<1||project.androidVersionCode>2100000000)throw Error('project.json version/versionCode is invalid');
 export const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const write=(p,s)=>{const dest=path.join(root,p);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,s)};
+const writeIfChanged=(p,s)=>{const dest=path.join(root,p);if(fs.existsSync(dest)&&fs.readFileSync(dest,'utf8')===s)return;write(p,s)};
 const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
 const stripMarker=s=>s.replace(/^(?:\/\/|<!--|\/\*) Modified by AI on .*\n?/gm,'').trimEnd();
 export function systemStamp(){const r=process.platform==='win32'?spawnSync('powershell',['-NoProfile','-NonInteractive','-Command','Get-Date -Format "yyyy-MM-dd HH:mm:ss"'],{encoding:'utf8'}):spawnSync('date',['+%Y-%m-%d %H:%M:%S'],{encoding:'utf8'});if(r.status!==0)throw Error('Cannot retrieve system timestamp');return r.stdout.trim()}
@@ -50,8 +51,8 @@ export function buildWeb(target='web'){
  html=html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>\n?/,target==='desktop'?'':`<meta http-equiv="Content-Security-Policy" content="${policy}">\n`);fs.writeFileSync(path.join(dest,'index.html'),mark(html,'.html'));
  const manifest={version:project.version,target,assets:{}};for(const p of files(dest))manifest.assets[path.relative(dest,p).replaceAll('\\','/')]=hash(fs.readFileSync(p));fs.writeFileSync(path.join(dest,'build-info.json'),JSON.stringify(manifest,null,2)+'\n');
  if(target==='desktop'){
-  const cfg={...JSON.parse(read('desktop/tauri.template.json')),version:project.version,productName:project.displayName,identifier:project.identifier};cfg.app.security.csp=policy;write('desktop/src-tauri/tauri.conf.json',JSON.stringify(cfg,null,2)+'\n');
-  const cargo=read('desktop/src-tauri/Cargo.toml').replace(/^version = "[^"]+"/m,`version = "${project.version}"`);write('desktop/src-tauri/Cargo.toml',cargo);
+  const cfg={...JSON.parse(read('desktop/tauri.template.json')),version:project.version,productName:project.displayName,identifier:project.identifier};cfg.app.security.csp=policy;writeIfChanged('desktop/src-tauri/tauri.conf.json',JSON.stringify(cfg,null,2)+'\n');
+  const cargo=read('desktop/src-tauri/Cargo.toml').replace(/^version = "[^"]+"/m,`version = "${project.version}"`);writeIfChanged('desktop/src-tauri/Cargo.toml',cargo);
  }
  if(target==='android'){
   const nativeDest=path.join(root,'dist/android/capacitor-assets');fs.rmSync(nativeDest,{recursive:true,force:true});

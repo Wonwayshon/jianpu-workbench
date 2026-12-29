@@ -15,7 +15,7 @@ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'jianpu-sign-'));
 const command=(cmd,args,cwd=root)=>{const r=spawnSync(cmd,args,{cwd,encoding:'utf8',maxBuffer:16*1024*1024});if(r.status!==0)throw Error(`${path.basename(cmd)} failed: ${r.stderr}`);return r.stdout};
 try{
  buildWeb('android');fs.mkdirSync(path.join(root,'outputs'),{recursive:true});
- command(process.platform==='win32'?'cmd':'sh',process.platform==='win32'?['/c','gradlew.bat',':app:assembleRelease','--no-daemon','--console=plain']:['./gradlew',':app:assembleRelease','--no-daemon','--console=plain'],path.join(root,'android'));
+ command(process.platform==='win32'?'cmd':'sh',process.platform==='win32'?['/c','gradlew.bat',':app:assembleRelease','-x','syncWebAssets','--no-daemon','--console=plain']:['./gradlew',':app:assembleRelease','-x','syncWebAssets','--no-daemon','--console=plain'],path.join(root,'android'));
  const keystore=path.join(dir,'release.p12');fs.writeFileSync(keystore,Buffer.from(process.env.ANDROID_KEYSTORE_BASE64,'base64'),{mode:0o600});
  for(const abi of androidVariants){
   const unsigned=path.join(root,'android/app/build/outputs/apk/release',`app-${abi}-release-unsigned.apk`);
