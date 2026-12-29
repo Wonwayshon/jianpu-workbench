@@ -70,11 +70,11 @@ function toABC(lines,opts={}){
  lines.forEach((line,li)=>{
   if(li<firstMusic)return;
   if(line.kind==='meta'){
-   if(line.name==='key'||line.name==='origKey'){key=abcKey(line.value);sig=signature(key);if(partIds.length){for(const id of partIds)pendingVoice[id]=(pendingVoice[id]||'')+`[K:${key}]`}else pending+=`[K:${key}]`}
+   if(line.name==='key'||line.name==='origKey'){key=abcKey(line.value);sig=signature(key);if(partIds.length){for(const id of partIds)if(!percussionPart(id))pendingVoice[id]=(pendingVoice[id]||'')+`[K:${key}]`}else pending+=`[K:${key}]`}
    if(line.name==='time')pending+=`[M:${line.value}]`;if(line.name==='tempo')pending+=`[Q:${abcTempo(line)}]`;return;
   }
   if(line.kind!=='music')return;
-  if(body)emit('\n');if(line.part){emit(`[V:${voiceOf(line.part)}] `);emit(pendingVoice[line.part]||'');pendingVoice[line.part]='';}emit(pending);pending='';if(percussionOnly||(line.part&&percussionPart(line.part)))emit('[K:C]');barAlt={};
+  if(body)emit('\n');if(line.part){emit(`[V:${voiceOf(line.part)}] `);emit(pendingVoice[line.part]||'');pendingVoice[line.part]='';}emit(pending);pending='';barAlt={};
   const toks=line.tokens;let lastNote=null,lastWasBar=false;
   const noteOut=(t,dur,tieFrom,orig,measureToken)=>{
    if(opts.erhuKey&&key!==markedKey&&(!partIds.length||line.part===partIds[0])){
@@ -144,7 +144,8 @@ function toABC(lines,opts={}){
  });
  // Ranges were measured in the body; abcjs reports positions in the whole text.
  for(const r of ranges){r.start+=head.length;r.end+=head.length}
- return {abc:head+body.replace(/\n+$/,''),ranges,partIds,repeatOffsets};
+ const percussionVoices=partIds.map((id,i)=>percussionPart(id)?i:-1).filter(i=>i>=0);
+ return {abc:head+body.replace(/\n+$/,''),ranges,partIds,repeatOffsets,percussionVoices};
 }
 
 function colorRepeats(tune,offsets){
@@ -224,7 +225,7 @@ async function render(host,lines,opts={}){
  const flow=!!opts.printLayout||opts.reflowPreview;
  if(opts.reflowPreview)lines=Jianpu.flowPreviewLines(lines);
  else if(opts.printLayout)lines=Jianpu.flowSolo(lines);
- const {abc,ranges,partIds,repeatOffsets}=toABC(lines,opts);host.classList.add('staff-score');
+ const {abc,ranges,partIds,repeatOffsets,percussionVoices}=toABC(lines,opts);host.classList.add('staff-score');
  // abcjs rewrites the size styles of the element it draws into; keep the host (a scroll box) untouched.
  host.replaceChildren();const target=document.createElement('div');target.className='staff-inner';host.append(target);
  const engraving=opts.printLayout||opts.engraving;
@@ -238,9 +239,11 @@ async function render(host,lines,opts={}){
  if(layout?.faces){
   const {size:body,title,meta}=layout.faces;
   Object.assign(fonts,{titlefont:title+' '+titleSize,tempofont:meta+' '+metaSize+' bold',
-   annotationfont:meta+' '+metaSize,voicefont:body+' 13',gchordfont:body+' 12',vocalfont:body+' 12'});
+   annotationfont:meta+' '+metaSize,voicefont:body+' 10',gchordfont:body+' 12',vocalfont:body+' 12'});
  }
- const [tune]=ABCJS.renderAbc(target,abc,{add_classes:true,responsive:opts.fitPage||opts.responsive===false?undefined:'resize',staffwidth:width,paddingtop:opts.measureEvery&&!layout?24:8,paddingbottom:8,paddingleft:4,paddingright:4,scale,...(flow?wrapOptions:{}),lineThickness:engraving?.stroke??0,...printOptions,format:{titlefont:'"PingFang SC",sans-serif 16',tempofont:'"PingFang SC",serif 11 bold',annotationfont:'"PingFang SC",sans-serif 10.5',gchordfont:'sans-serif 12',vocalfont:'sans-serif 12',...fonts}});
+ const [tune]=ABCJS.renderAbc(target,abc,{add_classes:true,responsive:opts.fitPage||opts.responsive===false?undefined:'resize',staffwidth:width,paddingtop:opts.measureEvery&&!layout?24:8,paddingbottom:8,paddingleft:4,paddingright:4,scale,...(flow?wrapOptions:{}),lineThickness:engraving?.stroke??0,...printOptions,format:{titlefont:'"PingFang SC",sans-serif 16',tempofont:'"PingFang SC",serif 11 bold',annotationfont:'"PingFang SC",sans-serif 10.5',voicefont:'"PingFang SC",sans-serif 10',gchordfont:'sans-serif 12',vocalfont:'sans-serif 12',...fonts}});
+ // Percussion staves use clef=perc without key signatures; removing the SVG key group preserves voice names and alignment.
+ for(const vi of percussionVoices)for(const ks of target.querySelectorAll('.abcjs-key-signature.abcjs-v'+vi))ks.remove();
  // abcjs places a wedge and its endpoint dynamic at the same horizontal note anchor.
  for(const svg of target.querySelectorAll('svg')){
   const labels=Array.from(svg.querySelectorAll('.abcjs-dynamics:not([highlight="stroke"])'),el=>el.getBBox());

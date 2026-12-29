@@ -67,6 +67,9 @@ for(const lines of [parsed.lines,mixed.lines,converted.lines,J.parse('X - | - | 
  const es=tune.lines.flatMap(l=>(l.staff||[]).flatMap(s=>s.voices.flat())).filter(e=>e.el_type==='note');
  assert.ok(es.some(e=>e.style==='x'||e.pitches?.some(p=>p.style==='x')),'ABC cross heads survive parsing');
 }
+const mixedStaff=ABC.parseOnly(S.toABC(mixed.lines).abc)[0].lines.find(l=>l.staff)?.staff;
+assert.equal(mixedStaff?.[1]?.clef?.type,'perc','multi-part percussion keeps perc clef');
+assert.deepEqual(mixedStaff?.[1]?.title,['打击乐'],'multi-part percussion keeps instrument name');
 // Minimal Web Audio spy: X must use the melody bus and never call pitched synthesis; mute must suppress it.
 let hits=[],melodic=0;
 class Audio {
