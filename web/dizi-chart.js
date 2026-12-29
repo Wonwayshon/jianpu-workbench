@@ -29,17 +29,8 @@ const CHARTS={
 const REGISTERS=['低音','中音','高音'];
 const HANDS=['左食','左中','左无','右食','右中','右无'];
 let register=1,selected=null;
-function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
-function svg(tag,attrs){const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e}
-function diagram(pattern){
- const pic=svg('svg',{viewBox:'0 0 232 40',class:'dizi-holes','aria-hidden':'true'});
- pic.append(svg('line',{x1:116,y1:4,x2:116,y2:36,stroke:'var(--line)','stroke-dasharray':'3 3'}));
- [...pattern].forEach((v,i)=>{
-  const x=20+i*36+(i>=3?12:0);
-  pic.append(svg('circle',{cx:x,cy:20,r:11,fill:v==='1'?'currentColor':'none',stroke:'currentColor','stroke-width':1.7}));
-  if(v==='h')pic.append(svg('path',{d:`M ${x-11} 20 A 11 11 0 0 0 ${x+11} 20 Z`,fill:'currentColor'}));
- });return pic;
-}
+const {el,sixHoleDiagram}=window.ChartBrowser;
+const diagram=pattern=>sixHoleDiagram(pattern,'dizi-holes');
 function note(degree,oct){
  const box=el('span','dizi-note'),digit=el('span','dizi-digit',String(degree));box.append(digit);
  if(oct!==0){const dot=el('i','dizi-dot '+(oct>0?'up':'down'),'•');digit.append(dot)}
@@ -62,9 +53,9 @@ function technique(pattern){
 function select(button,degree,pattern,index,open=true){
  if(selected){selected.classList.remove('selected');selected.setAttribute('aria-pressed','false')}
  selected=button;button.classList.add('selected');button.setAttribute('aria-pressed','true');
- const detail=$('diziDetail');detail.replaceChildren();
+ const detail=$('diziDetail');detail.dataset.auditionMidi=button.closest('.dizi-row').dataset.auditionMidi;detail.replaceChildren();
  const close=AppSheets.closeButton();close.classList.add('dizi-detail-close','fingering-detail-close');close.onclick=()=>FingeringDetails.close(detail);
- const head=el('div','dizi-detail-head');head.append(note(degree,register-1),el('strong',null,`${REGISTERS[register]} ${degree} · ${pitch(degree)}`),FingeringAudio.button(button.closest('.dizi-row'),REGISTERS[register]+' '+pitch(degree)),close);detail.append(head);
+ const head=el('div','dizi-detail-head');head.append(note(degree,register-1),el('strong',null,`${REGISTERS[register]} ${degree} · ${pitch(degree)}`),FingeringAudio.button(detail,REGISTERS[register]+' '+pitch(degree),{timbre:'flute'}),close);detail.append(head);
  detail.append(el('p','subtle',`筒音作 ${mode()} · ${index?'替代指法 · ':''}${technique(pattern)}`));
  const pic=el('div','dizi-detail-pic');const ends=el('div','dizi-ends');ends.append(el('span',null,'吹口侧'),el('span',null,'笛尾'));
  const fingers=el('div','dizi-fingers');for(const hand of HANDS)fingers.append(el('span',null,hand));pic.append(ends,diagram(pattern),fingers);detail.append(pic);
@@ -78,25 +69,27 @@ function select(button,degree,pattern,index,open=true){
 }
 function render(){
  selected=null;
- const key=KEYS[Number($('diziChartKey').value)];
- $('diziSummary').textContent=`${key} 调竹笛 · 筒音作 ${mode()} → 乐曲 1=${KEYS[tonic()]}。笛身调名按上三孔按住时的音名标注，切换筒音会改变简谱的调名。`;
+ $('diziSummary').textContent=`1 = ${KEYS[tonic()]}`;
  const host=$('diziRows');host.replaceChildren();
- const heading=el('div','dizi-table-head');heading.append(el('span',null,'简谱 / 音名'),el('span',null,'左手 食 中 无 ｜ 右手 食 中 无'));host.append(heading);
  for(const [degree,patterns] of CHARTS[mode()][register]){
   const row=el('div','dizi-row'),label=el('div','dizi-row-note');label.append(note(degree,register-1),el('small',null,pitch(degree)));row.append(label);
   const midi=67+Number($('diziChartKey').value)-SCALE[Number(mode())-1]+SCALE[degree-1]+12*register;
-  FingeringAudio.label(row,midi,label,'flute');
   const variants=el('div','dizi-variants');patterns.forEach((pattern,index)=>{
    const button=el('button','dizi-fingering');button.type='button';button.setAttribute('aria-pressed','false');
    button.setAttribute('aria-label',`${REGISTERS[register]} ${degree}，${pitch(degree)}，${index?'替代指法':'常用指法'}：${describe(pattern)}。查看详情`);
    button.dataset.pattern=pattern;button.dataset.degree=String(degree);
-   button.append(diagram(pattern),el('span','dizi-technique',(index?'替代 · ':'')+technique(pattern)));
-   button.onclick=event=>FingeringAudio.detail(event,()=>select(button,degree,pattern,index));variants.append(button);
-  });row.append(variants);host.append(row);
+   button.append(diagram(pattern));
+   if(index||technique(pattern)!=='基本指法')button.append(el('span','dizi-technique',(index?'替代 · ':'')+technique(pattern)));
+   button.onclick=()=>select(button,degree,pattern,index);variants.append(button);
+  });row.append(variants,FingeringAudio.button(row,REGISTERS[register]+' '+pitch(degree),{midi,timbre:'flute'}));host.append(row);
  }
  const first=host.querySelector('button');if(first)select(first,Number(first.dataset.degree),first.dataset.pattern,0,false);
 }
-for(const [value,label] of KEYS.entries())$('diziChartKey').add(new Option(label+' 调',String(value)));
+for(const [value,label] of KEYS.entries()){
+ const option=new Option(label+' 调',String(value));
+ option.dataset.display=label;
+ $('diziChartKey').add(option);
+}
 try{
  const saved=JSON.parse(localStorage.getItem('flute.diziChart')||'null');
  $('diziChartKey').value=String(Number.isInteger(saved?.key)&&saved.key>=0&&saved.key<12?saved.key:2);
@@ -109,4 +102,4 @@ for(const [i,label] of REGISTERS.entries()){
 }
 render();
 })();
-// Modified by AI on 2026-12-10 00:07:18
+// Modified by AI on 2026-12-29 10:48:09

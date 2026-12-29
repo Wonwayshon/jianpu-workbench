@@ -814,7 +814,6 @@ md-icon-button.sheet-close {flex:none;width:var(--app-hit);height:var(--app-hit)
 #fingeringPanel>.finger-instruments {margin-block-end:var(--tool-gap)}
 #fingeringPanel :is(.dizi-controls,.flute-chart-config,.finger-bar) {row-gap:8px;align-items:center}
 #fingeringPanel .chart-legend {display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px}
-#fingeringPanel .chart-audition-help {margin-block:var(--tool-gap)}
 #metronomePanel .metro-tool {width:100%;max-width:62rem;grid-template-columns:minmax(0,1fr);gap:20px;padding:clamp(16px,2vw,28px);align-content:start}
 .metro-playback,.metro-rhythm {min-width:0;display:grid;align-content:start;gap:12px}
 .metro-rhythm {border-top:1px solid var(--line);padding-top:18px}
@@ -948,8 +947,6 @@ md-icon-button.sheet-close {flex:none;width:var(--app-hit);height:var(--app-hit)
 #scoreSendPanel .send-card>.toolbar {margin-top:auto;align-self:flex-start}
 #scoreSendPanel :is(#sendStatus,#lanProgress):empty {display:none}
 #erhuPanel .erhu-board {display:grid;grid-template-columns:minmax(0,1fr);align-items:start}
-#erhuPanel .erhu-memo {display:block;padding:6px var(--tool-pad);margin:0}
-#erhuPanel .erhu-memo p {margin-block:8px}
 #erhuPanel .erhu-cards {gap:8px}
 #erhuPanel #erhuTunerStatus:empty,#erhuPanel #erhuOverlayStatus:empty {display:none}
 #imagePdfStart {min-width:0}
@@ -1120,21 +1117,29 @@ md-icon-button.sheet-close {flex:none;width:var(--app-hit);height:var(--app-hit)
 .lib-sheet .sheet-head:has(#davHelp) {justify-content:flex-start;gap:4px}
 .lib-sheet #davHelp {margin-inline-end:auto}
 #davPanel #davStatus {margin:0}
-.text-export-sheet {width:min(640px,calc(100vw - 24px));max-height:86dvh}
-.text-export-sheet .sheet-body {display:grid;gap:12px}
+.text-export-sheet {width:min(460px,calc(100vw - 24px));max-height:86dvh}
+.text-export-sheet .sheet-body {display:grid;gap:14px}
 .text-export-sheet .sheet-head h2 {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.text-export-pdf-bar {display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 12px;border-radius:14px;background:var(--bg)}
-.text-export-pdf-bar[hidden] {display:none}
-.text-export-pdf-label {font-size:13px;font-weight:600;color:var(--muted);margin-inline-end:auto}
-.text-export-bar {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px}
-.text-export-bar[hidden],.text-export-preview[hidden],.text-export-actions[hidden] {display:none}
-.text-export-bar md-outlined-segmented-button-set {flex:0 1 auto}
-.text-export-meta {font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;margin-inline-start:auto}
-.text-export-preview {margin:0;padding:12px 14px;max-height:min(48dvh,380px);overflow:auto;overscroll-behavior:contain;border-radius:12px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--line-soft);color:var(--ink);font:13.5px/1.65 ui-monospace,"SF Mono",Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
-.text-export-foot {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px}
-.text-export-status {font-size:13px;color:var(--muted);min-width:0}
+.export-action-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.export-tile {display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:14px;border:1px solid var(--line-soft);border-radius:16px;background:var(--bg);color:var(--ink);text-align:left;cursor:pointer;transition:background-color 150ms ease,border-color 150ms ease,transform 120ms cubic-bezier(.2,0,0,1)}
+.export-tile:hover {background:var(--fill);border-color:var(--line)}
+.export-tile:active {transform:scale(.982)}
+.export-tile[hidden] {display:none}
+.export-tile-wide {grid-column:1/-1;flex-direction:row;align-items:center}
+.export-tile-icon {flex:none;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-ink)}
+.export-tile-icon svg {width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.export-tile.is-pdf .export-tile-icon {background:var(--tertiary-soft);color:var(--tertiary-ink)}
+.export-tile.is-copy .export-tile-icon {background:var(--secondary-soft,var(--fill));color:var(--secondary-ink,var(--ink))}
+.export-tile.is-copy.is-done {border-color:var(--ok);background:var(--ok-bg)}
+.export-tile.is-copy.is-done .export-tile-icon {background:var(--ok);color:#fff}
+.export-tile.is-save .export-tile-icon {background:var(--fill);color:var(--ink)}
+.export-tile.is-orig .export-tile-icon {background:var(--danger-bg);color:var(--danger)}
+.export-tile-text {min-width:0;display:flex;flex-direction:column;gap:2px}
+.export-tile-text strong {font-size:14.5px;font-weight:600;line-height:1.3;color:var(--ink)}
+.export-tile-text small {font-size:12px;line-height:1.35;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.text-export-status {margin:0;font-size:13px;color:var(--muted);min-width:0}
 .text-export-status:empty {display:none}
-.text-export-actions {display:flex;align-items:center;gap:8px;margin-inline-start:auto}
+@media(max-width:420px){.export-action-grid{grid-template-columns:1fr}.export-tile{flex-direction:row;align-items:center}}
 .export-originals-sheet {width:min(520px,calc(100vw - 24px))}
 .export-originals-sheet .sheet-body {display:grid;gap:14px}
 .export-orig-row {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px}
@@ -1236,4 +1241,4 @@ body.browser-toolbox :is(#scorePanel .score-save-group,#scoreMoreMenu [data-scor
  --md-focus-ring-color:transparent;
 }
 :root:not([data-input-modality="keyboard"]) :is(button,a,summary,[tabindex]):focus-visible {outline:none}
-/* Modified by AI on 2026-12-28 17:52:00 */
+/* Modified by AI on 2026-12-29 10:48:09 */

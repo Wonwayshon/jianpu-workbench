@@ -3,7 +3,7 @@
 const registry=window.FlutePlatformAdapters||(window.FlutePlatformAdapters={});
 const capacitor=window.Capacitor?.getPlatform?.()==='android',plugin=capacitor?window.Capacitor.Plugins.FluteNative:null;
 const metadata=new Map(),TOKEN='__FLUTE_STORED_CREDENTIAL__',call=(action,...args)=>plugin.invoke({action,args}).then(r=>r.value);
-const capNative=plugin?Object.fromEntries(['httpRequest','httpFetch','uploadChunk','releaseTransfer','takeIncomingFile','vaultList','vaultReadText','vaultWriteText','vaultCommitUpload','vaultRemove','saveTransfer','copyText','readClipboard','printScore','printScoreTitled','setImmersive','setTheme','systemTheme','openExternal'].map(action=>[action,(...args)=>call(action,...args)])):null;
+const capNative=plugin?Object.fromEntries(['httpRequest','httpFetch','uploadChunk','releaseTransfer','takeIncomingFile','takeIncomingShare','vaultList','vaultReadText','vaultWriteText','vaultCommitUpload','vaultRemove','saveTransfer','copyText','readClipboard','printScore','printScoreTitled','setImmersive','setTheme','systemTheme','openExternal'].map(action=>[action,(...args)=>call(action,...args)])):null;
 const native=()=>capNative||window.AndroidTools;
 const ready=plugin?call('credentialList').then(entries=>{for(const e of entries)metadata.set(e.id,e)}):Promise.resolve();ready.catch(()=>{});
 const credentials=plugin?{
@@ -38,9 +38,16 @@ async function takeIncomingFile(){
   return typeof File==='function'?new File([blob],name,{type}):Object.assign(new Blob([blob],{type}),{name});
  }finally{await native().releaseTransfer?.(meta.key)}
 }
-let incomingCb=null;
+let incomingCb=null,incomingShareCb=null;
 window.__nativeIncomingFile=()=>{if(!incomingCb)return;takeIncomingFile().then(file=>{if(file)incomingCb?.(file)}).catch(()=>{})};
 function onIncomingFile(cb){incomingCb=cb;return ()=>{if(incomingCb===cb)incomingCb=null}}
+async function takeIncomingShare(){
+ if(!native()?.takeIncomingShare)return null;
+ const raw=await native().takeIncomingShare();
+ return raw&&typeof raw==='string'&&raw.trim()?raw.trim():null;
+}
+window.__nativeIncomingShare=()=>{if(!incomingShareCb)return;takeIncomingShare().then(code=>{if(code)incomingShareCb?.(code)}).catch(()=>{})};
+function onIncomingShare(cb){incomingShareCb=cb;return ()=>{if(incomingShareCb===cb)incomingShareCb=null}}
 const vault={
  list:async prefix=>JSON.parse((await native().vaultList(prefix))||'[]'),
  readText:async path=>{const v=await native().vaultReadText(path);return v==null?null:String(v)},
@@ -59,7 +66,7 @@ const vault={
  },
  remove:async path=>!!(await native().vaultRemove(path))
 };
-registry.android={addCalendarEvent:plugin?event=>call('addCalendarEvent',event):undefined,kind:'android',storageMode:'native',vault,available:()=>!!native(),ready,request,saveBlob,takeIncomingFile,onIncomingFile,copyText:async text=>{await native().copyText(text);return true},readClipboard:async()=>(await native().readClipboard())||'',printScore:async title=>title&&native().printScoreTitled?native().printScoreTitled(String(title)):native().printScore(),setImmersive:async on=>native().setImmersive(on),setTheme:async scheme=>native().setTheme?.(scheme==='dark'),systemTheme:async()=>native().systemTheme?.(),openExternal:async url=>{if(native().openExternal)native().openExternal(url);else location.href=url},
+registry.android={addCalendarEvent:plugin?event=>call('addCalendarEvent',event):undefined,kind:'android',storageMode:'native',vault,available:()=>!!native(),ready,request,saveBlob,takeIncomingFile,onIncomingFile,takeIncomingShare,onIncomingShare,copyText:async text=>{await native().copyText(text);return true},readClipboard:async()=>(await native().readClipboard())||'',printScore:async title=>title&&native().printScoreTitled?native().printScoreTitled(String(title)):native().printScore(),setImmersive:async on=>native().setImmersive(on),setTheme:async scheme=>native().setTheme?.(scheme==='dark'),systemTheme:async()=>native().systemTheme?.(),openExternal:async url=>{if(native().openExternal)native().openExternal(url);else location.href=url},
  lanTransfer:plugin?(action,id='')=>plugin.lanTransfer({action,id}).then(result=>result.value):undefined,
  updateAbi:plugin?()=>call('updateAbi'):undefined,
  installUpdate:plugin?async({version,installer},onProgress)=>{
@@ -70,4 +77,4 @@ registry.android={addCalendarEvent:plugin?event=>call('addCalendarEvent',event):
  showErhuOverlay:plugin?(rows,dark,onlyIfOpen=false)=>call('showErhuOverlay',rows,dark,onlyIfOpen):undefined,
  credentials};
 })();
-// Modified by AI on 2026-12-28 16:45:00
+// Modified by AI on 2026-12-29 09:52:00

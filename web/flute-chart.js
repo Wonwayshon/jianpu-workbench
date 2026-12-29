@@ -1,90 +1,99 @@
 'use strict';
 (() => {
 const data=window.FLUTE_FINGERINGS;if(!data)return;
-const ns='http://www.w3.org/2000/svg';
+const {el:html,svg:el}=window.ChartBrowser;
 const SHARP=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'],FLAT=['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
 const JP_SHARP=['1','♯1','2','♯2','3','4','♯4','5','♯5','6','♯6','7'],JP_FLAT=['1','♭2','2','♭3','3','4','♭5','5','♭6','6','♭7','7'];
-// Key geometry in the common fingering-chart layout: left hand 1-2-3 with the thumb keys drawn below
-// the first finger and G♯ above the third; dotted hand divider; right hand 1-2-3 with the side and
-// trill keys drawn small between them; foot joint E♭ key and the C♯ / C / B rollers plus B-foot gizmo.
+// All three views share the same key centres. The thumb and foot levers
+// wrap around adjacent keys so they stay recognisable even at list scale.
+const mainKey=(x,name,label)=>({shape:'circle',cx:x,cy:96,r:48,name,label,lx:x,ly:109,ls:38});
+const sideKey=(x,name,label)=>({shape:'rect',x:x-10,y:132,w:20,h:50,name,label,lx:x,ly:216});
 const KEYS={
- L1:{shape:'c',x:24,y:28,r:13,name:'左手食指',label:'食'},
- Tb:{shape:'r',x:6,y:46,w:32,h:8,name:'左手拇指 B 键',label:'B',ls:5.5},
- Tbb:{shape:'r',x:13,y:56,w:24,h:7,name:'左手拇指 B♭ 键',label:'B♭',ls:5},
- L2:{shape:'c',x:58,y:28,r:13,name:'左手中指',label:'中'},
- L3:{shape:'c',x:92,y:28,r:13,name:'左手无名指',label:'无'},
- Gs:{shape:'r',x:106,y:2,w:12,h:15,name:'左手小指 G♯ 键',label:'G♯',lx:112,ly:-2.5},
- CsT:{shape:'r',x:131,y:4,w:7,h:12,name:'C♯ 颤音键',label:'C♯颤',lx:134.5,ly:-2.5},
- BbL:{shape:'r',x:131,y:44,w:7,h:15,name:'右手食指 B♭ 侧键',label:'B♭侧',lx:134.5,ly:67},
- R1:{shape:'c',x:153,y:28,r:13,name:'右手食指',label:'食'},
- DT:{shape:'r',x:169.5,y:44,w:7,h:15,name:'D 颤音键（右手 1、2 指之间）',label:'D颤',lx:173,ly:67},
- R2:{shape:'c',x:192,y:28,r:13,name:'右手中指',label:'中'},
- DsT:{shape:'r',x:208.5,y:44,w:7,h:15,name:'D♯ 颤音键（右手 2、3 指之间）',label:'D♯颤',lx:212,ly:67},
- R3:{shape:'c',x:231,y:28,r:13,name:'右手无名指',label:'无'},
- Eb:{shape:'p',d:'M266 17 H259 A11 11 0 0 0 259 39 H266 Z',name:'右手小指 E♭ 键',label:'E♭',lx:261,ly:30.5,ls:6},
- Cs:{shape:'r',x:269,y:15,w:26,h:7,name:'右手小指 C♯ 键',label:'C♯',ls:5},
- C:{shape:'r',x:269,y:24.5,w:26,h:7,name:'右手小指 C 键',label:'C',ls:5},
- B:{shape:'r',x:269,y:34,w:26,h:7,name:'右手小指 B 键',label:'B',ls:5},
- Gz:{shape:'r',x:276,y:4,w:16,h:7,name:'B 尾 gizmo 键',label:'gizmo',lx:284,ly:-2.5}
+ L1:mainKey(59,'左手食指','食'),
+ Tb:{shape:'path',d:'M70 172 Q70 151 85 151 H169 V165 H99 V184 Q99 196 91 196 H79 Q70 196 70 186 Z',name:'左手拇指 B 键',label:'B',lx:204,ly:168},
+ Tbb:{shape:'rect',x:108,y:174,w:61,h:20,name:'左手拇指 B♭ 键',label:'B♭',lx:204,ly:201},
+ L2:mainKey(181,'左手中指','中'),
+ L3:mainKey(303,'左手无名指','无'),
+ Gs:{shape:'path',d:'M306 21 Q306 8 317 8 H335 Q357 8 357 26 V54 H342 V40 H317 Q306 40 306 31 Z',name:'左手小指 G♯ 键',label:'G♯',lx:331,ly:-6},
+ CsT:{shape:'rect',x:393,y:10,w:20,h:40,name:'C♯ 颤音键',label:'C♯颤',lx:406,ly:-5},
+ BbL:sideKey(403,'右手食指 B♭ 侧键','B♭侧'),
+ R1:mainKey(463,'右手食指','食'),
+ DT:sideKey(524,'D 颤音键（右手 1、2 指之间）','D颤'),
+ R2:mainKey(585,'右手中指','中'),
+ DsT:sideKey(646,'D♯ 颤音键（右手 2、3 指之间）','D♯颤'),
+ R3:mainKey(707,'右手无名指','无'),
+ Eb:{shape:'path',d:'M816 48 H831 V120 Q831 144 818 144 H801 Q787 144 787 126 V99 Q787 77 806 77 H816 Z',name:'右手小指 E♭ 键',label:'E♭',lx:809,ly:116,ls:18},
+ Cs:{shape:'rect',x:841,y:48,w:94,h:16,name:'右手小指 C♯ 键',label:'C♯',lx:888,ly:61,ls:14},
+ C:{shape:'rect',x:841,y:74,w:94,h:16,name:'右手小指 C 键',label:'C',lx:888,ly:87,ls:14},
+ B:{shape:'path',d:'M841 118 Q841 101 860 101 H935 V115 H905 V126 Q905 144 887 144 H860 Q841 144 841 133 Z',name:'右手小指 B 键',label:'B',lx:875,ly:130,ls:19},
+ Gz:{shape:'rect',x:869,y:20,w:66,h:16,name:'B 尾 gizmo 键',label:'辅助 C',lx:899,ly:10,ls:18}
 };
 const $=id=>document.getElementById(id);
 const foot=$('fluteFoot'),csTrill=$('fluteCsTrill'),gizmo=$('fluteGizmo');
 try{
  const prefs=JSON.parse(localStorage.getItem('flute.fluteChart'));
- if(prefs){foot.value=prefs.foot==='c'?'c':'b';csTrill.checked=prefs.csTrill===true;gizmo.checked=prefs.gizmo!==false}
+ if(prefs){foot.value=prefs.foot==='c'?'c':'b';csTrill.selected=prefs.csTrill===true;gizmo.selected=prefs.gizmo!==false}
 }catch{}
 function hasKey(id){
- if(id==='CsT')return csTrill.checked;
+ if(id==='CsT')return csTrill.selected;
  if(id==='B')return foot.value==='b';
- if(id==='Gz')return foot.value==='b'&&gizmo.checked;
+ if(id==='Gz')return foot.value==='b'&&gizmo.selected;
  return true;
 }
 const supports=spec=>spec.split(' ').every(token=>hasKey(token.replace(/\*$/,'')));
-function el(name,attrs={}){const e=document.createElementNS(ns,name);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e}
-function html(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
 function parse(spec){const pressed=new Set(),trill=new Set();for(const t of spec.split(' ')){if(!t)continue;if(t.endsWith('*'))trill.add(t.slice(0,-1));else pressed.add(t)}return {pressed,trill}}
 function keyShape(id,k,state){
- const common={class:`flute-key ${state}`,'data-flute-key':id,'stroke-width':1.35};
- if(k.shape==='c')return el('circle',{cx:k.x,cy:k.y,r:k.r,...common});
- if(k.shape==='p')return el('path',{d:k.d,...common,'stroke-linejoin':'round'});
- return el('rect',{x:k.x,y:k.y,width:k.w,height:k.h,rx:Math.min(k.w,k.h)/2,...common});
+ const attrs={class:'flute-key '+state,'data-flute-key':id};
+ if(k.shape==='circle')return el('circle',{cx:k.cx,cy:k.cy,r:k.r,...attrs});
+ if(k.shape==='path')return el('path',{d:k.d,...attrs});
+ return el('rect',{x:k.x,y:k.y,width:k.w,height:k.h,rx:Math.min(k.w,k.h)*.44,...attrs});
 }
-// Label inside the key unless the key gives an outside position.
 function keyLabel(k){
- const x=k.lx??(k.shape==='c'?k.x:k.x+k.w/2),y=k.ly??(k.shape==='c'?k.y+4:k.y+k.h/2+1.8);
- const t=el('text',{x,y,'text-anchor':'middle','font-size':k.ls||(k.shape==='c'?11:7),class:'flute-key-label'});t.textContent=k.label;return t;
+ const t=el('text',{x:k.lx,y:k.ly,'text-anchor':'middle','font-size':k.ls||26,class:'flute-key-label'});
+ t.textContent=k.label;
+ return t;
 }
-function diagram(spec,labels=false){
+const keyGroups=[
+ ['左手',['L1','L2','L3','Gs','Tb','Tbb'],'0 -34 370 248'],
+ ['右手',['R1','R2','R3','BbL','DT','DsT','CsT'],'358 -34 410 262'],
+ ['尾键',['Eb','Cs','C','B','Gz'],'778 -10 166 162']
+];
+function diagram(spec){
  const {pressed,trill}=parse(spec);
- const svg=el('svg',{viewBox:labels?'0 -28 300 104':'0 0 300 66',class:'flute-keys','aria-hidden':'true'});
- svg.append(el('path',{d:'M7 28h288',class:'flute-spine'}),el('path',{d:'M124 0v64 M248 0v64',class:'flute-dividers'}));
- if(labels){
-  for(const [x,caption] of [[62,'左手'],[186,'右手'],[274,'尾键']]){
-   const heading=el('text',{x,y:-15,class:'flute-guide-label'});heading.textContent=caption;svg.append(heading);
-  }
- }
+ const svg=el('svg',{viewBox:'0 0 946 206',class:'flute-keys','aria-hidden':'true'});
+ svg.append(el('path',{d:'M374 35V159',class:'flute-dividers'}));
  for(const [id,k] of Object.entries(KEYS)){
-  if(!hasKey(id))continue;
-  svg.append(keyShape(id,k,trill.has(id)?'trill':pressed.has(id)?'pressed':'open'));
-  if(labels)svg.append(keyLabel(k));
+  if(hasKey(id))svg.append(keyShape(id,k,trill.has(id)?'trill':pressed.has(id)?'pressed':'open'));
  }
  return svg;
+}
+function legendGroup([label,keys,viewBox]){
+ const row=html('div','key-hand'),svg=el('svg',{viewBox,class:'flute-keys',role:'img'});
+ const visible=keys.filter(hasKey);
+ svg.setAttribute('aria-label',visible.map(id=>KEYS[id].name).join('、'));
+ for(const id of visible)svg.append(keyShape(id,KEYS[id],'open'),keyLabel(KEYS[id]));
+ row.append(html('b',null,label),svg);
+ return row;
 }
 function describe(spec){
  const {pressed,trill}=parse(spec);const names=ids=>Object.keys(KEYS).filter(id=>ids.has(id)).map(id=>KEYS[id].name).join('、');
  return `按下：${names(pressed)||'全部放开'}${trill.size?`；颤音时反复按放：${names(trill)}`:''}`;
 }
 function noteName(m){const pc=m%12,oct=Math.floor(m/12)-1;return SHARP[pc]===FLAT[pc]?`${SHARP[pc]}${oct}`:`${SHARP[pc]}${oct} / ${FLAT[pc]}${oct}`}
+const clef='M8 34 C3 32 4 25 9 22 C15 18 20 13 18 6 C16 0 12 11 11 17 C10 24 16 34 15 41 C14 47 7 46 7 42 C7 40 10 39 11 42 M8 31 C7 26 12 24 16 27 C21 31 16 37 11 36 C8 36 6 35 5 33';
 function staffPitch(m){
  const pc=m%12,oct=Math.floor(m/12)-1;
  const names=SHARP[pc]===FLAT[pc]?[SHARP[pc]]:[SHARP[pc],FLAT[pc]];
  const steps=names.map(name=>oct*7+'CDEFGAB'.indexOf(name[0])-30);
  const y=step=>37-step*3.5;
- const top=Math.min(0,...steps.map(step=>y(step)-6)),bottom=Math.max(45,...steps.map(step=>y(step)+6));
+ // The clef tail reaches y=45.25 before stroking. Leave room for the
+ // rounded stroke and for accidentals extending beyond the noteheads.
+ const padding=names.length>1?13:6;
+ const top=Math.min(0,...steps.map(step=>y(step)-padding));
+ const bottom=Math.max(50,...steps.map(step=>y(step)+padding));
  const svg=el('svg',{viewBox:`0 ${top} 84 ${bottom-top}`,class:'flute-staff-pitch','aria-hidden':'true'});
  svg.append(el('path',{d:[0,2,4,6,8].map(step=>`M1 ${y(step)}H83`).join(' '),class:'flute-staff-lines'}));
  // The curl sits on G4, the line named by the treble clef.
- const clef='M8 34 C3 32 4 25 9 22 C15 18 20 13 18 6 C16 0 12 11 11 17 C10 24 16 34 15 41 C14 47 7 46 7 42 C7 40 10 39 11 42 M8 31 C7 26 12 24 16 27 C21 31 16 37 11 36 C8 36 6 35 5 33';
  svg.append(el('path',{d:clef,class:'flute-staff-clef'}));
  names.forEach((name,i)=>{
   const step=steps[i],cx=names.length===1?54:37+i*32,cy=y(step);
@@ -118,10 +127,53 @@ function pitchCell(m,interval){
  head.append(staffPitch(m),labels);
  return head;
 }
-function fingeringFigure(spec,caption,fallback){
- const fig=html('div','flute-fingering');fig.setAttribute('role','img');
- fig.setAttribute('aria-label',`${caption||fallback}。${describe(spec)}`);
- fig.append(diagram(spec));fig.append(html('span','chart-technique',caption||fallback));return fig;
+const fingerings=new WeakMap();
+const basic=ChartBrowser.create($('fluteBasic'),'长笛',['低音区','中音区','高音区']);
+const trills=ChartBrowser.create($('fluteTrillList'),'长笛颤音');
+const setup=$('fluteConfig'),close=AppSheets.closeButton();
+setup.querySelector('.sheet-head').append(close);
+close.onclick=()=>setup.close();
+$('fluteOptions').onclick=()=>setup.showModal();
+function keyGuide(spec,midi,lower){
+ const {pressed,trill}=parse(spec);
+ const score=html('div','key-pitch');
+ if(lower!=null)score.append(staffPitch(lower),jianpu(lower),html('span','pitch-to','至'));
+ score.append(staffPitch(midi),jianpu(midi));
+ const pic=html('div','key-picture');
+ pic.append(diagram(spec));
+ const hands=html('div','key-actions');
+ // The smaller levers are hard to read at instrument scale. Mirror them as
+ // full-size labels below the diagram, in playing order for each hand.
+ const short={Tb:'拇 B',Tbb:'拇 B♭',Gs:'小 G♯',Gz:'辅助 C',BbL:'B♭ 侧',CsT:'C♯ 颤',DT:'D 颤',DsT:'D♯ 颤'};
+ for(const [label,keys] of keyGroups){
+  const row=html('div','key-hand'),marks=html('div','key-marks');
+  for(const id of keys){
+   if(!hasKey(id))continue;
+   const moving=trill.has(id),down=pressed.has(id);
+   const text=html('span',moving?'trill':down?'pressed':'open',short[id]||KEYS[id].label);
+   text.title=KEYS[id].name+' · '+(moving?'反复按放':down?'按下':'放开');
+   text.setAttribute('role','img');text.setAttribute('aria-label',text.title);
+   marks.append(text);
+  }
+  row.append(html('b',null,label),marks);
+  hands.append(row);
+ }
+ const hint=trill.size?'反复按放：'+[...trill].map(id=>KEYS[id].name).join('、'):'实心按下，空心放开';
+ hands.append(html('p',trill.size?'trill-instruction':'subtle',hint));
+ const browse=html('md-outlined-button','flute-detail-browse','滑动查看');
+ browse.onclick=openReader;
+ return [score,pic,hands,browse];
+}
+function fingeringFigure(spec,caption,midi,lower){
+ const isTrill=lower!=null;
+ const name=(isTrill?noteName(lower)+' → ':'')+noteName(midi);
+ const button=(isTrill?trills:basic).pattern({
+  name,caption,description:describe(spec),diagram:diagram(spec),
+  audio:{midi:lower??midi,upper:isTrill?midi:null,timbre:'concertFlute'},
+  hint:['基本指法','基本'].includes(caption)?'':caption,draw:()=>keyGuide(spec,midi,lower)
+ });
+ fingerings.set(button,{button,spec,caption,midi:lower??midi,upper:lower==null?null:midi});
+ return button;
 }
 
 function renderBasic(){
@@ -135,12 +187,13 @@ function renderBasic(){
    // WFG lists this C7 fingering for C foot. It also gives players a starting point without a gizmo.
    if(m===96&&!hasKey('Gz'))playable.push(['L1 L2 L3 Gs R1',foot.value==='c'?'C 尾基本指法':'无辅助键 · 试用指法']);
    if(!playable.length)continue;
-   const row=html('div','flute-row'),note=pitchCell(m);row.append(note);FingeringAudio.label(row,m,note,'concertFlute');
-   const variants=html('div','chart-variants');playable.forEach(([spec,note],i)=>variants.append(fingeringFigure(spec,note,i?'替代指法':'基本指法')));
-   row.append(variants,FingeringAudio.button(row,noteName(m)));card.append(row);
+   const row=html('div','flute-row'),note=pitchCell(m);row.append(note);
+   const variants=html('div','chart-variants');playable.forEach(([spec,note],i)=>variants.append(fingeringFigure(spec,note||(i?'替代指法':'基本指法'),m)));
+   row.append(variants,FingeringAudio.button(row,noteName(m),{midi:m,timbre:'concertFlute'}));card.append(row);
   }
   host.append(card);
  }
+ basic.sync();
 }
 
 const trillHost=$('fluteTrillList'),select=$('fluteTrillFrom');
@@ -169,31 +222,250 @@ function renderTrills(){
     const listen=FingeringAudio.button(row,noteName(lo)+' 到 '+noteName(hi)+' 的颤音',{midi:lo,upper:hi,timbre:'concertFlute'});
     variants=html('div','chart-variants');row.append(noteCell,variants,listen);card.append(row);
    }
-   variants.append(fingeringFigure(spec,note,'基本'));
+   variants.append(fingeringFigure(spec,note||'基本指法',hi,lo));
   }
   trillCards.set(String(m),card);trillHost.append(card);
  }
  select.onchange();
 }
 
-select.onchange=()=>{for(const [m,card] of trillCards)card.hidden=select.value!==''&&select.value!==m};
+select.onchange=()=>{for(const [m,card] of trillCards)card.hidden=select.value!==''&&select.value!==m;trills.sync()};
 function render(){
+ const footLabel=foot.value==='c'?'C 尾':'B 尾';
+ $('fluteOptions').querySelector('span').textContent=footLabel;
+ $('fluteOptions').setAttribute('aria-label','长笛配置，'+footLabel);
  $('fluteGizmoOption').hidden=foot.value==='c';
- $('fluteLegendKeys').replaceChildren(diagram('',true));
+ $('fluteLegendKeys').replaceChildren(...keyGroups.map(legendGroup));
  renderBasic();renderTrills();
 }
 for(const control of [foot,csTrill,gizmo])control.onchange=()=>{
- try{localStorage.setItem('flute.fluteChart',JSON.stringify({foot:foot.value,csTrill:csTrill.checked,gizmo:gizmo.checked}))}catch{}
+ try{localStorage.setItem('flute.fluteChart',JSON.stringify({foot:foot.value,csTrill:csTrill.selected,gizmo:gizmo.selected}))}catch{}
  render();
 };
 render();
 
+
+// Keep one page per pitch. Each page points to the same filtered fingerings
+// as the list, including the user's choice of foot and optional keys.
+const reader=$('fluteReader'),slides=$('fluteSlides'),strip=$('fluteStrip');
+const variants=$('fluteVariants'),listen=$('fluteListen');
+const done=AppSheets.closeButton();
+reader.querySelector('.flute-reader-head').append(done);
+done.onclick=()=>reader.close();
+let pages=[],position=0,flat=false,source;
+const spelling=m=>(flat?FLAT:SHARP)[m%12];
+const pitchName=m=>spelling(m)+(Math.floor(m/12)-1);
+const pageName=({midi,upper})=>pitchName(midi)+(upper?' → '+pitchName(upper):'');
+function paintSlide(page){
+ const {spec,midi,upper}=page.active;
+ const title=html('div','slide-pitch',pageName(page.active));
+ const degree=html('div','slide-degree');
+ const number=m=>jianpuPart((flat?JP_FLAT:JP_SHARP)[m%12],Math.floor(m/12)-5);
+ degree.append(number(midi));
+ if(upper)degree.append(html('span',null,'→'),number(upper));
+ page.node.replaceChildren(diagram(spec),title,degree);
+ page.node.classList.toggle('with-trill',!!upper);
+}
+function paintStaff(){
+ // Keep the current note in the middle, including at either end of the range.
+ const radius=strip.clientWidth>=450?4:2;
+ const slots=2*radius+1,width=slots*36+48,center=width/2;
+ const notes=[];
+ for(let offset=-radius;offset<=radius;offset++){
+  const entry=pages[position+offset]?.active;
+  if(!entry)continue;
+  const m=entry.midi,name=spelling(m);
+  const step=(Math.floor(m/12)-1)*7+'CDEFGAB'.indexOf(name[0])-30;
+  notes.push({offset,step,x:center+offset*36,acc:name.slice(1),name:pitchName(m)});
+ }
+ const y=step=>37-step*3.5;
+ const top=Math.min(-8,...notes.map(n=>y(n.step)-13));
+ const svg=el('svg',{viewBox:'0 '+top+' '+width+' '+(58-top),'aria-hidden':'true'});
+ svg.append(el('rect',{x:center-17,y:top+1,width:34,height:56-top,rx:8,class:'strip-focus'}));
+ svg.append(el('path',{d:[0,2,4,6,8].map(step=>'M0 '+y(step)+'H'+width).join(' '),class:'flute-staff-lines'}));
+ svg.append(el('path',{d:clef,class:'flute-staff-clef'}));
+ strip.replaceChildren(svg);
+ for(const {offset,step,x,acc,name} of notes){
+  const group=el('g',{class:offset?'strip-neighbor':'strip-active'});
+  for(let line=step<0?-2:10;step<0?line>=step:line<=step;line+=step<0?-2:2){
+   group.append(el('path',{d:'M'+(x-8)+' '+y(line)+'h16',class:'flute-staff-ledger'}));
+  }
+  const cy=y(step);
+  if(acc){
+   const sign=el('text',{x:x-10,y:cy+4,class:'flute-staff-acc'});
+   sign.textContent=acc;group.append(sign);
+  }
+  const stem=step>=4?-4:4;
+  group.append(el('path',{d:'M'+(x+stem)+' '+cy+'v'+(stem<0?20:-20),class:'flute-staff-ledger'}));
+  group.append(el('ellipse',{cx:x,cy,rx:4.8,ry:3.4,transform:'rotate(-18 '+x+' '+cy+')',class:'flute-staff-note'}));
+  svg.append(group);
+  const hit=html('button','strip-pick');
+  hit.type='button';hit.setAttribute('aria-label','查看 '+name);
+  hit.setAttribute('aria-current',String(offset===0));
+  hit.style.left=(x-18)*100/width+'%';hit.style.width=3600/width+'%';
+  hit.onclick=()=>go(position+offset);
+  strip.append(hit);
+ }
+}
+function updateReader(){
+ const {items,active}=pages[position];
+ const {midi,upper,spec,caption}=active;
+ $('flutePosition').textContent=(position+1)+' / '+pages.length;
+ $('fluteBack').disabled=position===0;
+ $('fluteForward').disabled=position===pages.length-1;
+ const label=item=>item.upper?(item.upper-item.midi===1?'半音':'全音')+' · '+item.caption:item.caption;
+ variants.hidden=items.length<2;
+ $('fluteSingle').hidden=!variants.hidden;
+ $('fluteSingle').textContent=label(active);
+ if(!variants.hidden){
+  variants.replaceChildren(...items.map((item,i)=>{
+   const option=new Option((i+1)+' · '+label(item),i);
+   option.dataset.display='指法 '+(i+1)+' / '+items.length;
+   return option;
+  }));
+  variants.selectedIndex=items.indexOf(active);
+ }
+ $('fluteVariantNote').textContent=variants.hidden?'':label(active);
+ FingeringAudio.stopIn(listen);
+ listen.replaceChildren(FingeringAudio.button(listen,pageName(active),{midi,upper,timbre:'concertFlute'}));
+ $('fluteAnnouncement').textContent=pageName(active)+'，'+caption+'，'+describe(spec);
+ paintStaff();
+}
+function go(index,instant=false){
+ const target=Math.max(0,Math.min(pages.length-1,index));
+ const smooth=!instant&&Math.abs(target-position)===1&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ slides.scrollTo({left:target*slides.clientWidth,behavior:smooth?'smooth':'instant'});
+}
+slides.onscroll=()=>{
+ if(!reader.open||!slides.clientWidth||drag)return;
+ const index=Math.round(slides.scrollLeft/slides.clientWidth);
+ if(index!==position&&pages[index]){position=index;updateReader()}
+};
+// A wrapped fingering hint can change height mid-swipe. Only re-anchor on width changes.
+let pageWidth=0;
+new ResizeObserver(()=>{
+ if(reader.open&&pageWidth!==slides.clientWidth){
+  pageWidth=slides.clientWidth;
+  go(position,true);paintStaff();
+ }
+}).observe(slides);
+$('fluteBack').onclick=()=>go(position-1);
+$('fluteForward').onclick=()=>go(position+1);
+// WebKit may move focus to body after a pointer press inside a dialog.
+function readerKey(event){
+ if(!reader.open)return;
+ if(event.altKey||event.metaKey||event.ctrlKey||event.target.closest('app-option-select,md-outlined-segmented-button-set'))return;
+ const next={ArrowLeft:position-1,ArrowRight:position+1,Home:0,End:pages.length-1}[event.key];
+ if(typeof next==='number'){event.stopPropagation();event.preventDefault();go(next)}
+}
+variants.onchange=()=>{
+ const page=pages[position];page.active=page.items[variants.selectedIndex];
+ paintSlide(page);updateReader();
+};
+Array.from($('fluteSpelling').children).forEach((tab,i)=>tab.onclick=()=>{
+ flat=i===1;
+ pages.forEach(paintSlide);updateReader();
+});
+// The staff can be tapped or dragged. Let vertical swipes scroll short windows.
+let staffDrag;
+strip.onpointerdown=e=>{
+ if(e.isPrimary&&e.button===0)staffDrag={id:e.pointerId,x:e.clientX,y:e.clientY};
+};
+strip.onpointermove=e=>{
+ if(staffDrag?.id!==e.pointerId)return;
+ const dx=e.clientX-staffDrag.x,dy=e.clientY-staffDrag.y;
+ if(!strip.hasPointerCapture(e.pointerId)&&Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)){
+  strip.setPointerCapture(e.pointerId);
+ }
+};
+strip.onpointerup=e=>{
+ if(staffDrag?.id!==e.pointerId)return;
+ const dx=e.clientX-staffDrag.x;
+ if(strip.hasPointerCapture(e.pointerId)&&Math.abs(dx)>28)go(position-Math.sign(dx));
+ staffDrag=null;
+};
+strip.onpointercancel=()=>{staffDrag=null};
+// Touch and trackpads use native scroll snapping. A mouse can drag the same strip.
+let drag;
+slides.onpointerdown=e=>{
+ if(e.pointerType!=='mouse'||e.button!==0)return;
+ drag={x:e.clientX,start:position};
+ slides.setPointerCapture(e.pointerId);slides.classList.add('dragging');
+};
+slides.onpointermove=e=>{
+ if(drag&&slides.hasPointerCapture(e.pointerId))slides.scrollLeft=drag.start*slides.clientWidth+drag.x-e.clientX;
+};
+slides.onlostpointercapture=()=>{
+ if(!drag)return;
+ const delta=slides.scrollLeft-drag.start*slides.clientWidth;
+ const target=drag.start+(Math.abs(delta)>Math.min(50,slides.clientWidth*.2)?Math.sign(delta):0);
+ drag=null;slides.classList.remove('dragging');go(target);
+};
+function openReader(){
+ source=$('fluteTrills').hidden?basic:trills;
+ const host=source===basic?$('fluteBasic'):trillHost;
+ const groups=new Map();
+ for(const button of host.querySelectorAll('.chart-pattern')){
+  const item=fingerings.get(button);
+  if(!groups.has(item.midi))groups.set(item.midi,[]);
+  groups.get(item.midi).push(item);
+ }
+ if(!groups.size)return;
+ const selected=fingerings.get(source.current);
+ pages=Array.from(groups.values(),items=>({
+  items,active:items.includes(selected)?selected:items[0],node:html('div','flute-slide')
+ }));
+ position=Math.max(0,pages.findIndex(p=>p.active===selected));
+ FingeringDetails.closeAll();
+ FingeringAudio.stopIn($('fluteChartView'));
+ $('fluteReaderTitle').textContent=source===basic?'长笛指法':'长笛颤音';
+ for(const page of pages){page.node.setAttribute('aria-hidden','true');paintSlide(page)}
+ slides.replaceChildren(...pages.map(page=>page.node));
+ reader.showModal();reader.scrollTop=0;pageWidth=slides.clientWidth;
+ window.addEventListener('keydown',readerKey);
+ go(position,true);updateReader();
+}
+$('fluteBrowse').onclick=openReader;
+reader.onclose=()=>{
+ window.removeEventListener('keydown',readerKey);
+ FingeringAudio.stopIn(listen);
+ const {button,midi}=pages[position].active;
+ if(source===trills&&select.value&&Number(select.value)!==midi){
+  select.value='';select.onchange();
+ }
+ source.select(button);
+ button.focus({preventScroll:true});
+ button.scrollIntoView({block:'center',inline:'nearest'});
+ slides.replaceChildren();pages=[];drag=null;staffDrag=null;
+};
+
 // Instrument views, then basic / trill inside the flute view.
 function segments(pairs,onChange){
- const set=active=>{for(const [btn,view] of pairs){const on=btn===active;btn.setAttribute('aria-pressed',String(on));document.getElementById(view).hidden=!on}if(onChange)onChange()};
+ function set(active,restore=false){
+  for(const [btn,view] of pairs){
+   const on=btn===active;
+   btn.selected=on;
+   btn.setAttribute('aria-pressed',String(on));
+   $(view).hidden=!on;
+  }
+  onChange(active,restore);
+ }
  for(const [btn] of pairs)btn.onclick=()=>set(btn);
+ return set;
 }
-segments(['dizi','shino','flute','whistle','ocarina'].map(instrument=>[$(instrument+'ChartTab'),instrument+'ChartView']),()=>{FingeringDetails.closeAll();window.scrollTo(0,0)});
-segments([[$('fluteBasicTab'),'fluteBasic'],[$('fluteTrillTab'),'fluteTrills']]);
+const instruments=['dizi','shino','flute','whistle','ocarina'];
+const showInstrument=segments(instruments.map(name=>[$(name+'ChartTab'),name+'ChartView']),(tab,restore)=>{
+ $('fluteBrowse').hidden=tab!==$('fluteChartTab');
+ if(restore)return;
+ FingeringDetails.closeAll();
+ window.scrollTo(0,0);
+ try{localStorage.setItem('flute.chartInstrument',tab.id.replace('ChartTab',''))}catch{}
+});
+try{
+ const saved=localStorage.getItem('flute.chartInstrument');
+ if(instruments.includes(saved))showInstrument($(saved+'ChartTab'),true);
+}catch{}
+basic.split.id='fluteBasicView';
+segments([[$('fluteBasicTab'),'fluteBasicView'],[$('fluteTrillTab'),'fluteTrills']],()=>FingeringDetails.closeAll());
 })();
-// Modified by AI on 2026-12-04 17:27:52
+// Modified by AI on 2026-12-29 10:48:09

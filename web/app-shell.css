@@ -82,7 +82,6 @@ nav[aria-label="工具"]{grid-template-columns:repeat(7,1fr)}
 @media print{#fingeringPanel{display:none!important}}
 /* Flute (B-foot) fingering and trill chart */
 .legend-hole.trill{background:#e07b24}
-#fluteChartView #fluteLegendKeys{max-width:360px;margin:4px 0 8px}
 .flute-keys{display:block;width:100%;height:auto}
 #fluteChartView .fingering-groups{gap:10px;margin-block:12px}
 #fluteChartView .fingering-group{padding:10px;container:flute-card / inline-size}
@@ -98,10 +97,6 @@ nav[aria-label="工具"]{grid-template-columns:repeat(7,1fr)}
 .flute-staff-acc{font:14px/1 serif;text-anchor:middle}
 .flute-note small{font-size:10px;color:var(--muted);line-height:1.3}
 .flute-interval{font-size:11px;color:var(--blue);background:var(--soft);border-radius:5px;padding:0 4px}
-.flute-fingering{padding:2px 0 3px}
-.flute-fingering .flute-keys{max-width:218px}
-.flute-fingering+.flute-fingering{border-top:1px dashed var(--line)}
-.flute-fingering .chart-technique{text-align:left;font-size:11px;line-height:1.35}
 .flute-trill-title{display:flex;align-items:center;gap:8px}
 .flute-trill-title .flute-staff-pitch{width:64px}
 .flute-trill-title>span:last-child,.flute-trill-start{font-size:13px;color:var(--muted);font-weight:500}
@@ -120,11 +115,6 @@ nav[aria-label="工具"]{grid-template-columns:repeat(7,1fr)}
 .chart-play .chart-play-glyph{display:block;width:12px;height:12px;background:currentColor;clip-path:polygon(16% 0,100% 50%,16% 100%)}
 .chart-play[data-aria-pressed=true]{background:var(--accent);color:var(--on-accent,#fff)}
 .chart-play[data-aria-pressed=true] .chart-play-glyph{clip-path:none;border-radius:2px}
-@container flute-card (min-width:390px){
- .flute-fingering{display:flex;align-items:center;gap:8px}
- .flute-fingering .flute-keys{flex:0 1 218px;min-width:0}
- .flute-fingering .chart-technique{flex:1 1 78px;min-width:0;overflow-wrap:anywhere}
-}
 @media(pointer:coarse){.chart-play{min-width:44px;min-height:44px}}
 .jp-group{display:inline-flex;align-items:baseline;gap:3px;font:22px/1.6 "Times New Roman",serif;white-space:nowrap}
 .jp-sep{font-size:14px;color:var(--muted)}
@@ -137,11 +127,7 @@ nav[aria-label="工具"]{grid-template-columns:repeat(7,1fr)}
 @media screen and (min-width:768px){.fingering-groups.flute-groups{grid-template-columns:repeat(auto-fill,minmax(min(100%,342px),1fr))}}
 @media(max-width:360px){.flute-row{grid-template-columns:98px minmax(0,1fr) auto}.flute-note{grid-template-columns:46px minmax(0,1fr)}.jp-group{font-size:19px}}
 #fingeringPanel [data-audition-midi]{touch-action:manipulation;user-select:none}
-#fingeringPanel .chart-audition-target{cursor:pointer}
-#fingeringPanel :is(.chart-audition-on:not(.whistle-col),.whistle-col.chart-audition-on .whistle-audition){background:var(--accent-soft);outline:1px solid var(--accent-line);outline-offset:-1px;border-radius:8px}
-.chart-audition-help{margin-top:12px;font-size:13px;color:var(--muted)}
-.chart-audition-help summary{cursor:pointer}
-.chart-audition-help p{margin:6px 0 0}
+#fingeringPanel .chart-audition-on{background:var(--accent-soft);outline:1px solid var(--accent-line);outline-offset:-1px;border-radius:8px}
 .chart-audition-hon{display:flex;align-items:center;gap:6px;white-space:nowrap;margin:0;color:var(--muted)}
 .chart-audition-hon select{width:auto;min-height:34px;padding-inline:8px}
 /* Rendered numbered notation: octave dots, underlines (beamed when written together), augmentation dots, slurs */
@@ -180,8 +166,6 @@ nav[aria-label="工具"]{grid-template-columns:repeat(7,1fr)}
 .syntax-more{margin-top:8px;padding:10px 14px}
 .syntax-more summary{font-size:14px}
 @media print{.jp-slurs path{stroke:#000}}
-.ocr-engine{margin:14px 0 4px;padding:14px 16px;background:#F6F7F9;border:1px solid var(--line);border-radius:12px}
-.ocr-engine>select{max-width:520px}
 .jp-grace{font-size:.62em;align-self:flex-start;margin:0 0 0 .1em}
 .jp-grace+.jp-n,.jp-grace+.jp-beam{margin-left:.05em}
 .jp-grace-group,.jp-graces{display:inline-flex;align-items:flex-start;flex:0 0 auto}
@@ -228,7 +212,6 @@ nav[aria-label="工具"]{grid-template-columns:repeat(7,1fr)}
 #printArea p{font-size:12px;color:#555;margin:0 0 12px}
 .print-sheet{font-size:24px}
 .print-sheet .jp-playing .jp-main{background:none;color:inherit;box-shadow:none}
-.preview-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .small-btn{min-height:36px;padding:6px 12px;font-size:14px}
 @media print{body.print-one{background:#fff}body.print-one #printArea{width:700px;margin:0 auto}.print-sheet .jp-slurs path{stroke:#000}}
 /* Output tabs, playback bar, metronome settings, floating player, full-screen viewer */
@@ -262,7 +245,6 @@ nav[aria-label="工具"]{grid-template-columns:repeat(7,1fr)}
 .tempo-steps input{width:100%;text-align:center;border:1px solid #D9DCE2;border-radius:8px}
 .switch-row{display:flex;align-items:center;gap:10px;font-weight:500;margin:4px 0}
 .switch-row input{width:20px;height:20px}
-.range-row{display:flex;align-items:center;gap:12px;font-weight:500}.range-row input{flex:1}
 #metroOpts{display:grid;gap:8px;padding:10px 12px;background:#F6F7F9;border-radius:12px}
 #metroOpts.off{opacity:.5}
 .sub-title{font-size:14px;font-weight:600;margin-top:4px}
@@ -324,10 +306,7 @@ body.viewer-open>main,body.viewer-open>header,body.viewer-open>nav{display:none!
 .score-work{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start}
 .score-work>*{min-width:0;grid-column:auto;grid-row:auto}
 .score-controls{display:flex;flex-direction:column;gap:20px}
-.score-controls>.work-block{margin:0;border:0;border-radius:0;padding:0;background:transparent}
-.score-controls>.input-card,.score-controls>.export-card,.score-controls>.work-block:last-child{border-top:1px solid var(--line);padding-top:20px}
-.score-controls .export-card{margin:0;padding-inline:0}
-.score-controls .export-card h2{margin-bottom:12px}
+.score-controls>.input-card{border-top:1px solid var(--line);padding-top:20px}
 .score-controls .field,.score-controls select,.score-controls button{max-width:100%;min-width:0}
 .score-controls .ocr-grid{grid-template-columns:minmax(0,1fr)}
 .score-controls .src-row{flex-wrap:wrap}
@@ -398,29 +377,7 @@ body.viewer-open>main,body.viewer-open>header,body.viewer-open>nav{display:none!
 .erhu-tone small{font-size:12px;color:var(--muted);font-weight:500}
 .erhu-tone strong{font:600 44px/1.2 "Times New Roman",serif;color:var(--ink)}
 .erhu-tone span{font-size:13px;color:var(--muted);font-weight:500}
-.erhu-tone.sounding{background:#e8f6ee;border-color:#2e9d5b;box-shadow:0 0 0 3px #2e9d5b33}
-.erhu-tone.sounding strong{color:#2e9d5b}
-#erhuCommon .erhu-card{cursor:pointer;transition:border-color .15s,box-shadow .15s}
-#erhuCommon .erhu-card.selected{border-color:var(--blue);box-shadow:0 0 0 3px #145baf2a}
 .erhu-tuning .erhu-tone span,.erhu-tuning .erhu-tone small{flex:none;padding:0;background:none;border-radius:0;white-space:nowrap}
-/* Whistle chart drawn vertically, notes side by side */
-.whistle-groups{display:grid;gap:18px;margin:20px 0}
-.whistle-card h2{margin-bottom:12px}
-.whistle-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:14px 8px;align-items:start}
-.whistle-col{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
-.whistle-audition{display:grid;grid-template:"pitch play" "holes play" / minmax(0,1fr) auto;align-items:center;justify-items:center;gap:6px 4px;width:100%;padding:8px 4px 6px}
-.whistle-audition .whistle-head{grid-area:pitch}
-.whistle-audition .whistle-figs{grid-area:holes}
-.whistle-audition .chart-play{grid-area:play}
-.whistle-col.has-alt{grid-column:span 2}
-.whistle-head{display:flex;flex-direction:column;align-items:center;line-height:1.2;min-height:3.4em;justify-content:flex-end}
-.whistle-head .jp-group{font-size:22px}
-.whistle-head small{font-size:11px;color:var(--muted)}
-.whistle-figs{display:flex;gap:10px;align-items:flex-start}
-.whistle-fig .whistle-holes{width:30px;height:auto;max-width:none}
-.whistle-fig.alt{opacity:.8}.whistle-fig.alt .whistle-holes{width:26px}
-.whistle-note{max-width:100%;padding-inline:3px;font-size:11px;color:var(--muted);text-align:center;line-height:1.45;overflow-wrap:anywhere}
-.erhu-special{background:linear-gradient(180deg,#fffaf2,#fff)}.erhu-special .pill{background:#fbe7cc;color:#7a4a12}
 /* Score header: key / time / tempo line flush with the music lines, set like engraved markings */
 .jp-score .jp-line>:first-child{margin-left:0}
 .jp-score .jp-meta{display:flex;align-items:baseline;flex-wrap:wrap;gap:.25em 1.1em;padding:.35em 0 0;margin:0;font:600 .6em/1.3 "Times New Roman","Songti SC",serif;color:var(--ink)}
@@ -449,9 +406,7 @@ body.viewer-open>main,body.viewer-open>header,body.viewer-open>nav{display:none!
 .share-qr canvas{display:block;width:min(100%,420px,52dvh);height:auto;border:1px solid var(--line);border-radius:14px}
 .share-qr:empty,#shareInfo:empty,#shareStatus:empty{display:none}
 .share-actions{justify-content:center;gap:6px}
-#shareDetails{box-shadow:none;background:transparent;border-top:1px solid var(--line);border-radius:0;padding:0}
-#shareDetails summary{min-height:44px;padding-inline:4px 8px;font-size:14px;color:var(--muted)}
-#shareMetrics,#shareInfo,#shareStatus{margin:0;font-size:13px;line-height:1.6;color:var(--muted)}
+#shareInfo,#shareStatus{margin:0;font-size:13px;line-height:1.6;color:var(--muted)}
 .scan-sheet form{display:grid;gap:12px}
 .scan-view{position:relative;background:#000;border-radius:var(--app-panel-radius,16px);overflow:hidden;aspect-ratio:4/3;max-height:40dvh}
 .scan-view video{width:100%;height:100%;object-fit:cover;display:block}
@@ -473,7 +428,6 @@ body.viewer-open>main,body.viewer-open>header,body.viewer-open>nav{display:none!
 .practice-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.practice-actions>*{flex:0 0 auto;width:auto}.practice-actions #practiceNext{margin-left:auto}
 .practice-staff .staff-inner,.practice-staff>div{width:100%}
 .practice-settings .check-row{display:flex;gap:8px;align-items:center;margin:8px 0 0;font-size:14px}
-.practice-stats{margin-top:12px;padding-top:10px;border-top:1px solid var(--line,#E7E9EE)}.practice-stats p{margin:2px 0}
 .practice-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
 .practice-staff{background:#fff;border-radius:var(--app-panel-radius,16px);padding:6px 4px;margin:10px 0;overflow-x:auto;min-height:120px}
 .practice-staff .abcjs-note.pr-current,.practice-staff .abcjs-note.pr-current *{fill:var(--accent)!important;stroke:var(--accent)}
@@ -534,8 +488,6 @@ body.viewer-open>main,body.viewer-open>header,body.viewer-open>nav{display:none!
 .edit-line{display:block;width:100%;height:30px;min-height:0;margin:0;padding:2px 8px;border:1px solid transparent;border-radius:6px;background:transparent;font:15px/1.4 ui-monospace,"SF Mono",Menlo,"Courier New",monospace;color:var(--ink);box-shadow:none}
 .edit-line:focus{border-color:#9db8e8;background:#fff;outline:none}
 .edit-line.meta{color:var(--accent-text)}.edit-line.blank{opacity:.6}
-.edit-line.edit-flash,.edit-line.edit-flash:focus{background:#fff3b0;border-color:#e0b400;transition:background .3s}
-.edit-flash-note{background:#ffe680;border-radius:4px;box-shadow:0 0 0 3px #ffe680}
 /* Four explicit extraction actions remain paired on phones and tablet side panels. */
 .score-part-playback{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
 .part-mixer .toolbar{gap:8px;margin:10px 0}
@@ -549,9 +501,6 @@ body.viewer-open>main,body.viewer-open>header,body.viewer-open>nav{display:none!
 .archive-search input,.archive-custom-dates input{width:100%;min-width:0;min-height:46px;border:1px solid #D9DCE2;border-radius:9px;padding:10px 12px;background:var(--paper);color:var(--ink);font:inherit}
 .archive-filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .archive-custom-dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:520px;margin-top:12px}
-.archive-list-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:15px}
-.archive-list-toolbar .toolbar{gap:8px}
-.archive-list-toolbar button{font-size:14px;padding:8px 11px}
 #pdfArchiveList{display:block;margin-top:16px}
 .archive-month{padding:0;border:1px solid var(--line);border-radius:12px;margin:12px 0;background:var(--paper)}
 .archive-month>summary{padding:14px 16px;background:var(--soft);border-radius:12px;font-size:15px}
@@ -568,7 +517,7 @@ body.viewer-open>main,body.viewer-open>header,body.viewer-open>nav{display:none!
 .archive-entry-body .grow{flex-basis:100%;min-width:0;padding:10px 0 3px;overflow-wrap:anywhere}
 .archive-entry-body button{flex:0 1 auto;min-height:42px}
 .archive-pagination{display:flex;justify-content:center;align-items:center;gap:18px;margin:18px 0}
-@media(max-width:460px){.archive-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.archive-month-grid{padding:9px}.archive-list-toolbar .toolbar{width:100%}.archive-list-toolbar button{flex:1}}
+@media(max-width:460px){.archive-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.archive-month-grid{padding:9px}}
 /* Full-score systems are distinct reading units, including continuous viewer pages. */
 .jp-full-score .jp-system{margin:.3em 0 .55em;padding:.18em .4em .18em .3em;border:1px solid #cfdae2;border-left:.12em solid #6B7180;border-radius:.22em;background:#fff;break-inside:avoid}
 .jp-full-score .jp-system>.jp-line{padding:.25em .12em .12em;border-radius:.1em}
@@ -611,7 +560,6 @@ body.viewer-open>main,body.viewer-open>header,body.viewer-open>nav{display:none!
 .update-sheet .toolbar{justify-content:flex-end}.update-sheet .toolbar button{flex:0 1 auto}
 .name-sheet input{width:100%;min-height:46px;border:1px solid #D9DCE2;border-radius:9px;padding:10px 12px}
 .dialog-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:10px}
-.export-text{margin:0 0 14px;padding:12px 14px}.export-text #letterOutput{max-height:260px;overflow:auto}
 @media screen and (max-width:899px){nav[aria-label="工具"]{grid-template-columns:repeat(8,minmax(0,1fr))}nav[aria-label="工具"] button{font-size:11px}}
 @media screen and (min-width:900px){nav[aria-label="工具"]{overflow-y:auto;grid-auto-rows:64px;gap:8px;padding-top:14px}nav[aria-label="工具"] button{min-height:60px}}
 @media(max-width:560px){.sheet form,.sheet-body{padding:20px}.dialog-actions button{flex:1}}
@@ -629,4 +577,4 @@ body.viewer-open:has(.viewer.editing) .float-player{display:none!important}
 .staff-measure-number{font:10px sans-serif;fill:#5B616E}
 
 @media print{.jp-meta,.jp-title{break-after:avoid;page-break-after:avoid}}
-/* Modified by AI on 2026-12-28 11:12:06 */
+/* Modified by AI on 2026-12-29 10:48:09 */

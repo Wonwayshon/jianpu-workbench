@@ -395,6 +395,108 @@ try {
   await resize(1366,820);
   await page.locator('.finger-split > #fingerDetail').waitFor();
   assert.equal(await page.locator('.fingering-sheet[open]').count(),0);
+  await resize(320,760);
+  for(const instrument of ['dizi','whistle','ocarina','flute']){
+    await page.locator('#'+instrument+'ChartTab').click();
+    const view=page.locator('#'+instrument+'ChartView');
+    const pattern=view.locator('.chart-pattern:visible,.dizi-fingering:visible').first();
+    await pattern.waitFor();
+    assert.ok(await view.evaluate(el=>el.scrollWidth<=el.clientWidth+1),instrument+' fits a small phone');
+    // A click must open details synchronously, without waiting for another tap.
+    assert.ok(await pattern.evaluate(button=>{
+      button.dispatchEvent(new MouseEvent('click',{detail:1,bubbles:true}));
+      return !!document.querySelector('dialog.fingering-sheet[open]');
+    }),instrument+' opens immediately');
+    const sheet=page.locator('dialog.fingering-sheet[open]');
+    await sheet.locator('.chart-play').waitFor();
+    assert.ok(await sheet.evaluate(el=>el.scrollWidth<=el.clientWidth+1),instrument+' detail fits');
+    await sheet.locator('.fingering-detail-close').click();
+    await page.locator('#chartGuide').click();
+    if(instrument==='flute'){
+      const keys=view.locator('#fluteLegendKeys .key-hand svg');
+      assert.equal(await keys.count(),3);
+      assert.ok(await keys.evaluateAll(list=>list.every(svg=>svg.getBoundingClientRect().width>=130)));
+    }
+    await view.locator('.chart-settings[open] .sheet-close').click();
+  }
+  await page.reload();
+  await page.locator('#fluteChartView').waitFor();
+  assert.ok(await page.locator('#fluteChartTab').evaluate(el=>el.selected),'remember the instrument after reload');
+  const basic=page.locator('#fluteBasicView');
+  async function checkClef(container){
+    const gap=await container.locator('.flute-staff-clef').first().evaluate(clef=>{
+      const box=clef.getBBox(),view=clef.ownerSVGElement.viewBox.baseVal;
+      return view.y+view.height-box.y-box.height-parseFloat(getComputedStyle(clef).strokeWidth)/2;
+    });
+    assert.ok(gap>=2,'treble clef tail needs clearance below its stroke');
+  }
+  const reader=page.locator('#fluteReader');
+  await page.locator('#fluteBrowse').click();
+  await reader.waitFor();
+  const atPitch=async midi=>page.waitForFunction(m=>Number(document.querySelector('#fluteListen').dataset.auditionMidi)===m,midi,{timeout:4000});
+  await atPitch(59);
+  await checkClef(reader);
+  assert.ok(await page.locator('#fluteBack button').isDisabled());
+  await page.locator('#fluteForward').click();
+  await atPitch(60);
+  await page.locator('#fluteStrip [aria-label="查看 C♯4"]').click();
+  await atPitch(61);
+  await page.locator('#fluteSpelling md-outlined-segmented-button').last().click();
+  assert.match(await page.locator('#fluteAnnouncement').innerText(),/^D♭4/);
+  await page.locator('#fluteListen .chart-play').click();
+  await page.locator('#fluteListen.chart-audition-on').waitFor({timeout:3000});
+  await page.keyboard.press('End');
+  await atPitch(96);
+  assert.ok(await page.locator('#fluteForward button').isDisabled());
+  assert.equal(await page.locator('#fluteListen.chart-audition-on').count(),0);
+  assert.ok(await reader.evaluate(b=>b.scrollWidth<=b.clientWidth+1));
+  await page.keyboard.press('Escape');
+  await basic.locator('[data-audition-midi="96"] .chart-pattern[aria-pressed=true]').waitFor();
+  await basic.locator('.chart-registers md-outlined-segmented-button').first().click();
+  await basic.locator('[data-audition-midi="70"] .chart-pattern').nth(1).press('Enter');
+  await checkClef(page.locator('dialog.fingering-sheet[open]'));
+  await page.locator('dialog[open] .flute-detail-browse').click();
+  await atPitch(70);
+  assert.equal(await page.locator('#fluteVariants').evaluate(el=>el.selectedIndex),1);
+  await choose('#fluteVariants','2');
+  await reader.locator('.sheet-close').click();
+  await basic.locator('[data-audition-midi="70"] .chart-pattern[aria-pressed=true] [data-flute-key=BbL].pressed').waitFor();
+
+  await basic.locator('.chart-registers md-outlined-segmented-button').last().click();
+  await basic.locator('.chart-pattern:visible').first().press('Enter');
+  await page.locator('dialog[open] .key-hand').first().waitFor();
+  await resize(1140,800);
+  await basic.locator(':scope > .chart-preview').waitFor();
+  await checkClef(basic.locator('.flute-row:visible').first());
+  await checkClef(basic.locator('.chart-preview'));
+  const pitch=basic.locator('.flute-note:visible').first();
+  await pitch.click({clickCount:4});
+  assert.equal(await basic.locator('.chart-audition-on').count(),0);
+  const play=basic.locator('.flute-row:visible .chart-play').first();
+  await play.click();
+  await basic.locator('.flute-row.chart-audition-on').waitFor({timeout:3000});
+  await play.click();
+  assert.equal(await basic.locator('.chart-audition-on').count(),0);
+  assert.match(await basic.locator('.chart-preview-title strong').innerText(),/^D6/);
+  await page.locator('#fluteOptions').click();
+  await page.locator('#fluteFoot').click();
+  await page.locator('#fluteFoot md-select-option[value=c]').click();
+  await page.locator('#fluteGizmoOption').waitFor({state:'hidden'});
+  assert.equal(await page.locator('#fluteChartView :is([data-flute-key=B],[data-flute-key=Gz])').count(),0);
+  await page.locator('#fluteConfig .sheet-close').click();
+  await page.locator('#fluteTrillTab').click();
+  await choose('#fluteTrillFrom','62');
+  await page.waitForFunction(()=>document.querySelectorAll('#fluteTrillList .flute-trill-card:not([hidden])').length===1);
+  assert.equal(await page.locator('.flute-trill-card:visible').getAttribute('data-low'),'62');
+  assert.ok(await page.locator('#fluteTrills .key-hand .trill').count()>0);
+  await page.locator('#fluteBrowse').click();
+  await atPitch(62);
+  await page.keyboard.press('ArrowRight');
+  await atPitch(63);
+  await page.keyboard.press('Escape');
+  await page.locator('#fluteTrills [data-low="63"] .chart-pattern[aria-pressed=true]').waitFor();
+  await page.locator('#shinoChartTab').click();
+  await resize(1366,820);
   await page.evaluate(() => showTab('imagePdf'));
   await page.locator('#imagePdfCreate').click();
   await page.locator('#imagePdfNew').click();
@@ -423,6 +525,14 @@ try {
   assert.deepEqual(await markedDegrees(page.locator('#erhuCurStr')),['3','7']);
   await erhuCard('erquan').click();
   assert.equal(await page.locator('#erhuCurStr').textContent(),'二泉调 · 15弦');
+  assert.match(await page.locator('#erhuInnerHz').textContent(),/^G3 /);
+  assert.match(await page.locator('#erhuOuterHz').textContent(),/^D4 /);
+  await page.locator('#erhuKeyGroup md-outlined-segmented-button').last().click();
+  await page.locator('#erhuOther [data-key="F♯"]').click();
+  assert.equal(await page.locator('#erhuCurKey').textContent(),'1 = F♯');
+  assert.match(await page.locator('#erhuInnerHz').textContent(),/^D4 /);
+  await page.locator('#erhuKeyGroup md-outlined-segmented-button').first().click();
+  await erhuCard('D').click();
   // Packaged Tauri pages nonce their style elements. A runtime <style> would be ignored.
   await page.route('**/index.html',async route => {
     const response = await route.fetch();
@@ -893,4 +1003,4 @@ async function testScoreAgent(browser,url,errors){
   assert.equal(await input.inputValue(),source.slice(0,source.indexOf("1' -"))+'3 - - - |\n[胡] 2 - - - :|');
   await page.close();
 }
-// Modified by AI on 2026-12-28 17:00:00
+// Modified by AI on 2026-12-29 10:48:09

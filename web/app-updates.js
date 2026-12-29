@@ -79,7 +79,6 @@ function mount(){
  $('appReleases').onclick=()=>open(ROOT+'/releases');
  if(browser)return;
  button.hidden=false;
- if($('updatePrivacy'))$('updatePrivacy').hidden=false;
  $('updateCurrent').textContent='当前版本：'+(version(current)?current:'开发版');
  function lock(on){
   busy=on;

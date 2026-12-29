@@ -123,6 +123,33 @@ async fn lan_transfer(app: tauri::AppHandle, action: String, id: String) -> Resu
     }
 }
 struct ExportTarget(Mutex<Option<std::path::PathBuf>>);
+struct PendingShare(Mutex<Option<String>>);
+
+fn extract_share_code(raw: &str) -> Option<String> {
+    let parsed = Url::parse(raw).ok()?;
+    if parsed.scheme() != "flutekeylab" || parsed.host_str() != Some("import") {
+        return None;
+    }
+    let candidate = parsed
+        .query_pairs()
+        .find(|(k, _)| k == "code")
+        .map(|(_, v)| v.into_owned())
+        .or_else(|| parsed.fragment().and_then(|f| decode_percent(f).ok()))?;
+    let trimmed = candidate.trim();
+    if trimmed.is_empty() || trimmed.len() > 100_000 {
+        return None;
+    }
+    if trimmed.contains("DTZJ1:") || trimmed.contains("DTZJ1B:") {
+        Some(trimmed.to_string())
+    } else {
+        None
+    }
+}
+
+#[tauri::command]
+fn take_incoming_share(pending: tauri::State<'_, PendingShare>) -> Option<String> {
+    pending.0.lock().ok()?.take()
+}
 
 fn decode_percent(raw:&str)->Result<String,String>{
     let bytes=raw.as_bytes();
@@ -362,14 +389,16 @@ fn erhu_overlay_action(window: WebviewWindow, action: &str, height: Option<u32>)
 }
 
 pub fn run(){
-    let commands: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![credential_list,credential_store,credential_remove,http_request,save_file,pick_export_dir,write_export_file,clear_export_dir,lan_transfer,copy_text,read_clipboard,print_score,set_theme,set_immersive,open_external,show_erhu_overlay,show_metronome_overlay,erhu_overlay_action,updates::can_install_update,updates::install_update,vault::vault_list,vault::vault_read_text,vault::vault_write_text,vault::vault_read_bytes,vault::vault_write_bytes,vault::vault_remove];
+    let commands: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![credential_list,credential_store,credential_remove,http_request,save_file,pick_export_dir,write_export_file,clear_export_dir,take_incoming_share,lan_transfer,copy_text,read_clipboard,print_score,set_theme,set_immersive,open_external,show_erhu_overlay,show_metronome_overlay,erhu_overlay_action,updates::can_install_update,updates::install_update,vault::vault_list,vault::vault_read_text,vault::vault_write_text,vault::vault_read_bytes,vault::vault_write_bytes,vault::vault_remove];
     let mut builder = tauri::Builder::default();
     if updates::can_install_update() {
         builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     }
-    builder
+    let initial_share = std::env::args().skip(1).find_map(|arg| extract_share_code(&arg));
+    let app = builder
     .manage(updates::UpdateLock::default())
     .manage(ExportTarget(Mutex::new(None)))
+    .manage(PendingShare(Mutex::new(initial_share)))
     .manage(State {credentials:Mutex::new(()),slots:tokio::sync::Semaphore::new(4),client:reqwest::Client::builder().user_agent(concat!("JianpuWorkbench/",env!("CARGO_PKG_VERSION"))).redirect(reqwest::redirect::Policy::none()).timeout(Duration::from_secs(250)).connect_timeout(Duration::from_secs(20)).build().expect("HTTPS client")})
     .setup(|app|{tauri::WebviewWindowBuilder::new(app,"main",tauri::WebviewUrl::App("index.html".into())).title("笛调之间").inner_size(1280.0,840.0).min_inner_size(760.0,540.0)
         .disable_drag_drop_handler()
@@ -394,7 +423,25 @@ pub fn run(){
             _ => false,
         }
     })
-    .run(tauri::generate_context!()).expect("desktop application");
+    .build(tauri::generate_context!()).expect("desktop application");
+    app.run(|handle, event| {
+        #[cfg(any(target_os = "macos", target_os = "ios"))]
+        if let tauri::RunEvent::Opened { urls } = event {
+            if let Some(code) = urls.iter().find_map(|u| extract_share_code(u.as_str())) {
+                if let Ok(mut guard) = handle.state::<PendingShare>().0.lock() {
+                    *guard = Some(code);
+                }
+                if let Some(main) = handle.get_webview_window("main") {
+                    let _ = main.unminimize();
+                    let _ = main.show();
+                    let _ = main.set_focus();
+                    let _ = main.eval("window.__nativeIncomingShare && window.__nativeIncomingShare()");
+                }
+            }
+        }
+        #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+        let _ = (handle, event);
+    });
 }
 
 #[cfg(test)]
@@ -414,6 +461,13 @@ mod tests {use super::*;
      assert!(sanitize_export_relpath("score.png").is_ok());
      for bad in ["../a.pdf","a/../b.pdf","a/b/c.pdf",".hidden.pdf","a\\b.pdf","C:score.pdf",""]{
          assert!(sanitize_export_relpath(bad).is_err(), "expected err for {bad}");
+     }
+ }
+ #[test]fn share_deep_link_policy(){
+     assert_eq!(extract_share_code("flutekeylab://import?code=DTZJ1%3AABCD").as_deref(), Some("DTZJ1:ABCD"));
+     assert_eq!(extract_share_code("flutekeylab://import#DTZJ1B:xyz_123").as_deref(), Some("DTZJ1B:xyz_123"));
+     for bad in ["https://example.com/#DTZJ1:ABC","flutekeylab://other?code=DTZJ1:ABC","flutekeylab://import?code=plain","flutekeylab://import"]{
+         assert!(extract_share_code(bad).is_none(), "expected none for {bad}");
      }
  }
 }

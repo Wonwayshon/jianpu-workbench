@@ -104,7 +104,7 @@
  .settings-details .theme-swatch {box-sizing:border-box;width:48px;height:48px;min-height:48px;border:8px solid var(--paper);box-shadow:none}
  .settings-details .theme-swatch[aria-checked=true] {outline:2px solid var(--accent);outline-offset:-5px}
  #tunerPanel .tuner-a4 md-icon-button {width:48px;height:48px}
- .tool-page :is(.chart-audition-help,.tool-help,#erhuAll,#erhuStaffGuide,#honTableBox)>summary {box-sizing:border-box;min-height:48px;align-content:center}
+ .tool-page :is(.tool-help,#erhuAll,#erhuStaffGuide,#honTableBox)>summary {box-sizing:border-box;min-height:48px;align-content:center}
 }
 @media print {.tool-navigation,#toolDirectory {display:none!important}}
 
@@ -129,4 +129,4 @@
  .image-pdf-page-list {contain:none;min-height:0}
  .image-pdf-sidebar {min-height:0}
 }
-/* Modified by AI on 2026-12-28 14:28:51 */
+/* Modified by AI on 2026-12-29 10:48:09 */

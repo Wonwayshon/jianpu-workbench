@@ -1,6 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 (async()=>{
- const calls=[],disk=new Map(),vault=new Map([['ocr-old',{id:'ocr-old',kind:'bearer',url:'https://model.test/chat/completions',user:''}]]),uploads=new Map();let fail=false,incoming='',ctx;
+ const calls=[],disk=new Map(),vault=new Map([['ocr-old',{id:'ocr-old',kind:'bearer',url:'https://model.test/chat/completions',user:''}]]),uploads=new Map();let fail=false,incoming='',incomingShare='',ctx;
  const plugin={async invoke({action,args}){
   calls.push({action,args});await new Promise(r=>setTimeout(r,1));
   if(fail&&action==='httpRequest')throw Error('dispatch failed');
@@ -15,6 +15,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
   if(action==='systemTheme')value='dark';
   if(action==='readClipboard')value='native clipboard';
   if(action==='takeIncomingFile'){value=incoming;incoming=''}
+  if(action==='takeIncomingShare'){value=incomingShare;incomingShare=''}
   if(action==='showErhuOverlay')value=args[2]?'closed':'permission';
   return {value};
  }};
@@ -46,6 +47,13 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  incoming=JSON.stringify({key:'in_2',name:'photo.jpg',mime:'image/jpeg',size:8});
  ctx.window.__nativeIncomingFile();await new Promise(r=>setTimeout(r,20));
  assert.equal(notified?.name,'photo.jpg');off();
+ incomingShare='DTZJ1:TESTCOLD';
+ assert.equal(await P.takeIncomingShare(),'DTZJ1:TESTCOLD');
+ assert.equal(await P.takeIncomingShare(),null);
+ let sharedCode=null;const offShare=P.onIncomingShare(c=>{sharedCode=c});
+ incomingShare='DTZJ1:TESTWARM';
+ ctx.window.__nativeIncomingShare();await new Promise(r=>setTimeout(r,20));
+ assert.equal(sharedCode,'DTZJ1:TESTWARM');offShare();
  console.log('PASS: Capacitor async bridge, old credential metadata/binding, secret-free settings, ordered binary chunks, incoming share bridge, callback dispatch failure cleanup, clipboard and vault deletion.');
 })().catch(e=>{console.error(e);process.exitCode=1});
-// Modified by AI on 2026-12-28 16:30:00
+// Modified by AI on 2026-12-29 09:52:00

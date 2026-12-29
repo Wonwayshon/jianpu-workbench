@@ -40,7 +40,13 @@
                 <data android:scheme="content" android:mimeType="application/pdf" />
                 <data android:scheme="content" android:mimeType="image/*" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="flutekeylab" android:host="import" />
+            </intent-filter>
         </activity>
     </application>
 </manifest>
-<!-- Modified by AI on 2026-12-28 16:28:00 -->
+<!-- Modified by AI on 2026-12-29 09:50:00 -->

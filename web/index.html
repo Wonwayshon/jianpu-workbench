@@ -84,6 +84,7 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 <script src="library.js?v=1.20.0"></script><script src="vendor/qrcode-generator.js?v=1.20.0"></script><script src="share.js?v=1.20.0"></script>
 <script src="fingering-audio.js?v=1.20.0" defer></script>
 <script src="fingering-chart.js?v=1.20.0" defer></script>
+<script src="chart-browser.js" defer></script>
 <script src="dizi-chart.js?v=1.20.0" defer></script>
 <script src="flute-fingerings.js?v=1.20.0" defer></script>
 <script src="flute-chart.js?v=1.20.0" defer></script>
@@ -108,6 +109,7 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 <link rel="stylesheet" href="material.css">
 <link rel="stylesheet" href="workspaces.css">
 <link rel="stylesheet" href="concert.css">
+<link rel="stylesheet" href="instrument-tools.css">
 <script type="module" src="concert.js"></script>
 <main inert>
 <template id="navigationTemplate"><nav aria-label="工具"><div class="rail-head"><md-icon-button type="button" id="navCollapse" class="nav-collapse" aria-expanded="true" aria-label="收起侧栏" title="收起侧栏"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></md-icon-button><div class="nav-brand" aria-hidden="true"><span class="app-logo"></span><span>笛调之间</span><small id="navVersion"></small></div></div><md-navigation-drawer id="mainDrawer" opened pivot="start" aria-label="主导航">
@@ -296,10 +298,12 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 <div class="practice-layout supporting-layout"><div class="card practice-main"><div class="practice-head"><strong id="practiceKey"></strong><span id="practiceProgress" class="subtle"></span></div><div id="practiceStaff" class="practice-staff"></div><p id="practiceFeedback" class="practice-feedback" role="status"></p><div id="practicePadBox"><p id="practiceKeyboardHint" class="subtle piano-hint"></p><div id="practicePad" class="practice-pad"></div><div id="practiceCompact" class="compact-pad"></div></div><div class="practice-actions" data-controls="standard"><md-outlined-button id="practicePlay" type="button">▶ 听这一段</md-outlined-button><select id="practiceTempo" aria-label="速度" data-chips="seg"><option value="60">♩=60</option><option value="80" selected>♩=80</option><option value="100">♩=100</option><option value="120">♩=120</option></select><md-filled-button id="practiceNext" type="button">下一段 →</md-filled-button></div></div><div class="practice-settings"><h2>出题设置</h2><div class="fields practice-fields practice-quick"><md-outlined-select id="pr_source" aria-label="出题方式" label="出题方式"><i class="select-chevron" slot="trailing-icon" aria-hidden="true"></i><md-select-option value="tonal" selected display-text="调性旋律"><span slot="headline">调性旋律</span></md-select-option><md-select-option value="etude" display-text="练习曲型（音阶 / 琶音 / 三度）"><span slot="headline">练习曲型（音阶 / 琶音 / 三度）</span></md-select-option><md-select-option value="random" display-text="随机音"><span slot="headline">随机音</span></md-select-option><md-select-option value="library" display-text="我的谱库（原调原节奏）"><span slot="headline">我的谱库（原调原节奏）</span></md-select-option></md-outlined-select><app-option-select id="pr_range" label="乐器 / 音域" aria-label="乐器 / 音域"><select></select></app-option-select></div><md-outlined-button id="practiceOptionsOpen" type="button" aria-haspopup="dialog" aria-controls="practiceOptionsDialog">出题选项</md-outlined-button><dialog id="practiceOptionsDialog" class="sheet practice-options" aria-labelledby="practiceOptionsTitle"><div class="sheet-body"><div class="sheet-head"><h2 id="practiceOptionsTitle">出题选项</h2><md-icon-button id="practiceOptionsDone" type="button" class="sheet-close" aria-label="关闭" title="关闭"><span aria-hidden="true">×</span></md-icon-button></div><div class="fields practice-fields"><md-outlined-select id="pr_clef" aria-label="谱号" label="谱号"><i class="select-chevron" slot="trailing-icon" aria-hidden="true"></i><md-select-option value="treble" selected display-text="高音谱号"><span slot="headline">高音谱号</span></md-select-option><md-select-option value="bass" display-text="低音谱号"><span slot="headline">低音谱号</span></md-select-option><md-select-option value="mixed" display-text="高低音谱号混合"><span slot="headline">高低音谱号混合</span></md-select-option></md-outlined-select><md-outlined-select id="pr_keys" aria-label="调号" label="调号"><i class="select-chevron" slot="trailing-icon" aria-hidden="true"></i><md-select-option value="0" selected display-text="只有 C 大调"><span slot="headline">只有 C 大调</span></md-select-option><md-select-option value="2" display-text="最多 2 个升降号"><span slot="headline">最多 2 个升降号</span></md-select-option><md-select-option value="4" display-text="最多 4 个升降号"><span slot="headline">最多 4 个升降号</span></md-select-option><md-select-option value="7" display-text="全部调号"><span slot="headline">全部调号</span></md-select-option></md-outlined-select><md-outlined-select id="pr_acc" aria-label="临时记号" label="临时记号"><i class="select-chevron" slot="trailing-icon" aria-hidden="true"></i><md-select-option value="none" selected display-text="不出现"><span slot="headline">不出现</span></md-select-option><md-select-option value="some" display-text="偶尔出现（含还原记号）"><span slot="headline">偶尔出现（含还原记号）</span></md-select-option></md-outlined-select><md-outlined-select id="pr_rhythm" aria-label="节奏" label="节奏"><i class="select-chevron" slot="trailing-icon" aria-hidden="true"></i><md-select-option value="quarter" selected display-text="全是四分音符"><span slot="headline">全是四分音符</span></md-select-option><md-select-option value="mixed" display-text="四分、八分、二分混合"><span slot="headline">四分、八分、二分混合</span></md-select-option></md-outlined-select><md-outlined-select id="pr_length" aria-label="每段长度" label="每段长度"><i class="select-chevron" slot="trailing-icon" aria-hidden="true"></i><md-select-option value="8" selected display-text="约 8 个音"><span slot="headline">约 8 个音</span></md-select-option><md-select-option value="12" display-text="约 12 个音"><span slot="headline">约 12 个音</span></md-select-option><md-select-option value="16" display-text="约 16 个音"><span slot="headline">约 16 个音</span></md-select-option><md-select-option value="24" display-text="约 24 个音"><span slot="headline">约 24 个音</span></md-select-option></md-outlined-select><md-outlined-select id="pr_rounds" aria-label="每轮段数" label="每轮段数"><i class="select-chevron" slot="trailing-icon" aria-hidden="true"></i><md-select-option value="1" selected display-text="1 段"><span slot="headline">1 段</span></md-select-option><md-select-option value="3" display-text="3 段"><span slot="headline">3 段</span></md-select-option><md-select-option value="5" display-text="5 段"><span slot="headline">5 段</span></md-select-option><md-select-option value="10" display-text="10 段"><span slot="headline">10 段</span></md-select-option><md-select-option value="20" display-text="20 段"><span slot="headline">20 段</span></md-select-option><md-select-option value="0" display-text="不限"><span slot="headline">不限</span></md-select-option></md-outlined-select><md-outlined-select id="pr_answer" aria-label="回答" label="回答"><i class="select-chevron" slot="trailing-icon" aria-hidden="true"></i><md-select-option value="letter" selected display-text="音名 C D E…"><span slot="headline">音名 C D E…</span></md-select-option><md-select-option value="fixed" display-text="音名谱数字（C=1）"><span slot="headline">音名谱数字（C=1）</span></md-select-option><md-select-option value="movable" display-text="首调唱名（1=主音）"><span slot="headline">首调唱名（1=主音）</span></md-select-option></md-outlined-select></div><p id="pr_clefNote" class="subtle"></p><label class="ui-switch check-row"><md-switch id="pr_sound"></md-switch>按键时发出所按的音</label></div></dialog></div></div>
 </section>
 <section class="tool-page" id="fingeringPanel" role="tabpanel" aria-labelledby="fingeringTab" hidden>
-<header class="page-head chart-page-head"><h1>指法表</h1><md-outlined-segmented-button-set class="material-tabs finger-instruments" aria-label="指法表"><md-outlined-segmented-button no-checkmark id="diziChartTab" aria-pressed="false" label="竹笛"></md-outlined-segmented-button><md-outlined-segmented-button no-checkmark id="shinoChartTab" aria-pressed="true" selected label="篠笛"></md-outlined-segmented-button><md-outlined-segmented-button no-checkmark id="fluteChartTab" aria-pressed="false" label="长笛"></md-outlined-segmented-button><md-outlined-segmented-button no-checkmark id="whistleChartTab" aria-pressed="false" label="哨笛"></md-outlined-segmented-button><md-outlined-segmented-button no-checkmark id="ocarinaChartTab" aria-pressed="false" label="陶笛"></md-outlined-segmented-button></md-outlined-segmented-button-set></header>
+<header class="page-head chart-page-head"><div class="chart-title"><h1>指法表</h1><md-icon-button id="chartGuide" aria-label="指法图例与说明" title="指法图例与说明" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.6 2.5c-1 .6-1.6 1-1.6 2M12 17v-.2"/></svg></md-icon-button>
+<md-filled-tonal-button id="fluteBrowse" hidden aria-haspopup="dialog" aria-controls="fluteReader"><svg slot="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 8-3 4 3 4m14-8 3 4-3 4"/><rect x="8" y="4" width="8" height="16" rx="2"/></svg>滑动查看</md-filled-tonal-button>
+</div><md-outlined-segmented-button-set class="material-tabs finger-instruments" aria-label="指法表"><md-outlined-segmented-button no-checkmark id="diziChartTab" aria-pressed="false" label="竹笛"></md-outlined-segmented-button><md-outlined-segmented-button no-checkmark id="shinoChartTab" aria-pressed="true" selected label="篠笛"></md-outlined-segmented-button><md-outlined-segmented-button no-checkmark id="fluteChartTab" aria-pressed="false" label="长笛"></md-outlined-segmented-button><md-outlined-segmented-button no-checkmark id="whistleChartTab" aria-pressed="false" label="哨笛"></md-outlined-segmented-button><md-outlined-segmented-button no-checkmark id="ocarinaChartTab" aria-pressed="false" label="陶笛"></md-outlined-segmented-button></md-outlined-segmented-button-set></header>
 <div id="diziChartView" hidden>
-<p class="intro">六孔竹笛 · 点音符试听，点孔位放大查看。</p>
-<div class="card chart-controls dizi-controls"><div class="fields"><div class="field"><label for="diziChartKey">笛身标注的调</label><app-option-select id="diziChartKey"><select></select></app-option-select></div><div class="field"><label for="diziMode">筒音作</label><md-outlined-select id="diziMode" aria-label="筒音作"><i class="select-chevron" slot="trailing-icon" aria-hidden="true"></i><md-select-option value="5" selected display-text="5 · 常用"><span slot="headline">5 · 常用</span></md-select-option><md-select-option value="2" display-text="2 · 常用"><span slot="headline">2 · 常用</span></md-select-option><md-select-option value="1" display-text="1"><span slot="headline">1</span></md-select-option></md-outlined-select></div></div><p class="subtle" id="diziSummary" aria-live="polite"></p><details class="chart-reading"><summary>图例与说明</summary><div class="chart-legend"><span><i class="legend-hole open"></i>打开</span><span><i class="legend-hole closed"></i>按住</span><span><i class="legend-hole half"></i>半孔</span></div><p class="subtle">从吹口到笛尾画 6 个按音孔（左 3 右 3），膜孔不按。</p></details></div>
+<p class="intro">六孔竹笛。笛身调名按上三孔按住时的音名标注，切换筒音会改变简谱的调名。</p>
+<div class="card chart-controls dizi-controls"><div class="fields"><div class="field"><label for="diziChartKey">笛调</label><app-option-select id="diziChartKey"><select></select></app-option-select></div><div class="field"><label for="diziMode">筒音作</label><md-outlined-select id="diziMode" aria-label="筒音作"><i class="select-chevron" slot="trailing-icon" aria-hidden="true"></i><md-select-option value="5" selected display-text="5"><span slot="headline">5 · 常用</span></md-select-option><md-select-option value="2" display-text="2"><span slot="headline">2 · 常用</span></md-select-option><md-select-option value="1" display-text="1"><span slot="headline">1</span></md-select-option></md-outlined-select></div></div><p class="subtle" id="diziSummary" aria-live="polite"></p><details class="chart-reading"><summary>图例与说明</summary><div class="chart-legend"><span><i class="legend-hole open"></i>打开</span><span><i class="legend-hole closed"></i>按住</span><span><i class="legend-hole half"></i>半孔</span></div><p class="subtle">从吹口到笛尾画 6 个按音孔（左 3 右 3），膜孔不按。</p></details></div>
 <div class="dizi-layout"><section class="card dizi-table"><md-outlined-segmented-button-set id="diziRegisters" class="material-tabs" aria-label="竹笛音区"></md-outlined-segmented-button-set><div id="diziRows"></div></section><aside id="diziDetail" class="card dizi-detail fingering-detail-card" aria-live="polite" aria-label="竹笛指法详情"></aside></div>
 <details class="card dizi-guide"><summary>指法说明与参考</summary><p>半孔开度与叉指因笛而异，请配合气息和调音器微调。参考：<a href="https://xdz.ilaozhu.com/37.html?lang=zh_CN" target="_blank" rel="noopener noreferrer">一起学笛子（作 5</a> / <a href="https://xdz.ilaozhu.com/38.html?lang=zh_CN" target="_blank" rel="noopener noreferrer">作 2</a> / <a href="https://xdz.ilaozhu.com/133.html?lang=zh_CN" target="_blank" rel="noopener noreferrer">作 1）</a>、<a href="https://media.eight-tones.com.sg/wp-content/uploads/2025/09/Dizi-Fingering-Chart-Updated.pdf" target="_blank" rel="noopener noreferrer">Eight Tones</a>、<a href="https://thelaptop.info/music/articles/docs/dizi-fingering-chart-D-qudi.pdf" target="_blank" rel="noopener noreferrer">D 调曲笛指法表</a>。</p></details>
 </div>
@@ -315,22 +319,46 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 <div id="fluteChartView" hidden>
 <p class="intro">闭口 G♯ Boehm 式长笛 · 固定 1=C。</p>
 <div class="card chart-controls flute-guide">
+ <md-outlined-segmented-button-set class="material-tabs" aria-label="长笛指法类型"><md-outlined-segmented-button no-checkmark id="fluteBasicTab" aria-pressed="true" selected label="基本指法"></md-outlined-segmented-button><md-outlined-segmented-button no-checkmark id="fluteTrillTab" aria-pressed="false" label="颤音指法"></md-outlined-segmented-button></md-outlined-segmented-button-set>
+ <md-outlined-button id="fluteOptions" title="尾管与辅助键" aria-haspopup="dialog" aria-controls="fluteConfig"><svg slot="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5m4 0h9M3 17h9m4 0h5"/><circle cx="10" cy="7" r="2.5"/><circle cx="14" cy="17" r="2.5"/></svg><span>B 尾</span></md-outlined-button>
+ <dialog id="fluteConfig" class="sheet chart-settings" aria-labelledby="fluteConfigTitle"><div class="sheet-body"><div class="sheet-head"><h2 id="fluteConfigTitle">长笛配置</h2></div>
  <div class="flute-chart-config">
   <label for="fluteFoot">尾管</label><md-outlined-select id="fluteFoot" aria-label="尾管"><i class="select-chevron" slot="trailing-icon" aria-hidden="true"></i><md-select-option value="b" selected display-text="B 尾"><span slot="headline">B 尾</span></md-select-option><md-select-option value="c" display-text="C 尾"><span slot="headline">C 尾</span></md-select-option></md-outlined-select>
-  <label><md-checkbox id="fluteCsTrill"></md-checkbox>有 C♯ 颤音键</label>
-  <label id="fluteGizmoOption"><md-checkbox id="fluteGizmo" checked></md-checkbox>有高音 C 辅助键</label>
+  <label>C♯ 颤音键<md-switch id="fluteCsTrill" aria-label="C♯ 颤音键"></md-switch></label>
+  <label id="fluteGizmoOption">高音 C 辅助键<md-switch id="fluteGizmo" aria-label="高音 C 辅助键" selected></md-switch></label>
  </div>
+ </div></dialog>
  <details class="chart-reading"><summary>图例与参考</summary><div id="fluteLegendKeys" aria-label="长笛键位示意"></div>
  <div class="chart-legend flute-key-legend"><span><i class="legend-hole"></i>放开</span><span><i class="legend-hole closed"></i>按下</span><span><i class="legend-hole trill"></i>反复按放</span></div>
- <p class="subtle">适用于闭口 G♯ 常规长笛。参考 <a href="https://www.wfg.woodwind.org/flute/" target="_blank" rel="noopener">The Woodwind Fingering Guide</a> 与 <a href="https://www.yamaha.com/en/musical_instrument_guide/flute/play/play002.html" target="_blank" rel="noopener">Yamaha</a>。</p></details>
+</details>
 </div>
-<md-outlined-segmented-button-set class="material-tabs" aria-label="长笛指法类型"><md-outlined-segmented-button no-checkmark id="fluteBasicTab" aria-pressed="true" selected label="基本指法"></md-outlined-segmented-button><md-outlined-segmented-button no-checkmark id="fluteTrillTab" aria-pressed="false" label="颤音指法"></md-outlined-segmented-button></md-outlined-segmented-button-set>
+
+<dialog id="fluteReader" aria-labelledby="fluteReaderTitle">
+ <div class="flute-reader-head"><h2 id="fluteReaderTitle">长笛指法</h2><span id="flutePosition"></span></div>
+ <div id="fluteSlides" tabindex="0" role="region" aria-label="左右滑动或按方向键切换音高"></div>
+ <div class="flute-reader-options">
+  <app-option-select id="fluteVariants" aria-label="选择指法"><select></select></app-option-select>
+  <span id="fluteSingle"></span>
+  <md-outlined-segmented-button-set id="fluteSpelling" aria-label="音名写法">
+   <md-outlined-segmented-button no-checkmark label="♯" aria-label="升号" selected></md-outlined-segmented-button>
+   <md-outlined-segmented-button no-checkmark label="♭" aria-label="降号"></md-outlined-segmented-button>
+  </md-outlined-segmented-button-set>
+ </div>
+ <div id="fluteVariantNote"></div>
+ <div id="fluteStrip" aria-label="五线谱选音" role="group"></div>
+ <div class="flute-reader-actions">
+  <md-icon-button id="fluteBack" aria-label="上一个音"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></md-icon-button>
+  <div id="fluteListen"></div>
+  <md-icon-button id="fluteForward" aria-label="下一个音"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></md-icon-button>
+ </div>
+ <div id="fluteAnnouncement" class="sr-only" aria-live="polite"></div>
+</dialog>
 <div id="fluteBasic" class="fingering-groups flute-groups"></div>
-<div id="fluteTrills" hidden><div class="card flute-trill-filter"><div class="flute-trill-chooser"><label for="fluteTrillFrom">按起音筛选</label><app-option-select id="fluteTrillFrom"><select></select></app-option-select></div><p class="subtle">橙色键反复按放，其余键保持不动。</p></div><div id="fluteTrillList" class="fingering-groups flute-groups"></div></div>
+<div id="fluteTrills" hidden><div class="card flute-trill-filter"><div class="flute-trill-chooser"><label for="fluteTrillFrom">起音</label><app-option-select id="fluteTrillFrom"><select></select></app-option-select></div><p class="subtle">虚线键反复按放，其余键保持不动。</p></div><div id="fluteTrillList" class="fingering-groups flute-groups"></div></div>
 </div>
 <div id="whistleChartView" hidden>
-<p class="intro">六孔哨笛 · 一八度轻吹，二八度加气息。</p>
-<div class="card chart-controls"><div class="fields"><div class="field"><label for="whistleKey">哨笛的调</label><app-option-select id="whistleKey"><select></select></app-option-select></div></div><p class="subtle" id="whistleNote"></p><details class="chart-reading"><summary>图例与参考</summary><div class="chart-legend"><span><i class="legend-hole"></i>打开</span><span><i class="legend-hole closed"></i>按住</span><span><i class="legend-hole half"></i>半孔</span></div><p class="subtle">吹口在上（上 3 左手，下 3 右手），右侧列为替指。第三八度因笛而异，参考 wfg.woodwind.org。</p></details></div>
+<p class="intro">六孔哨笛。第一八度轻吹，第二八度加气息。选调只改变音高，指法与 D 调相同。</p>
+<div class="card chart-controls"><div class="fields"><div class="field"><label for="whistleKey">笛调</label><app-option-select id="whistleKey"><select></select></app-option-select></div></div><p class="subtle" id="whistleNote"></p><details class="chart-reading"><summary>图例与参考</summary><div class="chart-legend"><span><i class="legend-hole"></i>打开</span><span><i class="legend-hole closed"></i>按住</span><span><i class="legend-hole half"></i>半孔</span></div><p class="subtle">从左到右由吹口至笛尾，左右手各三孔。同音多行表示有替指。第三八度因笛而异，参考 wfg.woodwind.org。</p></details></div>
 <div id="whistleGroups" class="whistle-groups"></div>
 </div>
 <div id="ocarinaChartView" hidden>
@@ -344,7 +372,6 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
  </div>
  </details></div><div id="ocarinaGroups" class="ocarina-groups"></div>
 </div>
-<details class="chart-audition-help"><summary>试听说明</summary><p id="chartAuditionHelp" class="subtle">点击播放键试听；双击指法听 5 秒、连击四次听 10 秒。</p></details>
 </section>
 <section class="tool-page" id="tunerPanel" role="tabpanel" aria-labelledby="tunerTab" hidden>
 <header class="page-head"><div><h1>调音器</h1><p class="intro">奏一个长音，指针居中时音高最准。</p></div></header>
@@ -388,8 +415,20 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 </div></section><section class="card tuner-side-card"><h2><label for="tunerKey">首调显示</label></h2><select id="tunerKey" data-chips="keys6"></select></section><section class="card tuner-side-card"><div class="tuner-steady" aria-labelledby="tunerSteadyTitle"><div class="tuner-steady-head"><span id="tunerSteadyTitle">长音稳定度</span><span id="tunerSteadyNote">吹一个长音，这里显示最近 8 秒的音分偏差</span></div><div id="tunerSteadyBars" class="tuner-steady-bars" aria-hidden="true"></div></div>
 </section></aside></div></section>
 <section class="tool-page" id="erhuPanel" role="tabpanel" aria-labelledby="erhuTab" hidden>
-<header class="page-head"><div><h1>二胡定弦</h1><p class="intro">标准 D–A 定弦 · 换调不拧弦，只变简谱唱名。</p></div></header>
-<div class="supporting-layout erhu-workspace"><div class="erhu-instrument"><div class="erhu-tuning"><div class="erhu-current"><small>当前</small><strong id="erhuCurKey">1 = D</strong><b id="erhuCurStr">15弦</b><span id="erhuCurNote">空弦仍是 D4、A4</span></div><button type="button" id="erhuInnerTone" class="erhu-tone"><small>内弦 · 点击发音</small><strong id="erhuInnerDeg">1</strong><span id="erhuInnerHz">D4 · 293.66 Hz</span></button><button type="button" id="erhuOuterTone" class="erhu-tone"><small>外弦 · 点击发音</small><strong id="erhuOuterDeg">5</strong><span id="erhuOuterHz">A4 · 440 Hz</span></button></div><p class="subtle" id="erhuToneHint">点上方内/外弦方块发标准音，再点停止。</p>
+<header class="page-head"><h1>二胡定弦</h1>
+ <div id="erhuOverlay" class="erhu-overlay-actions" data-controls="compact" role="group" aria-label="弦法悬浮窗" hidden>
+  <md-outlined-button id="erhuOverlayStart" type="button"><svg slot="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><rect x="11" y="11" width="7" height="6" rx="1"/></svg>打开悬浮窗</md-outlined-button>
+  <md-icon-button id="erhuOverlayEdit" type="button" aria-label="悬浮窗选调" aria-haspopup="dialog" aria-controls="erhuOverlayDialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5m4 0h9M3 17h9m4 0h5"/><circle cx="10" cy="7" r="2.5"/><circle cx="14" cy="17" r="2.5"/></svg></md-icon-button>
+ </div>
+</header>
+<p id="erhuOverlayStatus" class="subtle" role="status"></p>
+<div class="supporting-layout erhu-workspace">
+ <div class="erhu-instrument">
+  <div class="erhu-tuning">
+   <div class="erhu-current" aria-live="polite"><strong id="erhuCurKey"></strong><b id="erhuCurStr"></b><span id="erhuCurNote"></span></div>
+   <button type="button" id="erhuInnerTone" class="erhu-tone" aria-pressed="false" title="试听内弦，再点停止"><small>内弦</small><strong id="erhuInnerDeg"></strong><span id="erhuInnerHz"></span></button>
+   <button type="button" id="erhuOuterTone" class="erhu-tone" aria-pressed="false" title="试听外弦，再点停止"><small>外弦</small><strong id="erhuOuterDeg"></strong><span id="erhuOuterHz"></span></button>
+  </div>
 <section id="erhuTuner" class="card erhu-tuner" aria-labelledby="erhuTunerTitle">
  <div class="erhu-tuner-head">
   <div><h2 id="erhuTunerTitle">空弦调音</h2><p id="erhuTunerTarget" class="subtle"></p></div>
@@ -410,26 +449,79 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
  </div>
  <p id="erhuTunerStatus" class="subtle" role="status"></p>
 </section>
-</div><div class="erhu-board"><div class="card erhu-keys"><div class="erhu-keys-head">
-<div><h2>常用</h2><span class="subtle">点选切换上方读数</span></div>
-<div id="erhuOverlay" class="erhu-overlay-actions" data-controls="compact" role="group" aria-label="弦法悬浮窗" hidden>
-<md-outlined-button id="erhuOverlayEdit" type="button" aria-haspopup="dialog" aria-controls="erhuOverlayDialog">悬浮窗选调</md-outlined-button><md-filled-button id="erhuOverlayStart" type="button">打开悬浮窗</md-filled-button>
-</div></div>
-<p id="erhuOverlayStatus" class="subtle" role="status"></p>
-<div id="erhuCommon" class="erhu-cards"></div><h2>其他调（含升降号）</h2><div id="erhuOther" class="erhu-cards erhu-other"></div>
-</div><details class="card erhu-memo tool-help"><summary>怎样记住这些弦法</summary><p>内弦固定 D4、外弦固定 A4，看它们在当前调里是第几级即可（如 1=G 时 D=5、A=2，叫「52 弦」）。</p><p>简称前字为内弦、后字为外弦，非指序；小调按谱面 1= 调号查询。特殊定弦（如二泉调）以曲谱为准。</p></details></div>
+ </div>
+ <div class="erhu-board">
+  <div class="card erhu-keys">
+   <md-outlined-segmented-button-set id="erhuKeyGroup" aria-label="选择调号分组">
+    <md-outlined-segmented-button no-checkmark label="常用调" aria-controls="erhuCommon"></md-outlined-segmented-button>
+    <md-outlined-segmented-button no-checkmark label="其他调" aria-controls="erhuOther"></md-outlined-segmented-button>
+   </md-outlined-segmented-button-set>
+   <div id="erhuCommon" class="erhu-cards"></div>
+   <div id="erhuOther" class="erhu-cards" hidden></div>
+  </div>
+ </div>
 </div>
 <details id="erhuAll"><summary>完整十二调对照表（含升降号）</summary><div class="table-wrap"><table><thead><tr><th scope="col">乐曲调号</th><th scope="col">内弦 D4</th><th scope="col">外弦 A4</th><th scope="col">弦法简称</th></tr></thead><tbody id="erhuTable"></tbody></table></div><p class="subtle">按标准 D4–A4 定弦推算（参考 <a href="https://toneandtempo.cc/tuner/erhu" target="_blank" rel="noopener">二胡标准定弦</a>），F♯ 与 G♭ 音高相同但记法不同。</p></details>
 
 <details id="erhuStaffGuide"><summary>小知识 · 怎样用二胡拉五线谱？</summary>
-<p>先在高音谱表上找两根空弦。五线从下往上数，<strong>第一线正下方的间是 D4（内空弦），第二间是 A4（外空弦）</strong>。标准定弦始终是这两个音。读其他音时，先看它在线上还是间里，再结合调号和临时升降记号确定音高。</p>
-<p>如果习惯看简谱，先看谱头的调号，确定哪个音唱作 1，再到上面选这个调。用同一串五线谱音 <strong>D4、E4、F♯4、A4</strong> 试读下面两行。</p>
-<div class="table-wrap"><table><thead><tr><th scope="col">谱头调号</th><th scope="col">选调与弦法</th><th scope="col">这四个音唱作</th></tr></thead><tbody>
-<tr><th scope="row">两个升号（F♯、C♯），D 大调</th><td>1=D，15 弦</td><td>1　2　3　5</td></tr>
-<tr><th scope="row">一个升号（F♯），G 大调</th><td>1=G，52 弦</td><td>低音 5　低音 6　低音 7　2</td></tr>
-</tbody></table></div>
-<p>两行都可以在第一把位用<strong>内空弦 → 内弦一指 → 内弦二指 → 外空弦</strong>拉出来。换调改变的是这串音的唱名，手落的位置相同。</p>
-<p>认大调调号时，无升降号选 C（26 弦），一个降号选 F（63 弦）。有升号时，从最后一个升号的音往上数半音就是大调主音。有两个或更多降号时，倒数第二个降号的音就是大调主音。若是小调，采用小调主音唱 6 的简谱习惯时，按同调号的关系大调选 1，例如 e 小调选 1=G。</p>
+<div class="erhu-guide-steps">
+ <section class="erhu-guide-step">
+  <div class="erhu-guide-head"><span class="erhu-guide-num">1</span><strong>记住五线谱上两根空弦的位置</strong></div>
+  <p>标准定弦永远是 <strong>D4（内空弦）</strong> 和 <strong>A4（外空弦）</strong>。五线谱记的是固定音高，先记住这两个「锚点」，中间的音按「线 → 间 → 线」依次用一、二、三指按出来即可。</p>
+  <figure class="erhu-staff-fig" aria-label="高音谱表空弦与第一把位位置示意">
+   <svg viewBox="0 0 460 132" role="img" aria-label="第一线下为内空弦 D4，第一线 E4 一指，第一间 F4 二指，第二线 G4 三指，第二间为外空弦 A4">
+    <g stroke="currentColor" stroke-opacity="0.28" stroke-width="1.2">
+     <line x1="20" y1="26" x2="440" y2="26"/>
+     <line x1="20" y1="40" x2="440" y2="40"/>
+     <line x1="20" y1="54" x2="440" y2="54"/>
+     <line x1="20" y1="68" x2="440" y2="68"/>
+     <line x1="20" y1="82" x2="440" y2="82"/>
+    </g>
+    <text x="26" y="76" font-size="52" fill="currentColor" fill-opacity="0.55" font-family="serif">𝄞</text>
+    <g text-anchor="middle" font-size="11.5" font-family="system-ui,sans-serif">
+     <ellipse cx="116" cy="89" rx="7.5" ry="5.5" transform="rotate(-18 116 89)" fill="var(--accent)"/>
+     <line x1="123" y1="88" x2="123" y2="54" stroke="var(--accent)" stroke-width="1.6"/>
+     <text x="116" y="109" fill="var(--accent-text,var(--accent))" font-weight="700">D4 · 内空弦</text>
+     <text x="116" y="123" fill="currentColor" fill-opacity="0.55" font-size="10.5">第一线下</text>
+
+     <ellipse cx="192" cy="82" rx="6.5" ry="4.8" transform="rotate(-18 192 82)" fill="currentColor" fill-opacity="0.45"/>
+     <text x="192" y="109" fill="currentColor" fill-opacity="0.72">E4 · 一指</text>
+
+     <ellipse cx="256" cy="75" rx="6.5" ry="4.8" transform="rotate(-18 256 75)" fill="currentColor" fill-opacity="0.45"/>
+     <text x="256" y="109" fill="currentColor" fill-opacity="0.72">F4 · 二指</text>
+
+     <ellipse cx="320" cy="68" rx="6.5" ry="4.8" transform="rotate(-18 320 68)" fill="currentColor" fill-opacity="0.45"/>
+     <text x="320" y="109" fill="currentColor" fill-opacity="0.72">G4 · 三指</text>
+
+     <ellipse cx="394" cy="61" rx="7.5" ry="5.5" transform="rotate(-18 394 61)" fill="var(--tertiary-ink,var(--accent))"/>
+     <line x1="401" y1="60" x2="401" y2="26" stroke="var(--tertiary-ink,var(--accent))" stroke-width="1.6"/>
+     <text x="394" y="109" fill="var(--tertiary-ink,var(--accent))" font-weight="700">A4 · 外空弦</text>
+     <text x="394" y="123" fill="currentColor" fill-opacity="0.55" font-size="10.5">第二间</text>
+    </g>
+   </svg>
+  </figure>
+ </section>
+
+ <section class="erhu-guide-step">
+  <div class="erhu-guide-head"><span class="erhu-guide-num">2</span><strong>换调不换手位，只换心里的唱名</strong></div>
+  <p>同样按 <strong>内空（D4）→ 一指（E4）→ 二指（F♯4）→ 外空（A4）</strong>，手指位置完全一样，只是不同调里唱法不同：</p>
+  <div class="erhu-guide-compare">
+   <div class="erhu-guide-pill"><span class="erhu-guide-tag">♯♯ · 1=D（15 弦）</span><code>1　2　3　5</code></div>
+   <div class="erhu-guide-pill"><span class="erhu-guide-tag">♯ · 1=G（52 弦）</span><code>5̣　6̣　7̣　2</code></div>
+  </div>
+ </section>
+
+ <section class="erhu-guide-step">
+  <div class="erhu-guide-head"><span class="erhu-guide-num">3</span><strong>3 秒认出谱头调号，去上方选调</strong></div>
+  <div class="erhu-guide-rules">
+   <div><strong>无升降号</strong><span>选 <b>1=C</b>（26 弦）</span></div>
+   <div><strong>1 个降号 ♭</strong><span>选 <b>1=F</b>（63 弦）</span></div>
+   <div><strong>有升号 ♯</strong><span>最后一个 ♯ 往上加半音（如 F♯ → <b>1=G</b>）</span></div>
+   <div><strong>2 个以上降号 ♭</strong><span>倒数第二个 ♭ 就是 1（如 B♭ E♭ → <b>1=B♭</b>）</span></div>
+  </div>
+  <p class="subtle">小调若习惯主音唱 6，按同调号的关系大调选 1 即可（如 e 小调 1 个 ♯，选 1=G）。</p>
+ </section>
+</div>
 </details>
 
 <dialog id="erhuOverlayDialog" class="sheet erhu-overlay-dialog" aria-labelledby="erhuOverlayDialogTitle">
@@ -827,7 +919,6 @@ nav{flex-wrap:wrap}.erhu-tuning{display:flex;flex-wrap:wrap;gap:12px;margin:20px
 <dialog id="archiveDialog" class="sheet archive-sheet"><form method="dialog"><div class="sheet-head"><h2>编辑存档</h2><md-icon-button value="close" class="sheet-close" type="submit" aria-label="关闭" title="关闭"><span aria-hidden="true">×</span></md-icon-button></div><label for="archiveName">名称</label><md-filled-text-field id="archiveName" type="text" maxlength="120" aria-label="名称"></md-filled-text-field><label for="archiveNote">备注（可选）</label><md-filled-text-field type="textarea" id="archiveNote" maxlength="1000" placeholder="例如：出处、调号说明、练习要点"></md-filled-text-field><p id="archiveEditInfo" class="subtle"></p><div class="toolbar"><md-filled-button id="archiveSave" type="button">保存</md-filled-button></div></form></dialog><dialog id="apiDialog" class="sheet api-sheet"><form method="dialog"><div class="sheet-head"><h2>视觉模型配置</h2><md-icon-button value="close" class="sheet-close" type="submit" aria-label="关闭" title="关闭"><span aria-hidden="true">×</span></md-icon-button></div><p class="api-intro">选择服务商，填写 API Key 后保存即可用于图片识谱。</p><div class="api-layout"><div class="api-side"><h3>我的模型</h3><div id="apiList" class="api-list" role="listbox" aria-label="已保存的配置"></div><md-outlined-button type="button" id="apiNew">＋ 新建配置</md-outlined-button></div><div class="api-form"><h3 id="apiFormTitle">新建配置</h3><label for="apiName">配置名称</label><md-filled-text-field id="apiName" type="text" autocomplete="off" placeholder="例如：我的图片识谱模型" aria-label="配置名称"></md-filled-text-field><div class="fields api-provider-fields"><div class="field"><label for="llmPreset">服务商预设</label><md-outlined-select id="llmPreset" aria-label="服务商预设"><i class="select-chevron" slot="trailing-icon" aria-hidden="true"></i><md-select-option value="deepseek" selected display-text="DeepSeek（官方）"><span slot="headline">DeepSeek（官方）</span></md-select-option><md-select-option value="custom" display-text="其他 · 自行填写"><span slot="headline">其他 · 自行填写</span></md-select-option></md-outlined-select></div><div class="field" id="llmModelField"><label for="llmModel">模型名称</label><md-filled-text-field id="llmModel" type="text" autocomplete="off" spellcheck="false" placeholder="必须支持图片输入" aria-label="模型名称"></md-filled-text-field></div></div><div id="llmBaseField"><label for="llmBaseUrl">接口地址（Base URL）</label><md-filled-text-field id="llmBaseUrl" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…/v1（会自动补上 /chat/completions）" aria-label="接口地址（Base URL）"></md-filled-text-field></div><p id="llmPresetNote" class="subtle" hidden>DeepSeek Flash · 支持图片识谱。只需填写 API Key。</p><label for="llmApiKey">API Key</label><md-filled-text-field id="llmApiKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…" aria-label="API Key"></md-filled-text-field><div class="toolbar"><md-filled-button type="button" id="llmSave">保存并使用</md-filled-button><md-outlined-button type="button" id="llmTest">测试连接</md-outlined-button><md-outlined-button type="button" id="apiDelete">删除</md-outlined-button></div><p id="llmStatus" class="status-line" role="status"></p><details class="api-connection-help"><summary>接口与密钥说明</summary><p>使用支持图片输入的 HTTPS 接口，兼容 OpenAI 的 /chat/completions。图片将发给所选服务商，费用按其规则计算。Android 使用系统密钥加密保存 Key，网页版仅在当前会话保留。</p></details></div></div></form></dialog><dialog id="shareDialog" class="sheet share-sheet"><form method="dialog"><div class="sheet-head"><h2 id="shareTitle">分享</h2><md-icon-button value="close" class="sheet-close" type="submit" aria-label="关闭" title="关闭"><span aria-hidden="true">×</span></md-icon-button></div><div id="shareQr" class="share-qr"></div>
 <p id="shareInfo" class="subtle"></p>
 <div class="toolbar share-actions"><md-filled-button id="shareSave" type="button">保存分享图片</md-filled-button><md-outlined-button id="shareCopy" type="button">复制分享码</md-outlined-button><md-text-button id="shareCopyShort" type="button">复制短分享码</md-text-button></div>
-<details id="shareDetails" hidden><summary>分享详情</summary><p id="shareMetrics"></p></details>
 <p id="shareStatus" class="status-line" role="status"></p></form></dialog><dialog id="scanDialog" class="sheet share-sheet scan-sheet" aria-labelledby="scanTitle"><form method="dialog">
 <div class="sheet-head"><h2 id="scanTitle">扫码导入</h2><md-icon-button value="close" class="sheet-close" type="submit" aria-label="关闭" title="关闭"><span aria-hidden="true">×</span></md-icon-button></div>
 <div class="scan-view" data-camera-state="idle" hidden><md-circular-progress class="wave-progress" indeterminate aria-label="正在打开摄像头"></md-circular-progress><video id="scanVideo" playsinline muted></video><span class="scan-frame" aria-hidden="true"></span></div>
@@ -1239,34 +1330,61 @@ function renderErhuStringName(label,inner,outer){
  label.setAttribute('role','img');
  label.setAttribute('aria-label',`内弦 ${inner.spoken}，外弦 ${outer.spoken}`);
 }
+function showErhuGroup(other){
+ $('erhuCommon').hidden=other;
+ $('erhuOther').hidden=!other;
+ for(const [index,tab] of Array.from($('erhuKeyGroup').children).entries()){
+  tab.selected=Boolean(index)===other;
+  tab.setAttribute('aria-pressed',String(tab.selected));
+ }
+}
+for(const [index,tab] of Array.from($('erhuKeyGroup').children).entries())tab.onclick=()=>showErhuGroup(Boolean(index));
 function renderErhu(){
- const common=['D','G','F','B♭','C','A'];
- for(const name of common){const key=ERHU_KEYS.find(k=>k.name===name),inner=erhuNote(key,62,1),outer=erhuNote(key,69,5);const card=document.createElement('article');card.className='card erhu-card';card.tabIndex=0;card.setAttribute('role','button');card.dataset.key=name;card.onclick=card.onkeydown=e=>{if(e.type==='keydown'&&e.key!=='Enter'&&e.key!==' ')return;e.preventDefault?.();selectErhuKey(name)};const heading=document.createElement('h2');heading.textContent=name+' 调';const badge=document.createElement('span');badge.className='pill';renderErhuStringName(badge,inner,outer);heading.append(badge);const pair=document.createElement('div');pair.className='erhu-pair';for(const [label,note] of [['内弦',inner],['外弦',outer]]){const el=document.createElement('div');el.className='erhu-string';const number=document.createElement('strong');number.textContent=note.display;number.setAttribute('aria-label',note.spoken);const text=document.createElement('span');text.textContent=label;el.append(number,text);pair.append(el)}const caption=document.createElement('p');caption.className='erhu-caption';caption.textContent=`内${inner.spoken} · 外${outer.spoken}`;card.append(heading,pair,caption);$('erhuCommon').append(card)}
- {const card=document.createElement('article');card.className='card erhu-card erhu-special';card.tabIndex=0;card.setAttribute('role','button');card.dataset.key='erquan';card.onclick=card.onkeydown=e=>{if(e.type==='keydown'&&e.key!=='Enter'&&e.key!==' ')return;e.preventDefault?.();selectErhuKey('erquan')};
-  card.innerHTML='<h2>二泉调 <span class="pill">G–D · 15弦</span></h2><div class="erhu-pair"><div class="erhu-string"><strong aria-label="内弦 G3，中音 1">1</strong><span>内弦 G3</span></div><div class="erhu-string"><strong aria-label="外弦 D4，中音 5">5</strong><span>外弦 D4</span></div></div><p class="erhu-caption">《二泉映月》原定弦：1=G，比标准低纯五度</p>';
-  $('erhuCommon').append(card)}
+ const common=['D','G','F','B♭','C','A','erquan'];
+ for(const name of [...common,...ERHU_KEYS.map(k=>k.name).filter(n=>!common.includes(n))]){
+  const key=ERHU_KEYS.find(k=>k.name===name);
+  const card=document.createElement('md-filled-tonal-button');
+  card.className='erhu-key-choice';card.dataset.key=name;
+  const line=document.createElement('span'),title=document.createElement('b'),pair=document.createElement('small');
+  title.textContent=key?name+' 调':'二泉调';
+  if(key)renderErhuStringName(pair,erhuNote(key,62,1),erhuNote(key,69,5));
+  else pair.textContent='G3 – D4 · 15弦';
+  line.append(title,pair);card.append(line);
+  card.onclick=()=>selectErhuKey(name);
+  $(common.includes(name)?'erhuCommon':'erhuOther').append(card);
+ }
  for(const key of ERHU_KEYS){const inner=erhuNote(key,62,1),outer=erhuNote(key,69,5),row=document.createElement('tr');for(const [i,value] of [`1=${key.name}`,inner.display,outer.display,`${inner.numeral}、${outer.numeral} 弦`].entries()){const cell=document.createElement(i===0?'th':'td');if(i===0)cell.scope='row';if(i===1||i===2){cell.className='erhu-table-note';cell.setAttribute('aria-label',(i===1?'内弦，':'外弦，')+(i===1?inner.spoken:outer.spoken))}cell.textContent=value;row.append(cell)}$('erhuTable').append(row)}
 }
 renderErhu();
-// 其他调 (design): the remaining keys as small chips; each selects like a common key.
-for(const key of ERHU_KEYS){if(['D','G','F','B♭','C','A'].includes(key.name))continue;const inner=erhuNote(key,62,1),outer=erhuNote(key,69,5),b=document.createElement('button');b.type='button';b.className='erhu-card erhu-chip';b.dataset.key=key.name;const n=document.createElement('b');n.textContent=key.name;const t=document.createElement('small');renderErhuStringName(t,inner,outer);b.append(n,t);b.onclick=()=>selectErhuKey(key.name);$('erhuOther').append(b)}
-// Selecting a common key shows its open-string degrees on the two tone buttons; tapping a button sounds the string.
 let erhuOpen=[62,69];
 function selectErhuKey(name){
- for(const c of document.querySelectorAll('#erhuCommon .erhu-card, #erhuOther .erhu-card'))c.classList.toggle('selected',c.dataset.key===name);
- if(name==='erquan'){
-  $('erhuCurKey').textContent='1 = G';$('erhuCurStr').textContent='二泉调 · 15弦';$('erhuCurStr').removeAttribute('role');$('erhuCurStr').removeAttribute('aria-label');$('erhuCurNote').textContent='内弦 G3、外弦 D4，比标准低纯五度';
-  erhuOpen=[55,62];$('erhuInnerDeg').textContent='1';$('erhuOuterDeg').textContent='5';syncErhuHz();
-  $('erhuToneHint').textContent='二泉调（1=G，15 弦）：内弦 G3、外弦 D4，比标准定弦低纯五度。点上方方块听标准音。';
-  try{localStorage.setItem('flute.erhuKey','erquan')}catch{}return;
+ const special=name==='erquan';
+ const key=ERHU_KEYS.find(k=>k.name===name)||ERHU_KEYS.find(k=>k.name==='D');
+ if(!special)name=key.name;
+ stopErhuReference();
+ for(const button of document.querySelectorAll('.erhu-key-choice')){
+  const selected=button.dataset.key===name;
+  button.setAttribute('aria-pressed',String(selected));
+  if(selected)showErhuGroup(button.parentNode===$('erhuOther'));
  }
- erhuOpen=[62,69];syncErhuHz();
- const key=ERHU_KEYS.find(k=>k.name===name)||ERHU_KEYS.find(k=>k.name==='D'),inner=erhuNote(key,62,1),outer=erhuNote(key,69,5);
- for(const c of document.querySelectorAll('#erhuCommon .erhu-card, #erhuOther .erhu-card'))c.classList.toggle('selected',c.dataset.key===key.name);
- $('erhuCurKey').textContent='1 = '+key.name;renderErhuStringName($('erhuCurStr'),inner,outer);$('erhuCurNote').textContent='空弦仍是 D4、A4';
- $('erhuInnerDeg').textContent=inner.display;$('erhuOuterDeg').textContent=outer.display;
- $('erhuToneHint').textContent=`1=${key.name}（${inner.numeral}${outer.numeral}弦）：内弦 ${inner.spoken}，外弦 ${outer.spoken}。点上方方块听标准音。`;
- try{localStorage.setItem('flute.erhuKey',key.name)}catch{}
+ erhuOpen=special?[55,62]:[62,69];
+ const inner=erhuNote(key,62,1),outer=erhuNote(key,69,5);
+ $('erhuCurKey').textContent='1 = '+(special?'G':key.name);
+ const label=$('erhuCurStr');
+ if(special){
+  label.textContent='二泉调 · 15弦';
+  label.removeAttribute('role');label.removeAttribute('aria-label');
+ }else renderErhuStringName(label,inner,outer);
+ $('erhuCurNote').textContent=special?'比标准低纯五度':'标准定弦';
+ for(const [id,note] of [['Inner',inner],['Outer',outer]]){
+  const digit=$('erhu'+id+'Deg');
+  digit.textContent=note.numeral;digit.setAttribute('aria-label',special?'中音 '+note.numeral:note.spoken);
+  digit.className='erhu-string-degree';
+  if(note.oct)digit.dataset.octave=note.oct<0?'low':'high';
+  else delete digit.dataset.octave;
+ }
+ syncErhuHz();
+ try{localStorage.setItem('flute.erhuKey',name)}catch{}
 }
 let erhuStop=null,erhuActive=null,erhuToneTimer=0;
 function erhuA4(){
@@ -1275,13 +1393,13 @@ function erhuA4(){
 }
 function stopErhuReference(){
  clearTimeout(erhuToneTimer);erhuStop?.();erhuStop=null;
- if(erhuActive)$(erhuActive).classList.remove('sounding');
+ if(erhuActive)$(erhuActive).setAttribute('aria-pressed','false');
  erhuActive=null;
 }
 for(const [id,idx] of [['erhuInnerTone',0],['erhuOuterTone',1]]){
  $(id).onclick=()=>{
   const wasActive=erhuActive===id;stopErhuReference();if(wasActive)return;
-  const a4=erhuA4(),m=erhuOpen[idx]+12*Math.log2(a4/440);erhuActive=id;$(id).classList.add('sounding');
+  const a4=erhuA4(),m=erhuOpen[idx]+12*Math.log2(a4/440);erhuActive=id;$(id).setAttribute('aria-pressed','true');
   erhuStop=ScorePlayer.referenceTone(m,4);erhuToneTimer=setTimeout(stopErhuReference,4200);
  };
 }
@@ -1364,4 +1482,4 @@ updateInstruments();const restoredScoreDraft=restoreScoreDraft();updateScore();
 </script>
 </body>
 </html>
-<!-- Modified by AI on 2026-12-28 16:56:00 -->
+<!-- Modified by AI on 2026-12-29 10:48:09 -->

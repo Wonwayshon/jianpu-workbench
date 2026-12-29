@@ -42,19 +42,15 @@ const KEYS=[['D','D 调（最常见）',0],['C','C 调',-2],['Bb','B♭ 调',-4]
 const NAMES=['C','C♯','D','E♭','E','F','F♯','G','G♯','A','B♭','B'];
 const DEGREES=['1','♭2','2','♭3','3','4','♯4','5','♭6','6','♭7','7'];
 const $=id=>document.getElementById(id);
-const ns='http://www.w3.org/2000/svg';
-function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
-function svg(name,attrs){const e=document.createElementNS(ns,name);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e}
-// Vertical diagram: mouthpiece at the top, left-hand holes 1–3, a divider, right-hand holes 4–6.
-function diagram(pattern){
- const s=svg('svg',{viewBox:'0 0 36 222',class:'whistle-holes','aria-hidden':'true'});
- s.append(svg('rect',{x:10,y:0,width:16,height:8,rx:3,fill:'#c9d6e3'}));
- s.append(svg('line',{x1:4,y1:117,x2:32,y2:117,stroke:'#8fa3b8','stroke-width':1.2,'stroke-dasharray':'2 3'}));
- [...pattern].forEach((v,i)=>{const y=28+i*33+(i>2?12:0);
-  s.append(svg('circle',{cx:18,cy:y,r:12,fill:v==='1'?'#294459':'white',stroke:'#294459','stroke-width':1.6}));
-  if(v==='h')s.append(svg('path',{d:`M 6 ${y} A 12 12 0 0 0 30 ${y} Z`,fill:'#294459'}));
- });
- return s;
+const {el,sixHoleDiagram}=window.ChartBrowser;
+// Show the bore from mouthpiece to foot, just like the dizi rows.
+const diagram=pattern=>sixHoleDiagram(pattern,'whistle-holes');
+function detail(pattern,breath){
+ const pic=el('div','dizi-detail-pic'),ends=el('div','dizi-ends'),fingers=el('div','dizi-fingers');
+ ends.append(el('span','','吹口侧'),el('span','','笛尾'));
+ for(const name of ['左食','左中','左无','右食','右中','右无'])fingers.append(el('span','',name));
+ pic.append(ends,diagram(pattern),fingers);
+ return [pic,el('p','subtle',describe(pattern)),el('p','dizi-breath',breath)];
 }
 function describe(p){return [...p].map((v,i)=>`${i+1}孔${v==='1'?'按住':v==='h'?'半按':'打开'}`).join('，')}
 // Numbered notation relative to the whistle's key, with octave dots from its lowest octave.
@@ -64,31 +60,37 @@ function jianpu(rel){
  const d=el('span','jp-digit',deg.slice(-1));if(oct>0){const dots=el('span','jp-dots up');for(let i=0;i<oct;i++)dots.append(el('i',null,'•'));d.append(dots)}
  part.append(d);box.append(part);return box;
 }
+const browser=ChartBrowser.create($('whistleGroups'),'哨笛',['第一八度','第二八度','第三八度']);
 function render(){
  const key=KEYS.find(k=>k[0]===$('whistleKey').value)||KEYS[0],shift=key[2],host=$('whistleGroups');host.replaceChildren();
  const tonicName=NAMES[((62+shift)%12+12)%12];
- $('whistleNote').textContent=`${key[1]}哨笛：筒音（全按）是 ${tonicName}${Math.floor((62+shift)/12)-1}，简谱按 1=${tonicName} 标注。指法与 D 调哨笛相同，只是整体移调。`;
- for(const [title,lo,hi] of [['第一八度',62,73],['第二八度 · 加气息',74,85],['第三八度 · 高音',86,96]]){
-  const card=el('section','card whistle-card');card.append(el('h2',null,title));
-  const grid=el('div','whistle-grid');
+ $('whistleNote').textContent=`筒音 ${tonicName}${Math.floor((62+shift)/12)-1} · 1 = ${tonicName}`;
+ for(const [title,lo,hi,breath] of [['第一八度',62,73,'轻吹，保持气流平稳。'],['第二八度',74,85,'加快气流，吹高八度。'],['第三八度',86,96,'高音区的响应因笛而异，请用调音器确认。']]){
+  const card=el('section','card fingering-group');card.append(el('h2',null,title));
   for(const [midi,list] of D_CHART){
    if(midi<lo||midi>hi)continue;
-   const real=midi+shift,col=el('div','whistle-col'+(list.length>1?' has-alt':'')),head=el('div','whistle-head'),audition=el('div','whistle-audition');
-   head.append(jianpu(midi-62),el('small',null,`${NAMES[real%12]}${Math.floor(real/12)-1}`));audition.append(head);col.append(audition);
-   FingeringAudio.label(col,real,head,'whistle');
-   const figs=el('div','whistle-figs');
-   list.forEach(([p,note],i)=>{const fig=el('div','whistle-fig'+(i?' alt':''));fig.setAttribute('role','img');fig.setAttribute('aria-label',`${NAMES[real%12]}：${describe(p)}${note?'，'+note:''}`);fig.append(diagram(p));figs.append(fig)});
-   audition.append(figs,FingeringAudio.button(col,head.querySelector('small').textContent));
-   const notes=[...new Set(list.map(([,n],i)=>n||(i?'替代':'')).filter(Boolean))];
-   if(notes.length)col.append(el('span','whistle-note',notes.join(' / ')));
-   grid.append(col);
+   const real=midi+shift,row=el('div','flute-row'),head=el('div','flute-note');
+   const name=NAMES[real%12]+(Math.floor(real/12)-1);
+   head.append(jianpu(midi-62),el('small',null,name));
+   const figs=el('div','chart-variants');
+   list.forEach(([pattern,note],i)=>figs.append(browser.pattern({
+    name,caption:title+' · '+(note||(i?'替代指法':'基本指法')),description:describe(pattern),
+    diagram:diagram(pattern),draw:()=>detail(pattern,breath),hint:note,
+    audio:{midi:real,timbre:'whistle'}
+   })));
+   row.append(head,figs,FingeringAudio.button(row,name,{midi:real,timbre:'whistle'}));card.append(row);
   }
-  card.append(grid);host.append(card);
+  host.append(card);
  }
+ browser.sync();
 }
-for(const [value,label] of KEYS)$('whistleKey').add(new Option(label,value));
+for(const [value,label] of KEYS){
+ const option=new Option(label,value);
+ option.dataset.display=label.split('（')[0];
+ $('whistleKey').add(option);
+}
 try{$('whistleKey').value=localStorage.getItem('flute.whistleKey')||'D'}catch{}
 $('whistleKey').onchange=()=>{try{localStorage.setItem('flute.whistleKey',$('whistleKey').value)}catch{}render()};
 render();
 })();
-// Modified by AI on 2026-12-04 17:27:52
+// Modified by AI on 2026-12-29 10:48:09

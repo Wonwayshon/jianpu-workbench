@@ -18,8 +18,8 @@ const host=document.getElementById('fingeringGroups');
 const tabs=document.createElement('md-outlined-segmented-button-set');tabs.className='material-tabs finger-regs';tabs.setAttribute('aria-label','音区');
 const detail=document.createElement('aside');detail.className='finger-detail fingering-detail-card';detail.id='fingerDetail';detail.setAttribute('aria-live','polite');
 const split=document.createElement('div');split.className='finger-split';host.before(split);split.append(host,detail);
-// One table card (design): register tabs and the legend on top, then a header row and compact rows.
-const bar=document.createElement('div');bar.className='finger-bar';bar.append(tabs);
+// Keep the register tabs in the table and the pitch selector beside the guide.
+const bar=document.createElement('div');bar.className='finger-bar';host.prepend(tabs);
 const listenHon=document.createElement('app-option-select');listenHon.id='shinoAuditionHon';listenHon.setAttribute('aria-label','试听用篠笛本数');
 for(let n=1;n<=12;n++)listenHon.add(new Option(n+' 本',n));
 listenHon.value=document.getElementById('existingHon').value||'8';
@@ -29,6 +29,7 @@ listen.title='八本「一」按 C5，筒音按低小三度估算。';bar.append
 const tuningRows=[];
 listenHon.onchange=()=>{
  for(const [row,offset] of tuningRows)row.dataset.auditionMidi=String(64+Number(listenHon.value)+offset);
+ if(current)detail.dataset.auditionMidi=current.closest('.chart-row').dataset.auditionMidi;
 };
 document.querySelector('#shinoChartView .chart-controls').prepend(bar);
 const chartPanel=document.getElementById('fingeringPanel');
@@ -82,40 +83,43 @@ window.FingeringDetails={
 };
 const sections=[];let current=null;
 function select(button,info,open=true){
- if(current)current.classList.remove('selected');current=button;button.classList.add('selected');
- const {pattern,pitch,heading,label,technique}=info;detail.replaceChildren();
+ if(current){current.classList.remove('selected');current.setAttribute('aria-pressed','false')}
+ current=button;button.classList.add('selected');button.setAttribute('aria-pressed','true');
+ const {pattern,pitch,heading,label,technique}=info;
+ detail.dataset.auditionMidi=button.closest('.chart-row').dataset.auditionMidi;
+ detail.replaceChildren();
  const close=AppSheets.closeButton();close.classList.add('finger-detail-close','fingering-detail-close');close.onclick=()=>closeDetail(detail);
- const head=document.createElement('div');head.className='finger-detail-head';const big=document.createElement('strong');big.textContent=label;const meta=document.createElement('span');const reg=document.createElement('b');reg.textContent=heading;const tech=document.createElement('small');tech.textContent=technique||'基本指法';meta.append(reg,tech);head.append(big,meta,FingeringAudio.button(button.closest('.chart-row'),heading+' '+label),close);
+ const head=document.createElement('div');head.className='finger-detail-head';const big=document.createElement('strong');big.textContent=label;const meta=document.createElement('span');const reg=document.createElement('b');reg.textContent=heading;const tech=document.createElement('small');tech.textContent=technique||'基本指法';meta.append(reg,tech);head.append(big,meta,FingeringAudio.button(detail,heading+' '+label),close);
  const pic=document.createElement('div');pic.className='finger-detail-pic';const ends=document.createElement('div');ends.className='finger-detail-ends';ends.innerHTML='<span>吹口侧</span><span>笛尾</span>';const fingers=document.createElement('div');fingers.className='finger-detail-fingers';fingers.innerHTML='<span>左食</span><span>左中</span><span>左无</span><span>右食</span><span>右中</span><span>右无</span><span>右小</span>';pic.append(ends,diagram(pattern),fingers);
  detail.append(head,pic);
  const tip=TIPS.find(([re])=>re.test(technique||''));if(tip){const t=document.createElement('div');t.className='finger-tip';const b=document.createElement('b');b.textContent=tip[1];const p=document.createElement('span');p.textContent=tip[2];t.append(b,p);detail.append(t)}
- const note=document.createElement('p');note.className='subtle';note.textContent=pitch===null?'大甲音区只带入孔位，需按实际吹出的音校准。':'谱号是日本篠笛记号；0 不是休止符，× 也不是中国简谱的升号。';detail.append(note);
+ const note=document.createElement('p');note.className='subtle';note.textContent=label==='筒音'?'筒音为全按孔位，带入换算后按实际音高校准。':pitch===null?'大甲音区只带入孔位，需按实际吹出的音校准。':'谱号是日本篠笛记号；0 不是休止符，× 也不是中国简谱的升号。';detail.append(note);
  const go=document.createElement('md-filled-button');go.type='button';go.className='primary finger-go';go.textContent=pitch===null?'带入换算并校准':`用「${label}」作 1 去换算`;go.onclick=()=>{closeDetail(detail,false);applyChartFingering(pattern,pitch,`${heading} ${label}${technique?' · '+technique:''}`)};detail.append(go);
  FingeringDetails.show(detail,button,open);
 }
 groups.forEach(([heading,japanese,rows],gi)=>{
  const section=document.createElement('section');section.className='card fingering-group';section.hidden=gi!==0;
  const h=document.createElement('h2');h.textContent=heading;const jp=document.createElement('span');jp.className='subtle';jp.textContent=japanese;h.append(jp);section.append(h);
- const direction=document.createElement('div');direction.className='chart-head';direction.setAttribute('aria-hidden','true');direction.innerHTML='<span>谱号</span><span class="chart-head-hands"><span>左手 食 中 无</span><span>右手 食 中 无 小</span></span><span>吹法</span>';section.append(direction);
  for(const [label,pitch,variants] of rows){
  const row=document.createElement('div');row.className='chart-row';
  const name=document.createElement('strong');name.className='chart-note';name.textContent=label;row.append(name);
  const offset=pitch===null?(gi===2?24+({'8':0,'2̇':2,'3̇':4,'4̇':5,'5̇':7}[label]??0):-3):pitch+gi*12;
- tuningRows.push([row,offset]);FingeringAudio.label(row,64+Number(listenHon.value)+offset,name);
+ tuningRows.push([row,offset]);
  const list=document.createElement('div');list.className='chart-variants';
  variants.forEach(([pattern,technique],index)=>{
- const button=document.createElement('button');button.className='chart-fingering';button.type='button';
+ const button=document.createElement('button');button.className='chart-fingering';button.type='button';button.setAttribute('aria-pressed','false');
  const description=[...pattern].map((v,i)=>`${i+1}孔${{'1':'按住','0':'打开',s:'微开',h:'半开'}[v]}`).join('，');
  button.setAttribute('aria-label',`${heading} ${label}，第 ${index+1} 种指法，${description}${technique?'，'+technique:''}。查看详情`);
- button.append(diagram(pattern,true));const text=document.createElement('span');text.className='chart-technique';text.textContent=(technique||'基本指法')+' · '+(pitch===null?'带入校准':'作 1');button.append(text);
+ button.append(diagram(pattern,true));const text=document.createElement('span');text.className='chart-technique';text.textContent=technique||(index?'替代指法':'');button.append(text);
  const info={pattern,pitch,heading,label,technique};
- button.onclick=event=>FingeringAudio.detail(event,()=>select(button,info));list.append(button);
+ button.onclick=()=>select(button,info);list.append(button);
+ if(!section._first)section._first=()=>select(button,info,false);
  if(gi===0&&!current)queueMicrotask(()=>{if(!current)select(button,info,false)});
- });row.append(list);section.append(row);
+ });row.append(list,FingeringAudio.button(row,heading+' '+label,{midi:64+Number(listenHon.value)+offset}));section.append(row);
  }
  host.append(section);sections.push(section);
- const t=document.createElement('md-outlined-segmented-button');t.noCheckmark=true;t.selected=gi===0;t.setAttribute('label',heading.replace(' · ','·'));t.setAttribute('aria-pressed',String(gi===0));
- t.onclick=()=>{sections.forEach((s,i)=>s.hidden=i!==gi);for(const b of tabs.children)b.setAttribute('aria-pressed',String(b===t))};tabs.append(t);
+ const t=document.createElement('md-outlined-segmented-button');t.noCheckmark=true;t.selected=gi===0;t.setAttribute('label',['吕 · 低音','甲 · 高音','大甲'][gi]);t.setAttribute('aria-pressed',String(gi===0));
+ t.onclick=()=>{sections.forEach((s,i)=>s.hidden=i!==gi);section._first();for(const b of tabs.children)b.setAttribute('aria-pressed',String(b===t))};tabs.append(t);
 });
 })();
-// Modified by AI on 2026-12-11 16:32:07
+// Modified by AI on 2026-12-29 10:48:09

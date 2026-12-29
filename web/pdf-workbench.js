@@ -271,9 +271,6 @@
     try{await storeCurrentFile();const draft=makeRecord(),fresh=state.archiveId?await ScoreLibrary.getRecord(state.archiveId):null;const record=checkedRecord({...fresh,...draft,note:fresh?.note||''});await ScoreLibrary.putRecord(record);state.archiveId=record.id;state.createdAt=record.createdAt;state.dirty=false;syncControls();report('pdfResultStatus',`已存档「${record.title}」，共 ${record.results.length} 页。`);await refreshArchives();}
     catch(error){report('pdfResultStatus',`保存失败：${error.message}。请先导出文本备份，检查设备剩余空间。`,true);}
   }
-  function archiveText(record) {
-    return `${record.title}\n来源：${record.sourceName}\n保存时间：${record.updatedAt}\n\n`+record.results.map(row=>`【第 ${row.page} 页 · ${row.method} · ${row.reviewed?'已校对':'待校对'}】\n${row.text}${row.convertedText?'\n\n【音名谱】\n'+row.convertedText:''}`).join('\n\n');
-  }
   function exportFile(filename,mime,text) {
     return Platform.saveBlob(new Blob([text],{type:mime+';charset=utf-8'}),filename,mime);
   }
@@ -284,62 +281,70 @@
       dlg.id='textExportDialog';dlg.className='sheet text-export-sheet';dlg.setAttribute('aria-label','导出与分享');
       const body=document.createElement('div');body.className='sheet-body';
       const head=document.createElement('div');head.className='sheet-head';
-      const title=document.createElement('h2');
+      const title=document.createElement('h2');title.textContent='导出 / 分享';
       const close=AppSheets.closeButton();close.onclick=()=>dlg.close();
       head.append(title,close);
-      const pdfBar=document.createElement('div');pdfBar.className='text-export-pdf-bar';
-      const pdfLabel=document.createElement('span');pdfLabel.className='text-export-pdf-label';pdfLabel.textContent='导出与分享';
-      const pdfBtn=document.createElement('md-filled-tonal-button');pdfBtn.type='button';pdfBtn.textContent='导出 PDF';
-      const shareBtn=document.createElement('md-outlined-button');shareBtn.type='button';shareBtn.textContent='二维码 / 分享码';
-      const origBtn=document.createElement('md-outlined-button');origBtn.type='button';origBtn.textContent='原文件';
-      pdfBar.append(pdfLabel,pdfBtn,shareBtn,origBtn);
-      const bar=document.createElement('div');bar.className='text-export-bar';
-      const textLabel=document.createElement('span');textLabel.className='text-export-pdf-label';textLabel.textContent='谱文预览';
-      const meta=document.createElement('span');meta.className='text-export-meta';
-      bar.append(textLabel,meta);
-      const pre=document.createElement('pre');pre.className='text-export-preview';pre.tabIndex=0;
-      const foot=document.createElement('div');foot.className='text-export-foot';
-      const status=document.createElement('span');status.className='text-export-status';status.setAttribute('role','status');
-      const actions=document.createElement('div');actions.className='text-export-actions';
-      const saveBtn=document.createElement('md-outlined-button');saveBtn.type='button';saveBtn.textContent='保存 .txt';
-      const copyBtn=document.createElement('md-filled-button');copyBtn.type='button';copyBtn.textContent='复制谱文';
-      actions.append(saveBtn,copyBtn);foot.append(status,actions);
-      body.append(head,pdfBar,bar,pre,foot);dlg.append(body);document.body.append(dlg);
+      const songCard=document.createElement('div');songCard.className='incoming-file-card export-song-card';
+      const makeTile=(cls,svg,label,sub)=>{
+        const btn=document.createElement('button');btn.type='button';btn.className='export-tile '+cls;
+        const ic=document.createElement('span');ic.className='export-tile-icon';ic.setAttribute('aria-hidden','true');ic.innerHTML=svg;
+        const txt=document.createElement('span');txt.className='export-tile-text';
+        const strong=document.createElement('strong');strong.textContent=label;
+        const small=document.createElement('small');small.textContent=sub;
+        txt.append(strong,small);btn.append(ic,txt);
+        return {btn,strong,small};
+      };
+      const grid=document.createElement('div');grid.className='export-action-grid';
+      const shareTile=makeTile('is-share','<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 20h2M20 14v2"/></svg>','二维码 / 分享码','生成分享图或扫码直达');
+      const pdfTile=makeTile('is-pdf','<svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h4"/></svg>','导出 PDF','排版为简谱或五线谱');
+      const copyTile=makeTile('is-copy','<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>','复制谱文','一键复制全部纯谱文');
+      const saveTile=makeTile('is-save','<svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>','保存谱文 (.txt)','导出为纯文本文件');
+      const origTile=makeTile('is-orig export-tile-wide','<svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9 15h6"/></svg>','导出原文件','');
+      grid.append(shareTile.btn,pdfTile.btn,copyTile.btn,saveTile.btn,origTile.btn);
+      const status=document.createElement('p');status.className='text-export-status';status.setAttribute('role','status');
+      body.append(head,songCard,grid,status);dlg.append(body);document.body.append(dlg);
       dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
-      textExportUI={dlg,title,pdfBar,pdfBtn,shareBtn,origBtn,bar,meta,pre,foot,actions,status,saveBtn,copyBtn,copyTimer:0};
+      textExportUI={dlg,songCard,shareTile,pdfTile,copyTile,saveTile,origTile,status,copyTimer:0};
     }
     const ui=textExportUI;
     const pure=record.results.length?ArchiveWorkspace.textFor(record.results).trim():'';
     const hasText=!!pure;
-    const resetCopy=()=>{clearTimeout(ui.copyTimer);ui.copyBtn.textContent='复制谱文'};
-    const lines=pure?pure.split(/\r\n?|\n/).length:0;
-    ui.title.textContent=`导出 / 分享 · ${record.title}`;
-    ui.pdfBtn.hidden=!hasText;
-    ui.shareBtn.hidden=!hasText;
-    ui.origBtn.hidden=!record.fileId;
-    ui.pdfBar.hidden=!hasText&&!record.fileId;
-    ui.bar.hidden=!hasText;
-    ui.pre.hidden=!hasText;
-    ui.actions.hidden=!hasText;
-    ui.pre.textContent=pure;ui.pre.scrollTop=0;
-    ui.meta.textContent=`${lines} 行 · ${pure.length} 字`;
+    const resetCopy=()=>{clearTimeout(ui.copyTimer);ui.copyTile.strong.textContent='复制谱文';ui.copyTile.small.textContent='一键复制全部纯谱文';ui.copyTile.btn.classList.remove('is-done')};
+    const badge=archiveBadge(record);
+    const info=document.createElement('div');info.className='storage-info';
+    const nameEl=document.createElement('strong');nameEl.textContent=record.title;
+    const subParts=[];
+    if(hasText)subParts.push(`${record.results.length} 页简谱 · ${pure.length} 字`);
+    if(record.fileId)subParts.push(record.fileName||'含原文件');
+    const subEl=document.createElement('small');subEl.textContent=subParts.join(' · ')||'曲谱存档';
+    info.append(nameEl,subEl);
+    ui.songCard.replaceChildren(badge,info);
+    ui.shareTile.btn.hidden=!hasText;
+    ui.pdfTile.btn.hidden=!hasText;
+    ui.copyTile.btn.hidden=!hasText;
+    ui.saveTile.btn.hidden=!hasText;
+    ui.origTile.btn.hidden=!record.fileId;
+    if(record.fileId)ui.origTile.small.textContent=`${record.fileName||'原文件'}${record.fileSize?' · '+sizeText(record.fileSize):''}`;
     ui.status.textContent='';resetCopy();
-    ui.pdfBtn.onclick=()=>{try{ui.dlg.close();window.openScorePdfExport(record)}catch(error){if(!ui.dlg.open)ui.dlg.showModal();ui.status.textContent='导出失败：'+(error?.message||error)}};
-    ui.shareBtn.onclick=()=>{ui.dlg.close();ScoreShare.show(record)};
-    ui.origBtn.onclick=async()=>{
+    ui.pdfTile.btn.onclick=()=>{try{ui.dlg.close();window.openScorePdfExport(record)}catch(error){if(!ui.dlg.open)ui.dlg.showModal();ui.status.textContent='导出失败：'+(error?.message||error)}};
+    ui.shareTile.btn.onclick=()=>{ui.dlg.close();ScoreShare.show(record)};
+    ui.origTile.btn.onclick=async()=>{
       try{await downloadOriginal(record);ui.status.textContent=`已导出 ${record.fileName||'原文件'}`}
       catch(error){ui.status.textContent='导出失败：'+(error?.message||error)}
     };
-    ui.copyBtn.onclick=async()=>{
+    ui.copyTile.btn.onclick=async()=>{
       try{
         const ok=await Platform.copyText(pure);
-        if(!ok){ui.status.textContent='无法直接复制，可选中上方谱文手动复制';return}
-        ui.status.textContent='已复制到剪贴板';
-        clearTimeout(ui.copyTimer);ui.copyBtn.textContent='已复制';
-        ui.copyTimer=setTimeout(()=>{ui.copyBtn.textContent='复制谱文'},1600);
+        if(!ok){ui.status.textContent='当前环境无法直接复制，可点击「保存谱文 (.txt)」导出。';return}
+        ui.status.textContent='';
+        clearTimeout(ui.copyTimer);
+        ui.copyTile.strong.textContent='已复制 ✓';
+        ui.copyTile.small.textContent='可直接粘贴到聊天或文档';
+        ui.copyTile.btn.classList.add('is-done');
+        ui.copyTimer=setTimeout(resetCopy,1800);
       }catch(error){ui.status.textContent='复制失败：'+(error?.message||error)}
     };
-    ui.saveBtn.onclick=async()=>{
+    ui.saveTile.btn.onclick=async()=>{
       try{
         await exportFile(record.title+'.txt','text/plain',pure);
         ui.status.textContent=`已保存 ${record.title}.txt`;
@@ -928,7 +933,61 @@
     const now=new Date().toISOString(),record=checkedRecord({id:newId(),title:data.title||'分享的乐谱',note:data.note,sourceName:'二维码分享',createdAt:now,updatedAt:now,settings:getSettings(),
       results:data.pages.map(p=>({page:p.page,text:p.text,preview:'',method:'二维码分享',reviewed:true}))});
     await ScoreLibrary.putRecord(record);await setLibraryView(true);report('pdfArchiveStatus',`已导入「${record.title}」（${record.results.length} 页）。`);
+    return record;
   }
+  let incomingShareUI=null;
+  async function openIncomingShareCode(code){
+    if(!code)return;
+    let data;
+    try{data=await ScoreShare.decode(code)}
+    catch(e){AppDialogs.notice(e?.message||'链接中的曲谱分享码无效或已损坏。','无法导入分享乐谱');return}
+    showTab('pdf');
+    if(!incomingShareUI){
+      const dlg=document.createElement('dialog');
+      dlg.id='incomingShareDialog';dlg.className='sheet incoming-share-sheet';dlg.setAttribute('aria-label','导入分享乐谱');
+      const body=document.createElement('div');body.className='sheet-body';
+      const head=document.createElement('div');head.className='sheet-head';
+      const title=document.createElement('h2');title.textContent='导入分享乐谱';
+      const close=AppSheets.closeButton();close.onclick=()=>dlg.close();
+      head.append(title,close);
+      const summary=document.createElement('div');summary.className='incoming-file-card';
+      const preview=document.createElement('div');preview.className='incoming-share-preview';
+      const actions=document.createElement('div');actions.className='dialog-actions';
+      const cancelBtn=document.createElement('md-text-button');cancelBtn.type='button';cancelBtn.textContent='取消';cancelBtn.onclick=()=>dlg.close();
+      const saveOnlyBtn=document.createElement('md-filled-tonal-button');saveOnlyBtn.id='incomingShareSave';saveOnlyBtn.type='button';saveOnlyBtn.textContent='仅存入谱库';
+      const openBtn=document.createElement('md-filled-button');openBtn.id='incomingShareOpen';openBtn.type='button';openBtn.textContent='导入并打开';
+      actions.append(cancelBtn,saveOnlyBtn,openBtn);
+      body.append(head,summary,preview,actions);dlg.append(body);document.body.append(dlg);
+      dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
+      incomingShareUI={dlg,summary,preview,saveOnlyBtn,openBtn};
+    }
+    const ui=incomingShareUI;
+    ui.summary.innerHTML='<span class="archive-icon type-text" aria-hidden="true">谱</span><div class="storage-info"><strong></strong><small></small></div>';
+    ui.summary.querySelector('strong').textContent=data.title||'分享的乐谱';
+    ui.summary.querySelector('small').textContent=`${data.pages.length} 页简谱`+(data.note?` · ${data.note}`:'');
+    ui.preview.replaceChildren();
+    const firstText=data.pages[0]?.text||'';
+    if(firstText){
+      const box=document.createElement('div');box.className='score score-preview jp-score';
+      try{
+        const parsed=Jianpu.parse(firstText);
+        if(parsed.lines.some(l=>l.kind==='music'))Jianpu.render(box,parsed.lines.slice(0,8),{partNames:parsed.parts});
+        else box.textContent=firstText.slice(0,400);
+      }catch{box.textContent=firstText.slice(0,400)}
+      ui.preview.append(box);ui.preview.hidden=false;
+    }else ui.preview.hidden=true;
+    ui.saveOnlyBtn.onclick=async()=>{
+      ui.dlg.close();
+      await importShared(data);
+    };
+    ui.openBtn.onclick=async()=>{
+      ui.dlg.close();
+      const rec=await importShared(data);
+      if(rec)await loadToScore(rec,{fullscreen:true});
+    };
+    if(!ui.dlg.open)ui.dlg.showModal();
+  }
+  window.handleIncomingShareCode=openIncomingShareCode;
   byId('pdfScan').onclick=()=>ScoreShare.scan(importShared);
   // Edit an archive's name and note (the change time is updated so WebDAV sync carries it).
   function editArchive(record){
@@ -999,12 +1058,17 @@
     info.append(title,meta);row.append(info,actions);
     return row;
   }
-  function renderRecovery(){
+  function renderRecovery(motion=0){
     recoveryTabs.forEach((button,index)=>{
       button.selected=index===recoveryTab;
       button.setAttribute('aria-pressed',String(button.selected));
       button.setAttribute('label',(index?'历史版本':'回收站')+' '+recoveryGroups[index].length);
     });
+    const animateList=()=>{
+      if(!motion||!window.AppControls?.animate)return;
+      const dx=motion>0?18:-18;
+      window.AppControls.animate(recoveryList,[{opacity:0,transform:`translateX(${dx}px)`},{opacity:1,transform:'translateX(0)'}],210);
+    };
     recoveryList.replaceChildren();
     const query=recoverySearch.value.trim().toLocaleLowerCase();
     const records=recoveryGroups[recoveryTab];
@@ -1033,23 +1097,26 @@
           info.append(head,meta);
           const chev=document.createElement('span');chev.className='recovery-group-chev';chev.setAttribute('aria-hidden','true');chev.textContent='›';
           row.append(info,chev);
-          row.onclick=()=>{recoveryHistoryKey=group.key;renderRecovery();recoveryList.scrollTop=0};
+          row.onclick=()=>{recoveryHistoryKey=group.key;renderRecovery(1);recoveryList.scrollTop=0};
           recoveryList.append(row);
         }
+        animateList();
         return;
       }
       const chosen=bySong.get(recoveryHistoryKey);
       const backBar=document.createElement('div');backBar.className='recovery-back-bar';
       const backBtn=document.createElement('md-text-button');backBtn.type='button';backBtn.textContent='← 全部曲目';
-      backBtn.onclick=()=>{recoveryHistoryKey=null;renderRecovery();recoveryList.scrollTop=0};
+      backBtn.onclick=()=>{recoveryHistoryKey=null;renderRecovery(-1);recoveryList.scrollTop=0};
       const label=document.createElement('strong');label.textContent=chosen.title;
       const count=document.createElement('span');count.className='recovery-count-pill';count.textContent=chosen.items.length+' 个版本';
       backBar.append(backBtn,label,count);
       recoveryList.append(backBar);
       for(const item of chosen.items)recoveryList.append(renderRecoveryRow(item));
+      animateList();
       return;
     }
     for(const item of visible)recoveryList.append(renderRecoveryRow(item));
+    animateList();
   }
   async function refreshRecovery(){
     const request=++recoveryRequest;
@@ -1072,7 +1139,8 @@
     recoveryHistoryKey=null;byId('recoveryConfirm').hidden=true;renderRecovery();recoveryList.scrollTop=0;
   });
   recoveryTabs.forEach((button,index)=>{button.onclick=()=>{
-    recoveryTab=index;recoveryHistoryKey=null;byId('recoveryConfirm').hidden=true;renderRecovery();recoveryList.scrollTop=0;
+    const dir=index===recoveryTab?0:(index>recoveryTab?1:-1);
+    recoveryTab=index;recoveryHistoryKey=null;byId('recoveryConfirm').hidden=true;renderRecovery(dir);recoveryList.scrollTop=0;
   }});
   byId('recoveryClear').onclick=()=>{byId('recoveryConfirm').hidden=false;byId('recoveryCancel').focus()};
   byId('recoveryCancel').onclick=()=>{byId('recoveryConfirm').hidden=true;byId('recoveryClear').focus()};
@@ -1084,6 +1152,24 @@
   };
   let archiveBrowser=null,archivesRequest=0;
   const archiveOpen=new Set();
+  function titleMonogram(title){
+    const clean=String(title||'').replace(/^[\s《〈「『【（(\["'·—-]+/,'').trim();
+    const ch=Array.from(clean)[0]||'谱';
+    return /^[a-z]$/.test(ch)?ch.toUpperCase():ch;
+  }
+  function titleToneIndex(title){
+    let h=2166136261;
+    for(const ch of String(title||'')){h^=ch.codePointAt(0);h=Math.imul(h,16777619)}
+    return (h>>>0)%8;
+  }
+  function archiveBadge(record){
+    const kind=record.fileId?(/pdf/i.test(record.fileType)||/\.pdf$/i.test(record.fileName)?'pdf':/\.docx?$/i.test(record.fileName)||/word/i.test(record.fileType)?'word':'image'):'text';
+    const badge=document.createElement('span');
+    badge.className='archive-icon type-'+kind+(kind==='text'?' monogram tone-'+titleToneIndex(record.title):'');
+    badge.textContent=kind==='text'?titleMonogram(record.title):{pdf:'PDF',word:'W',image:'图'}[kind];
+    badge.ariaHidden='true';
+    return badge;
+  }
   // Links (or replaces) the original PDF / image of an archive, e.g. one received as a QR share. The app keeps its own
   // copy in the library; recognised text stays, and the previous version (with its old file) remains recoverable.
   async function relinkFile(record){
@@ -1096,7 +1182,7 @@
         const row=document.createElement('details');row.className='pdf-archive-row archive-entry';row.open=archiveOpen.has(record.id);
         row.addEventListener('toggle',()=>{if(!row.isConnected)return;if(row.open)archiveOpen.add(record.id);else archiveOpen.delete(record.id)});
         const text=document.createElement('div');text.className='grow';const title=document.createElement('strong');title.textContent=record.title;
-        const kind=record.fileId?(/pdf/i.test(record.fileType)||/\.pdf$/i.test(record.fileName)?'pdf':/\.docx?$/i.test(record.fileName)||/word/i.test(record.fileType)?'word':'image'):'text';const badge=document.createElement('span');badge.className='archive-icon type-'+kind;badge.textContent={pdf:'PDF',word:'W',image:'图',text:'文'}[kind];badge.ariaHidden='true';
+        const badge=archiveBadge(record);
         const summary=document.createElement('summary'),date=document.createElement('span');date.className='archive-entry-date';date.textContent=new Date(record.updatedAt).toLocaleDateString();const head=document.createElement('span');head.className='archive-head';const sub=document.createElement('small');const done=record.results.filter(r=>r.reviewed).length,hasText=record.results.some(r=>r.text.trim());sub.textContent=record.results.length?`${record.results.length} 页 · ${done} 页已校对`:(record.fileId?record.fileName:'文字谱');head.append(title,sub);const status=document.createElement('span');const st=!hasText?'none':record.results.every(r=>r.text.trim()&&r.reviewed)?'ok':'part';status.className='archive-status st-'+st;if(!record.fileId)status.hidden=true;status.textContent={none:'未识别',ok:'已校对',part:'待校对'}[st];summary.append(badge,head,status,date);row.append(summary);row.archiveId=record.id;
         const body=document.createElement('div');body.className='archive-entry-body';
         const meta=document.createElement('dl');meta.className='archive-metadata';
@@ -1424,6 +1510,21 @@
   if(byId('settingsStorage'))byId('settingsStorage').onclick=openStorageManager;
   Platform.onIncomingFile?.(file=>openIncomingFile(file));
   Promise.resolve(Platform.takeIncomingFile?.()).then(file=>{if(file)openIncomingFile(file)}).catch(()=>{});
+  Platform.onIncomingShare?.(code=>openIncomingShareCode(code));
+  Promise.resolve(Platform.takeIncomingShare?.()).then(code=>{if(code)openIncomingShareCode(code)}).catch(()=>{});
+  ScoreShare.handleWebShareHash?.({
+    onImportNative:code=>openIncomingShareCode(code),
+    onOpenInWeb:data=>{
+      const text=data.pages.map(p=>p.text).join('\n\n');
+      if(byId('scoreInput')){
+        byId('scoreInput').value=text;
+        window.detachScoreArchive?.();
+        window.showTab?.('score');
+        window.setScorePane?.('score');
+        window.updateScore?.();
+      }
+    }
+  });
   syncControls();
   (async()=>{
     let saved='';
@@ -1434,4 +1535,4 @@
   })();
   scoreArchiveReady=restoreScoreArchive();
 })();
-// Modified by AI on 2026-12-28 16:22:00
+// Modified by AI on 2026-12-29 09:54:00

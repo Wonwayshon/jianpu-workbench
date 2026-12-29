@@ -35,7 +35,11 @@ const vault={
  },
  remove:path=>invoke('vault_remove',{path})
 };
-registry.desktop={kind:'desktop',storageMode:'native',vault,available,ready,credentials,request,
+let incomingShareCb=null;
+const takeIncomingShare=async()=>{try{const v=await invoke('take_incoming_share');return typeof v==='string'&&v.trim()?v.trim():null}catch{return null}};
+if(available())window.__nativeIncomingShare=()=>{if(!incomingShareCb)return;takeIncomingShare().then(code=>{if(code)incomingShareCb?.(code)}).catch(()=>{})};
+const onIncomingShare=cb=>{incomingShareCb=cb;return ()=>{if(incomingShareCb===cb)incomingShareCb=null}};
+registry.desktop={kind:'desktop',storageMode:'native',vault,available,ready,credentials,request,takeIncomingShare,onIncomingShare,
  lanTransfer:(action,id='')=>invoke('lan_transfer',{action,id}),
  canInstallUpdate:()=>invoke('can_install_update'),
  installUpdate:async({version},onProgress)=>{
@@ -62,4 +66,4 @@ registry.desktop={kind:'desktop',storageMode:'native',vault,available,ready,cred
  },
  copyText:async text=>{await invoke('copy_text',{text});return true},readClipboard:()=>invoke('read_clipboard'),printScore:title=>withTitle(title,()=>invoke('print_score')),setImmersive:on=>invoke('set_immersive',{on}),setTheme:(scheme,mode=scheme)=>invoke('set_theme',{mode}),openExternal:url=>invoke('open_external',{url})};
 })();
-// Modified by AI on 2026-12-28 16:45:00
+// Modified by AI on 2026-12-29 09:52:00

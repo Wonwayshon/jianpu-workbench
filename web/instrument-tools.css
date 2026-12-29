@@ -1,0 +1,322 @@
+/* Instrument lookup: keep pitch, fingering and playback in the same columns. */
+#fingeringPanel {--workspace-support:clamp(340px,40%,480px)}
+#fingeringPanel .chart-page-head {flex-direction:row;align-items:center;gap:4px 16px;margin-bottom:12px}
+.chart-title {display:flex;align-items:center;gap:4px}
+.chart-title md-icon-button {--md-icon-button-icon-color:var(--muted)}
+#chartGuide svg,#fluteOptions svg,.erhu-overlay-actions svg {fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+#fingeringPanel .chart-controls {display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:none;padding:0;box-shadow:none;border:0;margin:0 0 12px}
+#fingeringPanel .chart-controls:empty {display:none}
+#fingeringPanel .chart-controls .fields {display:flex;flex-wrap:nowrap;align-items:center;flex:0 1 auto;min-width:0}
+#fingeringPanel .chart-controls .field {display:flex;align-items:center;gap:6px;min-width:0;flex:0 1 auto}
+#fingeringPanel .chart-controls .field>label,.chart-audition-hon {flex:none;margin:0;font-size:14px;color:var(--muted)}
+#fingeringPanel .chart-controls .field>:is(md-outlined-select,app-option-select){width:auto;white-space:nowrap}
+#fingeringPanel .chart-controls #diziMode {min-width:72px}
+#fingeringPanel .chart-controls #diziChartKey {min-width:82px}
+#fingeringPanel .chart-controls>p {margin:0;font-weight:600;color:var(--accent);font-size:14px}
+#fluteOptions {margin-inline-start:auto;white-space:nowrap}
+#fluteChartView #fluteFoot,#fluteChartView #fluteTrillFrom {padding:0}
+#fluteChartView .flute-trill-filter {padding:0;margin:0 0 12px;background:none;border:none;box-shadow:none}
+#fluteTrillFrom{min-width:0}
+#fluteChartView .flute-chart-config {display:grid;grid-template-columns:1fr auto;margin:0;gap:8px}
+.flute-chart-config>label:not([for]){grid-column:1/-1;display:flex;justify-content:space-between;min-height:48px}
+dialog.sheet.chart-settings {width:min(480px,calc(100% - 24px));margin:auto;padding:0}
+.chart-settings .sheet-body {display:grid;gap:12px;padding:16px 20px 20px;grid-template-columns:minmax(0,1fr)}
+#fingeringPanel .chart-settings :is(.sheet-head,.intro,p,.card){margin:0}
+.chart-settings .sheet-head h2 {font-size:18px}
+#fingeringPanel .chart-settings .legend-hole {border-color:var(--ink);background:var(--paper)}
+#fingeringPanel .chart-settings .legend-hole.closed {background:var(--ink)}
+#fingeringPanel .chart-settings .legend-hole.half {background:linear-gradient(90deg,var(--ink) 50%,var(--paper) 50%)}
+#fingeringPanel .chart-settings .legend-hole.slight {background:linear-gradient(90deg,var(--ink) 75%,var(--paper) 75%)}
+#fingeringPanel .chart-settings .legend-hole.trill {background:var(--warn-bg);border:2px dashed var(--warn)}
+#fingeringPanel .chart-settings .ocarina-guide {padding:0;margin:0;display:block}
+#fingeringPanel :is(.chart-table,.dizi-table,#fingeringGroups){
+ min-width:0;display:block;container:chart / inline-size;padding:12px;margin:0;
+ border-radius:var(--app-panel-radius);background:var(--paper);box-shadow:none;border:1px solid var(--line-soft)
+}
+#fingeringPanel :is(.chart-registers,#diziRegisters,.finger-regs){margin:0 auto 10px;width:100%;max-width:480px;display:flex}
+#fingeringPanel .chart-table :is(.fingering-groups,.ocarina-groups,.whistle-groups,.ocarina-rows) {display:block;margin:0;container-type:normal}
+#fingeringPanel :is(.chart-table,#fingeringGroups) .fingering-group {container-type:normal;margin:0;padding:0;background:none;box-shadow:none;border:0}
+#fingeringPanel .chart-table .fingering-group:not(.flute-trill-card)>h2 {display:none}
+#fluteTrillList .flute-trill-card>h2 {padding:8px 12px;background:var(--fill);border-radius:10px;font-size:15px;gap:8px;margin:0}
+#fluteTrillList .flute-trill-card+.flute-trill-card {margin-top:12px}
+#fingeringPanel :is(.chart-row,.flute-row,.dizi-row){
+ display:grid;grid-template-columns:64px minmax(0,1fr) var(--app-hit);align-items:center;gap:8px;
+ padding:4px 0;border:0;min-height:58px
+}
+#fingeringPanel :is(.chart-row,.flute-row,.dizi-row)+:is(.chart-row,.flute-row,.dizi-row){border-top:1px solid var(--line-soft)}
+#fingeringPanel :is(.flute-note,.dizi-row-note){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0}
+#fingeringPanel :is(.flute-note,.dizi-row-note) small {font-size:12px;line-height:1.25;color:var(--muted);white-space:nowrap}
+#fingeringPanel .flute-pitch-labels {gap:3px}
+#fingeringPanel .chart-note {text-align:center;font-size:18px}
+#fingeringPanel :is(.flute-note .jp-group,.ocarina-row .jp,.dizi-note) {font:600 21px/1.36 'Times New Roman',serif;padding:0}
+#fingeringPanel .flute-note .jp-group:has(.jp-sep){font-size:18px}
+#fingeringPanel .flute-note .flute-staff-pitch {display:none}
+#fingeringPanel .flute-interval {color:var(--accent-ink);background:var(--accent-soft)}
+#fingeringPanel :is(.chart-pattern,.chart-fingering,.dizi-fingering){
+ box-sizing:border-box;display:flex;align-items:center;justify-content:center;flex-direction:column;
+ gap:3px;margin:0;padding:5px 6px;width:100%;min-height:48px;min-width:0;
+ background:transparent;color:var(--ink);border:0;border-radius:10px;box-shadow:none;cursor:pointer
+}
+#fingeringPanel :is(.chart-pattern,.chart-fingering,.dizi-fingering):hover {background:var(--fill)}
+#fingeringPanel :is(.chart-pattern,.chart-fingering,.dizi-fingering)[aria-pressed=true] {background:var(--accent-soft);color:var(--accent-ink)}
+#fingeringPanel :is(.chart-pattern,.chart-fingering,.dizi-fingering):focus-visible {outline:2px solid var(--accent);outline-offset:1px}
+#fingeringPanel :is(.chart-hint,.chart-technique,.dizi-technique){line-height:1.4;font-size:12px;font-weight:500;color:var(--muted);text-align:center}
+.chart-technique:empty {display:none}
+#fingeringPanel :is(.chart-variants,.dizi-variants){display:grid;gap:4px;min-width:0;grid-template-columns:minmax(0,1fr)}
+#fingeringPanel :is(.chart-fingering,.dizi-fingering,.chart-pattern)>svg {display:block;width:100%;height:auto;flex:none;max-width:260px;max-height:none;color:inherit}
+#fingeringPanel .chart-pattern .flute-keys {max-width:340px}
+#fluteChartView .flute-keys {color:var(--ink)}
+#fluteChartView .flute-key,#fluteChartView .flute-dividers {
+ vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round;stroke-width:1.15px
+}
+#fluteChartView .flute-dividers {stroke:var(--muted);stroke-dasharray:2 4}
+#fluteChartView :is(.key-picture,#fluteLegendKeys) .flute-key {stroke-width:1.5px}
+#fluteChartView .flute-key.open {fill:none;stroke:currentColor}
+#fluteChartView .flute-key.pressed {fill:currentColor;stroke:currentColor}
+#fluteChartView .flute-keys .flute-key.trill {stroke:var(--warn);fill:var(--warn-bg);stroke-width:2px;stroke-dasharray:3 3}
+#fingeringPanel .chart-holes circle {stroke:currentColor;fill:none}
+#fingeringPanel .chart-holes :is(circle[fill="#294459"],path){fill:currentColor}
+#fingeringPanel :is(.chart-holes line,.ocarina-divider){stroke:var(--md-sys-color-outline)}
+#fingeringPanel .ocarina-holes circle.open {fill:var(--paper);stroke:var(--muted)}
+#fingeringPanel #fluteLegendKeys {margin:0;max-width:none;padding:0 10px}
+#fluteLegendKeys .key-hand {align-items:center;justify-items:center;padding:8px 0;font-size:14px}
+#fluteLegendKeys .key-hand+.key-hand {border-top:1px solid var(--line-soft)}
+#fluteLegendKeys .flute-keys {max-width:224px}
+#fluteLegendKeys .key-hand:last-child .flute-keys {max-width:140px}
+#fingeringPanel .chart-play {background:transparent}
+#fingeringPanel .chart-play[data-aria-pressed=true] {background:var(--accent)}
+#fingeringPanel .chart-play .chart-play-glyph {width:15px;height:15px}
+#fingeringPanel .finger-split>.fingering-detail-card,#fingeringPanel .dizi-layout>.fingering-detail-card {
+ min-width:0;top:64px;gap:16px;border-radius:var(--app-panel-radius);padding:20px;box-shadow:none;border:1px solid var(--line-soft);
+ max-height:calc(100dvh - 88px);overflow:auto;scrollbar-width:thin
+}
+#fingeringPanel .finger-tip b {color:var(--warn)}
+#fingeringPanel .chart-preview :is(.dizi-detail-pic,p){margin:0}
+.chart-preview-title {display:flex;gap:6px;align-items:center}
+.chart-preview-title>div {flex:1;min-width:0}
+.chart-preview-title strong {display:block;font-size:20px;line-height:1.3}
+.chart-preview-title small {display:block;color:var(--muted);margin-top:4px;font-size:13px}
+.chart-preview-title .fingering-detail-close {display:none}
+#fingeringPanel dialog.fingering-sheet .fingering-detail-close {display:inline-flex}
+.chart-preview .key-pitch {display:flex;align-items:center;justify-content:center;gap:10px;color:var(--ink);flex-wrap:wrap}
+.key-pitch .flute-staff-pitch {width:100px}
+.key-pitch:has(.pitch-to) .flute-staff-pitch {width:20%}
+.key-pitch:has(.pitch-to) .jp-group {font-size:16px}
+.key-picture {padding-block:4px}
+.key-actions {display:grid;gap:12px;font-size:14px}
+.key-hand {display:grid;grid-template-columns:32px 1fr;gap:10px;align-items:baseline}
+.key-hand b {font-weight:550;color:var(--muted)}
+.key-marks {display:flex;flex-wrap:wrap;gap:5px 10px;line-height:1.6}
+.key-marks span {display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.key-marks span::before {content:'';width:10px;height:10px;box-sizing:border-box;border-radius:50%;border:1.5px solid var(--muted)}
+.key-marks .pressed {color:var(--ink);font-weight:650}
+.key-marks .pressed::before {background:currentColor;border-color:currentColor}
+.key-marks .trill::before {border:2px dashed currentColor}
+.key-marks .trill,.key-actions .trill-instruction {color:var(--warn);font-weight:650}
+.key-marks .open {color:var(--muted)}
+.key-actions p {border-top:1px solid var(--line-soft);padding-top:10px}
+#fingeringPanel .key-picture .flute-keys {max-width:380px;margin:auto}
+#fingeringPanel .dizi-detail :is(p,.dizi-detail-pic) {margin:0}
+#fingeringPanel .dizi-detail .dizi-note {font-size:36px}
+#fingeringPanel .fingering-detail-card.chart-audition-on {background:var(--paper);outline:0}
+#fingeringPanel .finger-detail-head>strong {font-size:32px}
+#fingeringPanel .finger-detail-head>span {min-width:0}
+#fingeringPanel .finger-detail-head>span b {font-size:15px}
+#fingeringPanel .chart-play[aria-pressed=true] .chart-play-glyph {clip-path:none;border-radius:2px}
+@container chart (min-width:440px){
+ #fluteChartView .chart-table .flute-row {grid-template-columns:138px minmax(0,1fr) var(--app-hit)}
+ #fluteChartView .flute-note {display:grid;grid-template-columns:64px 1fr;gap:6px}
+ #fluteChartView .flute-note .flute-staff-pitch {display:block;width:64px}
+ #fluteChartView .flute-interval {grid-column:1/-1;justify-self:center}
+}
+@container chart (max-width:340px){
+ #fingeringPanel :is(.flute-row,.chart-row,.dizi-row){grid-template-columns:54px minmax(0,1fr) var(--app-hit);gap:4px}
+ #fingeringPanel .flute-pitch-labels small {font-size:10px}
+ #fingeringPanel .flute-pitch-labels .jp-group:has(.jp-sep){font-size:16px}
+ #fingeringPanel :is(.chart-registers,#diziRegisters,.finger-regs){--md-outlined-segmented-button-spacing-leading:8px;--md-outlined-segmented-button-spacing-trailing:8px}
+}
+@container tool (max-width:510px){
+ #fingeringPanel .finger-instruments {width:100%;--md-outlined-segmented-button-spacing-leading:10px;--md-outlined-segmented-button-spacing-trailing:10px}
+ #fingeringPanel .chart-title {width:100%;justify-content:space-between}
+ #fingeringPanel .flute-trill-filter p {font-size:12px}
+ #fingeringPanel #fluteChartView .flute-trill-filter {gap:4px 12px}
+ #fingeringPanel :is(.chart-table,.dizi-table,#fingeringGroups) {padding:8px}
+ #fingeringPanel .chart-controls {gap:6px}
+ #fingeringPanel .dizi-controls .field {gap:4px}
+ #fingeringPanel .dizi-controls .fields {gap:8px}
+ #fingeringPanel .dizi-controls .field label {font-size:13px}
+ #fingeringPanel .chart-controls :is(md-outlined-select,app-option-select),#fluteOptions {--md-outlined-select-text-field-leading-space:10px;--md-outlined-select-text-field-trailing-space:8px}
+}
+@media(max-width:599px){
+ dialog.sheet.chart-settings {inset:auto 0 0;width:100%;max-width:100%;margin:0;padding-bottom:env(safe-area-inset-bottom)}
+}
+/* Full-size, swipeable flute fingerings. */
+#fluteBrowse {margin-left:8px;white-space:nowrap}
+#fluteBrowse svg,.flute-reader-actions svg {fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+#fluteReader {
+ width:min(680px,calc(100vw - 36px));max-width:100vw;max-height:calc(100dvh - 32px);
+ padding:16px 0 24px;box-sizing:border-box;margin:auto;color:var(--ink);
+ background:var(--paper);border:0;border-radius:24px;overscroll-behavior:contain;
+}
+#fluteReader::backdrop {background:rgb(0 0 0 / .42)}
+#fluteReader[open] {display:flex;flex-direction:column;gap:12px;align-items:center}
+#fluteReader>* {flex:none;box-sizing:border-box}
+.flute-reader-head,.flute-reader-options,.flute-reader-actions {
+ display:flex;align-items:center;justify-content:space-between;width:100%;gap:12px;padding-inline:24px
+}
+#fluteReaderTitle {font-size:19px;margin:0}
+#flutePosition {color:var(--muted);margin-right:auto;font-variant-numeric:tabular-nums;font-size:14px}
+#fluteSlides {
+ display:flex;width:100%;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;
+ scrollbar-width:none;cursor:grab;user-select:none;-webkit-user-select:none
+}
+#fluteSlides::-webkit-scrollbar {display:none}
+#fluteSlides.dragging {cursor:grabbing;scroll-snap-type:none}
+#fluteSlides:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
+.flute-slide {
+ flex:0 0 100%;min-width:0;box-sizing:border-box;scroll-snap-align:center;scroll-snap-stop:always;
+ display:flex;flex-direction:column;align-items:center;padding:16px 24px 6px;gap:10px
+}
+#fluteSlides .flute-key {stroke-width:1.8px}
+#fluteSlides .flute-keys {margin-bottom:16px}
+.slide-pitch {font-size:clamp(44px,9vw,64px);line-height:1.15;font-weight:550}
+.with-trill .slide-pitch {font-size:clamp(32px,7.5vw,48px);line-height:1.55;white-space:nowrap}
+.slide-degree {display:flex;align-items:center;gap:8px;font:600 25px/1.5 'Times New Roman',serif;color:var(--accent);padding:4px 0}
+.flute-reader-options {max-width:440px}
+#fluteVariants {min-width:0;width:152px}
+#fluteSpelling {width:116px;flex:none;margin:0}
+#fluteSpelling>* {--md-outlined-segmented-button-label-text-size:22px}
+#fluteSingle,#fluteVariantNote {font-size:14px;line-height:1.5;color:var(--muted)}
+#fluteVariantNote {text-align:center;padding:0 20px;min-height:21px}
+#fluteStrip {position:relative;width:calc(100% - 40px);max-width:566px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#fluteStrip svg {display:block;width:100%}
+#fluteStrip .strip-focus {fill:var(--accent-soft)}
+#fluteStrip .strip-active {color:var(--accent-ink)}
+#fluteStrip .strip-neighbor {color:var(--muted);opacity:.72}
+#fluteStrip .flute-staff-lines {stroke-width:.55}
+#fluteStrip .strip-pick {position:absolute;top:0;height:100%;padding:0;border:none;border-radius:12px;background:transparent;cursor:pointer}
+#fluteStrip .strip-pick:focus-visible {outline:2px solid var(--accent)}
+.flute-reader-actions {justify-content:center;gap:36px}
+#fluteListen {display:flex}
+#fingeringPanel #fluteListen.chart-audition-on {background:none;outline:none}
+#fingeringPanel #fluteListen .chart-play {width:72px;height:52px;border-radius:26px;background:var(--accent);--md-icon-button-icon-color:var(--on-accent)}
+#fingeringPanel #fluteListen .chart-play-glyph {height:20px;width:20px;color:var(--on-accent)}
+@media(max-width:599px){
+ #fluteReader {width:100%;height:100dvh;max-height:100dvh;border-radius:0;padding-block:calc(10px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-bottom))}
+ #fluteReader[open] {gap:8px}
+ #fluteReader #fluteSlides {flex:1 0 auto;min-height:min-content;align-items:center}
+ #fluteStrip {margin-block:clamp(0px,4dvh,32px)}
+ #fluteBrowse {margin-left:auto}
+ #fluteSlides .flute-slide:not(.with-trill) .slide-pitch {font-size:60px}
+ #fluteSlides .flute-keys {margin-bottom:clamp(12px,5dvh,52px)}
+ .flute-reader-head,.flute-reader-options {padding-inline:16px}
+ .flute-slide {padding-inline:12px}
+ #fluteSlides .flute-key {stroke-width:1.4px}
+}
+@media(max-height:700px){
+ #fluteReader[open] {gap:4px;padding-block:calc(4px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-bottom))}
+ #fluteReader #fluteStrip {margin-block:0}
+ #fluteSlides .flute-keys {margin-bottom:4px;max-width:470px}
+ .flute-slide {padding-block:8px;gap:4px}
+}
+@media (min-width:550px) and (max-height:560px) {
+ #fluteReader[open] {
+  width:min(920px,100vw);max-height:100dvh;height:min(100dvh,444px);
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,45%);grid-template-rows:auto auto auto 1fr auto;
+  justify-items:center;padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)
+ }
+ #fluteReader .flute-reader-head {grid-column:1/-1}
+ #fluteReader #fluteSlides {grid-row:2/6;align-self:center}
+ #fluteSlides .flute-slide {padding-inline:12px}
+ #fluteSlides .flute-slide:not(.with-trill) .slide-pitch {font-size:48px}
+ #fluteSlides .with-trill .slide-pitch {font-size:32px}
+ #fluteReader .flute-reader-options {padding-inline:8px;gap:4px}
+ #fluteSpelling {width:104px}
+ #fluteVariants {width:142px}
+ #fluteReader .flute-reader-actions {gap:16px;padding-inline:0}
+ #fluteVariantNote {padding-inline:8px;min-height:0;font-size:13px}
+ #fluteReader #fluteStrip {width:calc(100% - 24px);max-width:330px}
+}
+@media (max-height:480px) and (min-width:550px) {
+ #fluteReader[open] {border-radius:0}
+}
+/* Erhu reference: the active tuning, two pitches and microphone form one unit. */
+#erhuPanel .page-head {flex-wrap:nowrap;gap:4px}
+#erhuPanel .table-wrap {max-width:100%;overflow:auto}
+#erhuPanel .erhu-overlay-actions {flex-wrap:nowrap;align-items:center;gap:2px}
+#erhuPanel #erhuOverlayStart {white-space:nowrap;--md-outlined-button-with-leading-icon-leading-space:12px;--md-outlined-button-with-leading-icon-trailing-space:14px}
+#erhuPanel .erhu-instrument,#erhuPanel .erhu-keys {display:flex;flex-direction:column;gap:16px;min-width:0;margin:0;padding:16px;background:var(--paper);border:1px solid var(--line-soft);box-shadow:none;border-radius:var(--app-panel-radius)}
+#erhuPanel .erhu-tuning {max-width:none;background:none;border:0;padding:0;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr));flex:1;grid-template-rows:auto 1fr}
+#erhuPanel .erhu-current {display:flex;grid-column:1/-1;min-height:var(--app-hit);flex-flow:row wrap;align-items:center;justify-content:start;gap:4px 12px;padding:0}
+#erhuPanel .erhu-current strong {font-size:26px;color:var(--ink)}
+#erhuPanel .erhu-current b {font-size:18px;color:var(--accent)}
+#erhuPanel #erhuCurNote {margin-left:auto;width:auto;flex:none;font-size:13px}
+#erhuPanel .erhu-tone {position:relative;gap:4px;min-height:144px;background:var(--md-sys-color-surface-container);border:0;border-radius:12px;padding:12px 4px}
+#erhuPanel .erhu-tone small {display:flex;align-items:center;gap:8px;font-size:15px;color:var(--ink)}
+#erhuPanel .erhu-tone small::after {content:'';width:14px;height:14px;background:var(--accent);clip-path:polygon(16% 0,100% 50%,16% 100%)}
+#erhuPanel .erhu-tone strong {font:600 50px/1 ui-sans-serif,-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI","PingFang SC",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.02em;padding-block:.12em}
+#erhuPanel .erhu-tone .erhu-string-degree {padding-block:.18em}
+#erhuPanel .erhu-tone .erhu-string-degree[data-octave]::after {width:5.5px}
+#erhuPanel .erhu-tone span {font-size:13px;font-variant-numeric:tabular-nums}
+#erhuPanel .erhu-tone:enabled[aria-pressed=false]:hover {background:var(--accent-soft)}
+#erhuPanel .erhu-tone[aria-pressed=true] {background:var(--accent)}
+#erhuPanel .erhu-tone[aria-pressed=true] :is(strong,span,small) {color:var(--on-accent)}
+#erhuPanel .erhu-tone[aria-pressed=true] small::after {clip-path:none;background:currentColor;border-radius:2px}
+#erhuPanel .erhu-tone:disabled small::after {display:none}
+#erhuPanel .erhu-tone:disabled {opacity:1}
+#erhuPanel .erhu-instrument>.erhu-tuner {margin:0;border:0;border-top:1px solid var(--line-soft);border-radius:0;box-shadow:none;padding:14px 0 0}
+#erhuPanel .erhu-tuner-readout {grid-template-columns:minmax(0,1fr)}
+#erhuPanel .erhu-tuner-strings {width:100%}
+#erhuPanel .erhu-cards {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.erhu-key-choice {--md-filled-tonal-button-container-height:52px;--md-filled-tonal-button-container-shape:12px;--md-filled-tonal-button-container-color:var(--fill);--md-filled-tonal-button-label-text-color:var(--ink);--md-filled-tonal-button-leading-space:0px;--md-filled-tonal-button-trailing-space:0px}
+.erhu-key-choice:last-child {grid-column:1/-1}
+.erhu-key-choice>span {display:flex;justify-content:center;align-items:center;gap:14px;white-space:nowrap}
+.erhu-key-choice b {font-size:16px}
+.erhu-key-choice small {font-size:14px;color:var(--muted)}
+.erhu-key-choice:is([aria-pressed=true],[data-aria-pressed=true]) {
+ --md-filled-tonal-button-container-color:var(--accent);
+ --md-filled-tonal-button-label-text-color:var(--on-accent);
+ --md-filled-tonal-button-focus-label-text-color:var(--on-accent);
+ --md-filled-tonal-button-hover-label-text-color:var(--on-accent);
+ --md-filled-tonal-button-pressed-label-text-color:var(--on-accent)
+}
+.erhu-key-choice:is([aria-pressed=true],[data-aria-pressed=true]) small{color:var(--on-accent)}
+#erhuPanel :is(#erhuAll,#erhuStaffGuide) {background:var(--paper);margin:8px 0;padding:4px 16px;border-radius:var(--app-panel-radius);box-shadow:none;border:1px solid var(--line-soft)}
+#erhuPanel :is(#erhuAll,#erhuStaffGuide) summary {min-height:48px;display:flex;align-items:center;justify-content:space-between;font-size:15px}
+#erhuAll .table-wrap {overflow:visible;margin:2px 0 8px}
+#erhuAll table {display:block;width:100%;border-collapse:collapse}
+#erhuAll thead {display:block;margin-bottom:6px}
+#erhuAll thead tr {display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;padding:0 4px;border:0}
+#erhuAll thead th {padding:0;border:0;font-size:12px;font-weight:500;color:var(--muted)}
+#erhuAll thead th+th::before {content:'·';margin-inline-end:12px;opacity:.5}
+#erhuAll tbody {display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:6px 8px}
+#erhuAll tbody tr {display:grid;grid-template-columns:4.2em 2.5em 2.5em minmax(0,1fr);align-items:center;gap:4px;padding:7px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--line-soft)}
+#erhuAll tbody :is(th,td) {padding:0;border:0;text-align:left;white-space:nowrap}
+#erhuAll tbody th {font-size:13.5px;font-weight:650;color:var(--ink)}
+#erhuAll .erhu-table-note {font:600 15px/1.2 ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;font-variant-numeric:tabular-nums;color:var(--accent-text,var(--accent));text-align:center}
+#erhuAll tbody td:last-child {font-size:12.5px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+#erhuAll>p.subtle {margin:6px 2px 10px;font-size:12px}
+@container tool (min-width:740px){
+ #erhuPanel .erhu-workspace {grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+ #erhuPanel .erhu-keys {height:100%}
+ #erhuPanel .erhu-board {align-self:start}
+}
+@container tool (max-width:510px){
+ #erhuPanel .erhu-instrument,#erhuPanel .erhu-keys {padding:12px;gap:10px}
+ #erhuPanel .erhu-tone {min-height:124px;padding:8px 2px}
+ #erhuPanel .erhu-tone strong {font-size:46px}
+ #erhuPanel .erhu-tone span {font-size:12px}
+ #erhuPanel .erhu-current {min-height:36px}
+ #erhuPanel .erhu-current strong {font-size:23px}
+ #erhuPanel .erhu-instrument>.erhu-tuner {padding:10px 0 0}
+ #erhuPanel .erhu-key-choice {--md-filled-tonal-button-container-height:48px}
+ #erhuPanel .erhu-workspace {gap:12px}
+}
+@container tool (max-width:325px){
+ #erhuPanel .erhu-current {gap:4px 8px}
+ #erhuPanel .erhu-current b {font-size:16px}
+ #erhuPanel #erhuCurNote {font-size:12px}
+ #erhuPanel .erhu-key-choice>span {gap:8px}
+ #erhuPanel .erhu-tuner-strings {--md-outlined-segmented-button-spacing-leading:6px;--md-outlined-segmented-button-spacing-trailing:6px}
+}
+/* Modified by AI on 2026-12-29 10:48:09 */

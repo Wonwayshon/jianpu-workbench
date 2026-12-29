@@ -77,6 +77,7 @@ public final class MainActivity extends BridgeActivity {
     private boolean pendingMultipleFiles;
     private final Object incomingLock = new Object();
     private volatile String pendingIncoming;
+    private volatile String pendingShareCode;
 
     String systemTheme() {
         return (getApplicationContext().getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES ? "dark" : "light";
@@ -279,6 +280,18 @@ public final class MainActivity extends BridgeActivity {
             return;
         }
         intent.setAction(null);
+        if (Intent.ACTION_VIEW.equals(action) && uri != null && "flutekeylab".equals(uri.getScheme()) && "import".equals(uri.getHost())) {
+            String code = uri.getQueryParameter("code");
+            if (code == null || code.isEmpty()) code = uri.getFragment();
+            if (code != null && code.length() <= 100000 && (code.contains("DTZJ1:") || code.contains("DTZJ1B:"))) {
+                synchronized (incomingLock) { pendingShareCode = code; }
+                runOnUiThread(() -> {
+                    if (webView != null && trustedDocument)
+                        webView.evaluateJavascript("window.__nativeIncomingShare && window.__nativeIncomingShare()", null);
+                });
+            }
+            return;
+        }
         if (uri == null || !"content".equals(uri.getScheme())) return;
         final Uri target = uri;
         final String fallbackMime = intent.getType();
@@ -649,6 +662,14 @@ public final class MainActivity extends BridgeActivity {
                 return value == null ? "" : value;
             }
         }
+        public String takeIncomingShare() {
+            if (!trustedDocument) return "";
+            synchronized (incomingLock) {
+                String value = pendingShareCode;
+                pendingShareCode = null;
+                return value == null ? "" : value;
+            }
+        }
         public String vaultList(String prefix) throws Exception {
             if (!trustedDocument) return "[]";
             File dir = vaultPrefixDir(prefix);
@@ -917,4 +938,4 @@ public final class MainActivity extends BridgeActivity {
         webView = null;
     }
 }
-// Modified by AI on 2026-12-28 16:45:00
+// Modified by AI on 2026-12-29 09:50:00

@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-const ns = 'http://www.w3.org/2000/svg';
+const {el:node,svg}=window.ChartBrowser;
 // Imperial City 12-hole Alto C. In order: L ring/middle/index/pinky, R index/middle/ring/pinky,
 // L/R thumb, L/R sub-hole. There is one pattern per semitone, A4 through F6.
 const patterns = [
@@ -18,18 +18,6 @@ const holes = [...main, {label:'左拇指',x:63,y:53,r:7}, {label:'右拇指',x:
  {label:'左副孔',x:88,y:43,r:4}, {label:'右副孔',x:208,y:43,r:4}];
 const names = ['C','D♭','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
 const degrees = ['1','♭2','2','♭3','3','4','♯4','5','♭6','6','♭7','7'];
-const node = (tag, cls, value) => {
- const result = document.createElement(tag);
- if (cls) result.className = cls;
- if (value !== undefined) result.textContent = value;
- return result;
-};
-function svg(tag, attrs, value) {
- const result = document.createElementNS(ns, tag);
- for (const [key,val] of Object.entries(attrs)) result.setAttribute(key,val);
- if (value) result.textContent = value;
- return result;
-}
 function picture(pattern, legend = false) {
  const result = svg('svg',{viewBox:legend?'0 -11 296 94':'0 14 296 51',class:'ocarina-holes'});
  result.setAttribute('role','img');
@@ -61,6 +49,7 @@ function scoreLabel(midi) {
 }
 document.getElementById('ocarinaLegend').append(picture('000000000000',true));
 const host = document.getElementById('ocarinaGroups');
+const browser=ChartBrowser.create(host,'陶笛',['低音区','中音区','高音区'],1);
 for (const [title, range, start, end] of [['低音区','A4–B4',69,71],['中音区','C5–B5',72,83],['高音区','C6–F6',84,89]]) {
  const card = node('section','card fingering-group');
  const heading = node('h2',null,title);
@@ -72,11 +61,17 @@ for (const [title, range, start, end] of [['低音区','A4–B4',69,71],['中音
   const label = node('div','flute-note');
   const pitch=names[midi%12]+(Math.floor(midi/12)-1);
   label.append(scoreLabel(midi),node('small',null,pitch));
-  FingeringAudio.label(row,midi,label,'ocarina');
-  row.append(label,picture(patterns[midi-69]),FingeringAudio.button(row,pitch));
+  const pattern=patterns[midi-69],diagram=picture(pattern);
+  const description=diagram.getAttribute('aria-label');
+  const button=browser.pattern({
+   name:pitch,caption:title+' · 中音 C 调',description,diagram,audio:{midi,timbre:'ocarina'},
+   draw:()=>[picture(pattern,true),node('p','subtle',description),node('p','dizi-breath','中指旁的小孔是副孔，靠下的两个大孔是拇指孔。')]
+  });
+  row.append(label,button,FingeringAudio.button(row,pitch,{midi,timbre:'ocarina'}));
   rows.append(row);
  }
  host.append(card);
 }
+browser.sync();
 })();
-// Modified by AI on 2026-12-04 17:27:52
+// Modified by AI on 2026-12-29 10:48:09

@@ -249,6 +249,7 @@ public final class FluteNativePlugin extends Plugin {
                 case "uploadChunk": value = tools.uploadChunk(a.getString(0), a.getString(1)); break;
                 case "releaseTransfer": tools.releaseTransfer(a.getString(0)); break;
                 case "takeIncomingFile": value = tools.takeIncomingFile(); break;
+                case "takeIncomingShare": value = tools.takeIncomingShare(); break;
                 case "vaultList": value = tools.vaultList(a.getString(0)); break;
                 case "vaultReadText": value = tools.vaultReadText(a.getString(0)); break;
                 case "vaultWriteText": value = tools.vaultWriteText(a.getString(0), a.getString(1)); break;
@@ -278,4 +279,4 @@ public final class FluteNativePlugin extends Plugin {
         } catch (Exception error) { call.reject("系统操作失败：" + error.getMessage()); }
     }
 }
-// Modified by AI on 2026-12-28 16:45:00
+// Modified by AI on 2026-12-29 09:50:00

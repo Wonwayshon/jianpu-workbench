@@ -5,9 +5,11 @@
 // or a pasted code.
 (() => {
 const PREFIX='DTZJ1:',TEXT_PREFIX='DTZJ1B:',B45='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:';
-// External scanners (WeChat, iOS/Android camera) open the GitHub Releases download page;
-// the hash fragment stays local and Flute Key Lab extracts DTZJ1: directly.
-const DOWNLOAD_URL='https://github.com/Wonwayshon/jianpu-workbench/releases/latest#';
+// External scanners open our GitHub Pages handoff URL; the fragment stays client-side so the page
+// attempts to launch the installed app (flutekeylab://import) and falls back to GitHub Releases.
+const WEB_SHARE_URL='https://wonwayshon.github.io/jianpu-workbench/#';
+const RELEASES_URL='https://github.com/Wonwayshon/jianpu-workbench/releases/latest';
+const APP_PACKAGE='wang.weixuan.flutekeylab';
 // Capacity of QR version 40 in alphanumeric mode at error correction L / M.
 const MAX_L=4296,MAX_M=3391;
 
@@ -61,17 +63,19 @@ async function decode(code){
  return {title:data.t,note:typeof data.n==='string'?data.n:'',pages:data.p.map(([page,text])=>({page,text:joinMarks(text,(marks.get(page)||[]).filter(([at])=>at<=text.length))}))};
 }
 
-function qrSvg(code,{level=code.length>MAX_M?'L':'M',link=code.startsWith(PREFIX)}={}){
+function qrSvg(code,{level=code.length>MAX_M?'L':'M',link=code.startsWith(PREFIX)||code.startsWith(TEXT_PREFIX)}={}){
  let qr=null,linked=false;
  if(!['M','L'].includes(level))throw new Error('无效的二维码纠错等级。');
  if(code.length>(level==='M'?MAX_M:MAX_L))return null;
  if(link){
   try{
-   const q=qrcode(0,level);q.addData(DOWNLOAD_URL,'Byte');q.addData(code,'Alphanumeric');q.make();
+   // Use URL-safe Base64url (DTZJ1B:) in the QR link fragment so browsers/cameras never mangle Base45 spaces or %.
+   const urlCode=code.startsWith(TEXT_PREFIX)?code:TEXT_PREFIX+b64encode(b45decode(code.slice(PREFIX.length)));
+   const q=qrcode(0,level);q.addData(WEB_SHARE_URL+urlCode,'Byte');q.make();
    qr=q;linked=true;
   }catch{/* Near version-40 limit: fall back to raw Alphanumeric code so max capacity is preserved. */}
  }
- if(!qr){qr=qrcode(0,level);qr.addData(code,'Alphanumeric');qr.make()}
+ if(!qr){qr=qrcode(0,level);qr.addData(code,code.startsWith(TEXT_PREFIX)?'Byte':'Alphanumeric');qr.make()}
  const n=qr.getModuleCount(),q=4;let d='';
  for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(qr.isDark(r,c))d+=`M${c+q} ${r+q}h1v1h-1z`;
  return {svg:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n+2*q} ${n+2*q}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`,modules:n,level,path:d,linked};
@@ -93,10 +97,10 @@ function strongDeflate(bytes,{iterations,signal,timeout=2000}){
  });
 }
 function encoded(packed,prefix){const code=prefix+(prefix===PREFIX?b45encode(packed):b64encode(packed));if(code.length>100000)throw new Error('分享码超过长度限制，请拆分谱子。');return code}
-function resultFor(packed,stage,initialLevel){
- const code=encoded(packed,PREFIX);let qr=qrSvg(code);
+function resultFor(packed,stage,initialLevel,link){
+ const code=encoded(packed,PREFIX);let qr=qrSvg(code,link===undefined?{}:{link});
  // Do not accidentally increase density when stronger compression crosses the automatic L→M boundary.
- if(initialLevel==='L'&&qr?.level==='M'){const low=qrSvg(code,{level:'L'});if(low.modules<qr.modules)qr=low}
+ if(initialLevel==='L'&&qr?.level==='M'){const low=qrSvg(code,{level:'L',...(link===undefined?{}:{link})});if(low.modules<qr.modules)qr=low}
  return {code,shortCode:encoded(packed,TEXT_PREFIX),qr,packedBytes:packed.length,stage};
 }
 async function verified(packed,original){
@@ -107,7 +111,7 @@ async function prepare(record,{onProgress,signal,compressor=strongDeflate,budget
  const bytes=new TextEncoder().encode(JSON.stringify(content(record)));if(bytes.length>2*1024*1024)throw new Error('分享内容超过 2 MB。');
  const check=()=>{if(signal?.aborted)throw new DOMException('分享已取消','AbortError')};check();
  const packed=await pipe(bytes,new CompressionStream('deflate-raw'));check();let best=resultFor(packed,'fast');
- const fastBytes=best.packedBytes,fastModules=best.qr?.modules||null,initialLevel=best.qr?.level;
+ const fastBytes=best.packedBytes,fastModules=best.qr?.modules||null,initialLevel=best.qr?.level,initialLink=best.qr?best.qr.linked:undefined;
  onProgress?.({stage:'fast',result:best});
  let attempted=false,fallback=false;
  if(!best.qr||best.qr.modules>121){const end=performance.now()+Math.max(0,Math.min(4000,budget));
@@ -115,7 +119,7 @@ async function prepare(record,{onProgress,signal,compressor=strongDeflate,budget
    check();const remaining=end-performance.now();if(remaining<100)break;attempted=true;onProgress?.({stage,result:best});
    try{const trial=await compressor(bytes,{iterations,signal,timeout:Math.min(remaining,iterations===5?2000:2500)});check();
     if(!(trial instanceof Uint8Array)||trial.length>=best.packedBytes)continue;
-    if(!await verified(trial,bytes)){fallback=true;continue}check();const candidate=resultFor(trial,stage,initialLevel||best.qr?.level);
+    if(!await verified(trial,bytes)){fallback=true;continue}check();const candidate=resultFor(trial,stage,initialLevel||best.qr?.level,initialLink);
     if((candidate.qr?.modules??Infinity)<=(best.qr?.modules??Infinity))best=candidate;
    }catch(e){check();fallback=true;break}
    if(best.qr&&best.qr.modules<=121)break;
@@ -126,8 +130,7 @@ async function prepare(record,{onProgress,signal,compressor=strongDeflate,budget
 const $=id=>document.getElementById(id);let shareTicket=0,shareAbort=null;const shareCloseBound=new WeakSet();
 async function show(record){
  shareAbort?.abort();const controller=shareAbort=new AbortController(),ticket=++shareTicket,dlg=$('shareDialog');
- const short=$('shareCopyShort'),details=$('shareDetails');
- details.open=false;details.hidden=true;
+ const short=$('shareCopyShort');
  $('shareTitle').textContent='分享曲谱';$('shareStatus').textContent='正在生成二维码…';$('shareQr').replaceChildren();$('shareInfo').textContent='';
  for(const b of [$('shareCopy'),$('shareSave'),short]){b.hidden=false;b.disabled=true} $('shareSave').hidden=true;
  if(!shareCloseBound.has(dlg)){shareCloseBound.add(dlg);dlg.addEventListener('close',()=>{if(!dlg.open)shareAbort?.abort()})}if(!dlg.open)dlg.showModal?dlg.showModal():dlg.setAttribute('open','');
@@ -137,24 +140,17 @@ async function show(record){
  catch(e){if(current()){$('shareInfo').textContent=e.message;$('shareStatus').textContent='';for(const b of [$('shareCopy'),$('shareSave'),short])b.hidden=true}return}
  if(!current())return;const {code,shortCode,qr:q}=result;
  const pages=record.results.filter(row=>row.text.trim()).length;
- const marked=record.results.reduce((n,row)=>n+splitMarks(row.text).marks.length,0);
  const card=q?await shareCard(q,record.title,pages):null;
  if(!current())return;
  if(card)$('shareQr').replaceChildren(card);
  else $('shareInfo').textContent='这份曲谱超出单张二维码容量，请复制分享码发送。';
- const metrics=[pages+' 页文字',code.length+' 个分享码字符'];
- if(q)metrics.push(q.modules+' × '+q.modules+' 码点');
- if(q?.linked)metrics.push('微信/相机扫码跳转下载页');
- if(marked)metrics.push(marked+' 处二胡标记');
- if(result.savedBytes)metrics.push('加强压缩节省 '+result.savedBytes+' 字节');
- $('shareMetrics').textContent=metrics.join(' · ');details.hidden=false;
  $('shareStatus').textContent='';
  for(const b of [$('shareCopy'),$('shareSave'),short])b.disabled=false;$('shareSave').hidden=!card;
  async function copy(value,message){
   try{await Platform.copyText(value);if(current())$('shareStatus').textContent=message}
   catch(error){if(current())$('shareStatus').textContent=error.message}
  }
- $('shareCopy').onclick=()=>copy(code,'已复制，可在「谱库 → 扫码导入」粘贴分享码。');
+ $('shareCopy').onclick=()=>copy(code,'已复制，可在「谱库 → 添加乐谱 → 扫码 / 分享码导入」粘贴。');
  short.onclick=()=>copy(shortCode,'短分享码已复制，请用支持短码的新版 App 导入。');
  $('shareSave').onclick=async()=>{
   const button=$('shareSave');button.disabled=true;
@@ -185,9 +181,9 @@ async function shareCard(qr,title,pages){
   lines[i]=letters.join('')+'…';break;
  }
  const header=238+(lines.length-1)*92,qrTop=header+24,stub=qrTop+size+30;
- canvas.width=width;canvas.height=stub+170;
+ canvas.width=width;canvas.height=stub+182;
  canvas.setAttribute('role','img');
- canvas.setAttribute('aria-label',title+'，'+pages+' 页曲谱。用笛调之间的「谱库 → 扫码导入」打开。');
+ canvas.setAttribute('aria-label',title+'，'+pages+' 页曲谱。相机扫码直达笛调之间，或在 App 内「添加乐谱 → 扫码导入」。');
  g.fillStyle='#fff9ec';g.fillRect(0,0,width,header);
  // Five engraved staff lines curve out of the corner, clear of the title and QR.
  g.save();g.beginPath();g.rect(0,0,width,112);g.clip();g.strokeStyle='#c9ad78';g.lineWidth=2.5;
@@ -206,12 +202,17 @@ async function shareCard(qr,title,pages){
  g.save();g.translate(Math.floor((width-size)/2),qrTop);g.scale(scale,scale);g.fillStyle='#000';g.fill(new Path2D(qr.path));g.restore();
  g.fillStyle='#213e35';g.fillRect(0,stub,width,canvas.height-stub);
  g.strokeStyle='#cbbd9c';g.lineWidth=3;g.setLineDash([12,9]);g.beginPath();g.moveTo(0,stub);g.lineTo(width,stub);g.stroke();g.setLineDash([]);
- g.fillStyle='#fff9ec';g.font='600 44px '+font;g.fillText('用笛调之间打开',margin,stub+73);
- g.fillStyle='#e1e7d8';g.font='35px '+font;g.fillText('谱库  →  扫码导入',margin,stub+131);
+ g.fillStyle='#fff9ec';g.font='600 42px '+font;g.fillText('扫码打开 · 笛调之间',margin,stub+70);
+ const guideText='相机直扫拉起  ·  或 App 内 添加乐谱 → 扫码导入';
+ g.font='500 28px '+font;
+ const pillW=Math.min(width-230-margin,Math.ceil(g.measureText(guideText).width)+36),pillH=48,pillY=stub+100;
+ g.fillStyle='rgba(255,249,236,0.12)';g.strokeStyle='rgba(255,249,236,0.24)';g.lineWidth=2;
+ g.beginPath();g.roundRect(margin,pillY,pillW,pillH,24);g.fill();g.stroke();
+ g.fillStyle='#e8eee0';g.fillText(guideText,margin+18,pillY+34);
  const count=String(pages),countX=width-94;
- g.strokeStyle='#648477';g.lineWidth=2;g.beginPath();g.moveTo(width-194,stub+32);g.lineTo(width-194,stub+139);g.stroke();
- g.textAlign='center';g.fillStyle='#fff9ec';g.font='56px Georgia, serif';g.fillText(count,countX,stub+81);
- g.fillStyle='#e1e7d8';g.font='31px '+font;g.fillText('页曲谱',countX,stub+129);
+ g.strokeStyle='#648477';g.lineWidth=2;g.beginPath();g.moveTo(width-194,stub+34);g.lineTo(width-194,stub+148);g.stroke();
+ g.textAlign='center';g.fillStyle='#fff9ec';g.font='56px Georgia, serif';g.fillText(count,countX,stub+86);
+ g.fillStyle='#e1e7d8';g.font='31px '+font;g.fillText('页曲谱',countX,stub+136);
  return canvas;
 }
 
@@ -356,7 +357,122 @@ function bind(){
   if(file)importImage(file);
  });
 }
+function extractShareCode(raw){
+ if(typeof raw!=='string'||raw.length>120000)return null;
+ let text=raw.trim();
+ try{
+  if(/^(https?|flutekeylab):/i.test(text)){
+   const u=new URL(text);
+   const q=u.searchParams.get('code');
+   let frag=u.hash?u.hash.slice(1):'';
+   if(frag)try{frag=decodeURIComponent(frag)}catch{}
+   text=(q||frag||text).trim();
+  }else if(text.startsWith('#')){
+   let frag=text.slice(1);
+   try{frag=decodeURIComponent(frag)}catch{}
+   text=frag.trim();
+  }
+ }catch{}
+ const at=text.includes(TEXT_PREFIX)?text.indexOf(TEXT_PREFIX):text.indexOf(PREFIX);
+ if(at<0)return null;
+ const code=text.slice(at).trim();
+ return code.length<=100000?code:null;
+}
+function buildDeepLink(code,{android=false}={}){
+ const encoded=encodeURIComponent(code);
+ if(android){
+  return `intent://import?code=${encoded}#Intent;scheme=flutekeylab;package=${APP_PACKAGE};S.browser_fallback_url=${encodeURIComponent(RELEASES_URL)};end`;
+ }
+ return `flutekeylab://import?code=${encoded}`;
+}
+async function handleWebShareHash({onOpenInWeb,onImportNative}={}){
+ const rawHash=typeof location==='object'?location.hash||'':'';
+ const code=extractShareCode(rawHash);
+ if(!code)return false;
+ try{history.replaceState(null,'',location.pathname+location.search)}catch{}
+ // Inside native app, hand straight to in-app import dialog.
+ if(window.Platform?.kind!=='browser'&&onImportNative){onImportNative(code);return true}
+ let data;
+ try{data=await decode(code)}catch{return false}
+ const ua=typeof navigator==='object'?navigator.userAgent||'':'';
+ const isWeChat=/MicroMessenger/i.test(ua),isAndroid=/Android/i.test(ua);
+ const deepLink=buildDeepLink(code,{android:isAndroid});
+ const dlg=document.createElement('dialog');
+ dlg.id='shareHandoffDialog';dlg.className='sheet share-handoff-sheet';dlg.setAttribute('aria-label','打开分享乐谱');
+ const body=document.createElement('div');body.className='sheet-body';
+ const head=document.createElement('div');head.className='sheet-head';
+ const title=document.createElement('h2');title.textContent='收到分享的乐谱';
+ const close=window.AppSheets?AppSheets.closeButton():Object.assign(document.createElement('button'),{type:'button',textContent:'✕'});
+ head.append(title,close);
+ const card=document.createElement('div');card.className='incoming-file-card';
+ const badge=document.createElement('span');badge.className='archive-icon type-text';badge.textContent='谱';badge.setAttribute('aria-hidden','true');
+ const info=document.createElement('div');info.className='storage-info';
+ const nameEl=document.createElement('strong');nameEl.textContent=data.title||'分享的乐谱';
+ const metaEl=document.createElement('small');metaEl.textContent=`${data.pages.length} 页简谱`+(data.note?` · ${data.note}`:'');
+ info.append(nameEl,metaEl);card.append(badge,info);
+ const hint=document.createElement('p');hint.className='share-handoff-note';
+ const status=document.createElement('p');status.className='subtle share-handoff-countdown';status.setAttribute('role','status');
+ const actions=document.createElement('div');actions.className='share-handoff-actions';
+ let timer=0,tick=0,settled=false;
+ const stopFallback=()=>{settled=true;clearTimeout(timer);clearInterval(tick);status.textContent=''};
+ const cleanup=()=>{
+  stopFallback();
+  document.removeEventListener('visibilitychange',onLeave);
+  window.removeEventListener('pagehide',onLeave);
+  window.removeEventListener('blur',onLeave);
+  dlg.remove();
+ };
+ const onLeave=()=>stopFallback();
+ document.addEventListener('visibilitychange',onLeave);
+ window.addEventListener('pagehide',onLeave);
+ window.addEventListener('blur',onLeave);
+ close.onclick=()=>{stopFallback();dlg.close()};
+ dlg.addEventListener('close',cleanup,{once:true});
+ dlg.addEventListener('click',e=>{if(e.target===dlg){stopFallback();dlg.close()}});
+ const launchApp=()=>{
+  try{
+   const a=document.createElement('a');a.href=deepLink;a.style.display='none';
+   document.body.append(a);a.click();a.remove();
+  }catch{try{location.href=deepLink}catch{}}
+ };
+ const goDownload=()=>{stopFallback();location.href=RELEASES_URL};
+ if(isWeChat){
+  hint.textContent='微信内置浏览器不支持直接拉起应用。请点右上角「···」选择「在浏览器中打开」以启动「笛调之间」，或直接在下方操作：';
+  const webBtn=document.createElement('md-filled-button');webBtn.type='button';webBtn.textContent='在网页版查看';
+  webBtn.onclick=()=>{stopFallback();dlg.close();onOpenInWeb?.(data)};
+  const copyBtn=document.createElement('md-filled-tonal-button');copyBtn.type='button';copyBtn.textContent='复制分享码';
+  copyBtn.onclick=async()=>{try{await Platform.copyText(code);status.textContent='分享码已复制，打开「笛调之间 → 谱库 → 添加乐谱 → 扫码 / 分享码导入」粘贴即可。'}catch{status.textContent='复制失败，请长按手动复制。'}};
+  const dlBtn=document.createElement('md-outlined-button');dlBtn.type='button';dlBtn.textContent='前往 GitHub 下载';
+  dlBtn.onclick=goDownload;
+  actions.append(webBtn,copyBtn,dlBtn);
+ }else{
+  hint.textContent='正在尝试启动本地「笛调之间」并进入导入画面；如弹出系统提示，请点击「打开」。';
+  const openBtn=document.createElement('md-filled-button');openBtn.id='shareHandoffOpenApp';openBtn.type='button';openBtn.textContent='打开「笛调之间」导入';
+  openBtn.onclick=()=>{stopFallback();launchApp()};
+  const dlBtn=document.createElement('md-filled-tonal-button');dlBtn.id='shareHandoffDownload';dlBtn.type='button';dlBtn.textContent='前往 GitHub 下载';
+  dlBtn.onclick=goDownload;
+  const webBtn=document.createElement('md-text-button');webBtn.id='shareHandoffWeb';webBtn.type='button';webBtn.textContent='改用网页版直接查看';
+  webBtn.onclick=()=>{stopFallback();dlg.close();onOpenInWeb?.(data)};
+  actions.append(openBtn,dlBtn,webBtn);
+ }
+ body.append(head,card,hint,status,actions);dlg.append(body);document.body.append(dlg);
+ if(dlg.showModal)dlg.showModal();else dlg.setAttribute('open','');
+ if(!isWeChat){
+  // Trigger OS "Open 笛调之间?" prompt; if app is not installed and page stays focused, fall back to GitHub Releases.
+  launchApp();
+  let left=4;
+  status.textContent=`若未安装应用，${left} 秒后将自动前往 GitHub 下载页（点下方按钮可取消）。`;
+  tick=setInterval(()=>{
+   if(settled)return;
+   left--;
+   if(left>0)status.textContent=`若未安装应用，${left} 秒后将自动前往 GitHub 下载页（点下方按钮可取消）。`;
+   else{clearInterval(tick);status.textContent='正在前往 GitHub 下载页…'}
+  },1000);
+  timer=setTimeout(()=>{if(!settled&&!document.hidden)goDownload()},4200);
+ }
+ return true;
+}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind);else bind();
-window.ScoreShare={encode,decode,show,scan,qrSvg,b45encode,b45decode,splitMarks,joinMarks,pack,unpack,prepare,strongDeflate,capacity:{maxCharacters:MAX_L,maxCompressedBytes:2860,maxModules:177}};
+window.ScoreShare={encode,decode,show,scan,qrSvg,b45encode,b45decode,splitMarks,joinMarks,pack,unpack,prepare,strongDeflate,extractShareCode,buildDeepLink,handleWebShareHash,WEB_SHARE_URL,RELEASES_URL,capacity:{maxCharacters:MAX_L,maxCompressedBytes:2860,maxModules:177}};
 })();
-// Modified by AI on 2026-12-13 20:32:51
+// Modified by AI on 2026-12-29 09:53:00

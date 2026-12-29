@@ -123,7 +123,10 @@ function sync(){
  $('toolsTab').setAttribute('aria-controls',lastTool+'Panel');
  const sub=document.querySelector('.tool-subtabs');sub.hidden=!(compact&&tool&&visibleTools().length>0);
  for(const b of toolTabs()){
-  const on=b.dataset.tool===name;if(b.getAttribute('aria-selected')!==String(on))b.setAttribute('aria-selected',String(on));b.tabIndex=on&&!sub.hidden&&!b.hidden?0:-1;
+  const on=b.dataset.tool===name;
+  // A deep link may be resolved before the ARIA observer is attached.
+  if(on&&sub.activeTab!==b)sub.activeTab=b;
+  if(b.getAttribute('aria-selected')!==String(on))b.setAttribute('aria-selected',String(on));b.tabIndex=on&&!sub.hidden&&!b.hidden?0:-1;
  }
  revealTool(sub);
  // Collapsing or resizing can hide the focused navigation item. Keep focus on a usable tab.
@@ -287,4 +290,4 @@ function init(){
 window.AppNavigation={names,tools,toggleable,init,sync,isBrowserToolbox,hidden:()=>[...hiddenSet],setItemVisible,resetVisible};window.showTab=showTab;
 init();
 })();
-// Modified by AI on 2026-12-28 16:56:00
+// Modified by AI on 2026-12-29 09:52:27
