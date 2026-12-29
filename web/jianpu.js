@@ -529,7 +529,13 @@ function flowSolo(lines,joinRepeats=false){
    (end.text==='|'||end.text==='||'||end.text===':|'&&first?.t==='volta')&&previous.tokens.length+line.tokens.length<=2048;
   if(join){
    const prefix=meter?[{t:'meter',text:meter.value}]:[];
-   previous.tokens=previous.tokens.concat(prefix,line.tokens);
+   let head=previous.tokens;
+   // When joining across a line break, an opening repeat replaces the previous line's plain closing barline.
+   if(!prefix.length&&end.text==='|'&&first?.t==='bar'&&first.text==='|:'){
+    const cut=head.findLastIndex(t=>t.t==='bar');
+    if(cut>=0)head=head.slice(0,cut);
+   }
+   previous.tokens=head.concat(prefix,line.tokens);
   }else{
    out.push(...pending);
    previous=line.kind==='music'?{...line}:null;out.push(previous||line);
@@ -687,6 +693,16 @@ function wrapMeasures(sheet,printing,annotations,highlightOnly){
      part._musicLine=row._musicLine;
      for(const item of prefix)if(!i||item.matches('.jp-part-label'))part.append(item.cloneNode(true));
      for(const m of measures.slice(start,end))part.append(...m.nodes);
+     // If a wrap splits right before an opening repeat (which absorbed the previous barline), close this row cleanly.
+     if(end<measures.length){
+      const nextFirst=measures[end]?.nodes[0],lastNode=part.lastElementChild;
+      const nextStartsRepeat=nextFirst?.matches?.('.jp-bar-cell')?nextFirst._token?.text==='|:':nextFirst?.firstElementChild?._token?.text==='|:';
+      const endsWithBar=lastNode?.matches?.('.jp-bar-cell')||lastNode?.lastElementChild?.matches?.('.jp-bar-cell');
+      if(nextStartsRepeat&&!endsWithBar){
+       const close=el('span','jp-bar-cell jp-wrap-bar');close.append(el('span','jp-bar'));
+       part.append(close);
+      }
+     }
      if(system)system.append(part);
     }
     if(!ensemble)next.push(part);
@@ -1035,7 +1051,8 @@ function render(host,lines,opts={}){
    const kids=[...row.childNodes],label=el('span','jp-part-label',partNames.get(line.part)||line.part);label.title=line.part;row.replaceChildren(label);row.classList.add('jp-part-line');
    let measure=null;kids.forEach((k,idx)=>{const isBar=k.classList?.contains('jp-bar-cell');
     if(isBar&&idx===0){row.append(k);return}
-    const openingRepeat=isBar&&!measure&&k._token?.text==='|:';
+    const openingRepeat=isBar&&k._token?.text==='|:';
+    if(openingRepeat&&measure)measure=null;
     if(!measure){measure=el('span','jp-measure');row.append(measure)}measure.append(k);if(isBar&&!openingRepeat)measure=null});
    if(!system||systemStarts.has(line)){system=el('div','jp-system');system._src=[];system.setAttribute('role','group');system.setAttribute('aria-label','总谱谱组');host.append(system)}
    system.append(row);system._src.push(line);continue;

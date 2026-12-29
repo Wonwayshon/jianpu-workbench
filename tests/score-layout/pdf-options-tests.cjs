@@ -54,6 +54,7 @@ const repeat=J.parse('[A] 1 | 2 | 3 |\n[A] |: 4 | 5 :|').lines;
 const continuous=J.flowPreviewLines(repeat,true).find(l=>l.kind==='music');
 assert.deepEqual(Array.from(J.measureTimeline(continuous.tokens),m=>m.events[0].token.degree),[1,2,3,4,5]);
 assert.equal(continuous.tokens.filter(t=>t.text==='|:').length,1);
+assert.deepEqual(Array.from(continuous.tokens.filter(t=>t.t==='bar'),t=>t.text),['|','|','|:','|',':|'],'opening repeat replaces the preceding plain barline when joined');
 const introDouble=J.parse('[A] 0 0 0 0 | 0 0 0 0 |\n[A] 0 0 0 1 ||\n[A] 2 3 4 5 |');
 const introFlow=J.flowSolo(J.mergeRestMeasures(introDouble.lines,J.numberMeasures(introDouble.lines))).filter(l=>l.kind==='music');
 assert.equal(introFlow.length,1,'mid-piece double barline stays inline during continuous reflow');
