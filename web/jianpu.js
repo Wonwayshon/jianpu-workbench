@@ -778,27 +778,30 @@ function chordOrder(t){return [...t.notes].sort((a,b)=>((b.midi??(b.octave*12+b.
 function chordInnerDots(ordered,i){const o=ordered[i].octave||0;return (i===0&&o>0)||(i===ordered.length-1&&o<0)?0:Math.abs(o)}
 function chordHeight(t){
  const ordered=chordOrder(t),scale=ordered.length>=3?.78:.88;
- const h=ordered.reduce((sum,_,i)=>{const d=chordInnerDots(ordered,i);return sum+.96+(d?d*.22+.12:0)},0)+Math.max(0,ordered.length-1)*.08;
+ const h=ordered.reduce((sum,_,i)=>{const d=chordInnerDots(ordered,i);return sum+.96+(d?d*.22+.18:0)},0)+Math.max(0,ordered.length-1)*.08;
  return +(Math.max(1.1,h*scale+.06)).toFixed(3);
 }
 function mainHeight(tokens){return Math.max(1.1,...tokens.filter(t=>t.t==='chord').map(chordHeight))}
+function hasVisibleOrnament(t){return !!t.orns?.some(o=>o!=='breath')}
+function guideExtraFor(tokens,rowMain,curve=0,curved=null){
+ const ownHeight=t=>t.t==='chord'?chordHeight(t):1.1;
+ const ornTop=Math.max(0,...tokens.filter(hasVisibleOrnament).map(t=>ownHeight(t)+.52));
+ const curvedTokens=curved?tokens.filter(t=>curved.has(t)):[];
+ const curveHost=curvedTokens.length?Math.max(1.1,...curvedTokens.map(ownHeight)):rowMain;
+ const needed=Math.max(ornTop,curve?curveHost+.38+curve:0);
+ return +(Math.max(0,needed-rowMain)).toFixed(3);
+}
 function sizeMusicRow(row,tokens,annotations,hasSlur,hasTuplet,curved){
  const pitched=tokens.flatMap(t=>t.t==='chord'?t.notes:[t]);
  const upper=Math.max(0,...pitched.map(t=>t.octave||0)),lower=Math.max(0,...pitched.map(t=>-(t.octave||0))),under=Math.max(0,...tokens.map(t=>t.under||0));
  const rowMain=mainHeight(tokens),curve=hasSlur&&hasTuplet?1.35:hasTuplet?.9:hasSlur?.75:0;
  row.style.setProperty('--jp-up',Math.max(.44,upper*.22+.06)+'em');row.style.setProperty('--jp-down',Math.max(.28,lower*.22+.04)+'em');row.style.setProperty('--jp-under',under?`max(.26em, calc(${under} * max(.07em, 1.5px) + ${Math.max(0,under-1)*.1+.06}em))`:'.26em');
  row.style.setProperty('--jp-main',rowMain+'em');
- const hasOrnament=t=>t.orns?.some(o=>o!=='breath');
- const ownHeight=t=>t.t==='chord'?chordHeight(t):1.1;
- const ornTop=Math.max(0,...tokens.filter(hasOrnament).map(t=>ownHeight(t)+.38));
- const curvedTokens=curved?tokens.filter(t=>curved.has(t)):[];
- const curveHost=curvedTokens.length?Math.max(1.1,...curvedTokens.map(ownHeight)):rowMain;
- const needed=Math.max(ornTop,curve?curveHost+.38+curve:0);
- row.style.setProperty('--jp-guide-extra',+(Math.max(0,needed-rowMain)).toFixed(3)+'em');
- row.classList.toggle('jp-decorated',hasSlur||hasTuplet||tokens.some(hasOrnament));
+ row.style.setProperty('--jp-guide-extra',guideExtraFor(tokens,rowMain,curve,curved)+'em');
+ row.classList.toggle('jp-decorated',hasSlur||hasTuplet||tokens.some(hasVisibleOrnament));
  row.classList.toggle('jp-erhu-line',tokens.some(t=>t.t==='note'&&annotations?.has(t)));
  row.style.setProperty('--jp-curve',curve+'em');
- row.style.setProperty('--jp-anno',tokens.some(t=>annotations?.has(t)&&hasOrnament(t))?'1.55em':'1.15em');
+ row.style.setProperty('--jp-anno',tokens.some(t=>annotations?.has(t)&&hasVisibleOrnament(t))?'1.55em':'1.15em');
 }
 // Reuse the original cells/tokens, so editor navigation, playback cursors and per-voice sound stay intact.
 function compactStaves(host,partNames,repeatMarks){
@@ -818,13 +821,18 @@ function compactStaves(host,partNames,repeatMarks){
    const times=ordered.map(r=>measureTimeline(r._musicLine.tokens));
    const label=first.querySelector('.jp-part-label');label.textContent=first._staff.name;label.title=ordered.map(r=>partNames.get(r._musicLine.part)).join(' / ');
    first.classList.add('jp-staff-row');first._staffVoices=ordered.map(r=>r._musicLine.part);
+   if(ordered.some(r=>r.classList.contains('jp-decorated')))first.classList.add('jp-decorated');
    const containers=[];
    for(let k=0;k<base.length;k++){
     const active=times.map((ms,v)=>!silentMeasure(ms[k])?v:-1).filter(v=>v>=0),visible=active.length?active:[0];
     const measure=el('span','jp-measure jp-staff-measure');measure._lanes=[];
     for(const v of visible){
      const lane=measures[v][k];lane.classList.remove('jp-measure');lane.classList.add('jp-voice-lane');lane.style.cssText=ordered[v].style.cssText;
-     lane._timeline=times[v][k];lane.style.setProperty('--jp-main',mainHeight(times[v][k].events.map(e=>e.token))+'em');lane.setAttribute('aria-label',partNames.get(ordered[v]._musicLine.part));
+     const laneTokens=times[v][k].events.map(e=>e.token),laneMain=mainHeight(laneTokens);
+     lane._timeline=times[v][k];lane.style.setProperty('--jp-main',laneMain+'em');lane.setAttribute('aria-label',partNames.get(ordered[v]._musicLine.part));
+     // Recompute ornament clearance against this measure's local --jp-main so accents never collide with beat guides.
+     const laneExtra=guideExtraFor(laneTokens,laneMain,parseFloat(ordered[v].style.getPropertyValue?.('--jp-curve')??ordered[v].style['--jp-curve'])||0);
+     if(laneExtra>0){lane.style.setProperty('--jp-guide-extra',laneExtra+'em');lane.style.setProperty('--jp-guide-gap',Math.max(.08,laneExtra)+'em')}
      for(const b of lane.querySelectorAll(':scope>.jp-bar-cell'))b.remove();
      measure.append(lane);measure._lanes.push(lane);
     }
@@ -852,7 +860,8 @@ function compactStaves(host,partNames,repeatMarks){
    for(const lane of lanes)for(const e of lane._timeline?.events||[])starts.push(e.start,e.start+e.duration);
    const ticks=[...new Set(starts.map(t=>Math.round(t*1e7)/1e7))].sort((a,b)=>a-b);if(ticks.length<2)continue;
    for(const lane of lanes)layoutBeatGrid(lane,ticks);
-   for(const m of ms)m.style.minWidth=(ticks.length-1)*.92+.8+'em';
+   const denseAcc=lanes.some(l=>l._timeline?.events.some(({token:t})=>t.acc||t.natural||t.notes?.some(n=>n.acc||n.natural)));
+   for(const m of ms)m.style.minWidth=(ticks.length-1)*(denseAcc?1.08:.92)+.8+'em';
   }
  }
 }
@@ -913,7 +922,7 @@ function noteCell(t,repeatMarks){
    if(lab.length>1)one.append(el('span','jp-acc',lab.slice(0,-1)));const d=el('span','jp-digit',lab.slice(-1));
    if(i===0&&n.octave>0)for(let k=0;k<n.octave;k++)up.append(el('i'));
    else if(i===ordered.length-1&&n.octave<0)for(let k=0;k<-n.octave;k++)down.append(el('i'));
-   else if(n.octave){one.style[n.octave>0?'paddingTop':'paddingBottom']=(Math.abs(n.octave)*.22+.12)+'em';const dots=el('span','jp-cdots '+(n.octave>0?'up':'down'));for(let k=0;k<Math.abs(n.octave);k++)dots.append(el('i'));d.append(dots)}
+   else if(n.octave){one.style[n.octave>0?'paddingTop':'paddingBottom']=(Math.abs(n.octave)*.22+.18)+'em';const dots=el('span','jp-cdots '+(n.octave>0?'up':'down'));for(let k=0;k<Math.abs(n.octave);k++)dots.append(el('i'));d.append(dots)}
    one.append(d);if(t.dot)one.append(el('span','jp-aug','·'.repeat(t.dot)));stack.append(one);n._cell=cell});
   main.append(stack);
  }else if(t.t==='percussion'){main.append(el('span','jp-digit','X'));cell.classList.add('jp-percussion');cell.title='敲击音（无固定音高）'}

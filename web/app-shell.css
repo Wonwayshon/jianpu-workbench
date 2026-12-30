@@ -539,6 +539,7 @@ body.viewer-open>main,body.viewer-open>header,body.viewer-open>nav{display:none!
 .jp-beat-grid>.jp-beam{margin:0;min-width:0}
 .jp-beat-beam>.jp-n{width:100%;box-sizing:border-box;justify-items:start}
 .jp-beat-beam>.jp-n>.jp-up,.jp-beat-beam>.jp-n>.jp-down{width:.62em}
+.jp-beat-beam>.jp-n:has(.jp-acc)>.jp-up,.jp-beat-beam>.jp-n:has(.jp-acc)>.jp-down{width:auto;padding-inline-start:.32em}
 .jp-beat-beam>.jp-n>.jp-lines{width:calc(100% + .24em)}
 .jp-beat-beam>.jp-n:last-child>.jp-lines{width:100%}
 .jp-compact-staves>.jp-staff-row{background:#F6F7F9!important}

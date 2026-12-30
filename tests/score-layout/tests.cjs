@@ -46,6 +46,11 @@ console.log('PASS: automatic/explicit system boundaries, aligned measures, full 
 
 // Synthetic keyboard texture: two staves, each with independent rhythmic voices.
 const keyboard=J.parse("@part A · 笛\n@part U · 扬琴上谱表声部一\n@part V · 扬琴上谱表声部二\n@part L · 扬琴下谱表声部一\n@part W · 扬琴下谱表声部二\n[A] 1 2 3 4 | 5 6 7 1' |\n[U] <1 3> 2/3/ 4 5 | 1. 2/ 3 4 |\n[V] 0 - - - | 5/6/ 7 1 2 |\n[L] 1, - 5, - | 2, - 6, - |\n[W] 0 - - - | 0 - - - |");
+// Accented chords inside compact keyboard staves must carry local ornament clearance so accents stay below beat guides.
+const accented=J.parse("@part U · 钢琴下谱表声部一\n@part V · 钢琴下谱表声部二\n[U] <1 6>/!accent<1 6>/ 0 0 0 | <1 3 5 1'> 0 0 0 |\n[V] 0 - - - | 0 - - - |");
+J.render(host,accented.lines,{fit:false});
+const accLane=host.querySelector('.jp-voice-lane');
+assert.ok(parseFloat(accLane.style.getPropertyValue?.('--jp-guide-gap')??accLane.style['--jp-guide-gap'])>=0.5,'compact staff measure lane preserves ornament clearance below beat guides');
 const original=J.serialize(keyboard.lines);J.render(host,keyboard.lines,{fit:false});
 const ks=host.querySelector('.jp-system');assert.equal(ks.querySelectorAll(':scope>.jp-line').length,3);
 assert.equal(ks._src.length,5,'pagination retains all source voices, including suppressed rests');
