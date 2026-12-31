@@ -436,6 +436,20 @@ try {
   const atPitch=async midi=>page.waitForFunction(m=>Number(document.querySelector('#fluteListen').dataset.auditionMidi)===m,midi,{timeout:4000});
   await atPitch(59);
   await checkClef(reader);
+  const strip=page.locator('#fluteStrip');
+  const box=await strip.boundingBox(),step=await strip.locator('[aria-current=true]').evaluate(el=>el.getBoundingClientRect().width);
+  const start=box.x+box.width*.90,y=box.y+box.height/2;
+  await page.mouse.move(start,y);
+  await page.mouse.down();
+  await page.mouse.move(start-step*2.2,y,{steps:8});
+  await atPitch(61);
+  await page.mouse.move(start-step*4.3,y,{steps:8});
+  await atPitch(63);
+  await page.mouse.move(start-step*1.1,y,{steps:8});
+  await atPitch(60);
+  await page.mouse.up();
+  await page.locator('#fluteBack').click();
+  await atPitch(59);
   assert.ok(await page.locator('#fluteBack button').isDisabled());
   await page.locator('#fluteForward').click();
   await atPitch(60);
@@ -1003,4 +1017,4 @@ async function testScoreAgent(browser,url,errors){
   assert.equal(await input.inputValue(),source.slice(0,source.indexOf("1' -"))+'3 - - - |\n[胡] 2 - - - :|');
   await page.close();
 }
-// Modified by AI on 2026-12-29 10:48:09
+// Modified by AI on 2026-12-31 09:34:07

@@ -36,8 +36,9 @@ try{
 }catch{}
 function hasKey(id){
  if(id==='CsT')return csTrill.selected;
- if(id==='B')return foot.value==='b';
- if(id==='Gz')return foot.value==='b'&&gizmo.selected;
+ // Material may still have an empty value on first render. B is the default.
+ if(id==='B')return foot.value!=='c';
+ if(id==='Gz')return hasKey('B')&&gizmo.selected;
  return true;
 }
 const supports=spec=>spec.split(' ').every(token=>hasKey(token.replace(/\*$/,'')));
@@ -177,7 +178,7 @@ function fingeringFigure(spec,caption,midi,lower){
 }
 
 function renderBasic(){
- const start=foot.value==='b'?59:60;
+ const start=hasKey('B')?59:60;
  const host=$('fluteBasic');host.replaceChildren();
  for(const [title,range,lo,hi] of [['低音区',`${noteName(start)}–C♯5`,start,73],['中音区','D5–C♯6',74,85],['高音区','D6–C7',86,96]]){
   const card=html('section','card fingering-group');const h=html('h2',null,title);h.append(html('span','subtle',range));card.append(h);
@@ -266,12 +267,14 @@ function paintSlide(page){
  page.node.replaceChildren(diagram(spec),title,degree);
  page.node.classList.toggle('with-trill',!!upper);
 }
+let staffNotes;
 function paintStaff(){
  // Keep the current note in the middle, including at either end of the range.
  const radius=strip.clientWidth>=450?4:2;
  const slots=2*radius+1,width=slots*36+48,center=width/2;
  const notes=[];
- for(let offset=-radius;offset<=radius;offset++){
+ // One extra pitch at each edge slides into view during a drag.
+ for(let offset=-radius-1;offset<=radius+1;offset++){
   const entry=pages[position+offset]?.active;
   if(!entry)continue;
   const m=entry.midi,name=spelling(m);
@@ -284,6 +287,11 @@ function paintStaff(){
  svg.append(el('rect',{x:center-17,y:top+1,width:34,height:56-top,rx:8,class:'strip-focus'}));
  svg.append(el('path',{d:[0,2,4,6,8].map(step=>'M0 '+y(step)+'H'+width).join(' '),class:'flute-staff-lines'}));
  svg.append(el('path',{d:clef,class:'flute-staff-clef'}));
+ const clip=el('clipPath',{id:'fluteStaffWindow'});
+ clip.append(el('rect',{x:24,y:top,width:width-48,height:58-top}));
+ const windowGroup=el('g',{'clip-path':'url(#fluteStaffWindow)'});
+ staffNotes=el('g');
+ windowGroup.append(staffNotes);svg.append(clip,windowGroup);
  strip.replaceChildren(svg);
  for(const {offset,step,x,acc,name} of notes){
   const group=el('g',{class:offset?'strip-neighbor':'strip-active'});
@@ -298,7 +306,8 @@ function paintStaff(){
   const stem=step>=4?-4:4;
   group.append(el('path',{d:'M'+(x+stem)+' '+cy+'v'+(stem<0?20:-20),class:'flute-staff-ledger'}));
   group.append(el('ellipse',{cx:x,cy,rx:4.8,ry:3.4,transform:'rotate(-18 '+x+' '+cy+')',class:'flute-staff-note'}));
-  svg.append(group);
+  staffNotes.append(group);
+  if(Math.abs(offset)>radius)continue;
   const hit=html('button','strip-pick');
   hit.type='button';hit.setAttribute('aria-label','查看 '+name);
   hit.setAttribute('aria-current',String(offset===0));
@@ -366,25 +375,56 @@ Array.from($('fluteSpelling').children).forEach((tab,i)=>tab.onclick=()=>{
  flat=i===1;
  pages.forEach(paintSlide);updateReader();
 });
-// The staff can be tapped or dragged. Let vertical swipes scroll short windows.
-let staffDrag;
+// Keep the clef and highlight stationary while pitches follow the pointer.
+// Only rebuild the fingering when the nearest pitch changes.
+let staffDrag,staffShift=0,wheelTimer;
+function scrubStaff(pixels){
+ const spacing=36*strip.getBoundingClientRect().width/strip.firstElementChild.viewBox.baseVal.width;
+ if(!spacing)return;
+ const value=Math.max(0,Math.min(pages.length-1,position+staffShift+pixels/spacing));
+ const index=Math.round(value);
+ staffShift=value-index;
+ if(position!==index){
+  position=index;
+  go(position,true);
+  updateReader();
+ }
+ staffNotes.setAttribute('transform','translate('+(-staffShift*36)+' 0)');
+}
+function settleStaff(){
+ clearTimeout(wheelTimer);
+ staffShift=0;
+ staffNotes?.removeAttribute('transform');
+ staffDrag=null;
+ strip.classList.remove('dragging');
+}
 strip.onpointerdown=e=>{
- if(e.isPrimary&&e.button===0)staffDrag={id:e.pointerId,x:e.clientX,y:e.clientY};
+ if(!e.isPrimary||e.button!==0)return;
+ settleStaff();
+ staffDrag={id:e.pointerId,x:e.clientX,y:e.clientY,active:false};
 };
 strip.onpointermove=e=>{
  if(staffDrag?.id!==e.pointerId)return;
- const dx=e.clientX-staffDrag.x,dy=e.clientY-staffDrag.y;
- if(!strip.hasPointerCapture(e.pointerId)&&Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)){
+ const dx=staffDrag.x-e.clientX;
+ if(!staffDrag.active){
+  if(Math.abs(dx)<6||Math.abs(dx)<Math.abs(e.clientY-staffDrag.y))return;
   strip.setPointerCapture(e.pointerId);
+  strip.classList.add('dragging');
+  staffDrag.active=true;
  }
+ staffDrag.x=e.clientX;
+ scrubStaff(dx);
 };
-strip.onpointerup=e=>{
- if(staffDrag?.id!==e.pointerId)return;
- const dx=e.clientX-staffDrag.x;
- if(strip.hasPointerCapture(e.pointerId)&&Math.abs(dx)>28)go(position-Math.sign(dx));
- staffDrag=null;
+strip.onpointerup=strip.onpointercancel=strip.onlostpointercapture=e=>{
+ if(e.pointerId===staffDrag?.id&&(e.type!=='lostpointercapture'||e.target===strip))settleStaff();
 };
-strip.onpointercancel=()=>{staffDrag=null};
+strip.addEventListener('wheel',e=>{
+ if(staffDrag||e.ctrlKey||Math.abs(e.deltaX)<=Math.abs(e.deltaY))return;
+ e.preventDefault();
+ scrubStaff(e.deltaX*(e.deltaMode===1?16:e.deltaMode===2?strip.clientWidth:1));
+ clearTimeout(wheelTimer);
+ wheelTimer=setTimeout(settleStaff,120);
+},{passive:false});
 // Touch and trackpads use native scroll snapping. A mouse can drag the same strip.
 let drag;
 slides.onpointerdown=e=>{
@@ -436,7 +476,8 @@ reader.onclose=()=>{
  source.select(button);
  button.focus({preventScroll:true});
  button.scrollIntoView({block:'center',inline:'nearest'});
- slides.replaceChildren();pages=[];drag=null;staffDrag=null;
+ settleStaff();staffNotes=null;
+ slides.replaceChildren();pages=[];drag=null;
 };
 
 // Instrument views, then basic / trill inside the flute view.
@@ -468,4 +509,4 @@ try{
 basic.split.id='fluteBasicView';
 segments([[$('fluteBasicTab'),'fluteBasicView'],[$('fluteTrillTab'),'fluteTrills']],()=>FingeringDetails.closeAll());
 })();
-// Modified by AI on 2026-12-29 10:48:09
+// Modified by AI on 2026-12-31 09:36:04

@@ -189,7 +189,8 @@ dialog.sheet.chart-settings {width:min(480px,calc(100% - 24px));margin:auto;padd
 #fluteSingle,#fluteVariantNote {font-size:14px;line-height:1.5;color:var(--muted)}
 #fluteVariantNote {text-align:center;padding:0 20px;min-height:21px}
 #fluteStrip {position:relative;width:calc(100% - 40px);max-width:566px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
-#fluteStrip svg {display:block;width:100%}
+#fluteStrip svg {display:block;width:100%;cursor:grab}
+#fluteStrip.dragging,#fluteStrip.dragging * {cursor:grabbing}
 #fluteStrip .strip-focus {fill:var(--accent-soft)}
 #fluteStrip .strip-active {color:var(--accent-ink)}
 #fluteStrip .strip-neighbor {color:var(--muted);opacity:.72}
@@ -319,4 +320,4 @@ dialog.sheet.chart-settings {width:min(480px,calc(100% - 24px));margin:auto;padd
  #erhuPanel .erhu-key-choice>span {gap:8px}
  #erhuPanel .erhu-tuner-strings {--md-outlined-segmented-button-spacing-leading:6px;--md-outlined-segmented-button-spacing-trailing:6px}
 }
-/* Modified by AI on 2026-12-29 10:48:09 */
+/* Modified by AI on 2026-12-31 09:34:07 */
