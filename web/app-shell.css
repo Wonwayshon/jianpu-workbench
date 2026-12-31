@@ -176,6 +176,11 @@ nav[aria-label="工具"]{grid-template-columns:repeat(7,1fr)}
 .jp-n{position:relative}
 .jp-orn{position:absolute;top:-.62em;left:50%;transform:translate(-50%,calc(2 * (var(--jp-main,1.1em) - var(--jp-own-main,1.1em))));font-size:.5em;font-style:italic;white-space:nowrap;line-height:1}
 .jp-mordent{font-style:normal}
+/* Reserve the mark's width before wrapping, keeping octave dots over the digit. */
+.jp-tremolo{box-sizing:border-box;display:inline-flex;align-items:center;align-self:flex-end;flex:none;width:.43em;height:.35em;margin:0 .04em .11em .09em;border-block:max(1px,.06em) solid currentColor;transform:rotate(-36deg)}
+.jp-tremolo::before{content:"";width:100%;border-top:max(1px,.06em) solid currentColor}
+.jp-has-tremolo>:is(.jp-up,.jp-down){margin-inline-end:.56em}
+.sym-bar [data-mark=tremolo] b{display:inline-block;transform:rotate(-36deg);font-size:21px;line-height:15px}
 .jp-mordent svg{display:block;width:1.8em;height:.8em;min-width:12px;min-height:6px;overflow:visible;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:miter}
 .jp-breath{font-size:.5em;align-self:flex-start;margin-left:.1em;font-family:sans-serif}
 .jp-bar.jp-repeat-bar{display:flex;width:auto;border:0;print-color-adjust:exact}
@@ -578,4 +583,4 @@ body.viewer-open:has(.viewer.editing) .float-player{display:none!important}
 .staff-measure-number{font:10px sans-serif;fill:#5B616E}
 
 @media print{.jp-meta,.jp-title{break-after:avoid;page-break-after:avoid}}
-/* Modified by AI on 2026-12-29 10:48:09 */
+/* Modified by AI on 2026-12-31 22:01:31 */

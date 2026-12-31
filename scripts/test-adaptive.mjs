@@ -185,13 +185,41 @@ try {
 
   // Toggling the navigation row must not change which spread contains the anchor.
   await page.evaluate(()=>{
-    scoreInput.value='@title 排练\n@time 4/4\n'+('1 2 3 4 | 5 6 7 1 |\n').repeat(100);
+    scoreInput.value='@title 排练\n@time 4/4\n'+('1 2 3 4 | 5 6 7 1 |\n').repeat(200);
     updateScore();window.setScoreView('source');
   });
   await page.locator('#fullView').click();
   await page.locator('#viewerNext:not([disabled])').click();
   await page.waitForFunction(()=>viewerPage.textContent.startsWith('3–4'));
   const spreadLabel=await page.locator('#viewerPage').textContent();
+  // A saved spread is temporarily single-page in portrait. Round trips must
+  // preserve the note, even when an earlier row now fits on that page.
+  const setLayout=value=>page.evaluate(value=>{
+    viewerLayout.value=value;viewerLayout.dispatchEvent(new Event('change'));
+  },value);
+  await setLayout('two');
+  const anchor=await page.evaluateHandle(()=>viewerBody.querySelector('.jp-n')._token);
+  await resize(1024,1496);
+  await page.waitForFunction(()=>viewerBody.matches('.layout-page')&&viewerBody.firstChild.clientWidth>990);
+  assert.ok(await page.evaluate(token=>viewerBody.contains(token._cell),anchor));
+  assert.equal(await page.evaluate(()=>localStorage.getItem('flute.viewerLayout.v2')),'two');
+  assert.equal(await page.locator('#viewerLayout + .chips-seg [data-value="two"]').count(),0);
+  await resize(1366,820);
+  await page.waitForFunction(()=>viewerBody.matches('.layout-two')&&viewerLayout.value==='two');
+  assert.equal(await page.locator('#viewerPage').textContent(),spreadLabel);
+  await anchor.dispose();
+  await page.locator('#viewerMenuBtn').click();
+  await page.locator('#viewerPageTurner').click();
+  assert.ok(await page.evaluate(()=>prefPageTurner.selected&&viewerMenu.hidden));
+  // A held pedal must not turn twice or activate the focused playback button.
+  await page.locator('#viewerPlay').focus();
+  await page.keyboard.down('Space');
+  await page.keyboard.down('Space');
+  await page.keyboard.up('Space');
+  assert.match(await page.locator('#viewerPage').textContent(),/^5–6/);
+  assert.equal(await page.evaluate(()=>ScorePlayer.isPlaying()),false);
+  for(const key of ['Backspace','ArrowRight','ArrowLeft','Enter','ArrowUp','PageDown','PageUp'])await page.keyboard.press(key);
+  assert.equal(await page.locator('#viewerPage').textContent(),spreadLabel);
   await page.locator('#viewerMenuBtn').click();
   await page.locator('#viewerMenu .reader-mode [label="滚动"]').click();
   await page.waitForFunction(()=>viewerFoot.hidden&&viewerBody.scrollTop>0);
@@ -199,8 +227,30 @@ try {
   await page.waitForFunction(()=>!viewerFoot.hidden&&viewerPage.textContent);
   assert.equal(await page.locator('#viewerPage').textContent(),spreadLabel);
   await page.locator('#viewerDispBtn').click();
+  await page.keyboard.press('PageUp');
+  assert.equal(await page.locator('#viewerPage').textContent(),spreadLabel);
   await page.locator('#closeScoreDisplay').click();
+  await setLayout('width');
+  await page.waitForFunction(()=>viewerFoot.hidden&&viewerBody.scrollTop>0);
+  const scrollStart=await page.locator('#viewerBody').evaluate(el=>el.scrollTop);
+  await page.keyboard.press('ArrowDown');
+  await page.waitForFunction(y=>Math.abs(viewerBody.scrollTop-y-viewerBody.clientHeight*.9)<2,scrollStart);
+  await setLayout('two');
+  await page.locator('#viewerMenuBtn').click();
+  await page.locator('#viewerPageTurner').click();
   await page.locator('#viewerClose').click();
+  await resize(1024,1496);
+  await page.evaluate(()=>{
+    scoreInput.value='@title 竖屏练习\n@time 4/4\n@part 胡 · 二胡\n[胡] '+'1 2 3 4 | '.repeat(40);
+    updateScore();
+  });
+  await page.locator('#fullView').click();
+  await page.waitForFunction(()=>viewerPage.textContent==='1 / 1'&&viewerBody.querySelector('.viewer-page'));
+  assert.ok(await page.locator('.viewer-page').evaluate(el=>el.clientWidth>990&&el.scrollWidth<=el.clientWidth+1&&
+    el.scrollHeight<=el.clientHeight+1&&el.firstChild.offsetHeight>el.clientHeight*.4));
+  await setLayout('auto');
+  await page.locator('#viewerClose').click();
+  await resize(1366,820);
 
   // A dense written line can extend past abcjs's own SVG width on a two-page spread.
   await page.evaluate(()=>{
@@ -1017,4 +1067,4 @@ async function testScoreAgent(browser,url,errors){
   assert.equal(await input.inputValue(),source.slice(0,source.indexOf("1' -"))+'3 - - - |\n[胡] 2 - - - :|');
   await page.close();
 }
-// Modified by AI on 2026-12-31 09:34:07
+// Modified by AI on 2026-12-31 19:46:43

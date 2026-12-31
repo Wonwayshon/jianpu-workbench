@@ -33,7 +33,7 @@ function pitchText(p){
 const STANDARD=[48,32,28,24,16,14,12,8,7,6,4,3,2,1];
 function durText(n){if(n===1)return '';if(Number.isInteger(n))return String(n);let q=1;while(!Number.isInteger(n*q)&&q<64)q*=2;return `${Math.round(n*q)}/${q}`}
 function splitDur(n){if(STANDARD.includes(n)||!Number.isInteger(n))return [n];const parts=[];let rest=n;for(const s of STANDARD)while(rest>=s){parts.push(s);rest-=s}return parts}
-const DECOR={tr:'!trill!','~':'!mordent!',fermata:'!fermata!',stacc:'.',accent:'!>!',breath:'!breath!',cresc:'!crescendo(!',endcresc:'!crescendo)!',dim:'!diminuendo(!',enddim:'!diminuendo)!'};
+const DECOR={tr:'!trill!',tremolo:'!///!','~':'!mordent!',fermata:'!fermata!',stacc:'.',accent:'!>!',breath:'!breath!',cresc:'!crescendo(!',endcresc:'!crescendo)!',dim:'!diminuendo(!',enddim:'!diminuendo)!'};
 
 // ABC tempo fields accept quoted expression text with or without a metronome value.
 function abcTempo(mark){const text=mark.text?JSON.stringify(String(mark.text).replace(/[\r\n]/g,' ')):'';return text+(mark.value!=null?(text?' ':'')+'1/4='+mark.value:'')}
@@ -377,4 +377,4 @@ async function render(host,lines,opts={}){
 
 window.Staff={toABC,render,loadAbcjs,abcKey,spell};
 })();
-// Modified by AI on 2026-12-25 09:53:00
+// Modified by AI on 2026-12-31 22:01:31

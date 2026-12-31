@@ -293,4 +293,20 @@ const held=P.schedule(J.parse('@time 2/4\n0!fermata - | 0!fermata - |\n@time 3/4
 assert.ok(Math.abs(held.total-6.2)<1e-8);assert.equal(held.holds.length,1);
 assert.equal(held.timeChanges.at(-1).at,2);
 console.log('PASS: practice rest compression, ensemble sustain, repeats, metronome, fermata and seek mapping.');
-// Modified by AI on 2026-12-24 14:13:00
+// Three-slash tremolo subdivides sound only, including ties and resumed notes.
+assert.equal(J.parse('1/!tremolob7/').notes[1].acc,-1);
+const bow=J.parse("6'!tremolo - |");
+bow.notes[0].midi=81;
+assert.equal(J.serialize(bow.lines),"6'!tremolo - |");
+assert.equal(J.markSelection('1 0 <1 3> |',0,11,'tremolo'),'1!tremolo 0 <1 3>!tremolo |');
+assert.throws(()=>J.parse('0!tremolo'),/颤弓/);
+assert.equal(P.schedule(bow.lines).events.length,1);
+assert.equal(P.duration(bow.lines,{tempo:120}),1);
+for(const startSeconds of [0,.5]){
+ hits=[];P.play(bow.lines,{tempo:120,startSeconds},()=>{});
+ assert.equal(hits.length,startSeconds?8:16);
+ assert.ok(hits.every((h,i)=>h.node.buffer?.m===81&&Math.abs(h.time-hits[0].time-i/16)<1e-6));
+ P.stop();
+}
+console.log('PASS: same-pitch tremolo strokes with sustained timing and mid-note seek.');
+// Modified by AI on 2026-12-31 22:03:14

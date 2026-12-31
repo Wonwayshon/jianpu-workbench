@@ -152,8 +152,19 @@ try{
  const closeStage=async()=>{await click('.cp-stage [title="关闭"]');await $('md-dialog[open] md-filled-button').click()};
  const mode=label=>click('.cp-stage .reader-mode [label="'+label+'"]');
  await mode('翻页');
- await click('.cp-stage [title="下一页"]');
+ const pedal=enabled=>page.evaluate(enabled=>{
+  prefPageTurner.selected=enabled;prefPageTurner.dispatchEvent(new Event('change'));
+ },enabled);
+ await pedal(true);
+ await page.keyboard.press('ArrowRight');
  await $('.cp-stage [data-page="2"] canvas').waitFor();
+ await page.keyboard.press('ArrowRight');
+ assert.equal(await $('.cp-stage .viewer-nav small').textContent(),'2 / 2','pedals stop at the last PDF page');
+ await page.keyboard.press('ArrowLeft');
+ await $('.cp-stage [data-page="1"] canvas').waitFor();
+ await page.keyboard.press('Space');
+ await $('.cp-stage [data-page="2"] canvas').waitFor();
+ await pedal(false);
  assert.equal(await $('.cp-stage .cp-page:visible').count(),1);
  // Switch to next song and back: page 2 position is preserved within this stage session.
  await action('下一曲');await $('.cp-markdown strong').waitFor();
@@ -172,9 +183,33 @@ try{
  await page.setViewportSize({width:320,height:780});
  await mode('滚动');await $('.cp-stage [data-page="1"]').waitFor();
  await mode('翻页');
- await click('.cp-tabs [title="red.png"]');await $('.cp-stage img').waitFor();
- await click('.cp-stage [title="上一页"]');await $('.cp-stage img[alt="green.png"]').waitFor();
+ const imageReady=async (name,number)=>{
+  await $('.cp-stage img[alt="'+name+'.png"]').waitFor();
+  await page.waitForFunction(n=>document.querySelector('.cp-stage .viewer-nav small').textContent===n+' / 2',number);
+ };
+ const selectSource=async (label,current)=>{
+  const trigger=$('.cp-stage .cp-source-btn');
+  assert.ok(await trigger.evaluate(el=>el.offsetWidth>=64&&el.getBoundingClientRect().right<=innerWidth));
+  await trigger.click();
+  const menu=$('.cp-source-menu');
+  assert.equal(await menu.locator('.cp-listing').count(),4);
+  assert.ok((await menu.locator('.cp-current-source').textContent()).includes(current));
+  await menu.getByText(label,{exact:true}).click();
+  await menu.waitFor({state:'detached'});
+ };
+ await selectSource('谱文 · 简谱','原谱.pdf');
+ await $('.cp-stage .jp-score').waitFor();
+ await selectSource('red.png','谱文 · 简谱');await imageReady('red',2);
+ await pedal(true);
+ await page.keyboard.press('ArrowLeft');await imageReady('green',1);
+ await page.keyboard.press('ArrowRight');await imageReady('red',2);
+ await pedal(false);
+ await click('.cp-stage [title="上一页"]');await imageReady('green',1);
+ await selectSource('原谱.pdf','green.png');
+ await $('.cp-stage .cp-page canvas').first().waitFor();
  await mode('滚动');
+ await selectSource('green.png','原谱.pdf');
+ await $('.cp-stage img[alt="green.png"]').waitFor();
  await action('下一曲');await $('.cp-markdown strong').waitFor();
  await doc.locator('img').waitFor();
  assert.equal(await doc.locator('md-checkbox').evaluate(el=>el.checked),true);
@@ -508,4 +543,4 @@ try{
  console.log('PASS: tags, dates, score creation, reading modes, multi-instrument views and independent PDF presets.');
  console.log('PASS: WebDAV device restore, original and annotated files, malformed bytes, retry, incremental transfer, conflicts, deletion, scope switch.');
 }finally{await browser?.close();server.kill()}
-// Modified by AI on 2026-12-28 15:34:24
+// Modified by AI on 2026-12-31 21:59:03

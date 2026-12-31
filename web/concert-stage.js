@@ -1,4 +1,4 @@
-import {node,group,grow,row,small,button,tool,modal,field,choice,listing,toggle,movers,run} from './concert-ui.js';
+import {node,group,grow,row,small,button,icon,tool,modal,field,choice,listing,toggle,movers,run} from './concert-ui.js';
 import {cueTabs,cueWriting} from './concert-cue.js';
 import {renderCue,toggleTask} from './concert-markdown.js';
 import {sources,drawScore,scoreFor,showFile} from './concert-score.js';
@@ -22,17 +22,36 @@ function showContent(host,item,source,signal,changeTask){
  },{once:true});
  work.catch(error=>{if(!signal.aborted)host.replaceChildren(small(error.message))});
 }
-function syncSources(tabs,options,active,select){
- tabs.hidden=options.length<2;
+function syncSources(trigger,options,active,select){
+ trigger.hidden=options.length<2;
+ trigger.onclick=null;
+ if(trigger.hidden)return;
  let images=0,pdfs=0;
- options.forEach((source,i)=>{
-  const label=source.id==='text'?source.name:(source.pdf?'PDF '+(++pdfs):'图片 '+(++images));
-  const b=tabs.children[i]||node('md-outlined-segmented-button');
-  b.noCheckmark=true;b.setAttribute('label',label);b.title=source.name;
-  b.selected=source.id===active?.id;b.onclick=()=>select(source);
-  if(!b.parentElement)tabs.append(b);
+ const choices=options.map(source=>{
+  const text=source.id==='text';
+  const label=text?source.name:source.pdf?'PDF '+(++pdfs):'图片 '+(++images);
+  return {source,label,text};
  });
- while(tabs.childElementCount>options.length)tabs.lastElementChild.remove();
+ const current=choices.find(c=>c.source===active);
+ trigger.querySelector('span').textContent=current.label;
+ trigger.setAttribute('aria-label','切换乐谱，当前为'+current.label);
+ trigger.title='切换乐谱 · '+active.name;
+ trigger.onclick=()=>{
+  const menu=modal('切换乐谱','cp-source-menu');
+  for(const {source,label,text} of choices){
+   const chosen=source===active;
+   const entry=listing(text?'谱文 · '+label:label,text?'':source.name,()=>{
+    menu.dismiss();
+    if(!chosen)return select(source);
+   },text?'music':source.pdf?'file':'photo',chosen);
+   if(chosen){
+    entry.classList.add('cp-current-source');
+    const mark=small('当前');mark.slot='end';entry.append(mark);
+   }
+   menu.body.append(entry);
+  }
+  menu.body.querySelector('.cp-current-source')?.scrollIntoView({block:'nearest'});
+ };
 }
 
 // Keep the score objects local to the performance. Their note nodes are the
@@ -219,8 +238,11 @@ export function stage(getPlan,index,update,viewCtrl,initialPositions=null){
  m.close.onclick=requestExit;
  m.d.oncancel=e=>{e.preventDefault();requestExit()};
  const head=m.head;
- const tabs=node('md-outlined-segmented-button-set','cp-tabs');
- tabs.setAttribute('aria-label','乐谱来源');
+ const sourceButton=node('md-filled-tonal-button','cp-source-btn');
+ const arrow=icon('down');arrow.slot='icon';
+ sourceButton.setAttribute('trailing-icon','');
+ sourceButton.setAttribute('aria-haspopup','dialog');
+ sourceButton.append(node('span'),arrow);
  const list=tool('演出目录','list',()=>{
   const plan=getPlan(),menu=modal(plan.title);
   plan.items.forEach((entry,i)=>{
@@ -252,8 +274,11 @@ export function stage(getPlan,index,update,viewCtrl,initialPositions=null){
   const sig=views.map(v=>v.id+':'+v.name).join('|');
   if(viewSelect.dataset.sig!==sig){
    viewSelect.dataset.sig=sig;
-   viewSelect.replaceChildren(new Option('视角：默认',''));
-   for(const v of views)viewSelect.add(new Option('视角：'+v.name,v.id));
+   viewSelect.replaceChildren(...[{name:'默认',id:''},...views].map(v=>{
+    const option=new Option('视角：'+v.name,v.id);
+    option.dataset.display=v.name;
+    return option;
+   }));
   }
   viewSelect.value=activeViewId();
  }
@@ -320,7 +345,7 @@ export function stage(getPlan,index,update,viewCtrl,initialPositions=null){
   pendingRestore=null;
   refresh();
  });
- bar.append(tabs,mode.el,fit,annotate);
+ bar.append(sourceButton,mode.el,fit,annotate);
  const back=tool('上一页','back',()=>turn(-1)),forward=tool('下一页','next',()=>turn(1));
  const number=small(''),nav=group('viewer-nav',back,number,forward);
  nav.hidden=true;nav.setAttribute('aria-label','翻页');nav.setAttribute('role','group');
@@ -369,7 +394,9 @@ export function stage(getPlan,index,update,viewCtrl,initialPositions=null){
     requestAnimationFrame(()=>{if(id===ticket&&!m.signal.aborted)syncRail()});
     return;
    }
-   if(restore?.hasPager&&Number.isFinite(restore.page)){
+   // Each image is already its own source. Restoring a former image index
+   // here would trigger another source switch when the pedal turns back.
+   if((active.id==='text'||active.pdf)&&restore?.hasPager&&Number.isFinite(restore.page)){
     const stride=result.step||1;
     const maxStart=stride===2?Math.max(0,result.count-(result.count%2===0?2:1)):result.count-1;
     const clamped=Math.max(0,Math.min(maxStart,restore.page));
@@ -378,8 +405,13 @@ export function stage(getPlan,index,update,viewCtrl,initialPositions=null){
    pager=result;turn(0);syncRail();
   }catch(e){if(id===ticket&&!m.signal.aborted)view.replaceChildren(small(e.message))}
  }
- let timer;
+ let timer,resizeFrame;
+ // Hiding the spread control can rewrap the toolbar and resize the score again.
  const resize=new ResizeObserver(()=>{
+  cancelAnimationFrame(resizeFrame);
+  resizeFrame=requestAnimationFrame(resizeStage);
+ });
+ function resizeStage(){
   syncRail();
   const spreadNow=canSpread();
   if(spreadNow!==lastSpreadCapable){
@@ -388,7 +420,7 @@ export function stage(getPlan,index,update,viewCtrl,initialPositions=null){
    if(readMode==='spread'){clearTimeout(timer);timer=setTimeout(refresh,120);return}
   }
   if(readMode!=='scroll'&&active?.id==='text'){clearTimeout(timer);timer=setTimeout(refresh,120)}
- });
+ }
  resize.observe(view);
  ScoreReader.bindSwipe(view,turn,m.signal);
  view.onclick=e=>{
@@ -413,7 +445,7 @@ export function stage(getPlan,index,update,viewCtrl,initialPositions=null){
    rememberPosition();
    await update({...item,active:source.id});if(index===to)go(to);
   });
-  syncSources(tabs,options,active,select);
+  syncSources(sourceButton,options,active,select);
   track.textContent=position.textContent;
   annotate.hidden=active?.pdf===undefined;
   fit.setAttribute('aria-pressed',String(!!item.display.fitPage));
@@ -433,17 +465,15 @@ export function stage(getPlan,index,update,viewCtrl,initialPositions=null){
   persistSessionNow();
   if(dir)window.AppControls?.animate(view,[{translate:`${dir>0?22:-22}px 0`,opacity:.4},{translate:'0 0',opacity:1}],200);
  }
- m.signal.addEventListener('abort',()=>{clearTimeout(saveSessionTimer);resize.disconnect();clearTimeout(timer);render?.abort()});
+ m.signal.addEventListener('abort',()=>{clearTimeout(saveSessionTimer);resize.disconnect();cancelAnimationFrame(resizeFrame);clearTimeout(timer);render?.abort()});
  document.addEventListener('app-theme-change',()=>{if(item?.display?.highlights?.length&&active?.id==='text')refresh()},{signal:m.signal});
  // Disabling the last Next button can leave keyboard focus on the document body.
+ const stageActive=()=>!document.querySelector('md-dialog[open]')&&Array.from(document.querySelectorAll('dialog[open]')).at(-1)===m.d;
+ ScoreReader.bindPageKeys(stageActive,step=>{
+  if(pager)turn(step);else view.scrollBy({top:view.clientHeight*.9*step});
+ },m.signal);
  document.addEventListener('keydown',e=>{
-  if(e.defaultPrevented||document.querySelector('md-dialog[open]')||Array.from(document.querySelectorAll('dialog[open]')).at(-1)!==m.d)return;
-  if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
-  if(['PageDown','PageUp','ArrowUp','ArrowDown'].includes(e.key)){
-   e.preventDefault();
-   const step=e.key==='PageUp'||e.key==='ArrowUp'?-1:1;
-   if(pager)turn(step);else view.scrollBy({top:view.clientHeight*.9*step});
-  }
+  if(e.defaultPrevented||!stageActive()||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target.closest?.('app-option-select'))return;
   if(['ArrowLeft','ArrowRight'].includes(e.key)){
    e.preventDefault();go(index+(e.key==='ArrowLeft'?-1:1));
   }
@@ -790,4 +820,4 @@ export async function libraryActions(item,save){
  },'add'));
  m.body.append(small('同步只处理谱文。图片、PDF 和手写批注保留在本场演出中。'));
 }
-// Modified by AI on 2026-12-28 15:40:02
+// Modified by AI on 2026-12-31 22:01:05

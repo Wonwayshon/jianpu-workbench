@@ -11,7 +11,7 @@ const editions={
 const ACC={'#':1,'♯':1,'b':-1,'♭':-1,'♮':0};
 const LEVELS={ppp:.27,pp:.39,p:.54,mp:.72,mf:.9,f:1.12,ff:1.34,fff:1.55};
 const HAIRPINS=['cresc','dim','endcresc','enddim'];
-const ORNAMENTS={tr:'tr','~':'∽',fermata:'𝄐',stacc:'▾',accent:'>',breath:'V',...Object.fromEntries([...Object.keys(LEVELS),...HAIRPINS].map(key=>[key,key]))};
+const ORNAMENTS={tr:'tr',tremolo:'≡','~':'∽',fermata:'𝄐',stacc:'▾',accent:'>',breath:'V',...Object.fromEntries([...Object.keys(LEVELS),...HAIRPINS].map(key=>[key,key]))};
 const KEY_PC={C:0,D:2,E:4,F:5,G:7,A:9,B:11},LETTERS='CDEFGAB',MAJOR=[0,2,4,5,7,9,11];
 // Tempo words (Italian and Chinese) -> a typical quarter-note speed, used when no number is given.
 const TEMPO_WORDS=[['prestissimo',208],['presto',184],['vivacissimo',176],['vivace',160],['allegro assai',152],['allegro moderato',120],['allegretto',116],['allegro',132],['moderato',108],['andantino',96],['andante',84],['adagietto',72],['adagio',66],['larghetto',60],['lento',54],['largo',50],['grave',40],
@@ -121,6 +121,7 @@ function parseMusic(src,lineNo,notes,fail,key={letter:0,pc0:0,octave:4},offset=0
    const under=u1.length+u2.length,dot=dots.length;
    if(under>4)fail('减时线最多 4 条。');if(dot>2)fail('附点最多 2 个。');
    const {orns,len}=readOrnaments(rest,raw.length,fail);
+   if(orns.includes('tremolo')&&(n==='0'||percussion||grace))fail('颤弓 !tremolo 只能写在主音或和弦后。');
    let degree=Number(n),accN=ACC[acc]||0,natural=acc==='♮';
    if(/^[A-Ga-g]/.test(n)){const lm=/^([A-Ga-g])([#♯♭b]?)(\d?)$/.exec(n);if(acc&&lm[2])fail(`「${raw}」的升降号写了两次。`);
     const r=letterNote(lm[1],(ACC[acc]||0)+(ACC[lm[2]]||0),lm[3],octave,key);degree=r.degree;accN=r.acc;octave=r.octave;natural=false;
@@ -220,6 +221,7 @@ function markSelection(text,start,end,mark){
  for(const [i,line] of score.lines.entries()){
   for(const t of line.tokens||[]){
    if(!t.len||t.grace)continue;
+   if(mark==='tremolo'&&t.t!=='note'&&t.t!=='chord')continue;
    const a=offset+t.col,b=a+t.len,tail=b+(t.erhuLen||0);
    if(start===end?(start>=a&&start<tail):(a<end&&tail>start))selected.push({a,b,part:line.part,t});
   }
@@ -782,7 +784,7 @@ function chordHeight(t){
  return +(Math.max(1.1,h*scale+.06)).toFixed(3);
 }
 function mainHeight(tokens){return Math.max(1.1,...tokens.filter(t=>t.t==='chord').map(chordHeight))}
-function hasVisibleOrnament(t){return !!t.orns?.some(o=>o!=='breath')}
+function hasVisibleOrnament(t){return !!t.orns?.some(o=>o!=='breath'&&o!=='tremolo')}
 function guideExtraFor(tokens,rowMain,curve=0,curved=null){
  const ownHeight=t=>t.t==='chord'?chordHeight(t):1.1;
  const ornTop=Math.max(0,...tokens.filter(hasVisibleOrnament).map(t=>ownHeight(t)+.52));
@@ -947,6 +949,14 @@ function noteCell(t,repeatMarks){
  if(t.wedge){cell.dataset.wedge=t.wedge.key;cell._wedge=t.wedge}
  for(const o of t.orns||[]){if(HAIRPINS.includes(o))continue;
   if(Object.hasOwn(LEVELS,o)){cell.append(el('span','jp-dynamic',o));continue}
+  if(o==='tremolo'){
+   if(!cell.classList.contains('jp-has-tremolo')){
+    const mark=el('span','jp-tremolo');
+    mark.title='颤弓（三斜线）';mark.setAttribute('role','img');mark.setAttribute('aria-label',mark.title);
+    main.append(mark);cell.classList.add('jp-has-tremolo');
+   }
+   continue;
+  }
   if(o==='breath')main.append(el('span','jp-breath','V'));else cell.append(ornamentMark(o))}
  for(let k=0;k<(t.under||0);k++)lines.append(el('i'));
  cell.prepend(up,main,lines,down);t._cell=cell;cell._token=t.members?.[0]||t;if(t.members)cell._members=t.members;for(const member of t.members||[])member._cell=cell;return cell;
@@ -969,7 +979,7 @@ function render(host,lines,opts={}){
  if(host._resizeFrame)cancelAnimationFrame(host._resizeFrame);
  host._resizeFrame=0;
  host._flowFont='';host.classList.toggle('jp-flow-preview',!!reflow);
- if(reflow)host.style.fontSize='';
+ if(reflow)host.style.fontSize=opts.reflowFont||'';
  host.replaceChildren();host.classList.add('jp-score');host.classList.toggle('jp-annotated',!!opts.annotations);host._fit=opts.fit!==false;host._minFont=opts.minFont||11;
  if(opts.implicitKey){
   const index=lines.indexOf(opts.implicitKey.before);
@@ -1258,4 +1268,4 @@ function drawOverlay(host){
 
 window.Jianpu={editions,parse,markSelection,repairPastedLayout,tempoWarnings,serialize,render,normalize,parseKey,ORNAMENTS,redraw:drawOverlay,fitWidth,justify,alignSystems,groupSystems,filterParts,staffIdentity,measureTimeline,beatGuides,matchRepeats,repeatHighlights,numberMeasures,measureLabel,mergeRestMeasures,flowSolo,measureBreaks,continuousLines,flowPreviewLines};
 })();
-// Modified by AI on 2026-12-25 13:57:00
+// Modified by AI on 2026-12-31 22:01:31

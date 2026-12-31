@@ -220,7 +220,7 @@ const symBar = document.querySelector('.score-controls .sym-bar');
 const symbols=[
  ['cresc','＜','渐强'],['dim','＞','渐弱'],['levels','mf','力度'],
  ['accent','>','重音'],['stacc','▾','顿音'],
- ['fermata','𝄐','延长记号'],['tr','tr','颤音'],['~','∽','波音'],['breath','V','换气']
+ ['fermata','𝄐','延长记号'],['tr','tr','颤音'],['tremolo',Jianpu.ORNAMENTS.tremolo,'颤弓'],['~','∽','波音'],['breath','V','换气']
 ];
 for(const [mark,glyph,label] of symbols){
  const button=document.createElement('md-text-button'),icon=document.createElement('b'),caption=document.createElement('small');
@@ -517,4 +517,4 @@ const ver = (document.querySelector('meta[name="app-version"]') || {}).content |
 if ($('navVersion') && /^\d+\.\d+/.test(ver)) $('navVersion').textContent = ver.match(/^\d+\.\d+/)[0];
 })();
 })();
-// Modified by AI on 2026-12-28 11:28:37
+// Modified by AI on 2026-12-31 22:01:31

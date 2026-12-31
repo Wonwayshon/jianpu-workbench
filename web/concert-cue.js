@@ -123,13 +123,18 @@ export function cueTabs(split,showPreview,signal){
  }
  select('edit');
  const compare=tabs.lastElementChild;
+ // Changing the tab count can resize the observed editor in the same frame.
+ let frame;
  const resize=new ResizeObserver(([entry])=>{
   const narrow=entry.contentRect.width<900;
-  if(narrow&&split.dataset.mode==='both')select('edit');
-  if(narrow)compare.remove();else if(!compare.parentElement)tabs.append(compare);
+  cancelAnimationFrame(frame);
+  frame=requestAnimationFrame(()=>{
+   if(narrow&&split.dataset.mode==='both')select('edit');
+   if(narrow)compare.remove();else if(!compare.parentElement)tabs.append(compare);
+  });
  });
  resize.observe(split);
- signal.addEventListener('abort',()=>resize.disconnect());
+ signal.addEventListener('abort',()=>{resize.disconnect();cancelAnimationFrame(frame)});
  return tabs;
 }
 
@@ -435,4 +440,4 @@ function cueToolbar(text){
  sync();
  return bar;
 }
-// Modified by AI on 2026-12-28 17:45:00
+// Modified by AI on 2026-12-31 19:49:40

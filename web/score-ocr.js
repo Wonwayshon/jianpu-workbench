@@ -67,7 +67,7 @@ const NOTATION_RULES=`【乐谱文本格式 v1】
 14. 连音符：3{1/2/3/} 表示三连音，数字是几连音。
 15. 倚音：在音前加 ^，紧挨着写在被装饰的主音前：^6/5。两个主音之间有倚音 6 时写 2/^6//3/（顺序为 2 → 小音符 6 → 3）；^ 只标记紧随其后的一个音，倚音借用后面主音的一小段时值，不另占拍。
 16. 反复跳跃记号（房子）：[1. 和 [2. 写在该段的开头。
-17. 装饰记号写在音的最后，以 ! 开头，可以连写：!tr 颤音、!~ 波音、!fermata 延长记号、!stacc 顿音、!accent 重音、!breath 该音之后换气。例：5!tr - |、3!fermata。力度在起始音后写 !ppp、!pp、!p、!mp、!mf、!f、!ff、!fff。渐强在首尾音分别写 !cresc 和 !endcresc，渐弱写 !dim 和 !enddim，可跨小节或跨行，但须在同一声部。例：1!dim 2 | 3 4!enddim。
+17. 装饰记号写在音的最后，以 ! 开头，可以连写：!tr 颤音、!tremolo 三斜线颤弓（同音震音）、!~ 波音、!fermata 延长记号、!stacc 顿音、!accent 重音、!breath 该音之后换气。例：5!tr - |、3!fermata。数字右下方的三条短斜线写作 !tremolo，如 6'!tremolo -，不要写成减时线 ///。力度在起始音后写 !ppp、!pp、!p、!mp、!mf、!f、!ff、!fff。渐强在首尾音分别写 !cresc 和 !endcresc，渐弱写 !dim 和 !enddim，可跨小节或跨行，但须在同一声部。例：1!dim 2 | 3 4!enddim。
 
 四、总谱（多声部，可选）
 18. 有多个声部时，先用 @part 声明每个声部：@part 笛 · 竹笛（简称 · 全名）。
@@ -136,7 +136,7 @@ ${NOTATION_RULES}`,
 - 写完每小节，核对拍数是否等于拍号。
 
 【第四步：其他】
-- 颤音、波音、延长记号、顿音、重音、换气按格式用 ! 记号；力度、表情术语、歌词、和弦名称、指法、踏板忽略。
+- 颤音、单音或和弦的三斜线震音（!tremolo）、波音、延长记号、顿音、重音、换气按格式用 ! 记号；力度、表情术语、歌词、和弦名称、指法、踏板忽略。
 - 反复记号、房子按格式写；D.C.、D.S.、Fine、Coda 等写成注释，如 % D.S. al Coda。
 - 同时起止且节奏相同的双音、和弦写成 <…>；不同节奏的独立声部不能合成一个和弦。按本次的「提取范围」处理声部。
 - 移调乐器按本次「提取范围」中的音高约定处理，并以 % 注释说明依据。
@@ -225,4 +225,4 @@ async function createScoreRecognizer(progress=()=>{}){
 window.ScoreOCR={DEEPSEEK,loadConfig,saveConfig,saveConfigAsync,profileName,newProfileId,testConnection,createScoreRecognizer,promptFor,cleanReply,check,NOTATION_RULES,chat};
 window.createScoreRecognizer=createScoreRecognizer;
 })();
-// Modified by AI on 2026-12-21 08:44:44
+// Modified by AI on 2026-12-31 22:01:31

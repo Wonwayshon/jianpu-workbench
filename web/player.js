@@ -359,6 +359,24 @@ function playbackStart(all,s){
 function eventsFrom(all,{offset,seek}){
  return all.events.filter(e=>e.start>=offset-1e-9||seek&&!e.percussion&&e.start+e.beats>offset);
 }
+// Only the audio stream subdivides. The cursor, seeks and bar clock keep the
+// original sustained note. Use the short attack envelope for each bow stroke.
+function bowStrokes(events,offset){
+ const tremolo=e=>e.token.orns?.includes('tremolo');
+ if(!events.some(tremolo))return events;
+ const strokes=[];
+ for(const e of events){
+  if(!tremolo(e)){strokes.push(e);continue}
+  const count=Math.max(1,Math.round(e.beats*8)),step=e.beats/count;
+  const volume=e.token.volume??1,delta=(e.token.endVolume??volume)-volume;
+  for(let i=Math.max(0,Math.floor((offset-e.start)/step));i<count;i++){
+   const level=volume+delta*(i+.5)/count;
+   strokes.push({...e,start:e.start+i*step,beats:step*(e.stacc?.45:.94),grace:true,legato:false,
+    token:{volume:level}});
+  }
+ }
+ return strokes.sort((a,b)=>a.start-b.start);
+}
 // Prepare the first sounding window in a worker, then retain the established Web Audio clock.
 async function playReady(lines,opts,onEnd){
  const s=normalizeSettings(opts);
@@ -368,7 +386,7 @@ async function playReady(lines,opts,onEnd){
  try{
   const plan=schedule(lines,s),point=playbackStart(plan,s);
   opts.onPreparing?.(point.offset*60/s.tempo);
-  await Synth.prewarm(renderPlans(eventsFrom(plan,point),s,ctx.sampleRate,partInstruments(plan.parts,s)).filter(p=>p.at<point.offset+3.6*s.tempo/60));
+  await Synth.prewarm(renderPlans(bowStrokes(eventsFrom(plan,point),point.offset),s,ctx.sampleRate,partInstruments(plan.parts,s)).filter(p=>p.at<point.offset+3.6*s.tempo/60));
   if(mine!==audioEpoch||ctx!==prepared)return false;
   preparing=null;return play(lines,{...s,_preparedContext:prepared},onEnd);
  }catch(e){if(mine===audioEpoch)stop();throw e}
@@ -394,12 +412,12 @@ function play(lines,opts,onEnd){
  // timbre (s.partTimbres) or be muted (s.partMute); chords sound all their notes.
  for(const id of all.parts){const bus=ctx.createGain();bus.gain.value=s.partMute?.[id]?0:1;bus.connect(melodyBus);partBuses.set(id,bus)}
  const prevByPart=new Map(),instruments=partInstruments(all.parts,s);
- const plans=renderPlans(events,s,ctx.sampleRate,instruments);let wi=0;
+ const sound=bowStrokes(events,offset),plans=renderPlans(sound,s,ctx.sampleRate,instruments);let wi=0;
  let si=0;const ahead=()=>{if(s.muteMelody)return;
   const warm=[];while(wi<plans.length&&start+plans[wi].at*spb<ctx.currentTime+3.6){
    const plan=plans[wi++];if(start+plan.at*spb+plan.dur>ctx.currentTime)warm.push(plan);
   }
-  if(warm.length)Synth.prewarm(warm).catch(()=>{});while(si<events.length&&start+events[si].start*spb<ctx.currentTime+1.2){const e=events[si++];
+  if(warm.length)Synth.prewarm(warm).catch(()=>{});while(si<sound.length&&start+sound[si].start*spb<ctx.currentTime+1.2){const e=sound[si++];
   const original=start+e.start*spb,when=Math.max(musicStart,original),now=ctx.currentTime,late=when<now-0.04,prev=prevByPart.get(e.part),bus=partBuses.get(e.part);
   // Never replay a backlog at the current instant. Resume only the tail of a still-sounding note.
   const resumeOffset=(late?Math.max(now,when):when)-original;
@@ -633,4 +651,4 @@ function position(){
 function duration(lines,opts){const s=normalizeSettings(opts);return schedule(lines,s).total*60/s.tempo}
 window.ScorePlayer={refreshCursor:()=>playing?.refresh(),currentToken:()=>playing?.currentToken(),startMetronome,metronomeSoundId,previewMetronomeSound,METRONOME_SOUNDS,paintBeatDots,position,duration,normalizeSettings,metronomeGrid,timingWarnings,setPartMute,setBalance,setPlaybackSound,referenceTone,previewTimbre,PREVIEW_PHRASES,TIMBRE_LIST,play,playReady,stop,schedule,isPlaying:()=>!!playing||preparing!=null,PATTERNS,loadSettings,saveSettings,tempoName,patternIcon,fillPatternGrid,meter};
 })();
-// Modified by AI on 2026-12-20 16:08:39
+// Modified by AI on 2026-12-31 22:03:03

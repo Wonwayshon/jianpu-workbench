@@ -104,7 +104,7 @@ function placePrintNumbers(row,staff,inkMargin){
  const bars=rects(staff?'.abcjs-bar.abcjs-v0':'.jp-bar');
  const start=voice.querySelector(staff?'.abcjs-top-line':'.jp-digit')?.getBoundingClientRect();
  if(!start)return;
- const obstacles=rects(staff?'path,text':'.jp-digit,.jp-acc,.jp-up i,.jp-cdots i,.jp-breath,.jp-orn,.jp-anno,.jp-beat-guide,.jp-slurs path,.jp-tuplet,.jp-repeat,.jp-volta,.jp-aug,.jp-part-label');
+ const obstacles=rects(staff?'path,text':'.jp-digit,.jp-acc,.jp-up i,.jp-cdots i,.jp-breath,.jp-tremolo,.jp-orn,.jp-anno,.jp-beat-guide,.jp-slurs path,.jp-tuplet,.jp-repeat,.jp-volta,.jp-aug,.jp-part-label');
  const bounds=row.getBoundingClientRect(),matrix=svg&&svg.getScreenCTM();
  let highest=bounds.top;
  const positions=labels.map(label=>{
@@ -572,4 +572,4 @@ window.openScorePrintPreview=function(readScore,optionsPanel,initialIds,initialL
  d.showModal();status.textContent='正在排版…';queue();
 };
 })();
-// Modified by AI on 2026-12-28 11:23:59
+// Modified by AI on 2026-12-31 22:03:03

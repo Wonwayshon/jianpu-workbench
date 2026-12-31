@@ -32,6 +32,15 @@ const pages=c.paginateStaffLines(reflow,4);assert.equal(pages.length,3);assert.o
 J.render(host,systems[1].lines,{fit:false,partNames:p.parts});assert.equal(host.querySelectorAll('.jp-part-label')[0].textContent,'竹笛');
 const abc=S.toABC(subset,{keyLabel:'C',partNames:p.parts}).abc;assert.ok(!abc.includes('name="钢琴"'));assert.match(abc,/%%systemsep 50/);assert.match(abc,/snm="竹笛"/);
 const ABC=require('../../web/vendor/abcjs/abcjs-basic-min.js');assert.ok(!ABC.parseOnly(abc)[0].warnings?.length);
+const bow=J.parse("6'!tremolo - 3/!tremolo4/ <1 3>!tremolo |");
+for(const n of bow.notes)n.midi=60+[0,2,4,5,7,9,11][n.degree-1]+12*n.octave;
+J.render(host,bow.lines,{fit:false});
+assert.equal(host.querySelectorAll('.jp-tremolo').length,3);
+assert.equal(host.querySelectorAll('.jp-orn').length,0);
+assert.ok(!host.querySelector('.jp-line').classList.contains('jp-decorated'));
+const bowABC=S.toABC(bow.lines,{keyLabel:'C'}).abc;
+assert.equal(bowABC.split('!///!').length,4);
+assert.ok(!ABC.parseOnly(bowABC)[0].warnings?.length);
 assert.match(S.toABC(systems[1].lines,{partNames:p.parts}).abc,/name="竹笛"/);
 for(const names of [true,false])for(const rules of [true,false]){
  const printed=S.toABC(subset,{keyLabel:'C',partNames:p.parts,printLayout:{names,rules}}).abc;
@@ -204,4 +213,4 @@ vm.runInContext(view.slice(view.indexOf('async function showPage('),view.indexOf
  assert.deepEqual($('viewerBody').children.map(e=>e.attrs['aria-label']),['第 3 页','第 4 页']);assert.match($('viewerPage').textContent,/3–4/);
  console.log('PASS: measured two-page available area, full-score pagination retains all 36 rows in intact systems; rapid page turns do not append stale pages.');
 })().catch(e=>{console.error(e);process.exitCode=1});
-// Modified by AI on 2026-12-20 16:08:39
+// Modified by AI on 2026-12-31 22:03:03

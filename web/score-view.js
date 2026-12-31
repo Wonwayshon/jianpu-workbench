@@ -1668,7 +1668,11 @@ let viewerOpen=false,vView='flute',vPages=[],vIndex=0,vHighlight=[],savedScroll=
 // Layout preference; "auto" shows two pages in landscape and one page in portrait. vLayout is the layout in use.
 let vLayoutPref=(()=>{try{return localStorage.getItem('flute.viewerLayout.v2')||'auto'}catch{return 'auto'}})(),vLayout='page';
 function applyLayout(){
- vLayout=vLayoutPref==='auto'?(innerWidth>innerHeight?'two':'page'):vLayoutPref;
+ const landscape=innerWidth>innerHeight,select=$('viewerLayout');
+ // A saved spread acts like Auto in portrait. Keep the preference for the next rotation.
+ select.querySelector('option[value="two"]').hidden=!landscape;
+ select.value=!landscape&&vLayoutPref==='two'?'auto':vLayoutPref;
+ vLayout=select.value==='auto'?(landscape?'two':'page'):select.value;
  // Reserve the navigation row before measuring pages, even on the first spread.
  $('viewerFoot').hidden=vLayout==='width';
 }
@@ -1732,7 +1736,7 @@ function widthFont(lines,w){
  const natural=Math.max(1,probe.getBoundingClientRect().width-12);probe.remove();
  return Math.max(10,Math.min(48,22*(w-12)/natural*.98));
 }
-function reflowProbe(lines,w){
+function reflowProbe(lines,w,h){
  const probe=document.createElement('div');probe.className='jp-score viewer-sheet jp-probe jp-flow-preview';probe.style.width=w+'px';document.body.append(probe);
  if(!probe.clientWidth){probe.remove();return null}
  const options=erhuOpts(lines,vView,{fit:false,reflowPreview:true,manualOverlay:true,...screenScoreOptions()});
@@ -1740,7 +1744,19 @@ function reflowProbe(lines,w){
  if((vView==='source'||vView==='trans')&&opening?.keyLabel&&!lines.slice(0,first).some(line=>line.name==='key')){
   options.implicitKey={before:opening,line:{kind:'meta',name:'key',value:opening.keyLabel,pc:opening.keyPc}};
  }
- Jianpu.render(probe,lines,options);probe._observer?.disconnect();return probe;
+ Jianpu.render(probe,lines,options);
+ // A short portrait score can use larger notes. Rewrap at the new size and
+ // reject it if a measure break would push the last system onto another page.
+ const used=probe.offsetHeight;
+ if(vLayout==='page'&&h>w&&used>0&&used<h*.75&&!probe._flowFont){
+  const base=parseFloat(getComputedStyle(probe).fontSize);
+  const size=Math.floor(base*Math.min(1.5,Math.sqrt(h*.9/used)));
+  if(size>base){
+   Jianpu.render(probe,lines,{...options,reflowFont:size+'px'});
+   if(probe.offsetHeight>h-4||probe.scrollWidth>probe.clientWidth+1)Jianpu.render(probe,lines,options);
+  }
+ }
+ return probe;
 }
 function packReflowPages(probe,h,out){
  const isMusic=el=>el.matches?.('.jp-line,.jp-system');
@@ -1773,7 +1789,7 @@ function paginate(){
  const source=vReflow?[reflowLines(vLines())]:splitExplicit(vLines());
  vFont=null;if(vLayout==='width')return source;
  if(vReflow&&!isStaff(vView)){
-  const probe=reflowProbe(source[0],w);
+  const probe=reflowProbe(source[0],w,h);
   if(probe){packReflowPages(probe,h,out);probe.remove();return out.length?out:[vLines()]}
  }
  if(!isStaff(vView))vFont=Math.min(...source.map(lines=>widthFont(lines,w)));
@@ -1855,11 +1871,11 @@ function readerAnchor(body){
   if(cell._token&&cell.getBoundingClientRect().bottom>top+2)return cell._token;
  }
 }
-function restoreAnchor(body,token){
+function restoreAnchor(body,token,scroll=true){
  const el=[token?._cell,...(token?._staffEls||[])].find(e=>e&&body.contains(e));
  if(!el)return;
  const row=el.closest('.jp-system')||el.closest('.jp-line')||el;
- body.scrollTop+=row.getBoundingClientRect().top-body.getBoundingClientRect().top-(row===el?50:12);
+ if(scroll)body.scrollTop+=row.getBoundingClientRect().top-body.getBoundingClientRect().top-(row===el?50:12);
  readerPositions.set(body,{el,token,top:body.scrollTop});
 }
 function readerMode(paged,change){
@@ -1892,7 +1908,41 @@ function bindSwipe(body,turn,signal){
   if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)turn(dx<0?1:-1);
  },{signal});
 }
-window.ScoreReader={readerMode,bindSwipe,readerAnchor,restoreAnchor,packReflowPages,drawRows,paginateStaffLines};
+// HID pedals look like regular keyboards. Only override playback and track
+// shortcuts when requested, even if the previous tap left a button focused.
+const pedalKey='flute.pageTurner',pedalSwitches=[$('prefPageTurner'),$('viewerPageTurner')];
+let pedalOn=false;
+try{pedalOn=localStorage.getItem(pedalKey)==='1'}catch{}
+function syncPedal(){
+ for(const control of pedalSwitches)control.selected=pedalOn;
+ $('pageTurnerKeys').hidden=!pedalOn;
+}
+syncPedal();
+for(const control of pedalSwitches)control.onchange=()=>{
+ pedalOn=control.selected;syncPedal();
+ try{localStorage.setItem(pedalKey,pedalOn?'1':'0')}catch{}
+ if(control===$('viewerPageTurner'))window.AppControls.closeMenu();
+};
+function bindPageKeys(active,turn,signal){
+ document.addEventListener('keydown',e=>{
+  if(e.defaultPrevented||e.isComposing||e.altKey||e.metaKey||e.ctrlKey||!active())return;
+  if(e.target.closest?.('input,textarea,select,[contenteditable=true],md-filled-text-field,md-outlined-text-field,md-slider,app-option-select,md-outlined-select,md-menu[open]'))return;
+  const key=e.key;
+  let step=0;
+  if(e.shiftKey){
+   if(pedalOn&&key===' ')step=-1;
+  }else if(key==='PageUp'||key==='ArrowUp')step=-1;
+  else if(key==='PageDown'||key==='ArrowDown')step=1;
+  else if(pedalOn){
+   if(['ArrowLeft','Backspace','MediaTrackPrevious'].includes(key))step=-1;
+   if(['ArrowRight',' ','Enter','MediaTrackNext'].includes(key))step=1;
+  }
+  if(!step)return;
+  e.preventDefault();e.stopPropagation();
+  if(!e.repeat)turn(step);
+ },{capture:true,signal});
+}
+window.ScoreReader={readerMode,bindSwipe,bindPageKeys,readerAnchor,restoreAnchor,packReflowPages,drawRows,paginateStaffLines};
 async function rebuild(keep=0,follow=false,anchor){
  if(!viewerOpen)return;
  const ticket=++viewerBuildTicket,current=()=>viewerOpen&&ticket===viewerBuildTicket;
@@ -1904,7 +1954,7 @@ async function rebuild(keep=0,follow=false,anchor){
    vPages=paginate();computeFont();
    const token=anchor||(follow&&ScorePlayer.currentToken()),page=token?pageOf(token):-1;
    await showPage(page>=0?page:keep);
-   if(current()&&anchor&&vLayout==='width')restoreAnchor($('viewerBody'),anchor);
+   if(current()&&anchor)restoreAnchor($('viewerBody'),anchor,vLayout==='width');
   }
   if(current()&&follow)ScorePlayer.refreshCursor();
  }finally{if(current())viewerProgress(false)}
@@ -1927,11 +1977,11 @@ async function openViewer(opts){
  viewerCloseHook=opts?.onClose||null;
  savedScroll=scrollY;viewerOpen=true;$('scoreViewer').hidden=false;document.body.classList.add('viewer-open');
  $('viewerPiece').textContent=sheetTitle(lastConverted.source,'')||'未命名乐谱';
- $('viewerLayout').value=vLayoutPref;applyLayout();vView=view;if(vView==='trans')refreshTransLines();syncViewerErhu();for(const [k,id] of Object.entries(VIEWER_BUTTONS))$(id).setAttribute('aria-pressed',String(k===vView));
+ applyLayout();vView=view;if(vView==='trans')refreshTransLines();syncViewerErhu();for(const [k,id] of Object.entries(VIEWER_BUTTONS))$(id).setAttribute('aria-pressed',String(k===vView));
  await new Promise(r=>requestAnimationFrame(r));await rebuild(0,true);
 }
 function closeViewer(){
- window.AppControls.closeMenu();
+ clearTimeout(resizeTimer);window.AppControls.closeMenu();
  if($('scoreAgent').open)$('scoreAgent').close();
  viewerRenderId++;viewerBuildTicket++;viewerProgress(false);
  if(perform)setPerform(false);
@@ -2023,6 +2073,12 @@ $('viewerLayout').onchange=()=>{
 };
 $('viewerPrev').onclick=()=>{holdScoreFollow();showPage(vIndex-(vLayout==='two'?2:1),-1)};$('viewerNext').onclick=()=>{holdScoreFollow();showPage(vIndex+(vLayout==='two'?2:1),1)};
 $('viewerReflow').selected=vReflow;$('viewerReflow').onchange=()=>{vReflow=$('viewerReflow').selected;try{localStorage.setItem('flute.viewerReflow',vReflow?'1':'0')}catch{}rebuild(0)};
+function turnReader(dir){
+ if(vLayout==='width'){
+  holdScoreFollow();const body=$('viewerBody');body.scrollBy({top:dir*body.clientHeight*.9});
+ }else (dir>0?$('viewerNext'):$('viewerPrev')).click();
+}
+bindPageKeys(()=>viewerOpen&&!vEdit&&menu.hidden&&!document.querySelector('dialog[open],md-dialog[open]'),turnReader);
 document.addEventListener('keydown',e=>{
  if(!viewerOpen||e.defaultPrevented||document.querySelector('dialog[open],md-dialog[open]'))return;
  const display=$('viewerDispBtn');
@@ -2033,13 +2089,6 @@ document.addEventListener('keydown',e=>{
   return;
  }
  if(!menu.hidden&&!vEdit)return;
- if(!vEdit&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&['PageUp','PageDown'].includes(e.key)){
-  e.preventDefault();const dir=e.key==='PageUp'?-1:1;
-  if(vLayout==='width'){
-   holdScoreFollow();const body=$('viewerBody');body.scrollBy({top:dir*body.clientHeight*.9});
-  }else (dir>0?$('viewerNext'):$('viewerPrev')).click();
-  return;
- }
  if(e.target.closest?.('input,textarea,select,button,summary,app-option-select,md-filled-text-field,md-slider,md-outlined-select,md-outlined-segmented-button,md-icon-button,md-filled-icon-button,[contenteditable=true]'))return;
  if(vEdit&&e.key!==' ')return;
  if(e.key==='ArrowRight')$('viewerNext').click();
@@ -2050,7 +2099,17 @@ bindSwipe($('viewerBody'),dir=>{
  if(vLayout!=='width'&&!vEdit)(dir>0?$('viewerNext'):$('viewerPrev')).click();
 });
 // In edit mode only a width change re-lays out (the on-screen keyboard changes the height while typing).
-let resizeTimer=0,lastW=innerWidth;addEventListener('resize',()=>{if(!viewerOpen)return;if(vEdit&&innerWidth===lastW)return;lastW=innerWidth;clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{applyLayout();rebuild(vIndex,!followHold&&ScorePlayer.isPlaying())},250)});
+let resizeTimer=0,lastW=innerWidth;
+addEventListener('resize',()=>{
+ if(!viewerOpen||vEdit&&innerWidth===lastW)return;
+ lastW=innerWidth;clearTimeout(resizeTimer);
+ resizeTimer=setTimeout(()=>{
+  if(!viewerOpen)return;
+  const follow=!followHold&&ScorePlayer.isPlaying();
+  const anchor=vEdit||follow?undefined:readerAnchor($('viewerBody'));
+  applyLayout();rebuild(vIndex,follow,anchor);
+ },250);
+});
 // Android back button closes the viewer first.
 window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open],md-dialog[open]')].at(-1);if(modal){
  if(modal.localName!=='dialog'||modal.dispatchEvent(new Event('cancel',{cancelable:true})))modal.close();
@@ -2059,4 +2118,4 @@ window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open
 
 setView(view);syncTempoLabel();if(lastConverted)window.onScoreConverted();
 })();
-// Modified by AI on 2026-12-28 14:29:32
+// Modified by AI on 2026-12-31 19:43:44
