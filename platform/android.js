@@ -20,7 +20,12 @@ function dispatch(key,ms,operation){const done=wait(key,ms);Promise.resolve().th
 async function upload(key,blob){for(let at=0;at<blob.size;at+=768*1024){const bytes=new Uint8Array(await blob.slice(at,at+768*1024).arrayBuffer());let text='';for(let i=0;i<bytes.length;i+=32768)text+=String.fromCharCode(...bytes.subarray(i,i+32768));if(!await native().uploadChunk(key,btoa(text)))throw new Error('文件缓存失败，请检查文件大小与存储空间')}if(!blob.size)await native().uploadChunk(key,'')}
 async function request(method,url,headers={},body=null,options={}){
  await ready;const key=id('t');
- if(options.model){const res=await dispatch(key,250000,()=>native().httpRequest(key,method,url,JSON.stringify(headers),body?.text||''));return {status:res.status,headers:{},text:async()=>res.body,blob:async()=>new Blob([res.body])}}
+ // httpRequest uses Android's proxy-aware URLConnection. The DAV transport opens a direct TLS socket.
+ if(options.model||options.updateCheck){
+  const res=await dispatch(key,options.timeout||250000,()=>native().httpRequest(key,method,url,JSON.stringify(headers),body?.text||''));
+  if(options.updateCheck&&new Blob([res.body]).size>options.maxBytes)throw Error('更新信息过大。');
+  return {status:res.status,headers:{},text:async()=>res.body,blob:async()=>new Blob([res.body])};
+ }
  try{if(body?.blob)await upload(key,body.blob);const res=await dispatch(key,200000,()=>native().httpFetch(key,method,url,JSON.stringify(headers),body?.blob?'upload':body?.text!=null?'text':'none',body?.text||''));let cached;
  const load=async()=>{if(!cached){try{cached=await (await fetch(new URL(`/transfer/${key}.down`,location.href))).blob()}finally{await native().releaseTransfer(key)}}return cached};
  if(res.status>=300||['PUT','MKCOL','DELETE'].includes(method))await load();
@@ -66,7 +71,12 @@ const vault={
  },
  remove:async path=>!!(await native().vaultRemove(path))
 };
-registry.android={addCalendarEvent:plugin?event=>call('addCalendarEvent',event):undefined,kind:'android',storageMode:'native',vault,available:()=>!!native(),ready,request,saveBlob,takeIncomingFile,onIncomingFile,takeIncomingShare,onIncomingShare,copyText:async text=>{await native().copyText(text);return true},readClipboard:async()=>(await native().readClipboard())||'',printScore:async title=>title&&native().printScoreTitled?native().printScoreTitled(String(title)):native().printScore(),setImmersive:async on=>native().setImmersive(on),setTheme:async scheme=>native().setTheme?.(scheme==='dark'),systemTheme:async()=>native().systemTheme?.(),openExternal:async url=>{if(native().openExternal)native().openExternal(url);else location.href=url},
+async function shareConcertZip(file){
+ const key=id('concert');
+ try{await upload(key,file);await call('shareConcertZip',key,file.name)}
+ finally{await native().releaseTransfer(key).catch(()=>{})}
+}
+registry.android={shareConcertZip:plugin?shareConcertZip:undefined,addCalendarEvent:plugin?event=>call('addCalendarEvent',event):undefined,kind:'android',storageMode:'native',vault,available:()=>!!native(),ready,request,saveBlob,takeIncomingFile,onIncomingFile,takeIncomingShare,onIncomingShare,copyText:async text=>{await native().copyText(text);return true},readClipboard:async()=>(await native().readClipboard())||'',printScore:async title=>title&&native().printScoreTitled?native().printScoreTitled(String(title)):native().printScore(),setImmersive:async on=>native().setImmersive(on),setTheme:async scheme=>native().setTheme?.(scheme==='dark'),systemTheme:async()=>native().systemTheme?.(),openExternal:async url=>{if(native().openExternal)native().openExternal(url);else location.href=url},
  lanTransfer:plugin?(action,id='')=>plugin.lanTransfer({action,id}).then(result=>result.value):undefined,
  updateAbi:plugin?()=>call('updateAbi'):undefined,
  installUpdate:plugin?async({version,installer},onProgress)=>{
@@ -77,4 +87,4 @@ registry.android={addCalendarEvent:plugin?event=>call('addCalendarEvent',event):
  showErhuOverlay:plugin?(rows,dark,onlyIfOpen=false)=>call('showErhuOverlay',rows,dark,onlyIfOpen):undefined,
  credentials};
 })();
-// Modified by AI on 2026-12-29 09:52:00
+// Modified by AI on 2027-01-01 00:42:01

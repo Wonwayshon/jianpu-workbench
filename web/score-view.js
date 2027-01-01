@@ -729,7 +729,7 @@ async function startPlayback(startToken,startSeconds,resume=false){
  syncTimingWarning(src);
  clearTimeout(followTimer);followHold=false;
  const attempt=++playAttempt;
- try{const ok=await ScorePlayer.playReady(src,{...settings,startToken,startSeconds:pendingSeek,resume,countIn:!resume&&settings.countIn,getFollowPart:()=>partSel==='all'?undefined:visiblePartIds()[0],onBeat:showBeat,isScoreVisible:()=>!document.hidden&&(viewerOpen||!$('scorePanel').hidden),isProgressVisible:()=>!document.hidden&&floatingSeekVisible(),onPosition:(time,total)=>paintSeek(time,total),onPreparing:seconds=>{pendingSeek=seconds;setPlaying(true,true);$('playScore').title='正在准备音色…'}},()=>{if(attempt===playAttempt){setPlaying(false);clearViewerHighlight()}});
+ try{const ok=await ScorePlayer.playReady(src,{...settings,partNames:scoreParts(),startToken,startSeconds:pendingSeek,resume,countIn:!resume&&settings.countIn,getFollowPart:()=>partSel==='all'?undefined:visiblePartIds()[0],onBeat:showBeat,isScoreVisible:()=>!document.hidden&&(viewerOpen||!$('scorePanel').hidden),isProgressVisible:()=>!document.hidden&&floatingSeekVisible(),onPosition:(time,total)=>paintSeek(time,total),onPreparing:seconds=>{pendingSeek=seconds;setPlaying(true,true);$('playScore').title='正在准备音色…'}},()=>{if(attempt===playAttempt){setPlaying(false);clearViewerHighlight()}});
  if(attempt!==playAttempt)return;
  if(ok)setPlaying(true);else if(!ScorePlayer.isPlaying())setPlaying(false);
  }catch{if(attempt===playAttempt){setPlaying(false);$('copyStatus').textContent='音色准备失败，请切换到现有音色后重试。'}}
@@ -940,11 +940,12 @@ function applyPartMutes(mutes){
  for(const p of scoreParts())ScorePlayer.setPartMute(p.id,!!mutes[p.id]);
  save();fillPartMixer();syncTempoLabel();
 }
-function partVoiceControls(part,name,defaultLabel,controlId){
+function partVoiceControls(part,name,defaultLabel,controlId,matched){
+ const resolved=id=>id==='default'?settings.timbre:id||matched||settings.timbre;
  const stored=Object.hasOwn(settings.partTimbres,part)?settings.partTimbres[part]:'';
  const [primary,...additional]=Array.isArray(stored)?stored:[stored];
- const voices=[primary,...additional.filter(id=>id!==(primary||settings.timbre))];
- const selected=voices.map(id=>id||settings.timbre);
+ const voices=[primary,...additional.filter(id=>id!==resolved(primary))];
+ const selected=voices.map(resolved);
  const group=Object.assign(document.createElement('div'),{className:'part-voices'});
  function update(next,focusId){
   settings.partTimbres={...settings.partTimbres,[part]:next.length===1?next[0]:next};
@@ -957,9 +958,11 @@ function partVoiceControls(part,name,defaultLabel,controlId){
   select.id=controlId+'-timbre-'+index;
   select.setAttribute('aria-label',`${name} · 乐器 ${index+1}`);
   if(index===0){
-   const option=new Option('跟随默认（'+defaultLabel+'）','');
-   option.dataset.display='跟随默认';
+   const label=ScorePlayer.TIMBRE_LIST.find(([id])=>id===matched)?.[1]||defaultLabel;
+   const option=new Option('自动匹配（'+label+'）','');
+   option.dataset.display='自动 · '+label;
    select.add(option);
+   select.add(new Option('跟随默认（'+defaultLabel+'）','default'));
    if(!value)select.title=option.label;
   }
   for(const [id,label] of ScorePlayer.TIMBRE_LIST){
@@ -969,7 +972,7 @@ function partVoiceControls(part,name,defaultLabel,controlId){
   select.classList.toggle('is-default',!value);
   select.onchange=()=>{
    const next=voices.slice();next[index]=select.value;
-   update([next[0],...next.slice(1).filter(id=>id!==(next[0]||settings.timbre))],select.id);
+   update([next[0],...next.slice(1).filter(id=>id!==resolved(next[0]))],select.id);
   };
   row.append(select);
   if(index===0){
@@ -1036,7 +1039,7 @@ function fillPartMixer(){
    cb.setAttribute('aria-label',`${name}${muted?'取消静音':'静音'}`);
    cb.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m16 9 5 6m0-6-5 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><svg slot="selected" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
    cb.onchange=()=>applyPartMutes({...settings.partMute,[p.id]:!cb.selected});mute.append(cb);
-   const voices=partVoiceControls(p.id,name,defaultLabel,id+'-controls-'+encodeURIComponent(p.id));
+   const voices=partVoiceControls(p.id,name,defaultLabel,id+'-controls-'+encodeURIComponent(p.id),ScorePlayer.matchPartTimbre(p));
    const solo=document.createElement('md-text-button');solo.type='button';solo.textContent='只听';
    solo.classList.toggle('is-solo',isSolo);
    solo.title=isSolo?'恢复全部声部发声':`只听${name}`;
@@ -1321,7 +1324,7 @@ async function playDrill(startSeconds){
  const run=drillRun;drillPlaying=true;$('drillPlay').textContent='停止';$('drillStatus').textContent='';
  const playLines=settings.partScope==='visible'?F(drillLines):drillLines;
  try{
-  const ok=await ScorePlayer.playReady(playLines,{...settings,tempo,startSeconds,metronome:$('drillClick').selected,muteMelody:false,time:'auto',countIn:settings.countIn&&startSeconds==null,
+  const ok=await ScorePlayer.playReady(playLines,{...settings,partNames:scoreParts(),tempo,startSeconds,metronome:$('drillClick').selected,muteMelody:false,time:'auto',countIn:settings.countIn&&startSeconds==null,
    onBeat:(i,n)=>{if(run===drillRun)ScorePlayer.paintBeatDots($('drillDots'),i,n)}},()=>{
    if(run!==drillRun)return;
    if($('drillLoop').selected){
@@ -1423,6 +1426,8 @@ function openPdfDialog(e){
  };
  sync();options.addEventListener('change',sync);
  const initParts=custom?undefined:(partSel==='all'?undefined:[...visiblePartIds(),'']);
+ const highlights=parts.filter(p=>highlightedParts.has(highlightKey(p))).map(p=>p.id);
+ options._colors={parts,repeats:repeatHighlight,highlights,highlight:!!highlights.length,only:highlightOnly};
  openScorePrintPreview(()=>exportPdf(options),options,initParts,appearance);
  }finally{lastConverted=prevConverted}
 }
@@ -1673,6 +1678,7 @@ function applyLayout(){
  select.querySelector('option[value="two"]').hidden=!landscape;
  select.value=!landscape&&vLayoutPref==='two'?'auto':vLayoutPref;
  vLayout=select.value==='auto'?(landscape?'two':'page'):select.value;
+ reading.sync(vLayout==='width'?'scroll':vLayout==='two'?'spread':'page',landscape);
  // Reserve the navigation row before measuring pages, even on the first spread.
  $('viewerFoot').hidden=vLayout==='width';
 }
@@ -1878,23 +1884,31 @@ function restoreAnchor(body,token,scroll=true){
  if(scroll)body.scrollTop+=row.getBoundingClientRect().top-body.getBoundingClientRect().top-(row===el?50:12);
  readerPositions.set(body,{el,token,top:body.scrollTop});
 }
-function readerMode(paged,change){
+function readerMode(initial,change){
  const el=document.createElement('md-outlined-segmented-button-set');
  el.className='material-tabs reader-mode';el.setAttribute('aria-label','阅读方式');
- for(const label of ['滚动','翻页']){
+ const defs=[['scroll','滚动'],['page','翻页'],['spread','双页']];
+ let current=initial;
+ for(const [id,label] of defs){
   const b=document.createElement('md-outlined-segmented-button');
-  b.noCheckmark=true;b.setAttribute('label',label);
-  b.onclick=()=>{const value=label==='翻页';if(value!==paged){sync(value);change(value)}};
+  b.noCheckmark=true;b.setAttribute('label',label);b.dataset.mode=id;
+  b.onclick=()=>{if(id!==current){sync(id);change(id)}};
   el.append(b);
  }
- function sync(value){
-  paged=value;
-  for(const [i,b] of [...el.children].entries()){
-   b.selected=!!i===paged;b.setAttribute('aria-pressed',String(b.selected));
+ function sync(value,allowSpread=true){
+  current=value;
+  const spreadBtn=el.querySelector('[data-mode=spread]');
+  if(spreadBtn)spreadBtn.hidden=!allowSpread;
+  const active=value==='spread'&&!allowSpread?'page':value;
+  for(const b of el.children){
+   b.selected=b.dataset.mode===active;
+   b.setAttribute('aria-pressed',String(b.selected));
   }
  }
- sync(paged);return {el,sync};
+ sync(current);
+ return {el,sync};
 }
+
 function bindSwipe(body,turn,signal){
  let start;
  body.addEventListener('touchstart',e=>{
@@ -1908,35 +1922,61 @@ function bindSwipe(body,turn,signal){
   if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)turn(dx<0?1:-1);
  },{signal});
 }
-// HID pedals look like regular keyboards. Only override playback and track
-// shortcuts when requested, even if the previous tap left a button focused.
-const pedalKey='flute.pageTurner',pedalSwitches=[$('prefPageTurner'),$('viewerPageTurner')];
-let pedalOn=false;
-try{pedalOn=localStorage.getItem(pedalKey)==='1'}catch{}
+// Keyboard-mode pedals and the settings tester share the exact same mapping.
+const pedalSwitch=$('prefPageTurner'),reverseSwitch=$('reversePageTurner'),tester=$('testPageTurner');
+let pedalOn=true,reversed=false,testing=false;
+try{
+ pedalOn=localStorage.getItem('flute.pageTurner')!=='0';
+ reversed=localStorage.getItem('flute.pageTurner.reverse')==='1';
+}catch{}
+function testPedal(on){
+ testing=on;
+ tester.textContent=on?'结束测试':'开始测试';
+ tester.setAttribute('aria-pressed',String(on));
+ $('pedalResult').textContent=on?'等待踩下踏板…':'测试踏板';
+ $('pedalHint').textContent=on?'按 Esc 或点「结束测试」退出。':'点「开始测试」后踩踏板，查看按键和翻页方向。';
+}
 function syncPedal(){
- for(const control of pedalSwitches)control.selected=pedalOn;
+ pedalSwitch.selected=pedalOn;reverseSwitch.selected=reversed;
  $('pageTurnerKeys').hidden=!pedalOn;
+ testPedal(false);
 }
 syncPedal();
-for(const control of pedalSwitches)control.onchange=()=>{
- pedalOn=control.selected;syncPedal();
- try{localStorage.setItem(pedalKey,pedalOn?'1':'0')}catch{}
- if(control===$('viewerPageTurner'))window.AppControls.closeMenu();
+pedalSwitch.onchange=reverseSwitch.onchange=()=>{
+ pedalOn=pedalSwitch.selected;reversed=reverseSwitch.selected;
+ syncPedal();
+ try{
+  localStorage.setItem('flute.pageTurner',pedalOn?'1':'0');
+  localStorage.setItem('flute.pageTurner.reverse',reversed?'1':'0');
+ }catch{}
 };
+tester.onclick=()=>{tester.focus();testPedal(!testing)};
+tester.addEventListener('focusout',e=>{if(testing&&!tester.contains(e.relatedTarget))testPedal(false)});
+function pedalStep(e){
+ let step=0;
+ if(e.shiftKey){
+  if(pedalOn&&e.key===' ')step=-1;
+ }else if(e.key==='PageUp'||e.key==='ArrowUp')step=-1;
+ else if(e.key==='PageDown'||e.key==='ArrowDown')step=1;
+ else if(pedalOn){
+  if(['ArrowLeft','Backspace','MediaTrackPrevious'].includes(e.key))step=-1;
+  if(['ArrowRight',' ','Enter','MediaTrackNext'].includes(e.key))step=1;
+ }
+ return pedalOn&&reversed?-step:step;
+}
+tester.addEventListener('keydown',e=>{
+ if(!testing||e.isComposing||e.altKey||e.metaKey||e.ctrlKey||e.key==='Tab')return;
+ e.preventDefault();e.stopPropagation();
+ if(e.key==='Escape')return testPedal(false);
+ if(e.repeat)return;
+ const step=pedalStep(e),name=e.key===' '?'空格':e.key;
+ $('pedalResult').textContent=(e.shiftKey?'Shift + ':'')+name+' · '+(step<0?'上一页':step>0?'下一页':'未绑定');
+},true);
 function bindPageKeys(active,turn,signal){
  document.addEventListener('keydown',e=>{
   if(e.defaultPrevented||e.isComposing||e.altKey||e.metaKey||e.ctrlKey||!active())return;
   if(e.target.closest?.('input,textarea,select,[contenteditable=true],md-filled-text-field,md-outlined-text-field,md-slider,app-option-select,md-outlined-select,md-menu[open]'))return;
-  const key=e.key;
-  let step=0;
-  if(e.shiftKey){
-   if(pedalOn&&key===' ')step=-1;
-  }else if(key==='PageUp'||key==='ArrowUp')step=-1;
-  else if(key==='PageDown'||key==='ArrowDown')step=1;
-  else if(pedalOn){
-   if(['ArrowLeft','Backspace','MediaTrackPrevious'].includes(key))step=-1;
-   if(['ArrowRight',' ','Enter','MediaTrackNext'].includes(key))step=1;
-  }
+  const step=pedalStep(e);
   if(!step)return;
   e.preventDefault();e.stopPropagation();
   if(!e.repeat)turn(step);
@@ -2043,31 +2083,21 @@ window.refreshDeveloperScore=()=>{renderMain();if(viewerOpen)rebuild(vIndex)};
 window.openScoreViewer=async(opts)=>{setView('source');await openViewer(opts)};
 $('fullView').onclick=openViewer;$('editView').onclick=openEditor;$('viewerClose').onclick=closeViewer;
 $('viewerTrans').onclick=()=>setViewerView('trans');$('viewerFlute').onclick=()=>setViewerView('flute');$('viewerSource').onclick=()=>setViewerView('source');$('viewerStaff').onclick=()=>setViewerView('staff');
-let pageLayout=vLayoutPref==='width'?'auto':vLayoutPref;
-try{if(vLayoutPref==='width')pageLayout=localStorage.getItem('flute.viewerPages')||'auto'}catch{}
-const reading=readerMode(vLayoutPref!=='width',paged=>{
- $('viewerLayout').value=paged?pageLayout:'width';
+const reading=readerMode('page',mode=>{
+ $('viewerLayout').value=mode==='scroll'?'width':mode==='spread'?'two':'page';
  $('viewerLayout').dispatchEvent(new Event('change'));
 });
-const menu=$('viewerMenu'),middle=document.querySelector('.viewer-middle');
-menu.querySelector('.reader-method').append(reading.el);
+$('viewerPiece').after(reading.el);
 function syncReaderTools(){
  window.AppControls.closeMenu();
  $('scoreViewer').classList.toggle('editing',vEdit);
- if(vEdit)document.querySelector('.viewer-tools').before(middle);
- else menu.prepend(middle);
 }
 syncReaderTools();
-window.AppControls.bindMenu($('viewerMenuBtn'),menu);
-$('viewerAudioOptions').onclick=()=>{window.AppControls.closeMenu();$('viewerPlaySettings').click()};
 $('viewerLayout').onchange=()=>{
  const anchor=readerAnchor($('viewerBody'));
  vLayoutPref=$('viewerLayout').value;
- if(vLayoutPref!=='width')pageLayout=vLayoutPref;
- reading.sync(vLayoutPref!=='width');
  try{
   localStorage.setItem('flute.viewerLayout.v2',vLayoutPref);
-  localStorage.setItem('flute.viewerPages',pageLayout);
  }catch{}
  applyLayout();rebuild(vIndex,false,anchor);
 };
@@ -2078,7 +2108,7 @@ function turnReader(dir){
   holdScoreFollow();const body=$('viewerBody');body.scrollBy({top:dir*body.clientHeight*.9});
  }else (dir>0?$('viewerNext'):$('viewerPrev')).click();
 }
-bindPageKeys(()=>viewerOpen&&!vEdit&&menu.hidden&&!document.querySelector('dialog[open],md-dialog[open]'),turnReader);
+bindPageKeys(()=>viewerOpen&&!vEdit&&!document.querySelector('dialog[open],md-dialog[open]'),turnReader);
 document.addEventListener('keydown',e=>{
  if(!viewerOpen||e.defaultPrevented||document.querySelector('dialog[open],md-dialog[open]'))return;
  const display=$('viewerDispBtn');
@@ -2088,7 +2118,6 @@ document.addEventListener('keydown',e=>{
   else closeViewer();
   return;
  }
- if(!menu.hidden&&!vEdit)return;
  if(e.target.closest?.('input,textarea,select,button,summary,app-option-select,md-filled-text-field,md-slider,md-outlined-select,md-outlined-segmented-button,md-icon-button,md-filled-icon-button,[contenteditable=true]'))return;
  if(vEdit&&e.key!==' ')return;
  if(e.key==='ArrowRight')$('viewerNext').click();
@@ -2114,8 +2143,8 @@ addEventListener('resize',()=>{
 window.handleAppBack=()=>{const modal=[...document.querySelectorAll('dialog[open],md-dialog[open]')].at(-1);if(modal){
  if(modal.localName!=='dialog'||modal.dispatchEvent(new Event('cancel',{cancelable:true})))modal.close();
  return true;
-}if(viewerOpen&&!menu.hidden){window.AppControls.closeMenu(true);return true}if($('erhuPartDialog').open){$('erhuPartDialog').close();return true}if(dialog.open){dialog.close();return true}if(viewerOpen&&perform){setPerform(false);return true}if(viewerOpen){closeViewer();return true}if(!$('startHere').hidden){$('startHere').hidden=true;return true}return false};
+}if($('erhuPartDialog').open){$('erhuPartDialog').close();return true}if(dialog.open){dialog.close();return true}if(viewerOpen&&perform){setPerform(false);return true}if(viewerOpen){closeViewer();return true}if(!$('startHere').hidden){$('startHere').hidden=true;return true}return false};
 
 setView(view);syncTempoLabel();if(lastConverted)window.onScoreConverted();
 })();
-// Modified by AI on 2026-12-31 19:43:44
+// Modified by AI on 2027-01-01 11:50:13

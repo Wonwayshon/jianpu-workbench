@@ -22,6 +22,16 @@ export function scoreFor(item){
  const options={partNames:parts.filter(p=>!hidden.has(p.id)),reflowPreview:d.flow!==false,
   engraving:{...Jianpu.editions[edition],edition,names:d.names!==false,rules:d.rules!==false},
   measureEvery:d.numbers?Math.max(1,Math.min(100,Math.floor(Number(d.interval)||4))):0,mergeRests:!!d.rests,openingTempos:new Set()};
+ const layout=d.concertLayout;
+ if(layout){
+  const e=options.engraving;
+  options.reflowFont=layout.size*(e.jianpuScale||1)+'px';
+  e.ruleStyle=layout.ruleStyle;
+  e.systemSep+=layout.gap-e.gap;e.gap=layout.gap;
+  e.staffScale*=layout.size/24;
+  e.stroke+=(layout.weights.size-100)/100;
+  e.typography=layout;
+ }
  for(const line of lines){
   if(line.kind==='music')break;
   if(line.name==='tempo')options.openingTempos.add(line);
@@ -36,7 +46,7 @@ export function scoreFor(item){
   });
   if(colors.size){options.partHighlights=colors;options.highlightOnly=!!d.highlightOnly}
  }
- if(d.repeats)options.repeatMarks=Jianpu.repeatHighlights(data.source.lines);
+ if(d.repeats)options.repeatMarks=Jianpu.repeatHighlights(full);
  if(d.rests||d.numbers)options.measureNumbers=Jianpu.numberMeasures(lines);
  if(d.beats&&!d.staff)options.beatGuides=Jianpu.beatGuides(lines);
  if(d.tuning||d.fingers){
@@ -59,8 +69,19 @@ export function scoreFor(item){
  return {lines,options,parts,kind:d.staff?'staff':'jianpu',keyLabel:data.keyLabel};
 }
 
+export function styleScore(host,{engraving},kind){
+ const layout=engraving.typography;
+ if(!layout)return;
+ host.classList.add('cp-typography');
+ if(kind==='jianpu')host.style.fontSize=layout.size*(engraving.jianpuScale||1)+'px';
+ host.dataset.edition=engraving.edition;
+ host.dataset.ruleStyle=engraving.rules?layout.ruleStyle:'none';
+ applyScoreTypography(host,kind,{...layout,edition:engraving.edition});
+}
+
 export async function drawScore(host,item){
  const score=scoreFor(item);
+ styleScore(host,score.options,score.kind);
  if(score.kind==='staff')await Staff.render(host,score.lines,{...score.options,keyLabel:score.keyLabel,shouldRender:()=>host.isConnected});
  else Jianpu.render(host,score.lines,score.options);
 }
@@ -115,4 +136,4 @@ export async function showFile(host,file,signal){
   page.className='cp-page';page.setAttribute('aria-label','第 '+i+' 页');host.append(page);observer.observe(page);
  }
 }
-// Modified by AI on 2026-12-28 17:30:00
+// Modified by AI on 2027-01-01 11:55:21

@@ -1,9 +1,6 @@
 import {syncSnapshot,applySync,stageFile,discardFiles,filesOf,fileBlob,uid} from './concert-data.js';
 
-const idPattern=/^file-[\w-]{1,100}$/,hashPattern=/^[0-9a-f]{64}$/;
-const validId=value=>typeof value==='string'&&idPattern.test(value);
-const validHash=value=>typeof value==='string'&&hashPattern.test(value);
-const object=value=>!!value&&typeof value==='object'&&!Array.isArray(value);
+import {validId,validHash,object,checkPlan,digest} from './concert-format.js';
 const limit=80*1024*1024;
 function check(ok){
  if(!ok)throw Error('演出计划或附件数据无效，请检查网盘上的 concerts 目录。');
@@ -15,60 +12,6 @@ function readIndex(text){
   check(validId(id)&&(r===null||validId(r?.version)&&Array.isArray(r.files)&&r.files.every(validHash)));
  }
  return data.plans;
-}
-function checkPrint(print){
- const {layout,marks,ids:parts}=print;
- check(object(layout)&&object(marks)&&Object.values(marks).every(v=>typeof v==='boolean')&&
-  (!parts||Array.isArray(parts)&&parts.every(id=>typeof id==='string'))&&
-  Object.hasOwn(Jianpu.editions,layout.edition)&&['line','bracket','none'].includes(layout.ruleStyle)&&
-  typeof layout.names==='boolean'&&Number.isFinite(layout.gap)&&layout.gap>=0&&layout.gap<=40);
- for(const field of ['size','title','meta','number']){
-  const size=layout[field],weight=layout.weights?.[field],ratio=layout.ratios?.[field];
-  check(Number.isFinite(size)&&size>0&&size<=100&&Number.isFinite(weight)&&weight>=50&&weight<=320&&
-   (ratio==null||Number.isFinite(ratio)&&ratio>0&&ratio<=2)&&typeof layout.families?.[field]==='string');
- }
-}
-function checkPlan(plan,id,entry){
- check(plan?.id===id&&plan.version===entry.version&&Number.isSafeInteger(plan.updated)&&
-  ['title','start','end','place','notes'].every(k=>typeof plan[k]==='string')&&Array.isArray(plan.items));
- check(plan.tags===undefined||(Array.isArray(plan.tags)&&plan.tags.every(t=>typeof t==='string'&&t.trim()&&t.length<=32)));
- const ids=new Set();
- for(const item of plan.items){
-  check(validId(item?.id)&&!ids.has(item.id)&&['song','cue'].includes(item.kind)&&typeof item.title==='string'&&
-   typeof item.text==='string'&&Array.isArray(item.files)&&object(item.display)&&object(item.settings)&&
-   (item.display.hidden===undefined||Array.isArray(item.display.hidden))&&
-   (item.base===undefined||typeof item.base==='string')&&
-   (item.sourceId===undefined||typeof item.sourceId==='string'&&/^[\w-]{1,100}$/.test(item.sourceId)));
-  if(item.print)checkPrint(item.print);
-  ids.add(item.id);
-  for(const f of item.files){
-   check(validId(f?.id)&&!ids.has(f.id)&&(!f.original||object(f.original)&&!f.original.original));
-   ids.add(f.id);
-  }
- }
- if(plan.views!==undefined){
-  check(Array.isArray(plan.views)&&plan.views.length<=32);
-  const viewIds=new Set();
-  for(const v of plan.views){
-   check(object(v)&&validId(v.id)&&!viewIds.has(v.id)&&typeof v.name==='string'&&v.name.trim()&&v.name.length<=32&&object(v.overrides));
-   viewIds.add(v.id);
-   for(const [itemId,ov] of Object.entries(v.overrides)){
-    check(validId(itemId)&&object(ov));
-    if(ov.display!==undefined)check(object(ov.display)&&(ov.display.hidden===undefined||Array.isArray(ov.display.hidden)));
-    if(ov.print!==undefined)checkPrint(ov.print);
-    if(ov.active!==undefined)check(typeof ov.active==='string');
-   }
-  }
- }
- const hashes=new Set(entry.files);
- for(const f of filesOf(plan)){
-  check(validId(f.id)&&typeof f.name==='string'&&typeof f.pdf==='boolean'&&typeof f.type==='string'&&
-   !('blob' in f)&&!('key' in f)&&hashes.has(f.hash));
- }
-}
-async function digest(data){
- const hash=await crypto.subtle.digest('SHA-256',data);
- return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
 }
 const recordPath=(id,r)=>id+'-'+r.version+'.json';
 const filePath=(id,hash)=>id+'-'+hash+'.bin';
@@ -209,4 +152,4 @@ async function transfer(scope,request,progress,staged){
  }
  return count;
 }
-// Modified by AI on 2026-12-28 11:22:34
+// Modified by AI on 2026-12-31 22:20:36

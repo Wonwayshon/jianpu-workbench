@@ -35,6 +35,57 @@ const INSTRUMENTS={
  piccolo:'短笛',bassoon:'巴松',horn:'圆号',trumpet:'小号',trombone:'长号',tuba:'大号',
  violins:'小提琴组',violas:'中提琴组',cellos:'大提琴组',harp:'竖琴',marimba:'马林巴',timpani:'定音鼓',
 };
+// Match the full part name before the short score ID. Prefer specific names
+// over family names (长笛 vs 笛, 小提琴组 vs 小提琴). Unknown labels stay unset.
+const partAliases=[
+ ['violins',/小提琴组|小提琴群|\bviolins\b/i],
+ ['violas',/中提琴?|中提组|\b(?:violas?|vla)\b/i],
+ ['cellos',/大提琴?|低音提琴|低音革胡|大贝斯|\b(?:violoncellos?|cellos?|vc|double bass|contrabass)\b/i],
+ ['violin',/小提琴?|^小[一二12]$|(?:^|第)[一二12]提|\b(?:violin|vln|vn)\b/i],
+ ['yangqin',/扬琴|洋琴|揚琴|\b(?:yangqin|hammered dulcimer)\b/i],
+ ['guzheng',/古筝|古箏|古琴|\b(?:guzheng|guqin|zheng)\b/i],
+ ['ruan',/[大中小高低]?阮|柳琴|琵琶|三弦|月琴|\b(?:ruan|zhongruan|pipa|liuqin|sanxian)\b/i],
+ ['erhu',/二胡|高胡|中胡|京胡|板胡|椰胡|胡琴|^胡$|\b(?:erhu|gaohu|zhonghu)\b/i],
+ ['piccolo',/短笛|\b(?:piccolo|picc)\b/i],
+ ['ocarina',/陶笛|埙|\bocarina\b/i],
+ ['whistle',/哨笛|竖笛|\b(?:whistle|recorder)\b/i],
+ ['concertFlute',/长笛|長笛|横笛|洞箫|洞簫|^箫$|\b(?:flute|flauto|fl)\b/i],
+ ['flute',/竹笛|曲笛|梆笛|新笛|笛子|^笛[一二三123 ]*$|\bdizi\b/i],
+ ['clarinet',/单簧管|單簧管|黑管|葫芦丝|巴乌|\b(?:clarinets?|clarinetto|cl)\b/i],
+ ['oboe',/双簧管|雙簧管|唢呐|嗩吶|英语管|\b(?:oboes?|ob|suona|english horn)\b/i],
+ ['bassoon',/巴松|大管|低音管|\b(?:bassoon|fagott|bsn)\b/i],
+ ['trumpet',/小号|小號|\b(?:trumpet|tpt)\b/i],
+ ['trombone',/长号|長號|\b(?:trombone|tbn)\b/i],
+ ['tuba',/大号|大號|低音号|\btuba\b/i],
+ ['horn',/圆号|圓號|法国号|\b(?:horn|hn)\b/i],
+ ['harp',/竖琴|豎琴|箜篌|\bharp\b/i],
+ ['marimba',/马林巴|木琴|钢片琴|铝板琴|\b(?:marimba|xylophone)\b/i],
+ ['timpani',/定音鼓|\btimpani\b/i],
+ ['piano',/钢琴|鋼琴|键盘|电子琴|\b(?:piano|keyboard|pno)\b/i]
+];
+function matchPartTimbre(part){
+ for(const value of [part.name,part.id]){
+  const name=String(value||'').normalize('NFKC').trim();
+  // Try intact instrument names (including DIZI and TIMPANI) before Vln1 or FlII.
+  const base=name.replace(/([a-zA-Z])(?:I{1,3}|IV|\d+)$/,'$1');
+  const match=partAliases.find(([,pattern])=>pattern.test(name))||
+   (base!==name&&partAliases.find(([,pattern])=>pattern.test(base)));
+  if(match)return match[0];
+ }
+ return '';
+}
+function playbackSettings(opts){
+ const s=normalizeSettings(opts);
+ if(!s.partNames?.length)return s;
+ const overrides=s.partTimbres||{};
+ const inferred=s.partNames.map(part=>{
+  const manual=Object.hasOwn(overrides,part.id)?overrides[part.id]:null;
+  const auto=matchPartTimbre(part)||s.timbre;
+  const voices=(Array.isArray(manual)?manual:[manual]).map(id=>id==='default'?s.timbre:id||auto);
+  return [part.id,voices];
+ });
+ return {...s,partTimbres:{...overrides,...Object.fromEntries(inferred)}};
+}
 const timbreId=id=>typeof id==='string'&&Object.hasOwn(INSTRUMENTS,id)?id:'flute';
 function normalizeSettings(settings){
  const s={...DEFAULTS,...(settings&&typeof settings==='object'&&!Array.isArray(settings)?settings:{})};s.timbre=timbreId(s.timbre);
@@ -42,7 +93,7 @@ function normalizeSettings(settings){
   const entries=[];
   for(const [part,value] of Object.entries(s.partTimbres)){
    const voices=Array.isArray(value)?value:[value];
-   const valid=[...new Set(voices.filter((id,i)=>typeof id==='string'&&(Object.hasOwn(INSTRUMENTS,id)||i===0&&id==='')))];
+   const valid=[...new Set(voices.filter((id,i)=>typeof id==='string'&&(Object.hasOwn(INSTRUMENTS,id)||i===0&&(id===''||id==='default'))))];
    if(valid.length>1||valid[0])entries.push([part,valid.length===1?valid[0]:valid]);
   }
   s.partTimbres=Object.fromEntries(entries);
@@ -326,7 +377,7 @@ function partInstruments(parts,s){
  return new Map(parts.map(part=>{
   const choice=Object.hasOwn(s.partTimbres||{},part)?s.partTimbres[part]:s.timbre;
   const layers=Array.isArray(choice)?choice:[choice];
-  return [part,[...new Set(layers.map(id=>id||s.timbre))]];
+  return [part,[...new Set(layers.map(id=>id==='default'?s.timbre:id||s.timbre))]];
  }));
 }
 function renderPlans(events,s,sr,instruments){
@@ -379,7 +430,7 @@ function bowStrokes(events,offset){
 }
 // Prepare the first sounding window in a worker, then retain the established Web Audio clock.
 async function playReady(lines,opts,onEnd){
- const s=normalizeSettings(opts);
+ const s=playbackSettings(opts);
  if(![s.timbre,...Object.values(s.partTimbres||{}).flat()].some(Synth.canRender))return play(lines,opts,onEnd);
  stop();const mine=audioEpoch;ctx=new (window.AudioContext||window.webkitAudioContext)();const prepared=ctx;
  if(ctx.state==='suspended')ctx.resume().catch(()=>{});preparing={mine,onEnd};
@@ -396,7 +447,7 @@ async function playReady(lines,opts,onEnd){
 function play(lines,opts,onEnd){
  const reuse=opts._preparedContext&&ctx===opts._preparedContext;
  if(!reuse)stop();
- const s={...normalizeSettings(opts),...mix(opts.balance??DEFAULTS.balance)},all=schedule(lines,s),total=all.total;
+ const s={...playbackSettings(opts),...mix(opts.balance??DEFAULTS.balance)},all=schedule(lines,s),total=all.total;
  const point=playbackStart(all,s),{offset,written:writtenOffset,seek}=point;
  const events=eventsFrom(all,point);
  if(!events.length||offset>=total){if(reuse)stop();return false;} // silence can still carry a cursor
@@ -649,6 +700,6 @@ function position(){
  return {elapsed,total:playing.dur,beat:elapsed/playing.spb};
 }
 function duration(lines,opts){const s=normalizeSettings(opts);return schedule(lines,s).total*60/s.tempo}
-window.ScorePlayer={refreshCursor:()=>playing?.refresh(),currentToken:()=>playing?.currentToken(),startMetronome,metronomeSoundId,previewMetronomeSound,METRONOME_SOUNDS,paintBeatDots,position,duration,normalizeSettings,metronomeGrid,timingWarnings,setPartMute,setBalance,setPlaybackSound,referenceTone,previewTimbre,PREVIEW_PHRASES,TIMBRE_LIST,play,playReady,stop,schedule,isPlaying:()=>!!playing||preparing!=null,PATTERNS,loadSettings,saveSettings,tempoName,patternIcon,fillPatternGrid,meter};
+window.ScorePlayer={matchPartTimbre,refreshCursor:()=>playing?.refresh(),currentToken:()=>playing?.currentToken(),startMetronome,metronomeSoundId,previewMetronomeSound,METRONOME_SOUNDS,paintBeatDots,position,duration,normalizeSettings,metronomeGrid,timingWarnings,setPartMute,setBalance,setPlaybackSound,referenceTone,previewTimbre,PREVIEW_PHRASES,TIMBRE_LIST,play,playReady,stop,schedule,isPlaying:()=>!!playing||preparing!=null,PATTERNS,loadSettings,saveSettings,tempoName,patternIcon,fillPatternGrid,meter};
 })();
-// Modified by AI on 2026-12-31 22:03:03
+// Modified by AI on 2027-01-01 11:56:39

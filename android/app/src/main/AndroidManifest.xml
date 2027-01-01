@@ -13,6 +13,10 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <application android:label="笛调之间" android:icon="@drawable/app_icon" android:theme="@style/AppTheme" android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/data_extraction_rules" android:usesCleartextTraffic="false" android:supportsRtl="true">
+        <provider android:name=".MainActivity$ConcertProvider" android:authorities="${applicationId}.concert"
+            android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/concert_paths" />
+        </provider>
         <provider android:name=".AppUpdate$Provider" android:authorities="${applicationId}.update"
             android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/app_update_paths" />
@@ -49,4 +53,4 @@
         </activity>
     </application>
 </manifest>
-<!-- Modified by AI on 2026-12-29 09:50:00 -->
+<!-- Modified by AI on 2027-01-01 00:42:01 -->

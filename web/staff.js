@@ -234,8 +234,9 @@ async function render(host,lines,opts={}){
  const wrapSpacing=Math.max(1.15,engraving?.minSpacing??1.2);
  const wrapOptions={wrap:{minSpacing:wrapSpacing,minSpacingLimit:Math.max(1.05,wrapSpacing-0.1)}};
  const printOptions=layout?{oneSvgPerLine:true,...wrapOptions,lineThickness:(layout.ink-100)/100+(layout.stroke??0)}: {};
- const titleSize=layout?layout.title*18/layout.size:0,metaSize=layout?layout.meta*14.5/layout.size:0;
- const fonts=layout?{titlefont:`"PingFang SC",sans-serif ${titleSize}`,tempofont:`serif ${metaSize} bold`,annotationfont:`sans-serif ${metaSize}`}:{};
+ const typography=layout||engraving?.typography;
+ const titleSize=typography?typography.title*18/typography.size:0,metaSize=typography?typography.meta*14.5/typography.size:0;
+ const fonts=typography?{titlefont:`"PingFang SC",sans-serif ${titleSize}`,tempofont:`serif ${metaSize} bold`,annotationfont:`sans-serif ${metaSize}`}:{};
  if(layout?.faces){
   const {size:body,title,meta}=layout.faces;
   Object.assign(fonts,{titlefont:title+' '+titleSize,tempofont:meta+' '+metaSize+' bold',
@@ -377,4 +378,4 @@ async function render(host,lines,opts={}){
 
 window.Staff={toABC,render,loadAbcjs,abcKey,spell};
 })();
-// Modified by AI on 2026-12-31 22:01:31
+// Modified by AI on 2027-01-01 11:51:08

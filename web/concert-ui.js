@@ -1,4 +1,8 @@
 const paths={
+ tag:'M3 4h9l9 9-8 8-10-10zM9 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z',
+ eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
+ eyeOff:'M3 3l18 18M10 5q7-1 12 7l-3 4M6 6q-3 2-4 6 6 10 15 6M9 9a4 4 0 0 0 6 6',
+ share:'M9 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM21 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM21 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM8.6 10.5l6.8-4M8.6 13.5l6.8 4',
  search:'M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0ZM15.5 15.5 21 21',
  filter:'M4 8h6m4 0h6M4 16h10m4 0h2M14 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM18 16a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
  pitch:'M7 4v16m-4-4 4 4 4-4m6 4V4m-4 4 4-4 4 4',
@@ -109,9 +113,23 @@ export function toggle(label,on,change,checkbox=false){
  el.onchange=()=>change(el[key],el);
  return wrap;
 }
+export function itemTitle(item,prefix=''){
+ const title=prefix+item.title,tags=item.tags||[];
+ if(!tags.length)return title;
+ const wrap=node('span','cp-tagged-title'),badges=node('span','cp-badges');
+ wrap.title=[title,...tags].join(' · ');
+ wrap.append(node('span','cp-entry-name',title),badges);
+ for(const tag of tags.slice(0,3))badges.append(node('span','cp-badge',tag));
+ for(let shown=0;shown<=3&&shown<tags.length;shown++){
+  const more=node('span','cp-extra cp-after-'+shown,'+'+(tags.length-shown));
+  more.setAttribute('aria-label',tags.slice(shown).join('、'));
+  badges.append(more);
+ }
+ return wrap;
+}
 export function listing(label,description,action,symbol,selected=false){
  const el=node('md-list-item','cp-listing');el.type='button';el.onclick=run(action);
- const title=node('span','',label);title.slot='headline';el.append(title);
+ const title=typeof label==='string'?node('span','',label):label;title.slot='headline';el.append(title);
  if(description){const hint=node('span','',description);hint.slot='supporting-text';el.append(hint)}
  if(symbol){
   const lead=typeof symbol==='string'?icon(symbol):symbol;
@@ -120,6 +138,40 @@ export function listing(label,description,action,symbol,selected=false){
  if(selected)el.setAttribute('aria-current','true');
  return el;
 }
+export function editorTabs(split,showPreview,signal,song=false){
+ const tabs=node('md-outlined-segmented-button-set','material-tabs '+(song?'cp-song-tabs':'cp-cue-tabs'));
+ tabs.setAttribute('aria-label',song?'曲目视图':'文稿视图');
+ function select(mode){
+  for(const tab of tabs.children){
+   tab.selected=tab.dataset.mode===mode;
+   tab.setAttribute('aria-pressed',String(tab.selected));
+  }
+  split.dataset.mode=mode;
+  if(mode!=='edit')showPreview();
+ }
+ for(const [mode,label] of [['edit','编辑'],['preview','预览'],['both','对照']]){
+  const button=node('md-outlined-segmented-button');
+  button.noCheckmark=true;button.setAttribute('label',label);
+  button.dataset.mode=mode;button.onclick=()=>select(mode);
+  tabs.append(button);
+ }
+ select(song&&split.clientWidth>=900?'both':'edit');
+ const compare=tabs.lastElementChild;
+ // Changing the tab count can resize the observed editor in the same frame.
+ let frame;
+ const resize=new ResizeObserver(([entry])=>{
+  const narrow=entry.contentRect.width<900;
+  cancelAnimationFrame(frame);
+  frame=requestAnimationFrame(()=>{
+   if(narrow&&split.dataset.mode==='both')select('edit');
+   if(narrow)compare.remove();else if(!compare.parentElement)tabs.append(compare);
+  });
+ });
+ resize.observe(split);
+ signal.addEventListener('abort',()=>{resize.disconnect();cancelAnimationFrame(frame)});
+ return tabs;
+}
+
 export function reorder(array,index,step){
  const next=array.slice();
  next.splice(index+step,0,...next.splice(index,1));return next;
@@ -130,4 +182,4 @@ export function movers(array,index,update){
   b.disabled=!array[index+step];return b;
  });
 }
-// Modified by AI on 2026-12-28 15:28:51
+// Modified by AI on 2027-01-01 01:00:01

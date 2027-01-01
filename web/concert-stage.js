@@ -1,8 +1,9 @@
-import {node,group,grow,row,small,button,icon,tool,modal,field,choice,listing,toggle,movers,run} from './concert-ui.js';
-import {cueTabs,cueWriting} from './concert-cue.js';
+import {node,group,grow,row,small,button,icon,tool,modal,field,choice,listing,itemTitle,toggle,movers,run,editorTabs} from './concert-ui.js';
+import {editTags} from './concert-filters.js';
+import {cueWriting} from './concert-cue.js';
 import {renderCue,toggleTask} from './concert-markdown.js';
-import {sources,drawScore,scoreFor,showFile} from './concert-score.js';
-import {mergeText,writeArchive,attachment,fileBlob,viewOf,resolveItem} from './concert-data.js';
+import {sources,drawScore,scoreFor,styleScore,showFile} from './concert-score.js';
+import {mergeText,writeArchive,attachment,fileBlob,viewOf,resolveItem,visibleItems,hiddenItems} from './concert-data.js';
 
 function showContent(host,item,source,signal,changeTask){
  host.replaceChildren();host.scrollTop=host.scrollLeft=0;
@@ -70,6 +71,7 @@ function musicReader(view,item,signal){
  function drawOne(container,pageIndex){
   const host=group('cp-reader-page');
   container.append(host);
+  styleScore(host,options,kind);
   if(kind==='staff'){
    Staff.render(host,pages[pageIndex],{...options,keyLabel,width:host.clientWidth,fitPage:true,shouldRender:()=>host.isConnected})
     .catch(e=>host.textContent=e.message);
@@ -81,6 +83,7 @@ function musicReader(view,item,signal){
   if(mode==='scroll'){
    const host=group('viewer-sheet jp-score cp-sheet');
    view.append(host);
+   styleScore(host,options,kind);
    if(kind==='staff')await Staff.render(host,lines,{...options,keyLabel,shouldRender:()=>host.isConnected});
    else Jianpu.render(host,lines,options);
    if(anchor&&ticket===revision&&!signal.aborted)restoreAnchor(view,anchor);
@@ -97,6 +100,7 @@ function musicReader(view,item,signal){
    const probe=group('viewer-sheet jp-score cp-reader-probe');
    if(spread)probe.style.width=colWidth+'px';
    view.append(probe);
+   styleScore(probe,options,kind);
    Jianpu.render(probe,lines,{...options,manualOverlay:true});
    packReflowPages(probe,height,pages);
   }
@@ -152,31 +156,6 @@ function fileReader(view,item,source,signal,select){
  };
 }
 
-function stageReaderMode(initial,change){
- const el=document.createElement('md-outlined-segmented-button-set');
- el.className='material-tabs reader-mode';el.setAttribute('aria-label','阅读方式');
- const defs=[['scroll','滚动'],['page','翻页'],['spread','双页']];
- let current=initial;
- for(const [id,label] of defs){
-  const b=document.createElement('md-outlined-segmented-button');
-  b.noCheckmark=true;b.setAttribute('label',label);b.dataset.mode=id;
-  b.onclick=()=>{if(id!==current){sync(id);change(id)}};
-  el.append(b);
- }
- function sync(value,allowSpread=true){
-  current=value;
-  const spreadBtn=el.querySelector('[data-mode=spread]');
-  if(spreadBtn)spreadBtn.hidden=!allowSpread;
-  const active=value==='spread'&&!allowSpread?'page':value;
-  for(const b of el.children){
-   b.selected=b.dataset.mode===active;
-   b.setAttribute('aria-pressed',String(b.selected));
-  }
- }
- sync(current);
- return {el,sync};
-}
-
 const STAGE_SESSION_KEY='flute.concert.session.v1';
 export function readStageSession(){
  try{
@@ -197,6 +176,16 @@ export function stage(getPlan,index,update,viewCtrl,initialPositions=null){
  }
  const activeViewId=()=>viewCtrl?.getViewId?.()||'';
  const activeView=()=>viewOf(getPlan(),activeViewId());
+ // Keep the persisted index in the original set list, even when some rows are skipped.
+ function order(){
+  const plan=getPlan(),hidden=hiddenItems(plan,activeViewId());
+  return plan.items.flatMap((it,i)=>hidden.has(it.id)?[]:[i]);
+ }
+ function move(step){
+  const sequence=order();
+  const to=sequence[sequence.indexOf(index)+step];
+  if(to!==undefined)go(to);
+ }
  const posKey=(it,src)=>it?`${activeViewId()}:${it.id}:${src?.id||'cue'}`:'';
  let saveSessionTimer=0,exited=false;
  function persistSessionNow(){
@@ -245,27 +234,33 @@ export function stage(getPlan,index,update,viewCtrl,initialPositions=null){
  sourceButton.append(node('span'),arrow);
  const list=tool('演出目录','list',()=>{
   const plan=getPlan(),menu=modal(plan.title);
-  plan.items.forEach((entry,i)=>{
-   menu.body.append(listing((i+1)+'　'+entry.title,entry.kind==='cue'?'环节':'曲目',()=>{
+  order().forEach((i,n)=>{
+   const entry=plan.items[i];
+   menu.body.append(listing(itemTitle(entry,(n+1)+'　'),entry.kind==='cue'?'环节':'曲目',()=>{
     menu.dismiss();go(i);
    },entry.kind==='cue'?'cue':'music',index===i));
   });
   menu.body.querySelector('[aria-current]')?.scrollIntoView({block:'nearest'});
  });
  head.prepend(list);
- const prev=button('上一曲',()=>go(index-1),'filled-tonal','back');
- const next=button('下一曲',()=>go(index+1),'filled','next');next.setAttribute('trailing-icon','');
+ const prev=button('上一曲',()=>move(-1),'filled-tonal','back');
+ const next=button('下一曲',()=>move(1),'filled','next');next.setAttribute('trailing-icon','');
  const position=small('');
  const settings=tool('显示设置','display',()=>displayOptions(item,async changed=>{await update(changed);go(index)},activeView()?.name||''));
- const edit=tool('编辑','edit',()=>editItem(item,async changed=>{await update(changed);go(index)},false,activeView()?.name||''));
+ const edit=tool('编辑','edit',()=>editItem(item,async changed=>{await update(changed);go(index)},false,activeView()?.name||'',getPlan().items));
  const viewSelect=node('app-option-select','cp-stage-view');
  viewSelect.setAttribute('aria-label','切换声部视角');
  viewSelect.hidden=true;
  viewSelect.onchange=()=>{
   if(!viewCtrl?.setViewId)return;
+  if(!visibleItems(getPlan(),viewSelect.value).length){
+   viewSelect.value=activeViewId();
+   AppDialogs.notice('该视角已隐藏全部节目，请先在节目单中恢复显示。','没有可演出的节目');
+   return;
+  }
   rememberPosition();
   viewCtrl.setViewId(viewSelect.value);
-  go(index);
+  go(index,true);
  };
  function syncStageViews(){
   const plan=getPlan(),views=plan.views||[];
@@ -294,7 +289,8 @@ export function stage(getPlan,index,update,viewCtrl,initialPositions=null){
    await update({...item,files:item.files.map(f=>f.id===file.id?result:f)});go(index);
   }
  });
- head.insertBefore(viewSelect,m.close);head.insertBefore(bar,m.close);head.insertBefore(settings,m.close);head.insertBefore(edit,m.close);
+ const readerTools=group('cp-row cp-reader-tools',viewSelect,bar);
+ m.close.before(readerTools,settings,edit);
  const rail=group('cp-scrollbar'),thumb=group('cp-scrollbar-thumb');
  rail.hidden=true;rail.setAttribute('aria-hidden','true');rail.append(thumb);
  m.body.replaceChildren(view,rail);m.foot.append(prev,position,next);
@@ -339,7 +335,7 @@ export function stage(getPlan,index,update,viewCtrl,initialPositions=null){
  }catch{}
  const canSpread=()=>view.clientWidth>=820&&view.clientWidth>view.clientHeight;
  const effectiveMode=()=>readMode==='spread'&&!canSpread()?'page':readMode;
- const mode=stageReaderMode(readMode,value=>{
+ const mode=ScoreReader.readerMode(readMode,value=>{
   readMode=value;
   try{localStorage.setItem('flute.concert.paged',value==='spread'?'2':value==='page'?'1':'0')}catch{}
   pendingRestore=null;
@@ -375,7 +371,7 @@ export function stage(getPlan,index,update,viewCtrl,initialPositions=null){
   mode.sync(readMode,allowSpread);
   const currentMode=layout?effectiveMode():'scroll';
   const pages=!!layout&&currentMode!=='scroll';
-  const multiItem=getPlan().items.length>1;
+  const multiItem=order().length>1;
   view.classList.toggle('cp-paged',pages);
   nav.hidden=!pages;
   position.hidden=pages||!multiItem;
@@ -428,15 +424,17 @@ export function stage(getPlan,index,update,viewCtrl,initialPositions=null){
   const box=view.getBoundingClientRect();
   turn(e.clientX<box.left+box.width/2?-1:1);
  };
- function go(to){
-  const plan=getPlan();
-  if(!plan.items[to]||!m.d.open)return;
-  if(item)rememberPosition();
+ function go(to,switched=false){
+  const plan=getPlan(),sequence=order();
+  if(!sequence.length||!m.d.open)return;
+  to=sequence.find(i=>i>=to)??sequence.at(-1);
+  const at=sequence.indexOf(to);
+  if(item&&!switched)rememberPosition();
   syncStageViews();
   const dir=item&&to!==index?(to>index?1:-1):0;
   index=to;item=resolveItem(plan,plan.items[index],activeViewId());
-  m.heading.textContent=item.title;position.textContent='节目 '+(index+1)+' / '+plan.items.length;
-  prev.disabled=index===0;next.disabled=index===plan.items.length-1;
+  m.heading.replaceChildren(itemTitle(item));position.textContent='节目 '+(at+1)+' / '+sequence.length;
+  prev.disabled=at===0;next.disabled=at===sequence.length-1;
   const options=sources(item);active=options.find(s=>s.id===item.active)||options[0];
   pendingRestore=savedPos.get(posKey(item,active))||null;
   settings.hidden=item.kind==='cue'||!item.text.trim();
@@ -450,6 +448,7 @@ export function stage(getPlan,index,update,viewCtrl,initialPositions=null){
   annotate.hidden=active?.pdf===undefined;
   fit.setAttribute('aria-pressed',String(!!item.display.fitPage));
   bar.hidden=!active||item.kind==='cue';
+  readerTools.hidden=bar.hidden&&viewSelect.hidden;
   render?.abort();render=new AbortController();view.replaceChildren();view.scrollTop=view.scrollLeft=0;
   view.classList.remove('cp-fit');layout=null;
   try{
@@ -475,7 +474,7 @@ export function stage(getPlan,index,update,viewCtrl,initialPositions=null){
  document.addEventListener('keydown',e=>{
   if(e.defaultPrevented||!stageActive()||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target.closest?.('app-option-select'))return;
   if(['ArrowLeft','ArrowRight'].includes(e.key)){
-   e.preventDefault();go(index+(e.key==='ArrowLeft'?-1:1));
+   e.preventDefault();move(e.key==='ArrowLeft'?-1:1);
   }
  },{signal:m.signal});
  go(index);
@@ -630,20 +629,27 @@ async function editFile(file){
  return {...attachment(result),id:file.id,original:file.original||file};
 }
 
-export function editItem(original,save,fresh=false,viewName=''){
+export function editItem(original,save,fresh=false,viewName='',items=[]){
  const cue=original.kind==='cue',item={...original,files:original.files.slice(),display:{...original.display},settings:{...original.settings}};
- const m=modal(cue?(item.title||'环节文稿'):((fresh?'添加':'编辑')+'曲目'),cue?'cp-edit cp-cue-dialog':'cp-edit');
+ const m=modal(cue?(item.title||'环节文稿'):((fresh?'添加':'编辑')+'曲目'),cue?'cp-edit cp-cue-dialog':'cp-edit cp-song-dialog');
  if(cue)m.d.dataset.motion='fullscreen';
  const title=cue?null:field('曲名',item.title);
  const text=node('textarea','cp-input');text.spellcheck=false;text.value=item.text;
  text.setAttribute('aria-label',cue?'Markdown 文稿':'排练谱文');if(!cue)text.placeholder='在这里输入或粘贴谱文，也可以只添加 PDF 和图片。';
  const preview=group('cp-view'),left=group('cp-write',text),split=group('cp-split',left,preview);
- const tools=group('cp-tools'),files=group('cp-attachments');
+ const tools=group('cp-tools'),files=group('cp-row cp-song-files');
+ let tabs;
+ function previewSource(id){
+  item.active=id;previewPending=true;
+  if(split.dataset.mode==='edit')tabs.querySelector('[data-mode=preview]').click();
+  else refresh();
+  fileRows();
+ }
  let timer,render,dirty=false,previewPending=false;
  function refresh(){
-  timer=null;previewPending=false;
+  clearTimeout(timer);timer=null;previewPending=false;
   render?.abort();render=new AbortController();
-  const source=sources(item).find(s=>s.id===item.active)||sources(item)[0];
+  const options=sources(item),source=options.find(s=>s.id===item.active)||options[0];
   const scroll=preview.scrollTop;
   const rendered=item.text;
   showContent(preview,item,source,render.signal,line=>{
@@ -656,33 +662,55 @@ export function editItem(original,save,fresh=false,viewName=''){
   });
   if(cue)preview.scrollTop=scroll;
  }
+ function manageFiles(){
+  const menu=modal('管理附件','cp-file-manager');
+  const redraw=()=>{
+   menu.body.replaceChildren();
+   for(const [i,file] of item.files.entries()){
+    const name=listing(file.name,'',()=>{menu.dismiss();previewSource(file.id)},file.pdf?'file':'photo',file.id===item.active);
+    const remove=tool('移除附件','remove',async()=>{
+     if(!await AppDialogs.confirm({title:'移除附件？',message:file.name,accept:'移除'}))return;
+     item.files.splice(i,1);dirty=true;
+     if(item.active===file.id)item.active=item.files[i]?.id||item.files.at(-1)?.id||'text';
+     refresh();fileRows();
+     if(item.files.length)redraw();else menu.dismiss();
+    });
+    remove.classList.add('cp-danger');
+    const restore=file.original&&button('还原',async()=>{
+     if(!await AppDialogs.confirm({title:'还原原谱？',message:'此附件的批注将被移除。',accept:'还原'}))return;
+     item.files[i]={...file.original,id:file.id};dirty=true;redraw();fileRows();refresh();
+    });
+    menu.body.append(group('cp-file',name,restore,...movers(item.files,i,next=>{
+     item.files=next;dirty=true;redraw();fileRows();
+    }),remove));
+   }
+  };
+  redraw();menu.foot.append(button('完成',menu.dismiss,'filled'));
+ }
  function fileRows(){
   files.replaceChildren();
-  if(cue)return;
-  for(const [i,file] of item.files.entries()){
-   const view=button(file.name,()=>{item.active=file.id;refresh();fileRows()},file.id===item.active?'filled-tonal':'text');
-   view.classList.add('cp-file-name');view.title=file.name;
-   view.setAttribute('aria-pressed',String(file.id===item.active));
-   const ink=tool('手写批注','ink',async()=>{
-    const result=await editFile(file);
-    if(result){item.files[i]=result;item.active=result.id;dirty=true;fileRows();refresh()}
-   });
-   const remove=tool('移除附件','remove',async()=>{
-    if(!await AppDialogs.confirm({title:'移除附件？',message:file.name,accept:'移除'}))return;
-    item.files.splice(i,1);dirty=true;fileRows();refresh();
-   });
-   const restore=file.original&&button('还原',async()=>{
-    if(!await AppDialogs.confirm({title:'还原原谱？',message:'此附件的批注将被移除。',accept:'还原'}))return;
-    item.files[i]={...file.original,id:file.id};dirty=true;fileRows();refresh();
-   });
-   files.append(group('cp-file',view,restore,...movers(item.files,i,next=>{item.files=next;dirty=true;fileRows()}),ink,remove));
+  if(cue||!item.files.length)return;
+  const options=sources(item),active=options.find(s=>s.id===item.active)||options[0];
+  const strip=group('cp-tools cp-source-strip');
+  let images=0,pdfs=0;
+  for(const source of options){
+   const label=source.id==='text'?'谱文':source.pdf?'PDF '+(++pdfs):'图片 '+(++images);
+   const tab=button(label,()=>previewSource(source.id),source===active?'filled-tonal':'text');
+   tab.title=source.name;tab.setAttribute('aria-pressed',String(source===active));
+   strip.append(tab);
   }
+  files.append(strip);
+  if(active.id!=='text')files.append(tool('手写批注','ink',async()=>{
+   const result=await editFile(active);
+   if(!result)return;
+   item.files[item.files.indexOf(active)]=result;dirty=true;previewSource(active.id);
+  }));
+  files.append(tool('管理附件','list',manageFiles));
   requestAnimationFrame(()=>{
-   const selected=files.querySelector('[aria-pressed=true]')?.parentElement;
-   if(!selected)return;
-   const top=selected.offsetTop,bottom=top+selected.offsetHeight;
-   if(top<files.scrollTop)files.scrollTop=top;
-   else if(bottom>files.scrollTop+files.clientHeight)files.scrollTop=bottom-files.clientHeight;
+   const selected=strip.querySelector('[aria-pressed=true]');
+   if(!selected||!strip.isConnected)return;
+   const box=strip.getBoundingClientRect(),rect=selected.getBoundingClientRect();
+   if(rect.right>box.right)strip.scrollLeft+=rect.right-box.right;
   });
  }
  if(!cue){
@@ -691,21 +719,21 @@ export function editItem(original,save,fresh=false,viewName=''){
    const chosen=Array.from(input.files);input.value='';
    if(!chosen.length)return;
    const added=chosen.map(attachment);
-   item.files.push(...added);item.active=added[0].id;dirty=true;
+   item.files.push(...added);dirty=true;
    if(!title.value.trim())title.value=chosen[0].name.replace(/\.[^.]+$/,'');
-   fileRows();refresh();
+   previewSource(added[0].id);
   });
-  const notation=button('谱文',()=>{item.active='text';refresh();fileRows();text.focus()},'filled-tonal','music');
-  const display=tool('显示设置','display',()=>displayOptions(item,next=>{Object.assign(item,next);dirty=true;refresh();fileRows()},viewName));
-  tools.append(input,notation,button('图片 / PDF',()=>input.click(),'outlined','add'),display);
-  if(!fresh)tools.append(tool('与谱库同步','library',async()=>{
+  const display=()=>displayOptions(item,next=>{Object.assign(item,next);dirty=true;refresh();fileRows()},viewName);
+  const add=button('图片 / PDF',()=>input.click(),'outlined','add');
+  add.title='添加图片或 PDF';
+  const sync=async()=>{
    if(dirty){
     if(!await AppDialogs.confirm({title:'先保存本曲？',message:'同步谱库前需要保存当前排练修改。',accept:'保存并继续'}))return;
     await persist();
    }else m.dismiss();
    await libraryActions(item,save);
-  }));
-  const pitch=tool('转谱设置','pitch',()=>{
+  };
+  const pitch=()=>{
    const form=modal('转谱设置'),s={...item.settings};
    for(const [key,label,initial,id] of [['key','原谱 1 =','0','songKey'],['octave','中音 1 在','4','tonicOctave'],['shift','音区调整','0','shift'],['spelling','变化音','auto','spelling']]){
     const opts=Array.from(document.getElementById(id).options,o=>[o.value,o.textContent.trim()]);
@@ -715,9 +743,39 @@ export function editItem(original,save,fresh=false,viewName=''){
    form.foot.append(button('应用',()=>{
     item.settings=s;item.active='text';dirty=true;form.dismiss();refresh();fileRows();
    },'filled'));
+  };
+  const actions=[['转谱设置','pitch',pitch],['显示设置','display',display]];
+  if(!fresh)actions.push(['与谱库同步','library',sync]);
+  tools.append(input,add);
+  for(const [label,symbol,action] of actions){
+   const b=button(label,action,'text',symbol);b.title=label;tools.append(b);
+  }
+  title.label='';title.placeholder='输入曲名';title.classList.add('cp-song-title');
+  const pencil=icon('edit');pencil.slot='leading-icon';title.append(pencil);
+  const tagButton=button('',()=>editTags(item,items,tags=>{
+   item.tags=tags;dirty=true;syncTags();
+  }),'text','tag');
+  tagButton.setAttribute('aria-label','曲目标签');
+  const tagLabel=node('span','cp-ellipsis');tagButton.append(tagLabel);
+  function syncTags(){
+   tagButton.title=item.tags?.join(' · ')||'曲目标签';
+   tagLabel.textContent=item.tags?.length?item.tags[0]+(item.tags.length>1?' +'+(item.tags.length-1):''):'标签';
+  }
+  syncTags();
+  const hint=small('仅保存到本场演出');
+  m.heading.parentElement.replaceWith(title,tagButton,grow(),hint);
+  m.body.append(split);
+  preview.setAttribute('aria-label','乐谱预览');
+  tabs=editorTabs(split,()=>{if(!render||previewPending)refresh()},m.signal,true);
+  const extra=tool('更多设置','more',()=>{
+   const menu=modal('曲目设置');
+   for(const [label,symbol,action] of actions){
+    menu.body.append(listing(label,'',()=>{menu.dismiss();return action()},symbol));
+   }
   });
-  tools.insertBefore(pitch,display);
-  left.prepend(tools,files);
+  extra.className='cp-song-more';tools.append(extra);
+  m.body.prepend(group('cp-row cp-song-bar',tabs,tools),files);
+  if(item.files.length&&!item.text.trim()&&split.dataset.mode==='edit')tabs.querySelector('[data-mode=preview]').click();
  }else{
   split.classList.add('cp-cue-editor');
   const renameCue=tool('重命名环节','edit',async()=>{
@@ -726,7 +784,7 @@ export function editItem(original,save,fresh=false,viewName=''){
   });
   renameCue.classList.add('cp-cue-rename');
   m.heading.parentElement.after(renameCue);
-  m.close.before(cueTabs(split,()=>{
+  m.close.before(editorTabs(split,()=>{
    if(previewPending){clearTimeout(timer);refresh()}
   },m.signal));
   left.append(...cueWriting(text,item,m));
@@ -738,10 +796,11 @@ export function editItem(original,save,fresh=false,viewName=''){
   preview.setAttribute('aria-label','文稿预览');
  }
  function changed(){
+  const switchSource=!cue&&item.files.length&&(item.active!=='text'||!!item.text.trim()!==!!text.value.trim());
   dirty=true;item.text=text.value;
-  if(!cue&&item.active!=='text'){item.active='text';fileRows()}
+  if(switchSource){item.active='text';fileRows()}
   clearTimeout(timer);previewPending=true;
-  if(!cue||split.dataset.mode!=='edit')timer=setTimeout(refresh,180);
+  if(split.dataset.mode!=='edit')timer=setTimeout(refresh,180);
  }
  if(title)title.oninput=()=>dirty=true;
  text.oninput=changed;
@@ -753,18 +812,13 @@ export function editItem(original,save,fresh=false,viewName=''){
   await save({...item,text:text.value,files:retained});m.dismiss();
  }
  m.close.onclick=run(async()=>{
-  if(!dirty||await AppDialogs.confirm({title:'放弃本次编辑？',message:cue?'尚未保存的环节文稿将被丢弃。':'尚未保存的谱文、附件和手写修改将被丢弃。',accept:'放弃'}))m.dismiss();
+  if(!dirty||await AppDialogs.confirm({title:'放弃本次编辑？',message:cue?'尚未保存的环节文稿将被丢弃。':'尚未保存的曲名、标签、谱文和附件修改将被丢弃。',accept:'放弃'}))m.dismiss();
  });
  m.signal.addEventListener('abort',()=>{clearTimeout(timer);render?.abort()});
- if(cue){
-  m.body.append(split);
- }else{
-  m.body.append(title,split);
- }
+ if(cue)m.body.append(split);
  const saveButton=button('保存',persist,'filled');
- if(cue){m.foot.remove();m.close.before(saveButton)}
- else m.foot.append(grow(small('仅保存到本场演出')),saveButton);
- fileRows();if(cue){previewPending=true;text.focus({preventScroll:true})}else{refresh();if(fresh)title.focus()}
+ m.foot.remove();m.close.before(saveButton);
+ fileRows();if(cue){previewPending=true;text.focus({preventScroll:true})}else if(fresh)title.focus();
 }
 
 
@@ -820,4 +874,4 @@ export async function libraryActions(item,save){
  },'add'));
  m.body.append(small('同步只处理谱文。图片、PDF 和手写批注保留在本场演出中。'));
 }
-// Modified by AI on 2026-12-31 22:01:05
+// Modified by AI on 2027-01-01 11:55:35

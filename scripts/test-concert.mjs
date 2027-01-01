@@ -117,6 +117,11 @@ try{
  await page.waitForFunction(()=>!document.body.classList.contains('keyboard-open'));
  await click('.cp-pick md-checkbox');await action('加入 1 曲');
  await click('[title="编辑曲目"]');
+ await $('.cp-song-dialog [data-mode=both].cp-split').waitFor();
+ await click('.cp-song-dialog [aria-label="曲目标签"]');
+ await field('新标签','独奏');await click('[title="添加标签"]');
+ await field('新标签','独奏');await click('[title="添加标签"]');
+ await field('新标签','返场');await action('确定');
  await $('.cp-input').fill(example.replace('1 2','2 2'));
  const pdf=await PDFDocument.create();
  for(const width of [424,536])pdf.addPage([width,640]).drawText('Page '+width,{x:40,y:560});
@@ -130,9 +135,21 @@ try{
  }
  await $('.cp-edit input[type=file]').setInputFiles(files);
  await $('.cp-edit .cp-page canvas').first().waitFor();
+ await click('.cp-edit [title="管理附件"]');
+ assert.equal(await $('.cp-file-manager .cp-file').count(),3);
+ await click('.cp-file-manager [title="关闭"]');
+ await $('.cp-source-strip').getByText('图片 2',{exact:true}).click();
+ await $('.cp-edit img[alt="red.png"]').waitFor();
+ await $('.cp-source-strip').getByText('PDF 1',{exact:true}).click();
+ await $('.cp-edit .cp-page canvas').first().waitFor();
  await action('保存');await $('.cp-edit').waitFor({state:'detached'});
  await page.reload();
  await $('.cp-entry').nth(1).waitFor();
+ assert.deepEqual(await $('.cp-entry .cp-badge').allTextContents(),['独奏','返场']);
+ await click('.cp-entry [title="更多操作"]');await action('曲目标签');
+ await $('.cp-tag-editor md-filter-chip[title="返场"]').click();
+ await action('确定');
+ await page.waitForFunction(()=>document.querySelectorAll('.cp-entry .cp-badge').length===1);
  assert.equal(await page.evaluate(async()=>(await ScoreLibrary.getRecord('score-demo')).results[0].text),example);
  await library(example.replace('6 -','7 -'));
  await click('.cp-entry [title="更多操作"]');await action('与谱库同步');await action('合并到排练副本');
@@ -149,6 +166,10 @@ try{
   });
  }
  await action('开始演出');await $('.cp-stage .cp-page canvas').first().waitFor();
+ assert.equal(await $('.cp-stage h2 .cp-badge').textContent(),'独奏');
+ await click('.cp-stage [title="演出目录"]');
+ assert.equal(await $('.cp-dialog:not(.cp-stage) .cp-listing .cp-badge').textContent(),'独奏');
+ await click('.cp-dialog:not(.cp-stage) [title="关闭"]');
  const closeStage=async()=>{await click('.cp-stage [title="关闭"]');await $('md-dialog[open] md-filled-button').click()};
  const mode=label=>click('.cp-stage .reader-mode [label="'+label+'"]');
  await mode('翻页');
@@ -330,15 +351,65 @@ try{
  await page.evaluate(async()=>{
   const {plans,savePlan,attachment}=await import('./concert-data.js');
   const [plan]=await plans(),files=plan.items[0].files;
-  files[0]={...attachment(new File(['ink'],'批注.pdf',{type:'application/pdf'})),id:files[0].id,original:files[0]};
+  files[0]={...attachment(new File(['%PDF-1.7 ink'],'批注.pdf',{type:'application/pdf'})),id:files[0].id,original:files[0]};
   await savePlan(plan);
  });
  assert.equal((await sync(page)).up,1);
  const originalPlan=await readPlans(page);
  assert.equal(originalPlan[0].files.length,5);
  assert.deepEqual(originalPlan[0].tags,['民乐','春季']);
+ assert.deepEqual(originalPlan[0].items[0].tags,['独奏']);
  assert.equal(originalPlan[0].items[0].print.layout.gap,26);
  assert.equal(originalPlan[0].items[0].display.gap,undefined);
+ await click('.cp-export [title="关闭"]');
+ // A plan archive is independent of DAV IDs, library bindings and device storage keys.
+ await page.evaluate(()=>window.dispatchEvent(new Event('concert-sync')));
+ await page.waitForFunction(()=>document.querySelector('.cp-main .cp-entry')?.textContent.includes('分谱'));
+ if(!await $('[title="分享计划"]').isVisible())await click('.cp-results .cp-listing');
+ await click('[title="分享计划"]');
+ const zipDownload=page.waitForEvent('download');
+ await action('导出 ZIP');
+ const archive=await zipDownload;
+ assert.ok(archive.suggestedFilename().endsWith('演出计划.zip'));
+ const received=await browser.newPage({viewport:{width:320,height:780}});
+ await received.addInitScript(()=>localStorage.setItem('flute.webdav.v1',JSON.stringify({url:'https://dav.test/',user:'demo'})));
+ received.setDefaultTimeout(7000);
+ await received.goto(url+'#concert');
+ const importFile=async()=>{
+  const chooser=received.waitForEvent('filechooser');
+  await received.locator('[title="导入演出计划 ZIP"]').click();
+  await (await chooser).setFiles(await archive.path());
+  await received.locator('.cp-archive md-filled-button').waitFor();
+ };
+ await importFile();
+ assert.ok(await received.locator('.cp-archive').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+ await received.locator('.cp-archive md-filled-button').click();
+ await received.locator('.cp-entry').last().waitFor();
+ const copy=await readPlans(received);
+ assert.deepEqual(copy[0].files,originalPlan[0].files);
+ assert.deepEqual(copy[0].tags,originalPlan[0].tags);
+ assert.deepEqual(copy[0].items,originalPlan[0].items.map(({sourceId,base,...item})=>item));
+ await received.locator('[title="全部计划"]').click();
+ await importFile();
+ await received.locator('.cp-archive md-filled-button').click();
+ await received.locator('.cp-archive').waitFor({state:'detached'});
+ assert.equal((await readPlans(received)).length,2);
+ await received.evaluate(async()=>{
+  const {packConcert,unpackConcert}=await import('./concert-archive.js');
+  const {plans}=await import('./concert-data.js');
+  const [a,b]=await plans();
+  if(a.id===b.id||a.items[0].files[0].key===b.items[0].files[0].key)throw Error('shared storage keys');
+  const entries=await ScoreLibrary.readZip(await packConcert(a));
+  const raw=await entries[0].blob.text();
+  if(raw.includes('sourceId')||raw.includes(a.items[0].files[0].key))throw Error('local IDs leaked');
+  entries[1].blob=new Blob(['tampered']);
+  for(const bad of [entries,entries.slice(0,-1),entries.slice(1)]){
+   let rejected=false;
+   try{await unpackConcert(await ScoreLibrary.makeZip(bad))}catch{rejected=true}
+   if(!rejected)throw Error('accepted invalid archive');
+  }
+ });
+ await received.close();
  corrupt=3;
  await assert.rejects(sync(second),/校验失败/);
  assert.deepEqual(await readPlans(second),[]);
@@ -414,7 +485,7 @@ try{
  await page.reload();
  await $('.cp-results .cp-listing').first().waitFor();
  const search=$('#concertSearch input');
- await search.fill('音乐厅 分谱');
+ await search.fill('音乐厅 分谱 独奏');
  assert.equal(await $('.cp-results .cp-listing').count(),1);
  assert.equal(await page.evaluate(()=>document.activeElement.id),'concertSearch');
  await search.fill('不存在');await action('清空筛选');
@@ -428,7 +499,14 @@ try{
  await dates.first().fill('2027-01-12');await action('应用日期');
  await click('.cp-results .cp-listing');
  await action('添加曲目');await action('新建曲目');await field('曲名','长谱');
+ assert.equal(await $('.cp-song-dialog .cp-view').isVisible(),false);
+ await click('.cp-song-dialog .cp-song-more');
+ await action('转谱设置');await action('应用');
  await $('.cp-input').fill('@title 长谱\n'+('1 2 3 4 | 5 6 7 1 |\n').repeat(65));
+ await click('.cp-song-tabs [data-mode="preview"]');
+ await $('.cp-song-dialog .cp-view .jp-score').waitFor();
+ await click('.cp-song-tabs [data-mode="edit"]');
+ assert.match(await $('.cp-input').inputValue(),/^@title 长谱/);
  await action('保存');await $('.cp-edit').waitFor({state:'detached'});
  await click('.cp-entry .cp-listing');
  await mode('翻页');await click('.cp-stage [title="下一页"]');
@@ -436,7 +514,14 @@ try{
  assert.ok(await $('.cp-stage .cp-view').evaluate(el=>el.scrollTop>0),'remember numbered page');
  await closeStage();
  await click('[title="导出整场 PDF"]');
- await openPrint(1);assert.notEqual(await readGap(),26);await setGap(8);
+ await click('.cp-export .cp-batch-format');
+ await $('.score-print-dialog [data-save]:not([disabled])').waitFor();
+ assert.equal(await $('.score-print-dialog [data-save]').innerText(),'全局应用');
+ assert.equal(await $('.score-print-dialog .print-part-picker').count(),0);
+ assert.equal(await $('.score-print-dialog md-switch[data-aria-label="同步到演出样式"]').evaluate(el=>el.selected),false);
+ await setGap(23);
+ await openPrint(1);assert.equal(await readGap(),23);await setGap(8);
+ await openPrint(0);assert.equal(await readGap(),23);await setGap(26);
  await openPrint(0);assert.equal(await readGap(),26);
  await click('.score-print-dialog [data-close]');await click('.cp-export [title="关闭"]');
  await click('[title="全部计划"]');await click('[title="清除时间筛选"]');
@@ -537,10 +622,189 @@ try{
  await vp.reload();
  await vp.waitForTimeout(450);
  assert.equal(await vp.locator('md-dialog[open]').count(),0);
+ // View-specific skips retain editable rows, original order, and cues in the share package.
+ await vp.evaluate(async()=>{
+  const {plans,savePlan,song}=await import('./concert-data.js'),[plan]=await plans();
+  const cue=title=>({...song(),kind:'cue',title,text:title});
+  plan.items=[cue('开幕'),...plan.items,cue('换场'),cue('谢幕')];
+  await savePlan(plan);window.dispatchEvent(new Event('concert-sync'));
+ });
+ await vp.locator('.cp-entry').nth(3).waitFor();
+ const visibility=async(i,label)=>{
+  await vp.locator('.cp-entry [title="更多操作"]').nth(i).click();
+  await vp.locator('.cp-dialog').getByText(label,{exact:true}).click();
+  await vp.locator('.cp-dialog').waitFor({state:'detached'});
+ };
+ await visibility(1,'在当前视角隐藏');
+ await visibility(2,'在当前视角隐藏');
+ assert.equal(await vp.locator('.cp-omitted').count(),2);
+ await vp.locator('[title="导出整场 PDF"]').click();
+ assert.equal(await vp.locator('.cp-export-list .cp-set').count(),2);
+ await vp.locator('.cp-export-views md-filter-chip').first().click();
+ await vp.waitForFunction(()=>document.querySelectorAll('.cp-export-list .cp-set').length===4);
+ await vp.locator('.cp-export [title="关闭"]').click();
+ await vp.locator('.cp-actions').getByText('开始演出').click();
+ await vp.locator('.cp-stage').getByText('下一曲',{exact:true}).click();
+ assert.equal(await vp.locator('.cp-stage h2').textContent(),'谢幕');
+ await vp.locator('.cp-stage [title="演出目录"]').click();
+ assert.equal(await vp.locator('.cp-dialog:not(.cp-stage) .cp-listing').count(),2);
+ await vp.locator('.cp-dialog:not(.cp-stage) [title="关闭"]').click();
+ await vp.locator('.cp-stage').getByText('上一曲',{exact:true}).click();
+ assert.equal(await vp.locator('.cp-stage h2').textContent(),'开幕');
+ const switchView=idx=>vp.locator('.cp-stage-view').evaluate((el,i)=>{el.value=el.options[i].value;el.dispatchEvent(new Event('change',{bubbles:true}))},idx);
+ await switchView(0);
+ await vp.locator('.cp-stage').getByText('下一曲',{exact:true}).click();
+ assert.equal(await vp.locator('.cp-stage h2').textContent(),'合奏曲');
+ await switchView(1);
+ assert.equal(await vp.locator('.cp-stage h2').textContent(),'谢幕');
+ await vp.locator('.cp-stage [title="关闭"]').click();
+ await vp.locator('md-dialog[open] md-filled-button, md-dialog[open] md-filled-tonal-button').first().click();
+ await vp.locator('.cp-stage').waitFor({state:'detached'});
+ await visibility(1,'在当前视角显示');
+ assert.equal(await vp.locator('.cp-omitted').count(),1);
+ assert.ok(await vp.evaluate(async()=>{
+  const {packConcert,unpackConcert}=await import('./concert-archive.js');
+  const {plans}=await import('./concert-data.js'),[p]=await plans();
+  const copy=await unpackConcert(await packConcert(p));
+  return JSON.stringify(copy.views)===JSON.stringify(p.views);
+ }));
+ await vp.evaluate(async()=>{
+  const {plans,savePlan,uid}=await import('./concert-data.js'),[plan]=await plans();
+  for(let i=0;i<18;i++)plan.views.push({id:uid(),name:'分谱 '+i,overrides:{}});
+  await savePlan(plan);window.dispatchEvent(new Event('concert-sync'));
+ });
+ await vp.locator('.cp-profile-chips md-filter-chip').nth(20).waitFor({state:'attached'});
+ const checkStrip=async selector=>{
+  const strip=vp.locator(selector);
+  await vp.waitForFunction(selector=>{
+   const el=document.querySelector(selector);
+   return el&&el.clientHeight===el.scrollHeight&&el.scrollWidth>el.clientWidth;
+  },selector);
+  const box=await strip.boundingBox();
+  await strip.evaluate(el=>el.scrollLeft=0);
+  await vp.mouse.move(box.x+box.width-10,box.y+20);
+  await vp.mouse.down();
+  await vp.mouse.move(box.x+10,box.y+20,{steps:10});
+  await vp.mouse.up();
+  assert.ok(await strip.evaluate(el=>el.scrollLeft>30));
+ };
+ assert.ok(await vp.evaluate(()=>{
+  const player=document.getElementById('floatPlayer'),list=document.querySelector('.cp-items');
+  const height=list.clientHeight,hidden=player.hidden;
+  player.hidden=false;
+  const full=list.clientHeight;
+  player.hidden=hidden;
+  return full===height;
+ }),'the player overlays the list without shrinking it');
+ await checkStrip('.cp-profile-bar .cp-profile-chips');
+ await vp.locator('[title="导出整场 PDF"]').click();
+ await checkStrip('.cp-export-views .cp-profile-chips');
+ await vp.locator('.cp-export [title="关闭"]').click();
+ // A held drag scrolls beyond the visible rows and persists a move to the first position.
+ await vp.evaluate(async()=>{
+  const {plans,savePlan,song}=await import('./concert-data.js'),[plan]=await plans();
+  for(let i=0;i<10;i++)plan.items.push({...song(),title:'加演 '+i});
+  await savePlan(plan);window.dispatchEvent(new Event('concert-sync'));
+ });
+ await vp.locator('.cp-entry').filter({hasText:'加演 9'}).waitFor({state:'attached'});
+ await vp.setViewportSize({width:390,height:760});
+ if(!await vp.locator('.cp-items').isVisible())await vp.locator('.cp-results .cp-listing').first().click();
+ const itemList=vp.locator('.cp-items');
+ await itemList.evaluate(el=>el.scrollTop=el.scrollHeight);
+ const last=await vp.locator('.cp-entry').last().boundingBox(),edge=await itemList.boundingBox();
+ await vp.mouse.move(last.x+70,last.y+28);await vp.mouse.down();
+ await vp.locator('.cp-dragging').waitFor();
+ await vp.mouse.move(last.x+70,edge.y+3,{steps:10});
+ await vp.waitForFunction(()=>document.querySelector('.cp-items').scrollTop===0);
+ await vp.mouse.up();
+ await vp.locator('.cp-entry').first().filter({hasText:'加演 9'}).waitFor();
+ assert.equal(await vp.evaluate(async()=>(await (await import('./concert-data.js')).plans())[0].items[0].title),'加演 9');
+ assert.equal(await vp.locator('.cp-stage').count(),0);
+ const top=await vp.locator('.cp-entry').first().boundingBox();
+ await vp.mouse.move(top.x+70,top.y+28);await vp.mouse.down();
+ await vp.locator('.cp-dragging').waitFor();
+ await vp.mouse.move(top.x+70,edge.y+edge.height-4,{steps:10});
+ await vp.waitForFunction(()=>{
+  const list=document.querySelector('.cp-items');
+  return list.scrollTop+list.clientHeight>=list.scrollHeight-1;
+ });
+ await vp.mouse.up();
+ await vp.locator('.cp-entry').last().filter({hasText:'加演 9'}).waitFor();
+ await vp.waitForFunction(()=>{
+  const list=document.querySelector('.cp-items');
+  return list.lastElementChild.getBoundingClientRect().bottom<=list.getBoundingClientRect().bottom+1;
+ });
+ // Exercise both renderers, preserving distinct song and view choices.
+ await vp.setViewportSize({width:1100,height:750});
+ await vp.evaluate(async()=>{
+  const {song}=await import('./concert-data.js');
+  const {songPrintDialog}=await import('./concert-export.js');
+  const text='@title 练习\n@time 4/4\n@part A · 二胡\n@part B · 竹笛\n[A] |: 1 2 3 4 | 5 6 7 1 :|\n[B] |: 3 4 5 6 | 5 4 3 2 :|';
+  window.testSong={...song(),title:'练习',text,display:{edition:'dense',numbers:true,highlights:['B'],repeats:true}};
+  songPrintDialog(testSong,preset=>window.testPreset=preset);
+ });
+ const ready=()=>vp.locator('.score-print-dialog [data-save]:not([disabled])').waitFor();
+ await ready();
+ assert.equal(await vp.locator('.score-print-paper .jp-part-highlight').count(),1);
+ assert.equal(await vp.locator('.score-print-paper .jp-repeat-colored').count(),4);
+ await vp.locator('[data-group="marks"] summary').click();
+ await vp.locator('.print-highlight-parts [data-part="A"]').click();
+ await vp.waitForFunction(()=>document.querySelectorAll('.score-print-paper .jp-part-highlight').length===2);
+ await vp.locator('.score-print-dialog [data-save]').click();
+ const batchResult=await vp.evaluate(async()=>{
+  const {applyPrintFormat,resolveItem}=await import('./concert-data.js');
+  const {drawScore}=await import('./concert-score.js');
+  const first={...testSong,id:'one',print:{...testPreset,ids:['B'],highlights:['B']}};
+  const second={...testSong,id:'two',display:{staff:true,hidden:['B'],highlights:['A']}};
+  const other={...testSong,id:'three'};
+  const plan={items:[first,second,other],views:[{id:'side',hiddenItems:['two'],overrides:{}}]};
+  const selected=new Set(['one','two']);
+  const only=applyPrintFormat(plan,'',selected,testPreset);
+  const both=applyPrintFormat(plan,'',selected,testPreset,{syncStage:true,allViews:true});
+  const [a,b,c]=both.items;
+  const host=document.createElement('div');document.body.append(host);
+  await drawScore(host,a);
+  const stageSize=host.style.getPropertyValue('--print-size');
+  host._observer?.disconnect();host.remove();
+  return [testPreset.highlights,only.items[0].display===first.display,resolveItem(only,only.items[1],'side').print,
+   a.print.ids,a.print.highlights,b.print.marks.staff,b.display.hidden,b.display.highlights,c===other,
+   b.display.concertLayout.size,stageSize,resolveItem(both,b,'side').print];
+ });
+ assert.deepEqual(batchResult,[['B','A'],true,null,['B'],['B'],true,['B'],['A'],true,19,19*.78+'px',null]);
+ await vp.evaluate(async()=>{
+  const {songPrintDialog}=await import('./concert-export.js');
+  songPrintDialog({...testSong,display:{...testSong.display,staff:true}},()=>{});
+ });
+ await ready();
+ assert.equal(await vp.locator('.score-print-paper .staff-part-highlight').count(),1);
+ assert.ok(await vp.locator('.score-print-paper .staff-repeat-colored').count());
+ await vp.locator('.score-print-dialog [data-close]').click();
+ await vp.evaluate(async()=>{
+  const {songPrintDialog}=await import('./concert-export.js');
+  const text='@time 4/4\n@measure 41\n'+'0 - - - | '.repeat(6)+'\n@tempo rit.\n1 2 3 4 | 5 6 7 1 |';
+  songPrintDialog({...testSong,text,display:{edition:'dense',numbers:true,interval:1,rests:true}},()=>{});
+ });
+ await ready();
+ const restLine=vp.locator('.score-print-paper .jp-line:has(.jp-multirest)');
+ assert.equal(await restLine.locator('.jp-tempo-label').textContent(),'rit.');
+ assert.deepEqual(await restLine.locator('.jp-measure-number').allTextContents(),['41','47','48']);
+ await vp.locator('.score-print-dialog [data-close]').click();
+ const abortResult=await vp.evaluate(async()=>{
+  const {exportPlan}=await import('./concert-export.js');
+  const controller=new AbortController();
+  const src={id:'text',name:'谱文'},input={source:src,item:{...testSong,print:testPreset}};
+  const errors=[];
+  try{await exportPlan({title:'练习'},[input,input],s=>{if(s.startsWith('2 /'))controller.abort()},controller.signal)}
+  catch(e){errors.push(e.message)}
+  try{await exportPlan({title:'练习'},[{...input,item:{...testSong,text:''}}],()=>{},new AbortController().signal)}
+  catch(e){errors.push(e.message)}
+  return [...errors,document.querySelectorAll('.score-print-page,.score-print-measure').length];
+ });
+ assert.equal(abortResult[0],'已取消导出');assert.match(abortResult[1],/^练习 · 谱文/);assert.equal(abortResult[2],0);
  await vp.close();
 
  assert.deepEqual(errors,[]);
  console.log('PASS: tags, dates, score creation, reading modes, multi-instrument views and independent PDF presets.');
  console.log('PASS: WebDAV device restore, original and annotated files, malformed bytes, retry, incremental transfer, conflicts, deletion, scope switch.');
 }finally{await browser?.close();server.kill()}
-// Modified by AI on 2026-12-31 21:59:03
+// Modified by AI on 2027-01-01 11:53:41

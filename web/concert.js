@@ -1,7 +1,7 @@
-import {plans,uid,savePlan,song,fromArchive,calendar,savedViewId,saveViewId,viewOf,resolveItem,pruneViewOverrides,applyItemUpdate} from './concert-data.js';
-import {planFilters,planTags} from './concert-filters.js';
+import {plans,uid,filename,savePlan,song,fromArchive,calendar,savedViewId,saveViewId,viewOf,resolveItem,hiddenItems,visibleItems,toggleVisibility,pruneViewOverrides,applyItemUpdate,applyPrintFormat} from './concert-data.js';
+import {planFilters,tagEditor,editTags} from './concert-filters.js';
 import {sources} from './concert-score.js';
-import {node,group,grow,row,small,icon,button,tool,modal,field,choice,listing,toggle,movers} from './concert-ui.js';
+import {node,group,grow,row,small,icon,button,tool,modal,field,choice,listing,itemTitle,toggle,movers} from './concert-ui.js';
 import {stage,editItem,libraryActions,displayOptions,readStageSession,clearStageSession} from './concert-stage.js';
 
 const root=document.getElementById('concertPanel');
@@ -77,6 +77,7 @@ function viewForm(editing=null){
    await commit({...current,views:next});
    m.dismiss();return;
   }
+  if(views.length>=32){message.textContent='一个计划最多支持 32 个自定义视角。';return}
   const overrides={};
   if(copyFrom!=='__none__'){
    const srcId=copyFrom==='__default__'?'':copyFrom;
@@ -90,6 +91,7 @@ function viewForm(editing=null){
    }
   }
   const created={id:uid(),name,overrides};
+  if(copyFrom!=='__none__')created.hiddenItems=[...hiddenItems(current,copyFrom==='__default__'?'':copyFrom)];
   views.push(created);
   saveViewId(current.id,created.id);
   await commit({...current,views});
@@ -114,7 +116,15 @@ const filters=planFilters(()=>{
  results.scrollTop=0;render();
 });
 const create=button('新建计划',()=>planForm(),'filled','add');
-const list=group('cp-plans',row(grow(node('h1','','演出计划')),create),filters.el,results);
+const picker=node('input');
+picker.type='file';picker.accept='.zip,application/zip,application/x-zip-compressed';picker.hidden=true;
+picker.onchange=()=>{
+ const file=picker.files[0];picker.value='';
+ if(file)archiveDialog(null,file);
+};
+const openZip=button('导入',()=>picker.click());
+openZip.title='导入演出计划 ZIP';
+const list=group('cp-plans',row(grow(node('h1','','演出计划')),openZip,create),picker,filters.el,results);
 root.append(list);
 
 let openSwipe=null,planMenu=null;
@@ -148,7 +158,8 @@ function openPlanMenu(p,x,y){
  const editBtn=listing('编辑计划','修改名称、时间与地点',()=>editPlanFromList(p),'edit');
  const delBtn=listing('删除计划','移出演出计划及排练副本',()=>deletePlanWithConfirm(p),'remove');
  delBtn.classList.add('cp-danger');
- menu.append(editBtn,delBtn);
+ const shareBtn=listing('分享计划','导出可编辑的 ZIP 文件',()=>{closePlanMenu();return archiveDialog(p)},'share');
+ menu.append(editBtn,shareBtn,delBtn);
  document.body.append(menu);
  const rect=menu.getBoundingClientRect(),pad=8;
  menu.style.left=Math.max(pad,Math.min(x,window.innerWidth-rect.width-pad))+'px';
@@ -250,11 +261,59 @@ document.addEventListener('pointerdown',e=>{
  if(openSwipe&&!openSwipe.contains(e.target))closeSwipe();
 },{passive:true});
 
+// Native touch scrolling plus grab-to-scroll for mouse and pen.
+function viewStrip(activeId,views,select,previous){
+ const strip=group('cp-profile-chips');
+ let start=null,dragged=false;
+ strip.onpointerdown=e=>{
+  dragged=false;
+  if(e.pointerType==='touch'||e.button||!e.isPrimary)return;
+  start={x:e.clientX,left:strip.scrollLeft};
+ };
+ strip.onpointermove=e=>{
+  if(!start||!(e.buttons&1)||e.pointerType==='touch')return;
+  const dx=e.clientX-start.x;
+  if(!dragged){
+   if(Math.abs(dx)<5||strip.scrollWidth<=strip.clientWidth)return;
+   dragged=true;strip.dataset.dragging='';strip.setPointerCapture(e.pointerId);
+  }
+  strip.scrollLeft=start.left-dx;
+ };
+ strip.onpointerup=strip.onpointercancel=strip.onlostpointercapture=()=>{
+  start=null;delete strip.dataset.dragging;
+ };
+ strip.addEventListener('click',e=>{
+  if(dragged&&e.detail){e.preventDefault();e.stopPropagation()}
+  dragged=false;
+ },true);
+ let selected;
+ for(const {id,name} of [{id:'',name:'默认'},...views]){
+  const chip=node('md-filter-chip');
+  chip.label=name;chip.selected=activeId===id;
+  if(chip.selected)selected=chip;
+  chip.onclick=()=>setTimeout(()=>{
+   if(!chip.isConnected)return;
+   if(activeId!==id)select(id);
+   else chip.selected=true;
+  },0);
+  strip.append(chip);
+ }
+ const left=previous?.scrollLeft||0;
+ requestAnimationFrame(()=>{
+  if(!strip.isConnected||!selected)return;
+  strip.scrollLeft=left;
+  const box=strip.getBoundingClientRect(),active=selected.getBoundingClientRect();
+  if(active.left<box.left||active.width>box.width)strip.scrollLeft+=active.left-box.left;
+  else if(active.right>box.right)strip.scrollLeft+=active.right-box.right;
+ });
+ return strip;
+}
 function render(){
  filters.updateTags(all);
  const matches=filters.select(all);
  const selected=matches.includes(current);
  if(!selected){current=matches[0];detail=false;ordering=false}
+ const previousStrip=current?.id===shownPlanId?root.querySelector('.cp-profile-chips'):null;
  const scroll=selected?root.querySelector('.cp-items')?.scrollTop||0:0;
  const listScroll=results.scrollTop;
  filters.el.hidden=!all.length;
@@ -292,7 +351,8 @@ function render(){
  const play=button('开始演出',()=>perform(),'filled','play');
  const actions=group('cp-row cp-actions',output,play);
  for(const b of actions.children)b.disabled=!current.items.length;
- const metaTools=group('cp-row cp-meta-tools',date,settings);
+ const share=tool('分享计划','share',()=>archiveDialog(current));
+ const metaTools=group('cp-row cp-meta-tools',share,date,settings);
  const hero=group('cp-hero',group('cp-hero-top',row(back,info,metaTools),actions));
  if(current.tags?.length){
   const tags=group('cp-tags cp-plan-tags');
@@ -302,20 +362,15 @@ function render(){
  if(current.notes)hero.append(node('p','cp-note',current.notes));
  const activeId=currentViewId(),activeView=viewOf(current,activeId);
  const views=current.views||[];
- const profileChips=group('cp-profile-chips');
- const defChip=node('md-filter-chip');
- defChip.label='默认';defChip.selected=!activeId;
- defChip.onclick=()=>setTimeout(()=>selectView(''),0);
- profileChips.append(defChip);
- for(const v of views){
-  const chip=node('md-filter-chip');
-  chip.label=v.name;chip.title=v.name;chip.selected=activeId===v.id;
-  chip.onclick=()=>setTimeout(()=>selectView(v.id),0);
-  profileChips.append(chip);
+ const hidden=hiddenItems(current,activeId);
+ if(hidden.size&&hidden.size===current.items.length){
+  play.disabled=true;play.title='此视角的所有节目均已隐藏';
  }
+ const profileChips=viewStrip(activeId,views,selectView,previousStrip);
  const addViewBtn=button('添加视角',()=>viewForm(),'text','add');
  addViewBtn.className='cp-add-view';
- const viewTools=group('cp-profile-tools',addViewBtn);
+ const compactAdd=tool('添加视角','add',()=>viewForm());compactAdd.classList.add('cp-add-compact');
+ const viewTools=group('cp-profile-tools',addViewBtn,compactAdd);
  if(activeView){
   const renameBtn=tool('重命名视角','edit',()=>viewForm(activeView));
   const delViewBtn=tool('删除视角','remove',()=>deleteView(activeView));
@@ -331,13 +386,14 @@ function render(){
   !ordering&&button('添加环节',addCueForm,'outlined','cue'),
   !ordering&&button('添加曲目',addSong,'filled-tonal','add')
  );
- const setlistBar=group('cp-setlist-bar',row(grow(node('strong','','节目单'),node('span','cp-count-pill',countText)),setlistTools));
+ const setlistBar=group('cp-setlist-bar',row(grow(node('strong','','节目单'),node('span','cp-count-pill',countText+(hidden.size?' · 隐藏 '+hidden.size:''))),setlistTools));
  const items=group('cp-items');
  if(!current.items.length)items.append(empty('还没有节目','可以先加入曲目，再用环节安排开场和串词。','list'));
  current.items.forEach((item,i)=>{
   const resolved=resolveItem(current,item,activeId);
   const number=node('b','cp-number',serial(i));
-  const line=listing(resolved.title,summary(resolved),()=>perform(i),number);
+  const omitted=hidden.has(item.id);
+  const line=listing(itemTitle(resolved),(omitted?'已隐藏 · ':'')+summary(resolved),()=>omitted?itemActions(i):perform(i),number);
   const more=tool('更多操作','more',()=>itemActions(i));
   const controls=ordering?movers(current.items,i,async next=>{
    const prevIndex=i;
@@ -348,16 +404,19 @@ function render(){
    if(moved&&position!==prevIndex)window.AppControls?.animate(moved,[{translate:`0 ${position<prevIndex?14:-14}px`,opacity:.7},{translate:'0 0',opacity:1}],170);
   }):[
    item.kind==='song'&&item.text.trim()&&tool('显示设置','display',()=>displayOptions(resolved,changed=>update(changed,activeId),activeView?.name||'')),
-   tool('编辑'+(item.kind==='cue'?'环节':'曲目'),'edit',()=>editItem(resolved,changed=>update(changed,activeId),false,activeView?.name||'')),
+   tool('编辑'+(item.kind==='cue'?'环节':'曲目'),'edit',()=>editItem(resolved,changed=>update(changed,activeId),false,activeView?.name||'',current.items)),
    more
   ].filter(Boolean);
   const entry=group('cp-entry',line,...controls);
+  entry.classList.toggle('cp-omitted',omitted);
   if(item.kind==='cue')entry.classList.add('cp-cue');
   entry.dataset.index=String(i);
   items.append(entry);
  });
  if(current.items.length>1)bindSetlistDrag(items);
- main.append(hero,profileBar,setlistBar,items);root.append(main);items.scrollTop=scroll;
+ main.append(hero,profileBar,setlistBar,items);root.append(main);
+ // Material rows acquire their final height after their first update.
+ if(scroll)requestAnimationFrame(()=>{if(items.isConnected)items.scrollTop=scroll});
  if(detailChanged&&window.innerWidth<900){
   window.AppControls?.animate(detail?main:list,[{translate:`${detail?20:-20}px 0`,opacity:.35},{translate:'0 0',opacity:1}],210);
  }else if(planChanged&&!root.hidden){
@@ -366,88 +425,127 @@ function render(){
 }
 
 function bindSetlistDrag(container){
- let pressTimer=0,drag=null,suppressClick=false;
- container.addEventListener('click',e=>{
-  if(suppressClick){suppressClick=false;e.preventDefault();e.stopImmediatePropagation()}
- },true);
- container.addEventListener('pointerdown',e=>{
-  if(!e.isPrimary||e.button||e.target.closest('md-icon-button,md-text-button,md-filled-button,md-outlined-button'))return;
-  const entry=e.target.closest('.cp-entry');
-  if(!entry||!container.contains(entry))return;
-  const startX=e.clientX,startY=e.clientY,pointerId=e.pointerId;
-  const rows=[...container.querySelectorAll(':scope > .cp-entry')];
-  const from=rows.indexOf(entry);
-  if(from<0||rows.length<2)return;
-  const clearPress=()=>{clearTimeout(pressTimer);pressTimer=0};
-  const cancelBeforeDrag=ev=>{
-   if(ev.pointerId!==pointerId)return;
-   if(Math.hypot(ev.clientX-startX,ev.clientY-startY)>8){clearPress();cleanupWait()}
-  };
-  const endBeforeDrag=ev=>{if(ev.pointerId===pointerId){clearPress();cleanupWait()}};
-  const cleanupWait=()=>{
-   window.removeEventListener('pointermove',cancelBeforeDrag);
-   window.removeEventListener('pointerup',endBeforeDrag);
-   window.removeEventListener('pointercancel',endBeforeDrag);
-  };
-  window.addEventListener('pointermove',cancelBeforeDrag);
-  window.addEventListener('pointerup',endBeforeDrag);
-  window.addEventListener('pointercancel',endBeforeDrag);
-  pressTimer=setTimeout(()=>{
-   cleanupWait();
-   const rects=rows.map(r=>r.getBoundingClientRect());
-   const stepH=rects[from].height+4;
-   drag={pointerId,entry,rows,rects,from,to:from,startY,stepH};
-   navigator.vibrate?.(12);
-   container.classList.add('cp-reordering');
-   entry.classList.add('cp-dragging');
-   try{entry.setPointerCapture(pointerId)}catch{}
-  },260);
- });
- container.addEventListener('pointermove',e=>{
-  if(!drag||e.pointerId!==drag.pointerId)return;
-  e.preventDefault();
-  const dy=e.clientY-drag.startY;
-  drag.entry.style.transform=`translateY(${dy}px) scale(1.015)`;
-  const center=drag.rects[drag.from].top+drag.rects[drag.from].height/2+dy;
-  let target=drag.from;
-  for(let i=0;i<drag.rects.length;i++){
-   const mid=drag.rects[i].top+drag.rects[i].height/2;
-   if(i<drag.from&&center<mid){target=i;break}
-   if(i>drag.from&&center>mid)target=i;
-  }
-  drag.to=target;
-  for(let i=0;i<drag.rows.length;i++){
-   if(i===drag.from)continue;
-   let shift=0;
-   if(drag.from<target&&i>drag.from&&i<=target)shift=-drag.stepH;
-   else if(drag.from>target&&i>=target&&i<drag.from)shift=drag.stepH;
-   drag.rows[i].style.transform=shift?`translateY(${shift}px)`:'';
-  }
- },{passive:false});
- const finishDrag=e=>{
-  if(!drag||e.pointerId!==drag.pointerId)return;
-  const {entry,rows,from,to,pointerId}=drag;
+ let press=null,drag=null,frame=0,suppressClick=false,listeners;
+ const cancelPress=()=>{
+  clearTimeout(press?.timer);press=null;
+ };
+ function finish(commitMove){
+  listeners?.abort();cancelPress();
+  if(!drag)return;
+  const {entry,rows,from,to,pointerId,plan}=drag;
   drag=null;suppressClick=true;
-  setTimeout(()=>{suppressClick=false},80);
+  cancelAnimationFrame(frame);frame=0;
   container.classList.remove('cp-reordering');
   entry.classList.remove('cp-dragging');
-  try{entry.releasePointerCapture(pointerId)}catch{}
+  if(entry.hasPointerCapture(pointerId))entry.releasePointerCapture(pointerId);
   for(const r of rows)r.style.transform='';
-  if(to!==from&&current){
-   const next=current.items.slice();
+  if(commitMove&&to!==from&&current===plan&&container.isConnected){
+   const next=plan.items.slice();
    next.splice(to,0,...next.splice(from,1));
    setItems(next).catch(err=>AppDialogs.notice(err.message||String(err),'调整顺序失败'));
   }
- };
- container.addEventListener('pointerup',finishDrag);
- container.addEventListener('pointercancel',finishDrag);
+ }
+ function position(){
+  const d=drag;
+  const dy=d.y-d.startY+container.scrollTop-d.scroll;
+  const shift=Math.min(d.last,Math.max(d.first,dy));
+  d.entry.style.transform='translateY('+shift+'px)';
+  // Cross the boundary between adjacent row centres, even at the top edge.
+  const center=d.centers[d.from]+shift;
+  let target=0;
+  while(target+1<d.centers.length&&center>(d.centers[target]+d.centers[target+1])/2)target++;
+  if(d.to===target)return;
+  d.to=target;
+  d.rows.forEach((row,i)=>{
+   if(i===d.from)return;
+   const delta=i>d.from&&i<=target?-d.step:i<d.from&&i>=target?d.step:0;
+   row.style.transform=delta?'translateY('+delta+'px)':'';
+  });
+ }
+ function scrollEdge(now){
+  frame=0;
+  if(!drag)return;
+  if(!container.isConnected)return finish(false);
+  const box=container.getBoundingClientRect(),zone=Math.min(64,box.height/4);
+  const speed=Math.min(1,Math.max(-1,drag.y<box.top+zone?(drag.y-box.top-zone)/zone:
+   drag.y>box.bottom-zone?(drag.y-box.bottom+zone)/zone:0));
+  const elapsed=Math.min(34,now-(drag.time||now-16));
+  drag.time=now;
+  const before=container.scrollTop;
+  if(speed)container.scrollTop+=Math.sign(speed)*Math.max(1,Math.abs(speed)*elapsed*.7);
+  position();
+  if(container.scrollTop!==before)frame=requestAnimationFrame(scrollEdge);
+ }
+ container.addEventListener('click',e=>{
+  if(suppressClick&&e.detail){suppressClick=false;e.preventDefault();e.stopImmediatePropagation()}
+ },true);
+ // Changing touch-action after a long press is too late to prevent browser panning.
+ // Only claim movement after activation so normal swipes still scroll the list.
+ container.addEventListener('touchmove',e=>{
+  if(drag&&e.cancelable)e.preventDefault();
+ },{passive:false});
+ container.addEventListener('contextmenu',e=>{if(press||drag)e.preventDefault()});
+ container.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary){finish(false);return}
+  suppressClick=false;
+  if(e.button||e.target.closest('md-icon-button,md-text-button,md-filled-button,md-outlined-button'))return;
+  const entry=e.target.closest('.cp-entry');
+  if(!entry)return;
+  const {pointerId,clientX:startX,clientY:startY}=e;
+  cancelPress();
+  listeners=new AbortController();
+  const options={capture:true,signal:listeners.signal};
+  const end=ev=>{
+   if(ev.pointerId!==undefined&&ev.pointerId!==pointerId)return;
+   if(drag&&ev.type==='pointerup'){drag.y=ev.clientY;position()}
+   finish(ev.type==='pointerup');
+  };
+  window.addEventListener('pointerup',end,options);
+  window.addEventListener('pointercancel',end,options);
+  window.addEventListener('blur',end,options);
+  window.addEventListener('keydown',ev=>{
+   if(ev.key==='Escape'&&drag){ev.preventDefault();ev.stopPropagation();finish(false)}
+  },options);
+  window.addEventListener('pointermove',ev=>{
+   if(ev.pointerId!==pointerId)return;
+   if(!drag){
+    if(Math.hypot(ev.clientX-startX,ev.clientY-startY)>8){cancelPress();listeners.abort()}
+    return;
+   }
+   drag.y=ev.clientY;
+   if(!frame)frame=requestAnimationFrame(scrollEdge);
+  },options);
+  press={timer:setTimeout(()=>{
+   press=null;
+   if(!container.isConnected){listeners.abort();return}
+   const rows=[...container.children],from=rows.indexOf(entry);
+   const rects=rows.map(r=>r.getBoundingClientRect());
+   const centers=rects.map(r=>r.top+r.height/2);
+   const style=getComputedStyle(entry);
+   const step=rects[from].height+parseFloat(style.marginTop)+parseFloat(style.marginBottom);
+   drag={pointerId,entry,rows,centers,from,to:from,startY,y:startY,step,plan:current,scroll:container.scrollTop,
+    first:rects[0].top-rects[from].top,last:rects.at(-1).bottom-rects[from].bottom};
+   container.classList.add('cp-reordering');entry.classList.add('cp-dragging');
+   try{entry.setPointerCapture(pointerId)}catch{}
+   navigator.vibrate?.(12);
+  },260)};
+ });
 }
 
 function itemActions(index){
  const item=current.items[index],m=modal(item.title);
+ const viewId=currentViewId(),hidden=hiddenItems(current,viewId).has(item.id);
+ const viewName=viewOf(current,viewId)?.name||'默认';
+ m.body.append(listing(hidden?'在当前视角显示':'在当前视角隐藏','「'+viewName+'」的演出和 PDF 导出',async()=>{
+  await commit(toggleVisibility(current,viewId,item.id));m.dismiss();
+ },hidden?'eye':'eyeOff'));
+ m.body.append(listing(item.kind==='cue'?'环节标签':'曲目标签',item.tags?.join(' · ')||'添加标签',()=>{
+  m.dismiss();
+  editTags(item,current.items,tags=>setItems(current.items.map(i=>i.id===item.id?{...i,tags}:i)));
+ },'tag'));
  m.body.append(listing('调整顺序','在节目单中上下移动曲目和环节',()=>{ordering=true;m.dismiss();render()},'list'));
  if(item.kind==='song')m.body.append(listing('与谱库同步','合并、覆盖或另存排练谱文',()=>{m.dismiss();return libraryActions(item,update)},'library'));
- m.body.append(listing('从这里开始演出',summary(item),()=>{m.dismiss();perform(index)},'play'));
+ if(!hidden)m.body.append(listing('从这里开始演出',summary(item),()=>{m.dismiss();perform(index)},'play'));
  const del=button('移除',async()=>{
   if(await AppDialogs.confirm({title:'移出节目单？',message:'将删除「'+item.title+'」的排练副本和本地附件，谱库原件会保留。',accept:'移除'})){
    await setItems(current.items.filter(i=>i!==item));m.dismiss();
@@ -464,7 +562,7 @@ function planForm(plan,sync=false){
   return input;
  }
  const start=dateField('开始时间',plan?.start),end=dateField('结束时间',plan?.end);
- const tags=planTags(all,plan);
+ const tags=tagEditor(all,plan);
  const message=small(sync?'先填写开始时间，再添加到日历。':'');
  m.body.append(title,group('cp-dates',group('',small('开始时间'),start),group('',small('结束时间'),end)),place,tags.el,notes,message);
  if(plan){
@@ -506,7 +604,7 @@ function addSong(){
  const m=modal('添加曲目','cp-add-song');
  m.body.append(
   listing('从谱库选择','可多选，按勾选顺序加入节目单',()=>{m.dismiss();return pickArchive()},'library'),
-  listing('新建曲目','输入谱文，或直接添加图片、PDF',()=>{m.dismiss();editItem(song(),update,true)},'music')
+  listing('新建曲目','输入谱文，或直接添加图片、PDF',()=>{m.dismiss();editItem(song(),update,true,'',current.items)},'music')
  );
 }
 
@@ -533,6 +631,59 @@ async function pickArchive(){
  search.oninput=show;show();
 }
 
+async function archiveDialog(plan,input){
+ const m=modal(input?'导入演出计划':'分享演出计划','cp-archive');
+ const status=small(input?'正在读取 ZIP…':'正在准备 ZIP…');
+ status.setAttribute('role','status');
+ m.body.append(status);
+ const progress=text=>{
+  if(m.signal.aborted)throw m.signal.reason;
+  status.textContent=text;
+ };
+ try{
+  const {packConcert,unpackConcert}=await import('./concert-archive.js');
+  if(input)plan=await unpackConcert(input,progress);
+  const zip=input||await packConcert(plan,progress);
+  if(m.signal.aborted)return;
+  const songs=plan.items.filter(i=>i.kind==='song').length;
+  const counts=[songs+' 首曲目',(plan.items.length-songs)+' 个环节',plan.items.reduce((n,i)=>n+i.files.length,0)+' 个附件'];
+  if(plan.views?.length)counts.push(plan.views.length+' 个视角');
+  const size=zip.size<1048576?Math.ceil(zip.size/1024)+' KB':(zip.size/1048576).toFixed(1)+' MB';
+  const info=group('cp-archive-info',node('strong','',plan.title),small([when(plan),plan.place].filter(Boolean).join(' · ')),small(counts.join(' · ')));
+  m.body.prepend(info);
+  status.textContent='ZIP · '+size;
+  if(input){
+   const name=field('计划名称',plan.title);
+   if(all.some(p=>p.title===plan.title))name.value=plan.title+' · 副本';
+   m.body.append(name,small('将另存为独立计划，保留现有计划和谱库。'));
+   m.foot.append(button('取消',m.dismiss),button('导入计划',async()=>{
+    if(!name.value.trim()){name.focus();status.textContent='请填写计划名称';return}
+    m.close.disabled=true;
+    for(const b of m.foot.children)b.disabled=true;
+    status.textContent='正在保存…';
+    try{await commit({...plan,title:name.value.trim()});m.dismiss()}
+    finally{m.close.disabled=false;for(const b of m.foot.children)b.disabled=false}
+   },'filled'));
+  }else{
+   m.body.append(small('包含所有视角和隐藏节目、备注、谱文、环节文稿及附件（含批注前的原件）。接收方可在演出计划中点「导入」。'));
+   const name=filename(plan.title)+'-演出计划.zip';
+   const file=new File([zip],name,{type:'application/zip'});
+   const share=Platform.shareConcertZip||(navigator.share&&navigator.canShare?.({files:[file]})?()=>navigator.share({files:[file]}):null);
+   m.foot.append(button('导出 ZIP',async()=>{
+    if(await Platform.saveBlob(zip,name,zip.type))m.dismiss();
+   },share?'outlined':'filled','save'));
+   if(share)m.foot.append(button('分享',async()=>{
+    try{await share(file);m.dismiss()}catch(e){if(e.name!=='AbortError')throw e}
+   },'filled','share'));
+  }
+ }catch(e){
+  if(m.signal.aborted)return;
+  status.textContent=e.message||'无法读取演出计划。';
+  status.classList.add('error');
+  m.foot.append(button('关闭',m.dismiss));
+ }
+}
+
 function exportDialog(){
  const m=modal('导出整场 PDF','cp-export');
  let exportViewId=currentViewId(),choices=[];
@@ -543,6 +694,19 @@ function exportDialog(){
  const viewLabel=()=>viewOf(current,exportViewId)?.name||'';
  const listBox=group('cp-export-list');
  const viewBar=group('cp-export-views');
+ const checkedScores=()=>choices.filter(c=>c.box.checked&&c.source.id==='text');
+ const batch=button('统一排版',async()=>{
+  const picked=checkedScores();
+  if(!picked.length)return;
+  const ids=new Set(picked.map(c=>c.item.id));
+  const {songPrintDialog}=await import('./concert-export.js');
+  songPrintDialog(picked[0].item,async(preset,options)=>{
+   await commit(applyPrintFormat(current,exportViewId,ids,preset,options));
+   renderItems();
+   status.textContent='已应用到 '+ids.size+' 首'+(options.syncStage?' · 已同步演出样式':'');
+  },{count:ids.size,views:views.length>0});
+ },'filled-tonal','display');
+ batch.className='cp-batch-format';
  const save=button('导出 PDF',async()=>{
   m.body.inert=true;save.disabled=true;if(saveAll)saveAll.disabled=true;
   try{
@@ -550,7 +714,7 @@ function exportDialog(){
    const count=await exportPlan(current,choices.filter(c=>c.box.checked),text=>status.textContent=text,m.signal,viewLabel());
    status.textContent=count?'共 '+count+' 页 · '+(Platform.kind==='android'?'请在系统窗口确认保存':'已导出 PDF'):'已取消保存';
   }catch(e){status.textContent='导出失败 · '+e.message}
-  finally{m.body.inert=false;sync()}
+  finally{m.body.inert=false;sync(true)}
  },'filled','save');
  const saveAll=views.length?button('导出全部视角',async()=>{
   m.body.inert=true;save.disabled=true;saveAll.disabled=true;
@@ -560,7 +724,7 @@ function exportDialog(){
    let done=0,totalPages=0;
    for(const [idx,t] of targets.entries()){
     const picked=[];
-    for(const item of current.items){
+    for(const item of visibleItems(current,t.id)){
      const resolved=resolveItem(current,item,t.id);
      for(const src of sources(resolved)){
       if(checkedMap.get(keyOf(item,src))!==false)picked.push({item:resolved,source:src});
@@ -572,12 +736,17 @@ function exportDialog(){
    }
    status.textContent=done?`已导出 ${done} 个视角（共 ${totalPages} 页）`:'已取消保存';
   }catch(e){status.textContent='导出失败 · '+e.message}
-  finally{m.body.inert=false;sync()}
+  finally{m.body.inert=false;sync(true)}
  },'outlined'):null;
- function sync(){
+ function sync(keepStatus=false){
   const count=choices.filter(c=>c.box.checked).length;
   save.disabled=!count;
-  if(saveAll)saveAll.disabled=!count;
+  if(saveAll)saveAll.disabled=!['',...views.map(v=>v.id)].some(id=>
+   visibleItems(current,id).some(item=>sources(item).some(src=>checkedMap.get(keyOf(item,src))!==false)));
+  allBtn.disabled=clearBtn.disabled=!choices.length;
+  batch.disabled=!checkedScores().length;
+  batch.hidden=!choices.some(c=>c.source.id==='text');
+  if(keepStatus)return;
   const vn=viewLabel();
   status.textContent=(vn?`视角「${vn}」· `:'')+'已选 '+count+' 份';
  }
@@ -586,23 +755,21 @@ function exportDialog(){
   sync();
  }
  function renderViewBar(){
+  const previous=viewBar.querySelector('.cp-profile-chips');
   viewBar.replaceChildren();
   if(!views.length){viewBar.hidden=true;return}
   viewBar.hidden=false;
-  const chips=group('cp-profile-chips');
-  for(const [id,label] of [['','默认'],...views.map(v=>[v.id,v.name])]){
-   const chip=node('md-filter-chip');
-   chip.label=label;chip.selected=exportViewId===id;
-   chip.onclick=()=>setTimeout(()=>{if(exportViewId!==id){exportViewId=id;renderViewBar();renderItems()}},0);
-   chips.append(chip);
-  }
+  const chips=viewStrip(exportViewId,views,id=>{exportViewId=id;renderViewBar();renderItems()},previous);
   viewBar.append(row(small('导出视角'),chips));
  }
  function renderItems(){
   choices=[];listBox.replaceChildren();
-  current.items.forEach((rawItem,i)=>{
+  const visible=visibleItems(current,exportViewId);
+  if(!visible.length)listBox.append(small('当前视角没有可导出的节目。'));
+  visible.forEach((rawItem,i)=>{
    const item=resolveItem(current,rawItem,exportViewId);
-   const set=group('cp-set',node('strong','',serial(i)+'　'+item.title));
+   const name=node('strong');name.append(itemTitle(item,serial(i)+'　'));
+   const set=group('cp-set',name);
    for(const source of sources(item)){
     const k=keyOf(item,source);
     const checked=checkedMap.has(k)?checkedMap.get(k):true;
@@ -628,7 +795,7 @@ function exportDialog(){
   });
   sync();
  }
- m.body.append(viewBar,row(grow(small('按节目单顺序拼接，可多选。')),allBtn,clearBtn),listBox);
+ m.body.append(viewBar,group('cp-row cp-export-actions',batch,grow(),allBtn,clearBtn),listBox);
  status.setAttribute('role','status');m.foot.append(...[grow(status),saveAll,save].filter(Boolean));
  renderViewBar();renderItems();
 }
@@ -659,15 +826,18 @@ async function checkInterruptedStage(){
   const savedPlans=await plans();
   const plan=savedPlans.find(p=>p.id===session.planId);
   if(!plan||!plan.items.length){clearStageSession();return}
-  const idx=Math.max(0,Math.min(plan.items.length-1,Number(session.index)||0));
-  const itemTitle=plan.items[idx]?.title||'未命名节目';
+  const viewId=viewOf(plan,session.viewId)?.id||'',visible=visibleItems(plan,viewId);
+  if(!visible.length){clearStageSession();return}
+  const hidden=hiddenItems(plan,viewId);
+  const next=plan.items.findIndex((it,i)=>i>=(Number(session.index)||0)&&!hidden.has(it.id));
+  const idx=next<0?plan.items.indexOf(visible.at(-1)):next,itemTitle=plan.items[idx].title||'未命名节目';
   const ok=await AppDialogs.confirm({
    title:'恢复上次演出？',
-   message:`检测到上次演出「${plan.title}」（第 ${idx+1} / ${plan.items.length} 项：${itemTitle}）未正常退出，是否快速恢复到上次的位置？`,
+   message:`检测到上次演出「${plan.title}」（第 ${visible.indexOf(plan.items[idx])+1} / ${visible.length} 项：${itemTitle}）未正常退出，是否快速恢复到上次的位置？`,
    accept:'快速恢复'
   });
   if(!ok){clearStageSession();return}
-  if(session.viewId&&viewOf(plan,session.viewId))saveViewId(plan.id,session.viewId);
+  saveViewId(plan.id,viewId);
   all=savedPlans;current=plan;detail=true;
   window.showTab?.('concert');
   if(!root.contains(list))root.replaceChildren(list);
@@ -677,4 +847,4 @@ async function checkInterruptedStage(){
 }
 load();
 setTimeout(checkInterruptedStage,220);
-// Modified by AI on 2026-12-28 18:16:00
+// Modified by AI on 2027-01-01 01:15:12

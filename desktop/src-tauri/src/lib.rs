@@ -80,15 +80,29 @@ fn authorize(state:&State,target:&Url,headers:&mut BTreeMap<String,String>)->Res
         headers.retain(|k,_|!k.eq_ignore_ascii_case("Authorization"));headers.insert("Authorization".into(),if value.kind=="bearer"{format!("Bearer {}",value.secret)}else{format!("Basic {}",STANDARD.encode(format!("{}:{}",value.user,value.secret)))});
     }Ok(())
 }
+fn http_client() -> reqwest::Result<reqwest::Client> {
+    reqwest::Client::builder()
+        .user_agent(concat!("JianpuWorkbench/",env!("CARGO_PKG_VERSION")))
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(250))
+        .connect_timeout(Duration::from_secs(20))
+        .build()
+}
 #[derive(Serialize)]
 struct HttpResponse {status:u16,headers:BTreeMap<String,String>,body:String}
 #[tauri::command]
-async fn http_request(state:tauri::State<'_,State>,method:String,url:String,mut headers:BTreeMap<String,String>,body_text:Option<String>,body_base64:Option<String>,max_bytes:usize)->Result<HttpResponse,String>{
+async fn http_request(state:tauri::State<'_,State>,method:String,url:String,mut headers:BTreeMap<String,String>,body_text:Option<String>,body_base64:Option<String>,max_bytes:usize,update_check:Option<bool>)->Result<HttpResponse,String>{
     let _slot=state.slots.try_acquire().map_err(|_|"同时请求过多，请稍后重试")?;
     if !["GET","HEAD","PUT","POST","DELETE","MKCOL","PROPFIND"].contains(&method.as_str()) || max_bytes==0 || max_bytes>300*1024*1024{return Err("请求参数无效".into());}
     let url=endpoint(&url)?;authorize(&state,&url,&mut headers)?;
     if headers.len()>50{return Err("请求头过多".into());}
-    let mut req=state.client.request(reqwest::Method::from_bytes(method.as_bytes()).map_err(|_|"请求方法无效")?,url);
+    // reqwest snapshots system proxy settings when building the client.
+    let client = if update_check == Some(true) {
+        http_client().map_err(|_| "无法创建更新连接")?
+    } else {
+        state.client.clone()
+    };
+    let mut req=client.request(reqwest::Method::from_bytes(method.as_bytes()).map_err(|_|"请求方法无效")?,url);
     for (k,v) in headers {if ["host","connection","content-length","transfer-encoding","cookie"].contains(&k.to_ascii_lowercase().as_str())||k.len()>80||v.len()>12000||v.contains(['\r','\n']){return Err("请求头无效".into());}req=req.header(k,v);}
     if let Some(data)=body_base64 {if data.len()>400*1024*1024{return Err("上传内容过大".into());}req=req.body(STANDARD.decode(data).map_err(|_|"上传内容无效")?);}else if let Some(text)=body_text{if text.len()>40*1024*1024{return Err("请求文字过大".into());}req=req.body(text);}
     let mut res=req.send().await.map_err(|_|"HTTPS 请求失败，请检查地址、网络和证书")?;let status=res.status().as_u16();
@@ -399,7 +413,7 @@ pub fn run(){
     .manage(updates::UpdateLock::default())
     .manage(ExportTarget(Mutex::new(None)))
     .manage(PendingShare(Mutex::new(initial_share)))
-    .manage(State {credentials:Mutex::new(()),slots:tokio::sync::Semaphore::new(4),client:reqwest::Client::builder().user_agent(concat!("JianpuWorkbench/",env!("CARGO_PKG_VERSION"))).redirect(reqwest::redirect::Policy::none()).timeout(Duration::from_secs(250)).connect_timeout(Duration::from_secs(20)).build().expect("HTTPS client")})
+    .manage(State {credentials:Mutex::new(()),slots:tokio::sync::Semaphore::new(4),client:http_client().expect("HTTPS client")})
     .setup(|app|{tauri::WebviewWindowBuilder::new(app,"main",tauri::WebviewUrl::App("index.html".into())).title("笛调之间").inner_size(1280.0,840.0).min_inner_size(760.0,540.0)
         .disable_drag_drop_handler()
         .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)

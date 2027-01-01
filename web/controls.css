@@ -92,7 +92,7 @@
   min-height: var(--row-height, var(--control-height));
   cursor: pointer;
 }
-.pop-menu:is(.disp-menu, .viewer-disp-menu) label.ui-switch {
+.pop-menu.disp-menu label.ui-switch {
   margin: 0;
   font-size: 14px;
   gap: var(--control-gap);
@@ -284,4 +284,4 @@
 }
 /* Modal containers never show an outer focus ring; inner controls manage their own focus. */
 dialog:is(:focus,:focus-visible),md-dialog:is(:focus,:focus-visible) {outline:none}
-/* Modified by AI on 2026-12-28 17:38:00 */
+/* Modified by AI on 2027-01-01 00:46:53 */

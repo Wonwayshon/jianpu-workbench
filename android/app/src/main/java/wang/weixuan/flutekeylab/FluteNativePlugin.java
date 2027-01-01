@@ -223,6 +223,18 @@ public final class FluteNativePlugin extends Plugin {
         Object value = true;
         try {
             switch (action) {
+                case "shareConcertZip": {
+                    Intent chooser = activity.concertShareIntent(a.getString(0), a.getString(1));
+                    activity.runOnUiThread(() -> {
+                        try {
+                            activity.startActivity(chooser);
+                            call.resolve(new JSObject().put("value", true));
+                        } catch (RuntimeException error) {
+                            call.reject("无法打开系统分享，请导出 ZIP 后分享");
+                        }
+                    });
+                    return;
+                }
                 case "addCalendarEvent": {
                     org.json.JSONObject event = a.getJSONObject(0);
                     Intent insert = new Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)
@@ -279,4 +291,4 @@ public final class FluteNativePlugin extends Plugin {
         } catch (Exception error) { call.reject("系统操作失败：" + error.getMessage()); }
     }
 }
-// Modified by AI on 2026-12-29 09:50:00
+// Modified by AI on 2027-01-01 00:42:01

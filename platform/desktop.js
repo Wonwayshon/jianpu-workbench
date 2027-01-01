@@ -16,7 +16,7 @@ const credentials={
 async function toBase64(blob){const bytes=new Uint8Array(await blob.arrayBuffer());let bin='';for(let at=0;at<bytes.length;at+=32768)bin+=String.fromCharCode(...bytes.subarray(at,at+32768));return btoa(bin)}
 async function request(method,url,headers={},body=null,options={}){
  await ready;
- const res=await invoke('http_request',{method,url,headers,bodyText:body?.text??null,bodyBase64:body?.blob?await toBase64(body.blob):null,maxBytes:options.maxBytes||300*1024*1024});
+ const res=await invoke('http_request',{method,url,headers,updateCheck:!!options.updateCheck,bodyText:body?.text??null,bodyBase64:body?.blob?await toBase64(body.blob):null,maxBytes:options.maxBytes||300*1024*1024});
  const bytes=Uint8Array.from(atob(res.body),c=>c.charCodeAt(0)),blob=new Blob([bytes]);
  return {status:res.status,headers:res.headers,blob:async()=>blob,text:async()=>{if(blob.size>(options.textLimit||25*1024*1024))throw new Error('文字响应过大');return blob.text()}};
 }
@@ -66,4 +66,4 @@ registry.desktop={kind:'desktop',storageMode:'native',vault,available,ready,cred
  },
  copyText:async text=>{await invoke('copy_text',{text});return true},readClipboard:()=>invoke('read_clipboard'),printScore:title=>withTitle(title,()=>invoke('print_score')),setImmersive:on=>invoke('set_immersive',{on}),setTheme:(scheme,mode=scheme)=>invoke('set_theme',{mode}),openExternal:url=>invoke('open_external',{url})};
 })();
-// Modified by AI on 2026-12-29 09:52:00
+// Modified by AI on 2026-12-31 22:19:07

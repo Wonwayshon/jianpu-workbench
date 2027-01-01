@@ -31,7 +31,7 @@ function release(raw,current,platform,arch){
  return {version:next,newer:newer(tag,current),notes:String(raw.body||'暂无更新说明。').slice(0,20000),page,download:asset?.browser_download_url||page,hasInstaller:!!asset,installer,signedDesktop};
 }
 async function check(current,platform,arch){
- const response=await Platform.request('GET',API,{Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2026-03-10'},null,{timeout:20000,maxBytes:1024*1024,textLimit:1024*1024});
+ const response=await Platform.request('GET',API,{Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2026-03-10'},null,{updateCheck:true,timeout:20000,maxBytes:1024*1024,textLimit:1024*1024});
  if(response.status===404)throw Error('暂时无法读取更新：仓库可能仍为私有，或尚未发布正式版本。');
  if(response.status===429)throw Error('GitHub 请求暂时受限，请稍后重试，或直接打开发布页。');
  if(response.status===403)throw Error('GitHub 暂时拒绝了更新请求，可能是访问限制或请求次数过多。可稍后重试，或直接打开发布页。');
@@ -141,4 +141,4 @@ function mount(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
 })();
-// Modified by AI on 2026-12-21 16:06:33
+// Modified by AI on 2026-12-31 22:19:07

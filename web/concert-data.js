@@ -151,22 +151,22 @@ export async function savePlan(plan,remove=false){
  const v=nativeVault();
  if(v)await ensureNativeConcertFiles();
  const next=structuredClone(plan),added=new Map(),keep=new Set(),writtenKeys=[],removedKeys=[];
- if(!remove)for(const file of filesOf(next)){
-  if(file.blob){
-   file.key=uid();file.type=file.blob.type;
-   if(v){
-    await v.writeBlob('concerts/files/'+file.key,file.blob);
-    writtenKeys.push(file.key);
-   }else{
-    added.set(file.key,await file.blob.arrayBuffer());
-   }
-   delete file.blob;
-  }
-  keep.add(file.key);
- }
- const connection=await open();
- next.version=uid();next.revision=(plan.revision||0)+1;next.updated=Date.now();
  try{
+  if(!remove)for(const file of filesOf(next)){
+   if(file.blob){
+    file.key=uid();file.type=file.blob.type;
+    if(v){
+     await v.writeBlob('concerts/files/'+file.key,file.blob);
+     writtenKeys.push(file.key);
+    }else{
+     added.set(file.key,await file.blob.arrayBuffer());
+    }
+    delete file.blob;
+   }
+   keep.add(file.key);
+  }
+  const connection=await open();
+  next.version=uid();next.revision=(plan.revision||0)+1;next.updated=Date.now();
   await new Promise((resolve,reject)=>{
    const tx=connection.transaction(['plans','files'],'readwrite'),store=tx.objectStore('plans'),files=tx.objectStore('files');
    const read=store.get(plan.id);
@@ -220,19 +220,30 @@ export function resolveItem(plan,item,viewId){
   active:ov.active!==undefined?ov.active:item.active
  };
 }
-export function resolvePlan(plan,viewId){
- if(!plan||!viewOf(plan,viewId))return plan;
- return {...plan,items:plan.items.map(it=>resolveItem(plan,it,viewId))};
+// Keep whole-program visibility separate from hidden instrument parts.
+export function hiddenItems(plan,viewId){
+ return new Set((viewOf(plan,viewId)||plan).hiddenItems||[]);
+}
+export function visibleItems(plan,viewId){
+ const hidden=hiddenItems(plan,viewId);
+ return plan.items.filter(i=>!hidden.has(i.id));
+}
+export function toggleVisibility(plan,viewId,itemId){
+ const ids=hiddenItems(plan,viewId);
+ if(ids.has(itemId))ids.delete(itemId);else ids.add(itemId);
+ if(!viewId)return {...plan,hiddenItems:[...ids]};
+ return {...plan,views:plan.views.map(v=>v.id===viewId?{...v,hiddenItems:[...ids]}:v)};
 }
 export function pruneViewOverrides(plan){
- if(!Array.isArray(plan?.views)||!plan.views.length)return plan;
- const ids=new Set((plan.items||[]).filter(i=>i.kind==='song').map(i=>i.id));
+ const ids=new Set(plan.items.map(i=>i.id));
+ const prune=v=>v.hiddenItems?{...v,hiddenItems:v.hiddenItems.filter(id=>ids.has(id))}:v;
+ if(!plan.views?.length)return prune(plan);
  return {
-  ...plan,
+  ...prune(plan),
   views:plan.views.map(v=>{
    const next={};
    for(const [k,val] of Object.entries(v.overrides||{}))if(ids.has(k))next[k]=val;
-   return {...v,overrides:next};
+   return {...prune(v),overrides:next};
   })
  };
 }
@@ -252,6 +263,47 @@ export function applyItemUpdate(plan,changed,viewId){
  const views=plan.views.map(v=>v.id===view.id?{...v,overrides:{...(v.overrides||{}),[changed.id]:ov}}:v);
  return {...plan,items,views};
 }
+// Apply a batch in a single plan transaction. Never copy a preview song's
+// voice IDs, notation, tuning, highlights or source selection to another song.
+export function applyPrintFormat(plan,viewId,ids,preset,{syncStage=false,allViews=false}={}){
+ const {layout,marks}=preset;
+ const {numbers,rests,beats,tuning,fingers,continuous,repeats,highlight}=marks;
+ const symbols={numbers,rests,beats,tuning,fingers,repeats};
+ function format(item){
+  const staff=item.print?.marks.staff??!!item.display.staff;
+  const print={...item.print,layout,marks:{...item.print?.marks,...symbols,continuous,highlight,staff}};
+  if(!syncStage)return {print};
+  const display={...item.display,...symbols,edition:layout.edition,names:layout.names,
+   rules:layout.ruleStyle!=='none',concertLayout:layout};
+  return {print,display};
+ }
+ const selected=item=>item.kind==='song'&&ids.has(item.id)&&!!item.text.trim();
+ const baseHidden=hiddenItems(plan,'');
+ const changeBase=item=>(allViews||!viewId)&&selected(item)&&!baseHidden.has(item.id);
+ const items=plan.items.map(item=>changeBase(item)?{...item,...format(item)}:item);
+ const views=plan.views?.map(view=>{
+  const hidden=hiddenItems(plan,view.id),overrides={...view.overrides};
+  for(const item of plan.items){
+   if(!selected(item))continue;
+   const own=overrides[item.id]||{};
+   if((allViews||view.id===viewId)&&!hidden.has(item.id)){
+    overrides[item.id]={...own,...format(resolveItem(plan,item,view.id))};
+   }else if(changeBase(item)){
+    // An inherited default must not change the other views incidentally.
+    const old=resolveItem(plan,item,view.id);
+    const preserved={...own,print:old.print??null};
+    if(syncStage)preserved.display={
+     edition:'classic',names:true,rules:true,numbers:false,rests:false,beats:false,
+     tuning:false,fingers:false,repeats:false,concertLayout:null,...old.display
+    };
+    overrides[item.id]=preserved;
+   }
+  }
+  return {...view,overrides};
+ });
+ return {...plan,items,views};
+}
+
 export function attachment(file){
  const pdf=file.type==='application/pdf'||/\.pdf$/i.test(file.name);
  if(!pdf&&!/\.(png|webp|jpe?g)$/i.test(file.name)&&!/^image\/(png|jpeg|webp)$/.test(file.type))throw Error('请选择 PDF、JPG、PNG 或 WebP 文件');
@@ -320,4 +372,4 @@ export async function calendar(plan){
  const saved=await Platform.saveBlob(new Blob([text],{type:'text/calendar;charset=utf-8'}),filename(plan.title)+'.ics','text/calendar');
  if(saved!==false)await AppDialogs.notice('用系统日历打开保存的 .ics 文件，确认添加日程。','添加到日历');
 }
-// Modified by AI on 2026-12-28 16:52:00
+// Modified by AI on 2027-01-01 11:55:21

@@ -25,6 +25,11 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  const {Platform:P,SecureCredentials:S,ScoreOCR:O}=ctx;await P.ready;assert.equal(P.kind,'android');assert.equal(S.has('ocr-old'),true);
  assert.ok(!calls.some(c=>c.action==='showErhuOverlay'),'startup must never open an overlay');
  assert.equal(await ctx.window.FlutePlatformAdapters.browser.showErhuOverlay([],false,true),'closed');
+ const concert=new Blob(['zip']);concert.name='演出计划.zip';
+ await P.shareConcertZip(concert);
+ const shared=calls.find(c=>c.action==='shareConcertZip');
+ assert.equal(uploads.get(shared.args[0]),'zip');assert.equal(shared.args[1],concert.name);
+ assert.equal(calls.at(-1).action,'releaseTransfer');
  const tuning=[['1=D','1','5'],['1=G','5\u0323','2']];
  assert.equal(await P.showErhuOverlay(tuning,true),'permission');
  assert.equal(await P.showErhuOverlay(tuning,true,true),'closed');
@@ -56,4 +61,4 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
  assert.equal(sharedCode,'DTZJ1:TESTWARM');offShare();
  console.log('PASS: Capacitor async bridge, old credential metadata/binding, secret-free settings, ordered binary chunks, incoming share bridge, callback dispatch failure cleanup, clipboard and vault deletion.');
 })().catch(e=>{console.error(e);process.exitCode=1});
-// Modified by AI on 2026-12-29 09:52:00
+// Modified by AI on 2027-01-01 00:42:01

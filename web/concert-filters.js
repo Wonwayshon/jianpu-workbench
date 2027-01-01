@@ -62,8 +62,8 @@ function tagChoices(tags,selected,change){
  }
  return box;
 }
-export function planTags(plans,plan){
- const names=labels(plans),selected=new Set(plan?.tags);
+export function tagEditor(entries,entry){
+ const names=labels(entries),selected=new Set(entry?.tags);
  const input=field('新标签');input.setAttribute('maxlength','32');
  const choices=tagChoices(names,selected);
  function add(){
@@ -81,12 +81,22 @@ export function planTags(plans,plan){
  return {el,value(){add();return [...selected]}};
 }
 
+export function editTags(item,items,apply){
+ const m=modal(item.kind==='cue'?'环节标签':'曲目标签');
+ const tags=tagEditor([item,...items],item);
+ m.body.append(tags.el);
+ m.foot.append(button('取消',m.dismiss),button('确定',async()=>{
+  await apply(tags.value());m.dismiss();
+ },'filled'));
+ tags.el.querySelector('md-filled-text-field').focus();
+}
+
 export function planFilters(change){
  const selected=new Set(),tags=group('cp-tag-filter');
  let previous='';
  let filter={range:'all'};
  const search=field('','','search');
- search.id='concertSearch';search.placeholder='搜索计划、地点、曲目';
+ search.id='concertSearch';search.placeholder='搜索计划、地点、曲目或标签';
  search.setAttribute('aria-label','搜索演出计划');search.autocomplete='off';
  const lens=icon('search');lens.slot='leading-icon';search.append(lens);
  const time=tool('按演出时间筛选','filter',()=>timeDialog(filter,apply));
@@ -120,9 +130,9 @@ export function planFilters(change){
    if(!matches(p))return false;
    for(const name of selected)if(!p.tags?.includes(name))return false;
    if(!words.length)return true;
-   const text=normalize([p.title,p.place,p.notes,...(p.tags||[]),...p.items.map(i=>i.title)].join(' '));
+   const text=normalize([p.title,p.place,p.notes,...(p.tags||[]),...p.items.flatMap(i=>[i.title,...(i.tags||[])])].join(' '));
    return words.every(word=>text.includes(word));
   });
  }};
 }
-// Modified by AI on 2026-12-28 11:18:26
+// Modified by AI on 2027-01-01 00:59:17

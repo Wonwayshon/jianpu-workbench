@@ -104,40 +104,6 @@ function continueList(text,event){
  }
 }
 
-export function cueTabs(split,showPreview,signal){
- const tabs=node('md-outlined-segmented-button-set','material-tabs cp-cue-tabs');
- tabs.setAttribute('aria-label','文稿视图');
- function select(mode){
-  for(const tab of tabs.children){
-   tab.selected=tab.dataset.mode===mode;
-   tab.setAttribute('aria-pressed',String(tab.selected));
-  }
-  split.dataset.mode=mode;
-  if(mode!=='edit')showPreview();
- }
- for(const [mode,label] of [['edit','编辑'],['preview','预览'],['both','对照']]){
-  const button=node('md-outlined-segmented-button');
-  button.noCheckmark=true;button.setAttribute('label',label);
-  button.dataset.mode=mode;button.onclick=()=>select(mode);
-  tabs.append(button);
- }
- select('edit');
- const compare=tabs.lastElementChild;
- // Changing the tab count can resize the observed editor in the same frame.
- let frame;
- const resize=new ResizeObserver(([entry])=>{
-  const narrow=entry.contentRect.width<900;
-  cancelAnimationFrame(frame);
-  frame=requestAnimationFrame(()=>{
-   if(narrow&&split.dataset.mode==='both')select('edit');
-   if(narrow)compare.remove();else if(!compare.parentElement)tabs.append(compare);
-  });
- });
- resize.observe(split);
- signal.addEventListener('abort',()=>{resize.disconnect();cancelAnimationFrame(frame)});
- return tabs;
-}
-
 function insertBlock(text,block,placeholder){
  const {value,selectionStart:start,selectionEnd:end}=text;
  // Insert below a selection instead of overwriting lines already written.
@@ -440,4 +406,4 @@ function cueToolbar(text){
  sync();
  return bar;
 }
-// Modified by AI on 2026-12-31 19:49:40
+// Modified by AI on 2027-01-01 01:00:01

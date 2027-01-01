@@ -467,7 +467,7 @@ md-outlined-segmented-button[label]::after {
 .viewer-bar .viewer-tools:has(#viewerDevCopy:not([hidden])) {flex-wrap:wrap;justify-content:flex-end}
 .viewer-nav {gap:0;background:var(--fill);border-radius:999px;margin-inline:auto}
 #viewerPage {min-width:5ch;text-align:center;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink)}
-.viewer-disp>md-outlined-button.on {--md-outlined-button-container-color:var(--accent-soft)}
+
 .viewer:not(.editing) .viewer-source,.viewer.editing .viewer-options,.viewer.editing .edit-status:empty,
 .viewer.perform :is(.viewer-model,.viewer-middle,#viewerDevCopy,#viewerPerform,#viewerClose,#viewerPlaybackWarning) {display:none}
 .viewer.editing .edit-status:not(:empty) {margin:4px 12px;white-space:normal;overflow-wrap:anywhere;max-height:20dvh;overflow:auto}
@@ -486,30 +486,23 @@ md-outlined-segmented-button[label]::after {
 .viewer-body.layout-width>div{min-height:100%;max-width:1400px;margin:auto;padding:14px}
 .viewer:not(.editing) .viewer-bar{flex-wrap:wrap;gap:6px 12px;border-color:var(--line-soft)}
 #viewerPiece{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:18px;font-weight:600;padding-inline-start:4px}
-.viewer.editing :is(#viewerPiece,.reader-foot,#viewerMenuWrap),.viewer.perform #viewerMenuWrap,
-.viewer:not(.editing,.perform) #viewerPlaySettings,.reader-foot[hidden]{display:none}
+.viewer:is(.editing,.perform) :is(#viewerDispBtn,#viewerPartsBtn,.reader-mode),
+.viewer.editing :is(#viewerPiece,.reader-foot),.reader-foot[hidden],.viewer-middle .viewer-options{display:none}
+#viewerDispMenu .viewer-middle{margin-block:0 12px}
+#viewerDispMenu .viewer-model{width:100%;justify-content:space-between;gap:6px}
+#viewerDispMenu .viewer-model app-option-select{max-width:46%}
+.viewer-bar>.reader-mode{margin-inline-end:4px}
+.viewer-bar .viewer-tools{flex:none}
+.pedal-help{font-size:13px;padding:12px 14px;color:var(--muted)}
+.pedal-help summary{cursor:pointer;color:var(--ink)}
+.pedal-help p{margin:8px 0 0}
 .viewer.perform .reader-foot{padding-block:2px max(2px,env(safe-area-inset-bottom));border:0}
 .viewer.perform .viewer-bar{padding-block:max(4px,env(safe-area-inset-top)) 4px}
 .viewer-tools::before{display:none}
-#viewerMenuBtn svg{width:18px;height:18px;transition:transform 180ms ease}
-#viewerMenuBtn[aria-expanded=true] svg{transform:rotate(180deg)}
-#viewerMenu:not([hidden]){display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:22px}
-#viewerMenu .viewer-middle{display:contents}
-#viewerMenu .viewer-model,#viewerMenu .reader-method{display:flex;align-items:center;justify-content:space-between;gap:8px}
-#viewerMenu .viewer-model{order:1}
-#viewerMenu .reader-method{order:2;color:var(--muted);font-size:14px}
-#viewerMenu .viewer-options{display:flex;align-items:center;gap:8px;order:3;padding-top:12px;border-top:1px solid var(--line-soft)}
-#viewerMenu .viewer-options>.viewer-group:empty{display:none}
-#viewerMenu .viewer-options{flex-wrap:wrap}
-#viewerMenu :is(#viewerPartsBtn,#viewerAudioOptions,#viewerDispBtn){--md-outlined-button-leading-space:10px;--md-outlined-button-trailing-space:10px}
-#viewerMenu :is(.viewer-disp,#viewerPartsBtn,#viewerAudioOptions){flex:1}
-#viewerMenu #viewerDispBtn{width:100%}
-#viewerMenu .viewer-model app-option-select{max-width:46%}
-#viewerMenu .viewer-model .material-tabs{flex:none}
 @media(max-width:599px){
  .viewer:not(.editing) .viewer-bar{--app-hit:42px;gap:6px 4px;padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))}
  .viewer:not(.editing) .viewer-tools{gap:2px}
- #viewerMenuBtn{--md-filled-tonal-button-with-trailing-icon-leading-space:14px;--md-filled-tonal-button-with-trailing-icon-trailing-space:8px}
+ .viewer-bar>.reader-mode{display:none}
  #viewerPiece{font-size:16px}
  .reader-foot{padding:5px 6px max(5px,env(safe-area-inset-bottom))}
  .reader-mode md-outlined-segmented-button{min-width:56px}
@@ -1241,4 +1234,4 @@ body.browser-toolbox :is(#scorePanel .score-save-group,#scoreMoreMenu [data-scor
  --md-focus-ring-color:transparent;
 }
 :root:not([data-input-modality="keyboard"]) :is(button,a,summary,[tabindex]):focus-visible {outline:none}
-/* Modified by AI on 2026-12-29 10:48:09 */
+/* Modified by AI on 2027-01-01 00:42:58 */

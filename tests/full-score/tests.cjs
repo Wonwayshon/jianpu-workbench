@@ -57,6 +57,16 @@ const drum=hits.find(h=>!h.node.buffer?.t);assert.ok(drum);P.setPartMute('打',t
 contexts[0].currentTime=1;audioPump();raf();assert.equal(contexts.length,1);assert.ok(hits.some(h=>h.node.buffer?.m===62&&h.time===1.12));
 P.setPartMute('不存在',true);P.stop();assert.ok(contexts[0].closed);P.setPartMute('琴',false);
 
+for(const [name,expected] of Object.entries({'小提琴组':'violins','小二胡':'erhu','长笛 II':'concertFlute','Pipa':'ruan','Vln1':'violin',DIZI:'flute',timpani:'timpani',TIMPANI:'timpani',FlII:'concertFlute','声部甲':''})){
+ assert.equal(P.matchPartTimbre({name}),expected,name);
+}
+assert.equal(P.matchPartTimbre({id:'笛',name:'钢琴'}),'piano');
+for(const [choice,count] of [[undefined,3],['default',0],['flute',0],[['','flute'],3]]){
+ hits=[];P.play(p.lines,{tempo:120,timbre:'flute',partNames:p.parts,partTimbres:{琴:choice}});
+ assert.equal(hits.filter(h=>h.node.buffer?.t==='piano').length,count);
+ P.stop();
+}
+
 // A layered chord shares its onset and part bus; doubling must not duplicate percussion.
 hits=[];P.play(p.lines,{tempo:120,partTimbres:{琴:['piano','flute','piano'],打:['','piano']}});
 const doubles=hits.filter(h=>h.node.buffer?.m!=null&&h.node.buffer.m<60);
@@ -113,7 +123,7 @@ class El{
 }
 const elements=new Map(),$=id=>{if(!elements.has(id))elements.set(id,new El());return elements.get(id)};
 let stops=0,live=[],saved=0,played,focused;
-const u=vm.createContext({console,$,document:{createElement:()=>new El()},Option:function(text,value){return {text,value,label:text,dataset:{}}},settings:{},scoreParts:()=>p.parts,ScorePlayer:{TIMBRE_LIST:[['flute','长笛']],setPartMute:(id,m)=>live.push([id,m]),isPlaying:()=>true,playReady:src=>(played=src,true)},save:()=>saved++,restartIfPlaying:()=>stops++,syncTimingWarning(){},syncTempoLabel(){},partSel:'all',perform:false,floatAvailable:false,floatDismissed:false,window:{},Platform:{setImmersive:()=>Promise.resolve()},setTimeout(){},rebuild(){},vIndex:0,clearStaffCursor(){},clearViewerHighlight(){},showBeat(){}});
+const u=vm.createContext({console,$,document:{createElement:()=>new El()},Option:function(text,value){return {text,value,label:text,dataset:{}}},settings:{},scoreParts:()=>p.parts,ScorePlayer:{matchPartTimbre:P.matchPartTimbre,TIMBRE_LIST:[['flute','长笛']],setPartMute:(id,m)=>live.push([id,m]),isPlaying:()=>true,playReady:src=>(played=src,true)},save:()=>saved++,restartIfPlaying:()=>stops++,syncTimingWarning(){},syncTempoLabel(){},partSel:'all',perform:false,floatAvailable:false,floatDismissed:false,window:{},Platform:{setImmersive:()=>Promise.resolve()},setTimeout(){},rebuild(){},vIndex:0,clearStaffCursor(){},clearViewerHighlight(){},showBeat(){}});
 const view=read('score-view.js');
 vm.runInContext(view.slice(view.indexOf('function applyPartMutes('),view.indexOf("for(const [id,label] of ScorePlayer.TIMBRE_LIST)$('timbreSelect')")),u);
 u.fillPartMixer();const box=$('partMixerInline');assert.equal(box.hidden,false);
@@ -309,4 +319,4 @@ for(const startSeconds of [0,.5]){
  P.stop();
 }
 console.log('PASS: same-pitch tremolo strokes with sustained timing and mid-note seek.');
-// Modified by AI on 2026-12-31 22:03:14
+// Modified by AI on 2027-01-01 11:56:39

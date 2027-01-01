@@ -55,6 +55,31 @@ import java.util.Locale;
 
 /** A local-content WebView with narrow, user-driven Android integrations. */
 public final class MainActivity extends BridgeActivity {
+    public static final class ConcertProvider extends androidx.core.content.FileProvider {}
+
+    Intent concertShareIntent(String id, String filename) throws IOException {
+        File upload = transferFile(id, ".up");
+        if (upload == null || !upload.isFile() || !id.startsWith("concert") || !filename.endsWith(".zip"))
+            throw new IOException("演出计划文件无效");
+        File dir = new File(getCacheDir(), "concert-share");
+        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("无法创建分享缓存");
+        purgeConcertShares(dir);
+        File file = new File(dir, id + ".zip");
+        if (!upload.renameTo(file)) throw new IOException("无法准备分享文件");
+        String name = filename.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_");
+        Uri uri = androidx.core.content.FileProvider.getUriForFile(this, getPackageName() + ".concert", file, name);
+        Intent send = new Intent(Intent.ACTION_SEND).setType("application/zip")
+                .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        send.setClipData(ClipData.newRawUri(name, uri));
+        return Intent.createChooser(send, "分享演出计划");
+    }
+
+    private static void purgeConcertShares(File dir) {
+        File[] files = dir.listFiles();
+        long cutoff = System.currentTimeMillis() - 86400000L;
+        if (files != null) for (File file : files) if (file.lastModified() < cutoff) file.delete();
+    }
+
     private static final String ORIGIN = "appassets.androidplatform.net";
     private static final String START = "https://" + ORIGIN + "/index.html";
     private static final int PICK_IMAGE = 1001;
@@ -130,6 +155,7 @@ public final class MainActivity extends BridgeActivity {
                     insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
             return insets.consumeSystemWindowInsets();
         });
+        purgeConcertShares(new File(getCacheDir(), "concert-share"));
         transferDir = new File(getCacheDir(), "transfer");
         if (!transferDir.isDirectory()) transferDir.mkdirs();
         File[] stale = transferDir.listFiles();
@@ -938,4 +964,4 @@ public final class MainActivity extends BridgeActivity {
         webView = null;
     }
 }
-// Modified by AI on 2026-12-29 09:50:00
+// Modified by AI on 2027-01-01 00:42:01

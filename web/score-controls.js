@@ -313,28 +313,20 @@ bindSymbols(symBar,button=>{
   line.focus({preventScroll:true});line.dispatchEvent(new Event('input',{bubbles:true}));range=null;
  });
 })();
-// ---------- full-screen viewer: display options in one pop-over (design: 「显示：小节号 · 二胡」) ----------
-(() => {
-const opts = document.querySelector('.viewer-options');
-if (!opts) return;
-const wrap = document.createElement('div'); wrap.className = 'menu-wrap viewer-disp';
-const btn = document.createElement('md-outlined-button'); btn.type = 'button'; btn.id = 'viewerDispBtn'; btn.setAttribute('aria-haspopup', 'true'); btn.setAttribute('aria-expanded', 'false');
-const menu = document.createElement('div'); menu.id = 'viewerDispMenu'; menu.hidden = true;
-wrap.append(btn); $('viewerAudioOptions').before(wrap);
-function label() {
-const on = [$('viewerReflow') && $('viewerReflow').selected && '连续排版', $('viewerMeasureNumbers') && $('viewerMeasureNumbers').selected && '小节号', $('viewerErhu') && $('viewerErhu').selected && !$('viewerErhuWrap').hidden && '二胡指法', $('viewerErhuKey').selected && '二胡定调', $('viewerBeatGuide').selected && !$('viewerBeatWrap').hidden && '节拍线', $('viewerRepeatHighlight').selected && '反复记号配色'].filter(Boolean);
-btn.textContent = '显示设置';
-btn.classList.toggle('on', on.length > 0);
-btn.title = on.length ? '已开启：' + on.join('、') : '谱面显示选项';
-btn.setAttribute('aria-label', '显示，' + btn.title);
+// Open the display dialog directly from the stage toolbar.
+const viewerFields=document.createElement('div');
+viewerFields.id='viewerDispMenu';viewerFields.hidden=true;
+bindDisplay($('viewerDispBtn'),viewerFields,'viewer');
+const viewerMiddle=document.querySelector('.viewer-middle');
+const compactReader=matchMedia('(max-width:959px)');
+function placeNotation(){
+ const inDialog=compactReader.matches&&!$('scoreViewer').classList.contains('editing');
+ if(inDialog)viewerFields.querySelector('h3').after(viewerMiddle);
+ else document.querySelector('.viewer-tools').before(viewerMiddle);
 }
-bindDisplay(btn,menu,'viewer');
-menu.addEventListener('change', label);
-btn.addEventListener('click', label);
-const observer = new MutationObserver(label);
-for (const id of ['viewerErhuWrap','viewerBeatWrap']) observer.observe($(id), { attributes: true, attributeFilter: ['hidden'] });
-label();
-})();
+compactReader.addEventListener('change',placeNotation);
+new MutationObserver(placeNotation).observe($('scoreViewer'),{attributes:true,attributeFilter:['class']});
+placeNotation();
 
 // ---------- full-screen viewer: same notation × key model ----------
 (() => {
@@ -444,10 +436,12 @@ function openParts(trigger) {
  window.refreshScoreMixer?.();
 }
 btn.onclick = () => openParts(btn);
-const viewerDisp = $('viewerDispBtn')?.parentElement;
+const viewerDisp = $('viewerDispBtn');
 if (viewerDisp) {
- const vBtn = document.createElement('md-outlined-button');
- vBtn.type = 'button'; vBtn.id = 'viewerPartsBtn'; vBtn.textContent = '声部'; vBtn.hidden = btn.hidden;
+ const vBtn = document.createElement('md-icon-button');
+ vBtn.type = 'button'; vBtn.id = 'viewerPartsBtn'; vBtn.hidden = btn.hidden;
+ vBtn.setAttribute('aria-label','声部设置');
+ vBtn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>';
  vBtn.setAttribute('aria-haspopup', 'dialog'); vBtn.setAttribute('aria-controls', dialog.id); vBtn.setAttribute('aria-expanded', 'false');
  vBtn.onclick = () => openParts(vBtn);
  viewerDisp.before(vBtn);
@@ -517,4 +511,4 @@ const ver = (document.querySelector('meta[name="app-version"]') || {}).content |
 if ($('navVersion') && /^\d+\.\d+/.test(ver)) $('navVersion').textContent = ver.match(/^\d+\.\d+/)[0];
 })();
 })();
-// Modified by AI on 2026-12-31 22:01:31
+// Modified by AI on 2027-01-01 00:42:58

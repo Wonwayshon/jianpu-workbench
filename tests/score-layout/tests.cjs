@@ -205,7 +205,7 @@ const css=fs.readFileSync(root+'app-shell.css','utf8');assert.ok(!/\.jp-annotate
 console.log('PASS: explicit one/all erhu voices, independent inference, cached whole-part history, filtered voices, single-part fallback and per-row annotation spacing.');
 // A second navigation cancels an older async render before it can append its right-hand page.
 let pending=[];c.vPages=paged;c.vIndex=0;c.viewerRenderId=0;c.drawPage=(el,lines)=>new Promise(resolve=>pending.push({el,lines,resolve}));
-vm.runInContext(view.slice(view.indexOf('async function showPage('),view.indexOf('async function rebuild(')),c);
+vm.runInContext(view.slice(view.indexOf('async function showPage('),view.indexOf('function readerMode(')),c);
 (async()=>{
  const old=c.showPage(0),current=c.showPage(2);assert.equal(pending.length,2);
  pending[0].resolve();await old;assert.equal($('viewerBody').children.length,1);
@@ -213,4 +213,4 @@ vm.runInContext(view.slice(view.indexOf('async function showPage('),view.indexOf
  assert.deepEqual($('viewerBody').children.map(e=>e.attrs['aria-label']),['第 3 页','第 4 页']);assert.match($('viewerPage').textContent,/3–4/);
  console.log('PASS: measured two-page available area, full-score pagination retains all 36 rows in intact systems; rapid page turns do not append stale pages.');
 })().catch(e=>{console.error(e);process.exitCode=1});
-// Modified by AI on 2026-12-31 22:03:03
+// Modified by AI on 2027-01-01 00:46:53

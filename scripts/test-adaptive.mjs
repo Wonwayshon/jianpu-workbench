@@ -174,14 +174,29 @@ try {
   await page.locator('#fullView').click();
   await page.locator('#viewerPage').waitFor();
   await checkViewerBar();
-  await page.locator('#viewerMenuBtn').click();
-  await page.locator('.score-menu-sheet #viewerAudioOptions').click();
+  await page.locator('#viewerDispBtn').click();
+  await page.locator('#scoreDisplayDialog #viewerKey').waitFor();
+  await page.locator('#closeScoreDisplay').click();
+  await page.locator('#viewerPlaySettings').click();
   await page.locator('#playDialog').waitFor();
   await page.locator('#playDialog').evaluate(el=>el.close());
   await resize(1024,780);
   await checkViewerBar();
   await page.locator('#viewerClose').click();
   await resize(1366,820);
+
+  // Reflow splits one legato into opening, full-row and ending fragments.
+  await page.evaluate(()=>{
+    scoreInput.value="@title 弧线检查\n@key 1=D\n@part 琴 · 钢琴上谱表声部一\n[琴] ("+"1'/2'/ 3/4/ 5 6 | ".repeat(9)+"1') 0 0 0 |";
+    updateScore();window.setScoreView('source');
+  });
+  await page.locator('#fullView').click();
+  await page.locator('#viewerBody .jp-slurs path').nth(2).waitFor();
+  assert.ok(await page.evaluate(()=>[...viewerBody.querySelectorAll('.jp-slurs path')].every(path=>{
+    const label=path.closest('.jp-line').querySelector('.jp-part-label');
+    return label.offsetWidth&&path.getBoundingClientRect().left>=label.getBoundingClientRect().right;
+  })),'continued slurs clear the part label on every row');
+  await page.locator('#viewerClose').click();
 
   // Toggling the navigation row must not change which spread contains the anchor.
   await page.evaluate(()=>{
@@ -208,9 +223,7 @@ try {
   await page.waitForFunction(()=>viewerBody.matches('.layout-two')&&viewerLayout.value==='two');
   assert.equal(await page.locator('#viewerPage').textContent(),spreadLabel);
   await anchor.dispose();
-  await page.locator('#viewerMenuBtn').click();
-  await page.locator('#viewerPageTurner').click();
-  assert.ok(await page.evaluate(()=>prefPageTurner.selected&&viewerMenu.hidden));
+  assert.ok(await page.evaluate(()=>prefPageTurner.selected&&!document.getElementById('viewerPageTurner')));
   // A held pedal must not turn twice or activate the focused playback button.
   await page.locator('#viewerPlay').focus();
   await page.keyboard.down('Space');
@@ -220,10 +233,9 @@ try {
   assert.equal(await page.evaluate(()=>ScorePlayer.isPlaying()),false);
   for(const key of ['Backspace','ArrowRight','ArrowLeft','Enter','ArrowUp','PageDown','PageUp'])await page.keyboard.press(key);
   assert.equal(await page.locator('#viewerPage').textContent(),spreadLabel);
-  await page.locator('#viewerMenuBtn').click();
-  await page.locator('#viewerMenu .reader-mode [label="滚动"]').click();
+  await page.locator('.viewer-bar .reader-mode [label="滚动"]').click();
   await page.waitForFunction(()=>viewerFoot.hidden&&viewerBody.scrollTop>0);
-  await page.locator('#viewerMenu .reader-mode [label="翻页"]').click();
+  await page.locator('.viewer-bar .reader-mode [label="双页"]').click();
   await page.waitForFunction(()=>!viewerFoot.hidden&&viewerPage.textContent);
   assert.equal(await page.locator('#viewerPage').textContent(),spreadLabel);
   await page.locator('#viewerDispBtn').click();
@@ -236,8 +248,6 @@ try {
   await page.keyboard.press('ArrowDown');
   await page.waitForFunction(y=>Math.abs(viewerBody.scrollTop-y-viewerBody.clientHeight*.9)<2,scrollStart);
   await setLayout('two');
-  await page.locator('#viewerMenuBtn').click();
-  await page.locator('#viewerPageTurner').click();
   await page.locator('#viewerClose').click();
   await resize(1024,1496);
   await page.evaluate(()=>{
@@ -833,6 +843,15 @@ async function testScorePreferences(browser,url,errors){
   page.on('pageerror',error=>errors.push(error.message));
   await page.goto(url+'/#settings');
   await page.locator('.settings-index [href="#settings/setScore"]').click();
+  assert.ok(await page.evaluate(()=>prefPageTurner.selected));
+  for(const reversed of [false,true]){
+    if(reversed)await page.locator('#reversePageTurner').click();
+    await page.locator('#testPageTurner').click();
+    await page.keyboard.press('PageDown');
+    assert.equal(await page.locator('#pedalResult').textContent(),reversed?'PageDown · 上一页':'PageDown · 下一页');
+    await page.keyboard.press('Escape');
+  }
+  await page.locator('#reversePageTurner').click();
   await page.locator('#prefLayout app-option-select').click();
   await page.getByRole('option',{name:'紧凑合奏'}).click();
   for(const id of ['prefBeatGuide','prefMeasureNumbers','prefMeasureMore','prefErhuKey'])await page.locator('#'+id).click();
@@ -1067,4 +1086,4 @@ async function testScoreAgent(browser,url,errors){
   assert.equal(await input.inputValue(),source.slice(0,source.indexOf("1' -"))+'3 - - - |\n[胡] 2 - - - :|');
   await page.close();
 }
-// Modified by AI on 2026-12-31 19:46:43
+// Modified by AI on 2027-01-01 00:52:32

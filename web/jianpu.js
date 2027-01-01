@@ -518,11 +518,14 @@ function mergeRestMeasures(lines,numbers){
  });
 }
 // Preserve explicit sections while letting screen previews pack an opening repeat with its bar.
-function flowSolo(lines,joinRepeats=false){
+function flowSolo(lines,joinRepeats=false,inlineTempo=false){
  if(new Set(lines.filter(l=>l.kind==='music').map(l=>l.part)).size!==1)return lines;
  const out=[];let previous=null,pending=[];
  for(const line of lines){
-  if(line.kind==='blank'||(previous&&line.kind==='meta'&&line.name==='time')){
+  // A short expression belongs to the following measure. Keep real tempo
+  // changes and section headings as boundaries, and never edit source tokens.
+  const expression=inlineTempo&&line.name==='tempo'&&line.value==null&&/^(?:rit(?:ard(?:ando)?)?|rall(?:entando)?|accel(?:erando)?|a tempo|渐慢|渐快|原速)\.?$/iu.test(line.text);
+  if(line.kind==='blank'||(previous&&line.kind==='meta'&&(line.name==='time'||expression))){
    pending.push(line);continue;
   }
   const meter=pending.findLast(l=>l.name==='time');
@@ -531,6 +534,7 @@ function flowSolo(lines,joinRepeats=false){
    (end.text==='|'||end.text==='||'||end.text===':|'&&first?.t==='volta')&&previous.tokens.length+line.tokens.length<=2048;
   if(join){
    const prefix=meter?[{t:'meter',text:meter.value}]:[];
+   for(const mark of pending)if(mark.name==='tempo')prefix.push({t:'tempoLabel',text:mark.text});
    let head=previous.tokens;
    // When joining across a line break, an opening repeat replaces the previous line's plain closing barline.
    if(!prefix.length&&end.text==='|'&&first?.t==='bar'&&first.text==='|:'){
@@ -563,9 +567,9 @@ function continuousLines(lines){
  });
 }
 
-function flowPreviewLines(lines,joinRepeats=false){
+function flowPreviewLines(lines,joinRepeats=false,inlineTempo=false){
  lines=continuousLines(lines);
- if(new Set(lines.filter(l=>l.kind==='music').map(l=>l.part)).size<=1)return flowSolo(lines,joinRepeats);
+ if(new Set(lines.filter(l=>l.kind==='music').map(l=>l.part)).size<=1)return flowSolo(lines,joinRepeats,inlineTempo);
  const out=[];let previous=null;
  for(const block of groupSystems(lines)){
   if(block.kind!=='system'){
@@ -933,6 +937,7 @@ function noteCell(t,repeatMarks){
   mark.append(count);main.append(mark);cell.setAttribute('aria-label','休止 '+t.multiRest+' 小节');
  }else if(t.t==='rest')main.append(el('span','jp-digit','0'));
  else if(t.t==='dash')main.append(el('span','jp-digit jp-dash','−'));
+ else if(t.t==='tempoLabel')main.append(el('span','jp-tempo-label',t.text));
  else if(t.t==='meter'){const meter=el('span','jp-inline-meter',t.text);meter.setAttribute('aria-label','拍号 '+t.text);main.append(meter)}
  else if(t.t==='bar'){
   cell.classList.add('jp-bar-cell');
@@ -986,7 +991,7 @@ function render(host,lines,opts={}){
   if(index>=0&&!lines.slice(0,index).some(l=>l.kind==='meta'&&l.name==='key'))lines=[...lines.slice(0,index),opts.implicitKey.line,...lines.slice(index)];
  }
  if(opts.mergeRests){const numbers=opts.measureNumbers||numberMeasures(lines);lines=mergeRestMeasures(lines,numbers);opts={...opts,measureNumbers:numbers}}
- if(reflow||opts.printFlow)lines=flowPreviewLines(lines,reflow);
+ if(reflow||opts.printFlow)lines=flowPreviewLines(lines,reflow,true);
  const arcs=[],tuplets=[],curved=new Set();
  let first=0,last=lines.length-1;while(first<=last&&lines[first].kind==='blank')first++;while(last>=first&&lines[last].kind==='blank')last--;
  let metaRow=null,system=null;const partNames=new Map();for(const l of lines)if(l.kind==='meta'&&l.name==='part')partNames.set(l.value.id,l.value.name||l.value.id);
@@ -1214,7 +1219,11 @@ function drawOverlay(host){
   const em=parseFloat(getComputedStyle(row).fontSize)||20;
   const X=r=>r.left+r.width/2-box.left+row.scrollLeft,Y=v=>v-box.top+row.scrollTop;
   const top=cell=>{const heads=['.jp-orn','.jp-up i','.jp-cdots.up i','.jp-digit','.jp-bar','.jp-multirest','.jp-inline-meter'].flatMap(s=>[...cell.querySelectorAll(s)]);return Y(Math.min(...(heads.length?heads:[cell]).map(e=>rect(e).top)))-0.12*em};
-  const value={svg,em,X,top};layers.set(row,value);return value;
+  // A continued slur starts in the music area, beyond the actual part label
+  // (including its padding). Hidden labels have no box and reserve no space.
+  const label=row.querySelector('.jp-part-label');
+  const left=label&&rect(label).width?Math.max(4,rect(label).right-box.left+row.scrollLeft+em*.08):4;
+  const value={svg,em,X,top,left};layers.set(row,value);return value;
  };
  const sameRow=(a,b)=>rowOf(a)===rowOf(b)&&Math.abs(rect(a).top-rect(b).top)<4;
  const spanTop=(a,b,L)=>{
@@ -1234,12 +1243,12 @@ function drawOverlay(host){
    arc(A,xa,xb,spanTop(a,b,A));
   }else{
    if(hasA){const xa=A.X(a.querySelector('.jp-main').getBoundingClientRect());arc(A,xa,ra.clientWidth-4,A.top(a))}
-   if(hasB){const xb=B.X(b.querySelector('.jp-main').getBoundingClientRect());arc(B,4,xb,B.top(b))}
+   if(hasB){const xb=B.X(b.querySelector('.jp-main').getBoundingClientRect());arc(B,B.left,xb,B.top(b))}
    const rows=ra._printLines;
    if(rows&&rows===rb._printLines)for(const row of rows.slice(rows.indexOf(ra)+1,rows.indexOf(rb))){
     if(!inHost(row))continue;
     const cells=row.querySelectorAll('.jp-n');if(!cells.length)continue;
-    const middle=layer(row);arc(middle,4,row.clientWidth-4,Math.min(...Array.from(cells,middle.top)));
+    const middle=layer(row);arc(middle,middle.left,row.clientWidth-4,Math.min(...Array.from(cells,middle.top)));
    }
   }
  }
@@ -1268,4 +1277,4 @@ function drawOverlay(host){
 
 window.Jianpu={editions,parse,markSelection,repairPastedLayout,tempoWarnings,serialize,render,normalize,parseKey,ORNAMENTS,redraw:drawOverlay,fitWidth,justify,alignSystems,groupSystems,filterParts,staffIdentity,measureTimeline,beatGuides,matchRepeats,repeatHighlights,numberMeasures,measureLabel,mergeRestMeasures,flowSolo,measureBreaks,continuousLines,flowPreviewLines};
 })();
-// Modified by AI on 2026-12-31 22:01:31
+// Modified by AI on 2027-01-01 11:46:54
